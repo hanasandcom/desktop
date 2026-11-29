@@ -47,19 +47,21 @@ struct ImagesJourneyNativePanel: View {
             case .albums: GalleryAlbumsNativePanel(embedded: true)
             case .upload: GalleryPhotoUploadNativePanel(onLibrary: { section = .library })
             case .deviceReview: DevicePhotoReviewNativePanel(loadsPhotoLibrary: !model.isVisualFixture)
+            case .fileReview: ImageReviewWorkspace(embedded: true)
             }
         }
     }
 
     private enum Section: String, CaseIterable, Identifiable {
-        case library, albums, upload, deviceReview
+        case library, albums, upload, deviceReview, fileReview
         var id: String { rawValue }
         var title: String {
             switch self {
             case .library: "Library"
             case .albums: "Albums"
-            case .upload: "Upload photos"
-            case .deviceReview: "Review device photos"
+            case .upload: "Upload"
+            case .deviceReview: "Device photos"
+            case .fileReview: "File review"
             }
         }
     }

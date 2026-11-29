@@ -26,9 +26,10 @@ struct TopBarIconButton: View {
                         .frame(width: 6, height: 6)
                 }
                 Image(systemName: icon)
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: 13, weight: .regular))
                 Text(label)
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.system(size: 12, weight: .regular))
+                    .lineLimit(1)
             }
             .foregroundStyle(active ? theme.text : theme.textSecondary)
             .frame(height: 28)

@@ -177,14 +177,6 @@ extension DesktopAgentModel {
         return true
     }
 
-    func copyCurrentContext() {
-        let context = currentShareContext()
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(context, forType: .string)
-        append(meta: "Copied", body: context, kind: .command)
-        recordRun(title: "Copied context", detail: context, kind: .command)
-    }
-
     func shareCurrentContext() {
         let context = currentShareContext()
         guard let window = NSApplication.shared.keyWindow,

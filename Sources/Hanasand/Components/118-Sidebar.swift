@@ -23,6 +23,20 @@ struct Sidebar: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(theme.text)
                 Spacer()
+                Button {
+                    withAnimation(.spring(response: 0.24, dampingFraction: 0.9)) {
+                        model.sidebarVisible = false
+                    }
+                } label: {
+                    Image(systemName: "sidebar.left")
+                        .font(.system(size: 13, weight: .regular))
+                        .foregroundStyle(theme.textSecondary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Hide Sidebar")
+                .accessibilityLabel("Hide Sidebar")
             }
             .padding(.horizontal, 18)
             .padding(.top, 16)

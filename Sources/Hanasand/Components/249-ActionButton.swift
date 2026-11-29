@@ -23,9 +23,12 @@ struct ActionButton: View {
             HStack(spacing: 9) {
                 Image(systemName: icon)
                 Text(title)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .allowsTightening(true)
             }
             .frame(maxWidth: expands ? .infinity : nil, alignment: expands ? .leading : .center)
-            .font(.system(size: 13, weight: .black))
+            .font(.system(size: 13, weight: .regular))
             .foregroundStyle(tone == .danger ? theme.danger : theme.text)
             .padding(.horizontal, 13)
             .frame(height: 34)

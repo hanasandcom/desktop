@@ -33,12 +33,6 @@ struct AIMessageBubble: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     if message.role == .assistant && message.isPending {
-                        if !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            AIMessageContentView(
-                                content: message.content,
-                                isError: message.isError
-                            )
-                        }
                         AIWorkingProgressView(message: message)
                     } else {
                         AIMessageContentView(

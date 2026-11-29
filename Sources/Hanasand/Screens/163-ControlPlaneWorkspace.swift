@@ -54,17 +54,17 @@ struct ControlPlaneWorkspace: View {
                         ActionButton(title: "Status", icon: "waveform.path.ecg") {
                             Task { await model.refreshLocalStatus() }
                         }
-                        ActionButton(title: "Reveal cwd", icon: "folder") {
+                        ActionButton(title: "CWD", icon: "folder") {
                             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: model.status.cwd)])
                         }
-                        ActionButton(title: "Copy agent URL", icon: "link") {
+                        ActionButton(title: "Agent URL", icon: "link") {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(model.settings.desktopAgentBaseURL, forType: .string)
                         }
                         ActionButton(title: "Tunnel", icon: "point.3.connected.trianglepath.dotted") {
                             model.requestRemoteTunnelApproval()
                         }
-                        ActionButton(title: "Remote desktop", icon: "rectangle.connected.to.line.below") {
+                        ActionButton(title: "Remote", icon: "rectangle.connected.to.line.below") {
                             model.openRemoteDesktop()
                         }
                         ActionButton(title: "VPN", icon: "lock.shield") {

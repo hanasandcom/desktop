@@ -73,8 +73,8 @@ extension DesktopAgentModel {
         )
         let serverConfigured = !settings.serverBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         async let managementStatus = serverConfigured
-            ? pingServerEndpoint(title: "Management plane", url: settings.serverBaseURL.normalizedBaseURL, authenticated: hasHanasandAuth)
-            : ServerEndpointStatus(title: "Management plane", target: "Not configured", isReachable: false, detail: "Configure an HTTPS or private-LAN endpoint before using server controls.", checkedAt: Date())
+            ? pingServerEndpoint(title: "Management", url: settings.serverBaseURL.normalizedBaseURL, authenticated: hasHanasandAuth)
+            : ServerEndpointStatus(title: "Management", target: "Not configured", isReachable: false, detail: "Configure an HTTPS or private-LAN endpoint before using server controls.", checkedAt: Date())
         async let logsStatus = serverConfigured
             ? pingServerEndpoint(title: "Logs", url: serverLogsURL(), authenticated: hasHanasandAuth)
             : ServerEndpointStatus(title: "Logs", target: "Not configured", isReachable: false, detail: "Configure a secure management plane before loading logs.", checkedAt: Date())
@@ -113,7 +113,7 @@ extension DesktopAgentModel {
             "Last check: \(serverReachabilityCheckedText)",
             "VPN: \(settings.vpnURLScheme)",
             "Internal API: \(settings.internalAPIBaseURL)",
-            "Management plane: \(settings.serverBaseURL)",
+            "Management: \(settings.serverBaseURL)",
             "Logs: \(serverLogsURL().absoluteString)",
             "Auth: \(hasHanasandAuth ? "configured" : "missing")",
             "",
@@ -122,9 +122,9 @@ extension DesktopAgentModel {
 
     func ensureServerReachableForAction(_ label: String) async -> Bool {
         await checkServerReachability(silent: true)
-        let management = serverReachability.first { $0.title == "Management plane" }
+        let management = serverReachability.first { $0.title == "Management" }
         guard management?.isReachable == true else {
-            let detail = management?.detail ?? "Management plane has not been checked."
+            let detail = management?.detail ?? "Management has not been checked."
             serverSummary = "\(label) blocked. Connect VPN or verify \(settings.serverBaseURL). \(detail)"
             append(meta: label, body: serverSummary, kind: .error)
             recordRun(title: "\(label) blocked", detail: serverSummary, kind: .error)

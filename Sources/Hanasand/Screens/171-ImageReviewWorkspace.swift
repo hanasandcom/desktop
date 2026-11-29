@@ -15,12 +15,25 @@ struct ImageReviewWorkspace: View {
     @Environment(\.desktopTheme) var theme
     @State var confirmTrash = false
     @State var isDropTargeted = false
+    var embedded = false
 
     var discardCount: Int { model.imageReviewDecisions.values.filter { $0 == .discard }.count }
     var remaining: Int { max(model.imageReviewItems.count - model.imageReviewIndex, 0) }
 
     var body: some View {
-        FeatureWorkspace(title: "Images", subtitle: model.imageReviewStatus) {
+        Group {
+            if embedded {
+                reviewContent
+            } else {
+                FeatureWorkspace(title: "Images", subtitle: model.imageReviewStatus) {
+                    reviewContent
+                }
+            }
+        }
+    }
+
+    private var reviewContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 ActionButton(title: "Import images", icon: "photo.stack") { model.importImagesForReview() }
                 ActionButton(title: "Albums", icon: "rectangle.stack") { model.selectedSection = .albums }

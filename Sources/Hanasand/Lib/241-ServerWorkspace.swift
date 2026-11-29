@@ -54,7 +54,7 @@ struct ServerWorkspace: View {
             }
 
             HStack(spacing: 12) {
-                FeatureCard(title: "Management plane", value: model.settings.serverBaseURL, icon: "server.rack")
+                FeatureCard(title: "Management", value: model.settings.serverBaseURL, icon: "server.rack")
                 FeatureCard(title: "Internal API", value: model.settings.internalAPIBaseURL, icon: "network")
                 FeatureCard(title: "Server action", value: model.serverActionStatus, icon: model.isServerBusy ? "circle.dotted" : "bolt.circle")
                 FeatureCard(

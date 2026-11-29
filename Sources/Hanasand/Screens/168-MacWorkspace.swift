@@ -25,7 +25,7 @@ struct MacWorkspace: View {
                 ActionButton(title: "Refresh", icon: "arrow.clockwise") {
                     Task { await model.refreshLocalStatus() }
                 }
-                ActionButton(title: "Copy agent URL", icon: "link") {
+                ActionButton(title: "Agent URL", icon: "link") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(model.settings.desktopAgentBaseURL, forType: .string)
                 }

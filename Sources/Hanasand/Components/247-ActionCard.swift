@@ -26,7 +26,7 @@ struct ActionCard: View {
                     .frame(width: 24, height: 24)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(action.title)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(theme.text)
                         .lineLimit(1)
                     Text(action.subtitle)

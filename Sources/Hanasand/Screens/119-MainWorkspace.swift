@@ -55,7 +55,7 @@ struct MainWorkspace: View {
             case .documents:
                 DocumentWorkspace()
             case .images:
-                ImageReviewWorkspace()
+                ImagesJourneyNativePanel()
             case .albums:
                 GalleryAlbumsNativePanel()
             case .server:

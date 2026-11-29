@@ -36,6 +36,10 @@ struct ServerEndpointStatusCard: View {
         }
     }
 
+    var statusText: String {
+        status.title == "Management" && status.isReachable == false ? "VPN" : status.stateLabel
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 9) {
@@ -45,7 +49,7 @@ struct ServerEndpointStatusCard: View {
                     .font(.system(size: 13, weight: .black))
                     .foregroundStyle(theme.text)
                 Spacer()
-                Text(status.stateLabel)
+                Text(statusText)
                     .font(.system(size: 10, weight: .black))
                     .foregroundStyle(tint)
                     .textCase(.uppercase)
@@ -73,7 +77,7 @@ struct ServerEndpointStatusCard: View {
         .contextMenu {
             Button("Copy Status") {
                 NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString("\(status.title): \(status.stateLabel) | \(status.target) | \(status.detail)", forType: .string)
+                NSPasteboard.general.setString("\(status.title): \(statusText) | \(status.target) | \(status.detail)", forType: .string)
             }
             Button("Copy Target") {
                 NSPasteboard.general.clearContents()

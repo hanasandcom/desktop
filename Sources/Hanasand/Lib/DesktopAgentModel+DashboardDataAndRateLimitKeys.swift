@@ -22,7 +22,7 @@ extension DesktopAgentModel {
             case .cannotConnectToHost, .networkConnectionLost:
                 return "Connection failed. Check VPN or server."
             case .timedOut:
-                return "Timed out. Check VPN/internal route."
+                return "Check VPN"
             case .appTransportSecurityRequiresSecureConnection:
                 return "Blocked by App Transport Security."
             default:

@@ -113,8 +113,14 @@ struct WindowFrameRestorer: NSViewRepresentable {
                 }
             }
 
+            DispatchQueue.main.async { [weak self, weak window] in
+                guard let self, let window, self.window === window,
+                      !window.styleMask.contains(.fullScreen) else { return }
+                window.toggleFullScreen(nil)
+            }
+
             let save: (Notification) -> Void = { [weak self, weak window] _ in
-                guard let self, let window else { return }
+                guard let self, let window, !window.styleMask.contains(.fullScreen) else { return }
                 UserDefaults.standard.set(NSStringFromRect(window.frame), forKey: self.storageKey)
             }
 
