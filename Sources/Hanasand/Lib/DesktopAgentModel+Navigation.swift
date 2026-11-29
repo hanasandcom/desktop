@@ -177,46 +177,6 @@ extension DesktopAgentModel {
         return true
     }
 
-    func shareCurrentContext() {
-        let context = currentShareContext()
-        guard let window = NSApplication.shared.keyWindow,
-              let contentView = window.contentView else {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(context, forType: .string)
-            append(meta: "Share", body: "Copied context because no window was available.", kind: .note)
-            return
-        }
-
-        let picker = NSSharingServicePicker(items: [context])
-        picker.show(relativeTo: contentView.bounds, of: contentView, preferredEdge: .minY)
-        append(meta: "Share", body: context, kind: .command)
-    }
-
-    func currentShareContext() -> String {
-        switch selectedSection {
-        case .control:
-            return prompt.isEmpty ? "Hanasand Control: \(currentTaskState)" : prompt
-        case .mail:
-            return selectedMailMessage?.subject ?? mailSummary
-        case .documents:
-            return "Hanasand Documents: \(documentPages.count) page\(documentPages.count == 1 ? "" : "s")"
-        case .images:
-            return "Hanasand Images: \(imageReviewItems.count) image\(imageReviewItems.count == 1 ? "" : "s"), \(imageReviewDecisions.count) decided"
-        case .dashboard:
-            return "\(selectedDashboardTitle): \(selectedDashboardPath ?? "dashboard")"
-        case .server:
-            return "Hanasand Server: \(serverSummary)"
-        case .mac:
-            return "\(status.hostname) \(status.platform) \(status.cwd)"
-        case .command:
-            return "Hanasand AI: \(aiSummary)"
-        case .updates:
-            return "Hanasand Desktop \(Self.appVersion): \(updateStatus.title) \(updateStatus.message)"
-        default:
-            return "Hanasand \(selectedSection.title)"
-        }
-    }
-
     func importFileProviders(_ providers: [NSItemProvider], completion: @escaping @MainActor ([URL]) -> Void) {
         var urls: [URL] = []
         let group = DispatchGroup()

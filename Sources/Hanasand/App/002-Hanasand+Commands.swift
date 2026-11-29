@@ -15,7 +15,6 @@ extension Hanasand {
         sidebarCommands
         windowCommands
         fileCommands
-        pasteboardCommands
         controlCommands
         navigateCommands
         agentCommands
