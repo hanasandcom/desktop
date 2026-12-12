@@ -2,12 +2,6 @@ import AppKit
 import SwiftUI
 
 struct GalleryLibraryNativePanel: View {
-    let imagesOnly: Bool
-
-    init(imagesOnly: Bool = true) {
-        self.imagesOnly = imagesOnly
-    }
-
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
     @State private var search = ""
@@ -41,6 +35,8 @@ struct GalleryLibraryNativePanel: View {
         return String(collection.dropFirst("album:".count))
     }
     private var favoritesOnly: Bool { collection == "favorites" }
+    private var imagesOnly: Bool { collection == "images" }
+    private var videosOnly: Bool { collection == "videos" }
     private var queryKey: GalleryLibraryQueryIdentity {
         GalleryLibraryQueryIdentity(
             search: search,
@@ -52,33 +48,32 @@ struct GalleryLibraryNativePanel: View {
     private var emptyTitle: String {
         if selectedAlbumID != nil { return "No photos in this album" }
         if favoritesOnly { return "No favorites yet" }
-        return search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "No files yet" : "No matching files"
+        if videosOnly { return "No videos yet" }
+        if imagesOnly { return "No images yet" }
+        return search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "No photos yet" : "No matching photos"
     }
     private var emptyMessage: String {
         if selectedAlbumID != nil { return "This album has no photos matching your search." }
         if favoritesOnly { return "Mark files as favorites to find them here." }
         return search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? "Upload a file to start your private CDN library."
-            : "Try a different search or switch back to the full library."
+            ? "Upload photos to start your private library."
+            : "Try another search or choose a different collection."
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(status)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(theme.textTertiary)
             if !model.hasHanasandAuth {
                 NativeEmptyState(title: "Sign in to view your files", message: "Your private file library uses the authenticated CDN session.")
             } else if impersonating {
                 NativeEmptyState(title: "Return to your own account", message: "The private file library is unavailable while an impersonation token or target account is active.")
             } else {
-                NativeGroupPanel(title: "Your file library", subtitle: "Private files from your authenticated CDN account", fillsAvailableWidth: true) {
+                NativeGroupPanel(title: "Images", subtitle: "Your private library on cdn.hanasand.com", fillsAvailableWidth: true) {
                     HStack(spacing: 8) {
-                        TextField("Search files", text: $search)
+                        TextField("Search photos", text: $search)
                             .textFieldStyle(.roundedBorder)
-                            .accessibilityLabel("Search private files")
-                        ActionButton(title: "Upload media", icon: "arrow.up.to.line") {
-                            model.openNativeDashboard(path: "/upload", label: "Upload media")
+                            .accessibilityLabel("Search photos")
+                        ActionButton(title: "Upload", icon: "arrow.up.to.line") {
+                            model.openNativeDashboard(path: "/upload", label: "Upload")
                         }
                         ActionButton(title: loading ? "Loading…" : "Refresh", icon: "arrow.clockwise") {
                             let request = UUID()
@@ -87,16 +82,22 @@ struct GalleryLibraryNativePanel: View {
                             Task { await loadPage(offset: 0, reset: true, request: request) }
                         }.disabled(loading || loadingMore)
                     }
-                    HStack(spacing: 8) {
-                        Picker("Collection", selection: $collection) {
-                            Text("All files").tag("all")
-                            Text("Favorites").tag("favorites")
-                            ForEach(albums) { album in
-                                Text("\(album.name) (\(album.photoCount ?? 0))").tag("album:\(album.id)")
+                    HStack(spacing: 6) {
+                        collectionButton("All photos", value: "all", icon: "square.grid.2x2")
+                        collectionButton("Favorites", value: "favorites", icon: "heart")
+                        collectionButton("Images", value: "images", icon: "photo")
+                        collectionButton("Videos", value: "videos", icon: "video")
+                        if !albums.isEmpty {
+                            Menu {
+                                ForEach(albums) { album in
+                                    Button("\(album.name) (\(album.photoCount ?? 0))") { collection = "album:\(album.id)" }
+                                }
+                            } label: {
+                                Label(selectedAlbumID.flatMap { id in albums.first(where: { $0.id == id })?.name } ?? "Albums", systemImage: "rectangle.stack")
                             }
+                            .menuStyle(.borderlessButton)
+                            .disabled(loading || loadingMore)
                         }
-                        .pickerStyle(.menu)
-                        .disabled(loading || loadingMore)
                         Spacer(minLength: 0)
                         if !albumError.isEmpty {
                             Text(albumError).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.danger)
@@ -177,6 +178,23 @@ struct GalleryLibraryNativePanel: View {
             GalleryLibraryPreview(settings: model.settings, file: item)
                 .frame(minWidth: 560, minHeight: 420)
         }
+    }
+
+    private func collectionButton(_ title: String, value: String, icon: String) -> some View {
+        Button {
+            collection = value
+        } label: {
+            Label(title, systemImage: icon)
+                .font(.system(size: 11, weight: collection == value ? .semibold : .regular))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 7)
+                .foregroundStyle(collection == value ? theme.accent : theme.textSecondary)
+                .background(collection == value ? theme.accentSoft : theme.cardRaised,
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(loading || loadingMore)
+        .accessibilityAddTraits(collection == value ? .isSelected : [])
     }
 
     private func libraryTile(_ file: GalleryLibraryItem) -> some View {
@@ -330,7 +348,9 @@ struct GalleryLibraryNativePanel: View {
                     month: selectedMonth
                 )
             } else {
-                page = try await client.listLibraryPage(offset: requestedOffset, search: search, favorites: favoritesOnly, imagesOnly: imagesOnly)
+                page = try await client.listLibraryPage(offset: requestedOffset, search: search,
+                                                        favorites: favoritesOnly, imagesOnly: imagesOnly,
+                                                        videosOnly: videosOnly)
             }
             guard request == activeRequest else { return }
             albumTimeline = page.timeline

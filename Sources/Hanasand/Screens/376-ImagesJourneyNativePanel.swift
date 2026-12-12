@@ -3,20 +3,18 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ImagesJourneyNativePanel: View {
-    @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
     @State private var section: Section = .library
-    private let libraryMode: ImagesJourneyLibraryMode
 
     init(initialSection: String? = nil) {
         let requested: Section
         switch initialSection {
         case "galleryAlbums": requested = .albums
         case "gallery": requested = .library
-        default: requested = Section(rawValue: initialSection ?? "") ?? .library
+        case "upload": requested = .upload
+        default: requested = .library
         }
         _section = State(initialValue: requested)
-        self.libraryMode = ImagesJourneyLibraryMode(nativeSection: initialSection)
     }
 
     var body: some View {
@@ -27,7 +25,7 @@ struct ImagesJourneyNativePanel: View {
                         section = item
                     } label: {
                         Text(item.title)
-                            .font(.system(size: 12, weight: section == item ? .semibold : .medium))
+                            .font(.system(size: 12, weight: section == item ? .medium : .regular))
                             .foregroundStyle(section == item ? theme.accent : theme.text)
                             .frame(maxWidth: .infinity, minHeight: 34)
                             .padding(.horizontal, 8)
@@ -43,39 +41,24 @@ struct ImagesJourneyNativePanel: View {
             }
             .padding(.horizontal, 20)
             switch section {
-            case .library: GalleryLibraryNativePanel(imagesOnly: libraryMode.mediaFilterIsImageOnly)
+            case .library: GalleryLibraryNativePanel()
             case .albums: GalleryAlbumsNativePanel(embedded: true)
             case .upload: GalleryPhotoUploadNativePanel(onLibrary: { section = .library })
-            case .deviceReview: DevicePhotoReviewNativePanel(loadsPhotoLibrary: !model.isVisualFixture)
-            case .fileReview: ImageReviewWorkspace(embedded: true)
             }
         }
     }
 
     private enum Section: String, CaseIterable, Identifiable {
-        case library, albums, upload, deviceReview, fileReview
+        case library, albums, upload
         var id: String { rawValue }
         var title: String {
             switch self {
             case .library: "Library"
             case .albums: "Albums"
             case .upload: "Upload"
-            case .deviceReview: "Device photos"
-            case .fileReview: "File review"
             }
         }
     }
-}
-
-enum ImagesJourneyLibraryMode: Equatable {
-    case images
-    case allMedia
-
-    init(nativeSection: String?) {
-        self = ["gallery", "galleryAlbums"].contains(nativeSection ?? "") ? .allMedia : .images
-    }
-
-    var mediaFilterIsImageOnly: Bool { self == .images }
 }
 
 private struct GalleryPhotoUploadNativePanel: View {
