@@ -32,23 +32,32 @@ This cover traffic adds about 2.6 Mbps (roughly 1.2 GB or 1.1 GiB per foreground
 
 ## Package a macOS update
 
-From the repository root, choose a semantic version and run:
+From the repository root, choose a numeric semantic version and run:
 
 ```sh
 HANASAND_APP_VERSION=0.1.2 scripts/package-update.sh
 ```
 
-The script builds and verifies a release `.app`, signs it with `HANASAND_CODESIGN_IDENTITY` when set, or selects the first local Apple Development identity. It refuses a signed package if the certificate's team identifier differs from the app's signed team identifier. The app uses the `com.hanasand.desktop` bundle ID and the `hanasand-desktop` SSO callback scheme. Passkey sign-in is temporarily disabled in the UI and authentication model while a valid Associated Domains signing identity is unavailable; its implementation is retained for later re-enabling. Stable signing keeps macOS privacy permissions such as Screen Recording attached across updates. Setting `HANASAND_ALLOW_ADHOC_SIGNING=1` forces an identity-free ad-hoc signature with no Apple entitlements for a throwaway local build. Such packages use the `local` manifest channel and cannot be assigned a release channel. By default, the script writes `dist/Hanasand-<version>-macos.zip` and `dist/manifest.json`. Set `HANASAND_APP_OUTPUT_DIR` to choose another output directory:
+The script builds and verifies a release `.app`, signs it with `HANASAND_CODESIGN_IDENTITY` when set, or selects the first local Apple Development identity. It refuses a signed package if the certificate's team identifier differs from the app's signed team identifier. For this app's paid team, use `Apple Distribution: Eirik Hanasand (8VBNY258K7)`; the free Development certificates belong to a different team and cannot update the installed app. The app uses the `com.hanasand.desktop` bundle ID and the `hanasand-desktop` SSO callback scheme. Passkey sign-in is temporarily disabled in the UI and authentication model while a valid Associated Domains signing identity is unavailable; its implementation is retained for later re-enabling. Stable signing keeps macOS privacy permissions such as Screen Recording attached across updates. Setting `HANASAND_ALLOW_ADHOC_SIGNING=1` forces an identity-free ad-hoc signature with no Apple entitlements for a throwaway local build. Such packages use the `local` manifest channel and cannot be assigned a release channel. By default, the script writes `dist/Hanasand-<version>-macos.zip` and `dist/manifest.json`. Set `HANASAND_APP_OUTPUT_DIR` to choose another output directory:
 
 ```sh
 HANASAND_APP_VERSION=0.1.2 HANASAND_APP_OUTPUT_DIR=/tmp/hanasand-desktop-0.1.2 scripts/package-update.sh
 ```
 
-The update API reads the exact archive filename recorded in the manifest. Upload the versioned archive and its manifest together, without renaming the archive. For example, from the repository root:
+Publish a stable release with `scripts/publish-update.sh`:
 
 ```sh
-rsync -az dist/Hanasand-0.1.2-macos.zip dist/manifest.json ubuntu@hanasand:/srv/hanasand/app-updates/
+OUT_DIR=/tmp/hanasand-desktop-0.1.129
+HANASAND_CODESIGN_IDENTITY='Apple Distribution: Eirik Hanasand (8VBNY258K7)' \
+HANASAND_APP_VERSION=0.1.129 \
+HANASAND_APP_OUTPUT_DIR="$OUT_DIR" \
+scripts/package-update.sh
+scripts/publish-update.sh \
+  "$OUT_DIR/Hanasand-0.1.129-macos.zip" \
+  "$OUT_DIR/manifest.json"
 ```
+
+The publisher connects through the `inspur` SSH alias (`hanasand@128.39.142.218`), stages files in the account's home directory, and copies them through the production `hanasand_api` Docker container into its mounted `/srv/hanasand/app-updates` directory. It then checks that the live update API advertises the uploaded version and checksum. Do not use `ubuntu@hanasand`: it overrides the `inspur` host's configured user and fails public-key authentication. The `ovh` alias targets a separate host with a stale update manifest.
 
 The runner helper is intended for a Forgejo update workflow, which needs a macOS runner because SwiftUI cannot be built in the Linux Git container. This checkout includes the helper but no Forgejo workflow definition, so any trigger and automated release steps are outside this repository. Start the runner in the foreground when that external workflow requires it:
 
