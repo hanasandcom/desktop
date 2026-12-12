@@ -38,7 +38,7 @@ From the repository root, choose a numeric semantic version and run:
 HANASAND_APP_VERSION=0.1.2 scripts/package-update.sh
 ```
 
-The script builds and verifies a release `.app`, signs it with `HANASAND_CODESIGN_IDENTITY` when set, or selects the first local Apple Development identity. It refuses a signed package if the certificate's team identifier differs from the app's signed team identifier. For this app's paid team, use `Apple Distribution: Eirik Hanasand (8VBNY258K7)`; the free Development certificates belong to a different team and cannot update the installed app. The app uses the `com.hanasand.desktop` bundle ID and the `hanasand-desktop` SSO callback scheme. Passkey sign-in is temporarily disabled in the UI and authentication model while a valid Associated Domains signing identity is unavailable; its implementation is retained for later re-enabling. Stable signing keeps macOS privacy permissions such as Screen Recording attached across updates. Setting `HANASAND_ALLOW_ADHOC_SIGNING=1` forces an identity-free ad-hoc signature with no Apple entitlements for a throwaway local build. Such packages use the `local` manifest channel and cannot be assigned a release channel. By default, the script writes `dist/Hanasand-<version>-macos.zip` and `dist/manifest.json`. Set `HANASAND_APP_OUTPUT_DIR` to choose another output directory:
+The script builds and verifies a release `.app`, signs stable releases with a **Developer ID Application** identity, submits the app to Apple's notary service, staples the ticket, and requires Gatekeeper assessment to pass before packaging. Set `HANASAND_CODESIGN_IDENTITY` explicitly to the paid team identity `Developer ID Application: Eirik Hanasand (8VBNY258K7)`. Stable packaging also requires a `notarytool` credential profile in the login Keychain; set `HANASAND_NOTARY_PROFILE` to override the default profile name `hanasand-notary`. To create a profile from an App Store Connect API key, use `xcrun notarytool store-credentials hanasand-notary --key /secure/path/AuthKey_<KEY_ID>.p8 --key-id <KEY_ID> --issuer <ISSUER_ID>`. Keep the `.p8` file private and remove it after storing the Keychain profile. Apple Development and Apple Distribution identities are not accepted for stable direct distribution. The app uses the `com.hanasand.desktop` bundle ID and the `hanasand-desktop` SSO callback scheme. Passkey sign-in remains temporarily disabled in the UI and authentication model while a valid Associated Domains signing identity is unavailable; its implementation is retained for later re-enabling. Setting `HANASAND_ALLOW_ADHOC_SIGNING=1` forces an identity-free ad-hoc signature with no Apple entitlements for a throwaway local build, which skips notarization. Such packages use the `local` manifest channel. By default, the script writes `dist/Hanasand-<version>-macos.zip` and `dist/manifest.json`. Set `HANASAND_APP_OUTPUT_DIR` to choose another output directory:
 
 ```sh
 HANASAND_APP_VERSION=0.1.2 HANASAND_APP_OUTPUT_DIR=/tmp/hanasand-desktop-0.1.2 scripts/package-update.sh
@@ -48,8 +48,8 @@ Publish a stable release with `scripts/publish-update.sh`:
 
 ```sh
 OUT_DIR=/tmp/hanasand-desktop-0.1.129
-HANASAND_CODESIGN_IDENTITY='Apple Distribution: Eirik Hanasand (8VBNY258K7)' \
-HANASAND_APP_VERSION=0.1.129 \
+HANASAND_CODESIGN_IDENTITY='Developer ID Application: Eirik Hanasand (8VBNY258K7)' \
+HANASAND_APP_VERSION=0.1.130 \
 HANASAND_APP_OUTPUT_DIR="$OUT_DIR" \
 scripts/package-update.sh
 scripts/publish-update.sh \
@@ -57,7 +57,7 @@ scripts/publish-update.sh \
   "$OUT_DIR/manifest.json"
 ```
 
-The publisher connects through the `inspur` SSH alias (`hanasand@128.39.142.218`), stages files in the account's home directory, and copies them through the production `hanasand_api` Docker container into its mounted `/srv/hanasand/app-updates` directory. It then checks that the live update API advertises the uploaded version and checksum. Do not use `ubuntu@hanasand`: it overrides the `inspur` host's configured user and fails public-key authentication. The `ovh` alias targets a separate host with a stale update manifest.
+The publisher connects through the `inspur` SSH alias (`hanasand@128.39.142.218`), stages files in the account's home directory, and copies them through the production `hanasand_api` Docker container into its mounted `/srv/hanasand/app-updates` directory. It verifies the code signature, stapled ticket, Gatekeeper acceptance, and live update version and checksum before and after publishing. Do not use `ubuntu@hanasand`: it overrides the `inspur` host's configured user and fails public-key authentication. The `ovh` alias targets a separate host with a stale update manifest.
 
 The runner helper is intended for a Forgejo update workflow, which needs a macOS runner because SwiftUI cannot be built in the Linux Git container. This checkout includes the helper but no Forgejo workflow definition, so any trigger and automated release steps are outside this repository. Start the runner in the foreground when that external workflow requires it:
 

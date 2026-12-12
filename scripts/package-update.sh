@@ -115,10 +115,14 @@ if [[ "${HANASAND_ALLOW_ADHOC_SIGNING:-}" == "1" ]]; then
 else
   SIGN_IDENTITY="${HANASAND_CODESIGN_IDENTITY:-}"
   if [[ -z "$SIGN_IDENTITY" ]] && command -v security >/dev/null 2>&1; then
-    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk -F '"' '/Apple Development:/ { print $2; exit }')"
+    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk -F '"' '/Developer ID Application:/ { print $2; exit }')"
   fi
 
   if [[ -n "$SIGN_IDENTITY" ]]; then
+    if [[ "$CHANNEL" == "stable" && "$SIGN_IDENTITY" != Developer\ ID\ Application:* ]]; then
+      echo "Stable macOS releases must use a Developer ID Application identity." >&2
+      exit 65
+    fi
     codesign --force --deep --options runtime --entitlements "$ENTITLEMENTS_FILE" --sign "$SIGN_IDENTITY" "$APP_DIR"
     SIGNATURE_DETAILS="$(codesign -dv --verbose=4 "$APP_DIR" 2>&1 || true)"
     SIGNER_TEAM_ID="$(printf '%s\n' "$SIGNATURE_DETAILS" | awk -F '[()]' '/^Authority=/ { if ($2 ~ /^[A-Z0-9]+$/) { print $2; exit } }')"
@@ -142,6 +146,23 @@ EOF
 fi
 
 codesign --verify --deep --strict --verbose=2 "$APP_DIR"
+
+if [[ "$CHANNEL" == "stable" ]]; then
+  NOTARY_PROFILE="${HANASAND_NOTARY_PROFILE:-hanasand-notary}"
+  if ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
+    echo "Notarization credentials are missing. Store a notarytool profile named '$NOTARY_PROFILE' in Keychain, then retry." >&2
+    exit 65
+  fi
+
+  NOTARY_DIR="$(mktemp -d "${TMPDIR:-/tmp}/hanasand-notary.XXXXXX")"
+  NOTARY_ZIP="$NOTARY_DIR/Hanasand-notary.zip"
+  trap 'rm -rf "$NOTARY_DIR"' EXIT
+  ditto -c -k --keepParent "$APP_DIR" "$NOTARY_ZIP"
+  xcrun notarytool submit "$NOTARY_ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
+  xcrun stapler staple "$APP_DIR"
+  xcrun stapler validate "$APP_DIR"
+  spctl --assess --type execute --verbose=4 "$APP_DIR"
+fi
 
 (
   cd "$DIST_DIR"
