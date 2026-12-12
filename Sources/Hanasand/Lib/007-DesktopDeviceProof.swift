@@ -2,12 +2,22 @@ import CryptoKit
 import Foundation
 import Security
 
-enum DesktopDeviceProofError: Error, Equatable {
+enum DesktopDeviceProofError: LocalizedError, Equatable {
     case invalidRequest
     case untrustedTarget
     case invalidSessionCredential
     case keyUnavailable
     case signingFailed
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidRequest: "The sign-in request could not be signed."
+        case .untrustedTarget: "Device proof is blocked for this untrusted sign-in address."
+        case .invalidSessionCredential: "The saved sign-in session is invalid. Sign in again."
+        case .keyUnavailable: "This Mac could not access its secure sign-in key. Unlock the login Keychain and try again."
+        case .signingFailed: "This Mac could not sign the device proof. Try again."
+        }
+    }
 }
 
 protocol DesktopDeviceProofSigning {
@@ -17,29 +27,44 @@ protocol DesktopDeviceProofSigning {
 
 struct KeychainDesktopDeviceProofSigner: DesktopDeviceProofSigning {
     private static let applicationTag = Data("com.hanasand.desktop.device-proof.p256".utf8)
-    private let privateKey: SecKey
+    private static let fallbackService = "com.hanasand.desktop.device-proof"
+    private static let fallbackAccount = "p256-private-key"
+    private let privateKey: SecKey?
+    private let fallbackPrivateKey: P256.Signing.PrivateKey?
 
     init(privateKey: SecKey) {
         self.privateKey = privateKey
+        fallbackPrivateKey = nil
+    }
+
+    private init(fallbackPrivateKey: P256.Signing.PrivateKey) {
+        privateKey = nil
+        self.fallbackPrivateKey = fallbackPrivateKey
     }
 
     static func persistent() throws -> KeychainDesktopDeviceProofSigner {
-        let key: SecKey
         do {
-            key = try loadOrCreate()
+            let signer = KeychainDesktopDeviceProofSigner(privateKey: try loadOrCreate())
+            _ = try signer.publicJWK
+            return signer
         } catch {
-            throw DesktopDeviceProofError.keyUnavailable
+            return try loadOrCreateKeychainFallback()
         }
-        return KeychainDesktopDeviceProofSigner(privateKey: key)
     }
 
     var publicJWK: [String: String] {
         get throws {
-            guard let publicKey = SecKeyCopyPublicKey(privateKey),
-                  let representation = SecKeyCopyExternalRepresentation(publicKey, nil) as Data?,
-                  representation.count == 65, representation.first == 0x04 else {
+            let representation: Data
+            if let fallbackPrivateKey {
+                representation = fallbackPrivateKey.publicKey.x963Representation
+            } else if let privateKey,
+                      let publicKey = SecKeyCopyPublicKey(privateKey),
+                      let bytes = SecKeyCopyExternalRepresentation(publicKey, nil) as Data? {
+                representation = bytes
+            } else {
                 throw DesktopDeviceProofError.keyUnavailable
             }
+            guard representation.count == 65, representation.first == 0x04 else { throw DesktopDeviceProofError.keyUnavailable }
             return [
                 "kty": "EC",
                 "crv": "P-256",
@@ -50,8 +75,12 @@ struct KeychainDesktopDeviceProofSigner: DesktopDeviceProofSigning {
     }
 
     func signES256(_ message: Data) throws -> Data {
+        if let fallbackPrivateKey {
+            return try fallbackPrivateKey.signature(for: message).rawRepresentation
+        }
         var error: Unmanaged<CFError>?
-        guard let der = SecKeyCreateSignature(privateKey, .ecdsaSignatureMessageX962SHA256,
+        guard let privateKey,
+              let der = SecKeyCreateSignature(privateKey, .ecdsaSignatureMessageX962SHA256,
                                               message as CFData, &error) as Data?,
               let jose = Self.joseSignature(fromDER: der) else {
             throw DesktopDeviceProofError.signingFailed
@@ -106,6 +135,47 @@ struct KeychainDesktopDeviceProofSigner: DesktopDeviceProofSigning {
         if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
            let key = key(from: result) {
             return key
+        }
+        throw DesktopDeviceProofError.keyUnavailable
+    }
+
+    /// Some macOS Keychain configurations reject permanent EC SecKey creation even
+    /// though generic password items remain available. Store the P-256 scalar in the
+    /// login Keychain as a device-local fallback so sign-in still gets a persistent
+    /// device binding instead of falling back to an unbound token.
+    private static func loadOrCreateKeychainFallback() throws -> KeychainDesktopDeviceProofSigner {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: fallbackService,
+            kSecAttrAccount as String: fallbackAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecSuccess, let data = result as? Data,
+           let key = try? P256.Signing.PrivateKey(rawRepresentation: data) {
+            return KeychainDesktopDeviceProofSigner(fallbackPrivateKey: key)
+        }
+        guard status == errSecItemNotFound else { throw DesktopDeviceProofError.keyUnavailable }
+
+        let key = P256.Signing.PrivateKey()
+        var attributes = query
+        attributes.removeValue(forKey: kSecReturnData as String)
+        attributes.removeValue(forKey: kSecMatchLimit as String)
+        attributes[kSecValueData as String] = key.rawRepresentation
+        let addStatus = SecItemAdd(attributes as CFDictionary, nil)
+        if addStatus == errSecSuccess {
+            return KeychainDesktopDeviceProofSigner(fallbackPrivateKey: key)
+        }
+        // Another app launch may have created the fallback key concurrently.
+        if addStatus == errSecDuplicateItem {
+            result = nil
+            if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+               let data = result as? Data,
+               let existing = try? P256.Signing.PrivateKey(rawRepresentation: data) {
+                return KeychainDesktopDeviceProofSigner(fallbackPrivateKey: existing)
+            }
         }
         throw DesktopDeviceProofError.keyUnavailable
     }
