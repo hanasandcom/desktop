@@ -153,18 +153,23 @@ struct GalleryLibraryItem: Decodable, Identifiable, Hashable {
     let type: String
     let isFavorite: Bool?
     let uploadedAt: String?
+    let photoTakenAt: String?
+    let sourceModifiedAt: String?
     let sizeBytes: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, type, isFavorite, uploadedAt, sizeBytes
+        case id, name, type, isFavorite, uploadedAt, photoTakenAt, sourceModifiedAt, sizeBytes
     }
 
-    init(id: String, name: String?, type: String, isFavorite: Bool?, uploadedAt: String? = nil, sizeBytes: Int? = nil) {
+    init(id: String, name: String?, type: String, isFavorite: Bool?, uploadedAt: String? = nil,
+         photoTakenAt: String? = nil, sourceModifiedAt: String? = nil, sizeBytes: Int? = nil) {
         self.id = id
         self.name = name
         self.type = type
         self.isFavorite = isFavorite
         self.uploadedAt = uploadedAt
+        self.photoTakenAt = photoTakenAt
+        self.sourceModifiedAt = sourceModifiedAt
         self.sizeBytes = sizeBytes
     }
 
@@ -175,6 +180,8 @@ struct GalleryLibraryItem: Decodable, Identifiable, Hashable {
         type = try values.decode(String.self, forKey: .type)
         isFavorite = try values.decodeIfPresent(Bool.self, forKey: .isFavorite)
         uploadedAt = try values.decodeIfPresent(String.self, forKey: .uploadedAt)
+        photoTakenAt = try values.decodeIfPresent(String.self, forKey: .photoTakenAt)
+        sourceModifiedAt = try values.decodeIfPresent(String.self, forKey: .sourceModifiedAt)
         sizeBytes = (try? values.decodeIfPresent(Int.self, forKey: .sizeBytes))
             ?? (try? values.decodeIfPresent(String.self, forKey: .sizeBytes).flatMap(Int.init))
     }

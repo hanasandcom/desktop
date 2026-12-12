@@ -23,11 +23,13 @@ struct GalleryAlbumClient {
     let baseURL: URL
     let userId: String
     let authToken: String
+    private let proofSigner: (any DesktopDeviceProofSigning)?
     var send: (URLRequest) async throws -> (Data, URLResponse) = { request in
         try await GalleryAlbumURLSession.shared.data(for: request)
     }
 
-    init(settings: HanasandDesktopSettings, send: ((URLRequest) async throws -> (Data, URLResponse))? = nil) throws {
+    init(settings: HanasandDesktopSettings, proofSigner: (any DesktopDeviceProofSigning)? = nil,
+         send: ((URLRequest) async throws -> (Data, URLResponse))? = nil) throws {
         let configured = settings.cdnBaseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         guard let url = URL(string: configured), url.scheme?.lowercased() == "https", url.host != nil,
               url.user == nil, url.password == nil else {
@@ -45,6 +47,7 @@ struct GalleryAlbumClient {
         self.baseURL = url
         self.userId = user
         self.authToken = token
+        self.proofSigner = proofSigner ?? (try? KeychainDesktopDeviceProofSigner.persistent())
         if let send { self.send = send }
     }
 
@@ -198,7 +201,8 @@ struct GalleryAlbumClient {
     }
 
     func listLibraryPage(offset: Int = 0, search: String = "", favorites: Bool = false,
-                         imagesOnly: Bool = false, videosOnly: Bool = false) async throws -> GalleryLibraryPage {
+                         imagesOnly: Bool = false, videosOnly: Bool = false,
+                         recentOnly: Bool = false) async throws -> GalleryLibraryPage {
         guard (0...1_000_000).contains(offset) else { throw GalleryAlbumClientError.invalidPage }
         guard !(imagesOnly && videosOnly) else { throw GalleryAlbumClientError.invalidMediaFilter }
         let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -210,6 +214,7 @@ struct GalleryAlbumClient {
             URLQueryItem(name: "offset", value: String(offset)),
             URLQueryItem(name: "search", value: term)
         ]
+        if recentOnly { components.queryItems?.append(URLQueryItem(name: "sort", value: "uploaded")) }
         if imagesOnly { components.queryItems?.append(URLQueryItem(name: "media", value: "images")) }
         if videosOnly { components.queryItems?.append(URLQueryItem(name: "media", value: "videos")) }
         if favorites { components.queryItems?.append(URLQueryItem(name: "favorites", value: "true")) }
@@ -308,8 +313,16 @@ struct GalleryAlbumClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(url.origin, forHTTPHeaderField: "Origin")
         request.setValue("id=\(userId); access_token=\(authToken)", forHTTPHeaderField: "Cookie")
+        request.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-        let (data, response) = try await send(request)
+        let signedRequest = try DesktopAuthenticatedRequestProof.enrichIfAuthenticated(
+            request,
+            authenticated: true,
+            sessionToken: authToken,
+            configuredAPIBaseURL: baseURL.absoluteString,
+            signer: proofSigner
+        )
+        let (data, response) = try await send(signedRequest)
         guard let http = response as? HTTPURLResponse else { throw GalleryAlbumClientError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else {
             let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String

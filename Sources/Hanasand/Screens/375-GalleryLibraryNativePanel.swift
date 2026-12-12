@@ -16,10 +16,8 @@ struct GalleryLibraryNativePanel: View {
     @State private var loading = false
     @State private var loadingMore = false
     @State private var error = ""
-    @State private var status = "Your private CDN file library"
     @State private var activeRequest = UUID()
     @State private var favoritePending: [String: UUID] = [:]
-    @State private var favoriteErrors: [String: String] = [:]
     @State private var preview: GalleryLibraryItem?
     @State private var sessionRevision = 0
 
@@ -37,6 +35,25 @@ struct GalleryLibraryNativePanel: View {
     private var favoritesOnly: Bool { collection == "favorites" }
     private var imagesOnly: Bool { collection == "images" }
     private var videosOnly: Bool { collection == "videos" }
+    private var recentOnly: Bool { collection == "recent" }
+    private var groupedFiles: [(key: String, title: String, items: [GalleryLibraryItem])] {
+        let grouped = Dictionary(grouping: files) { file -> String in
+            guard let date = Self.libraryDate(for: file, recent: recentOnly) else { return "recent" }
+            return String(Calendar.current.dateComponents([.year, .month], from: date).year ?? 0)
+                + "-" + String(format: "%02d", Calendar.current.dateComponents([.year, .month], from: date).month ?? 0)
+        }
+        return grouped.keys.sorted(by: >).map { key in
+            let items = (grouped[key] ?? []).sorted {
+                (Self.libraryDate(for: $0, recent: recentOnly) ?? .distantPast) > (Self.libraryDate(for: $1, recent: recentOnly) ?? .distantPast)
+            }
+            let title: String
+            if key == "recent" { title = "Recently added" }
+            else if let date = items.first.flatMap({ Self.libraryDate(for: $0, recent: recentOnly) }) {
+                title = date.formatted(.dateTime.month(.wide).year())
+            } else { title = key }
+            return (key, title, items)
+        }
+    }
     private var queryKey: GalleryLibraryQueryIdentity {
         GalleryLibraryQueryIdentity(
             search: search,
@@ -67,76 +84,77 @@ struct GalleryLibraryNativePanel: View {
             } else if impersonating {
                 NativeEmptyState(title: "Return to your own account", message: "The private file library is unavailable while an impersonation token or target account is active.")
             } else {
-                NativeGroupPanel(title: "Images", subtitle: "Your private library on cdn.hanasand.com", fillsAvailableWidth: true) {
-                    HStack(spacing: 8) {
-                        TextField("Search photos", text: $search)
-                            .textFieldStyle(.roundedBorder)
-                            .accessibilityLabel("Search photos")
-                        ActionButton(title: "Upload", icon: "arrow.up.to.line") {
-                            model.openNativeDashboard(path: "/upload", label: "Upload")
-                        }
-                        ActionButton(title: loading ? "Loading…" : "Refresh", icon: "arrow.clockwise") {
-                            let request = UUID()
-                            activeRequest = request
-                            files = []; offset = 0; hasMore = false; error = ""
-                            Task { await loadPage(offset: 0, reset: true, request: request) }
-                        }.disabled(loading || loadingMore)
-                    }
-                    HStack(spacing: 6) {
-                        collectionButton("All photos", value: "all", icon: "square.grid.2x2")
-                        collectionButton("Favorites", value: "favorites", icon: "heart")
-                        collectionButton("Images", value: "images", icon: "photo")
-                        collectionButton("Videos", value: "videos", icon: "video")
-                        if !albums.isEmpty {
-                            Menu {
+                NativeGroupPanel(title: "Library", subtitle: "", fillsAvailableWidth: true) {
+                    HStack(alignment: .top, spacing: 18) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            sectionLabel("LIBRARY")
+                            collectionButton("All photos", value: "all", icon: "square.grid.2x2")
+                            collectionButton("Recent", value: "recent", icon: "clock")
+                            sectionLabel("COLLECTIONS")
+                            collectionButton("Favorites", value: "favorites", icon: "heart")
+                            collectionButton("Images", value: "images", icon: "photo")
+                            collectionButton("Videos", value: "videos", icon: "video")
+                            if !albums.isEmpty {
+                                sectionLabel("ALBUMS")
                                 ForEach(albums) { album in
-                                    Button("\(album.name) (\(album.photoCount ?? 0))") { collection = "album:\(album.id)" }
+                                    collectionButton(album.name, value: "album:\(album.id)", icon: "rectangle.stack")
                                 }
-                            } label: {
-                                Label(selectedAlbumID.flatMap { id in albums.first(where: { $0.id == id })?.name } ?? "Albums", systemImage: "rectangle.stack")
                             }
-                            .menuStyle(.borderlessButton)
-                            .disabled(loading || loadingMore)
-                        }
-                        Spacer(minLength: 0)
-                        if !albumError.isEmpty {
-                            Text(albumError).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.danger)
-                                .lineLimit(2)
-                            ActionButton(title: "Retry albums", icon: "arrow.clockwise") { Task { await loadAlbums() } }
-                        }
-                    }
-                    if selectedAlbumID != nil {
-                        HStack(spacing: 8) {
-                            Label("Capture month", systemImage: "calendar")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(theme.textSecondary)
-                            Spacer(minLength: 0)
-                            monthPicker
-                        }
-                    }
-                    if !error.isEmpty {
-                        HStack(alignment: .top, spacing: 8) {
-                            Text(error).font(.system(size: 12, weight: .medium)).foregroundStyle(theme.danger).textSelection(.enabled)
-                            Spacer(minLength: 0)
-                            ActionButton(title: "Retry", icon: "arrow.clockwise") { retry() }
-                        }
-                    }
-                    if loading && files.isEmpty {
-                        NativeEmptyState(title: "Loading files", message: "Searching the signed-in account’s private CDN library.")
-                    } else if files.isEmpty && error.isEmpty {
-                        NativeEmptyState(title: emptyTitle, message: emptyMessage)
-                    } else if !files.isEmpty {
-                        Text("\(files.count) file\(files.count == 1 ? "" : "s") loaded\(hasMore ? " · more available" : "")")
-                            .font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textSecondary)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12)], alignment: .leading, spacing: 12) {
-                            ForEach(files) { file in
-                                libraryTile(file)
+                            if !albumError.isEmpty && error.isEmpty {
+                                Text(albumError).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.danger)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                ActionButton(title: "Retry albums", icon: "arrow.clockwise") { Task { await loadAlbums() } }
                             }
                         }
-                        if hasMore {
-                            ActionButton(title: loadingMore ? "Loading more…" : "Load more", icon: "chevron.down") { loadMore() }
-                                .disabled(loading || loadingMore)
+                        .frame(width: 190, alignment: .topLeading)
+
+                        Rectangle().fill(theme.divider).frame(width: 1)
+
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(spacing: 8) {
+                                TextField("Search photos", text: $search)
+                                    .textFieldStyle(.roundedBorder)
+                                    .accessibilityLabel("Search photos")
+                                if selectedAlbumID != nil { monthPicker }
+                                ActionButton(title: "Upload", icon: "arrow.up.to.line") {
+                                    model.openNativeDashboard(path: "/upload", label: "Upload")
+                                }
+                                ActionButton(title: loading ? "Loading…" : "Refresh", icon: "arrow.clockwise") {
+                                    let request = UUID()
+                                    activeRequest = request
+                                    files = []; offset = 0; hasMore = false; error = ""
+                                    Task { await loadPage(offset: 0, reset: true, request: request) }
+                                }.disabled(loading || loadingMore)
+                            }
+                            if !error.isEmpty {
+                                HStack(alignment: .top, spacing: 8) {
+                                    Text(error).font(.system(size: 12, weight: .medium)).foregroundStyle(theme.danger).textSelection(.enabled)
+                                    Spacer(minLength: 0)
+                                    ActionButton(title: "Retry", icon: "arrow.clockwise") { retry() }
+                                }
+                            }
+                            if loading && files.isEmpty {
+                                NativeEmptyState(title: "Loading files", message: "Searching the signed-in account’s private CDN library.")
+                            } else if files.isEmpty && error.isEmpty {
+                                NativeEmptyState(title: emptyTitle, message: emptyMessage)
+                            } else if !files.isEmpty {
+                                ForEach(groupedFiles, id: \.key) { group in
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        Text(group.title)
+                                            .font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.text)
+                                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 12)], alignment: .leading, spacing: 12) {
+                                            ForEach(group.items) { file in libraryTile(file) }
+                                        }
+                                    }
+                                    .padding(.top, 8)
+                                }
+                                if hasMore {
+                                    ActionButton(title: loadingMore ? "Loading more…" : "Load more", icon: "chevron.down") { loadMore() }
+                                        .disabled(loading || loadingMore)
+                                }
+                            }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }
@@ -166,17 +184,33 @@ struct GalleryLibraryNativePanel: View {
             let request = UUID()
             activeRequest = request
             files = []; offset = 0; hasMore = false; error = ""
-            favoriteErrors = [:]; favoritePending = [:]
+            favoritePending = [:]
             preview = nil
-            status = "Loading your file library…"
-            guard !impersonating, model.hasHanasandAuth else { status = "Your private CDN file library"; return }
+            guard !impersonating, model.hasHanasandAuth else { return }
             do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
             await loadPage(offset: 0, reset: true, request: request)
         }
         .onDisappear { activeRequest = UUID(); preview = nil }
-        .sheet(item: $preview) { item in
-            GalleryLibraryPreview(settings: model.settings, file: item)
-                .frame(minWidth: 560, minHeight: 420)
+        .overlay {
+            if let item = preview {
+                let currentFile = files.first(where: { $0.id == item.id }) ?? item
+                ZStack {
+                    Color.black.opacity(0.82).ignoresSafeArea()
+                        .onTapGesture { preview = nil }
+                    GalleryLibraryPreview(
+                        settings: model.settings,
+                        file: currentFile,
+                        isFavorite: currentFile.isFavorite == true,
+                        isSavingFavorite: favoritePending[currentFile.id] != nil,
+                        onClose: { preview = nil },
+                        onToggleFavorite: { await toggleFavorite(currentFile) }
+                    )
+                        .frame(maxWidth: 1_400, maxHeight: 1_000)
+                        .padding(32)
+                }
+                .transition(.opacity)
+                .zIndex(2)
+            }
         }
     }
 
@@ -185,7 +219,8 @@ struct GalleryLibraryNativePanel: View {
             collection = value
         } label: {
             Label(title, systemImage: icon)
-                .font(.system(size: 11, weight: collection == value ? .semibold : .regular))
+                .font(.system(size: 12, weight: collection == value ? .medium : .regular))
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 7)
                 .foregroundStyle(collection == value ? theme.accent : theme.textSecondary)
@@ -197,76 +232,40 @@ struct GalleryLibraryNativePanel: View {
         .accessibilityAddTraits(collection == value ? .isSelected : [])
     }
 
+    private func sectionLabel(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 10, weight: .semibold))
+            .tracking(0.8)
+            .foregroundStyle(theme.textTertiary)
+            .padding(.top, 14)
+            .padding(.bottom, 3)
+    }
+
     private func libraryTile(_ file: GalleryLibraryItem) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Button {
-                if file.type.hasPrefix("image/") || file.type.hasPrefix("video/") { preview = file }
-                else { openFile(file) }
-            } label: {
-                Group {
-                    if file.type.hasPrefix("image/") {
-                        GalleryLibraryThumbnail(settings: model.settings, file: file, sessionRevision: sessionRevision)
-                    } else {
-                        ZStack {
-                            theme.card
-                            Image(systemName: file.type.hasPrefix("video/") ? "video" : "doc")
-                                .font(.system(size: 34)).foregroundStyle(theme.textTertiary)
-                        }
+        Button {
+            if file.type.hasPrefix("image/") || file.type.hasPrefix("video/") { preview = file }
+            else { openFile(file) }
+        } label: {
+            Group {
+                if file.type.hasPrefix("image/") {
+                    GalleryLibraryThumbnail(settings: model.settings, file: file, sessionRevision: sessionRevision)
+                } else {
+                    ZStack {
+                        theme.card
+                        Image(systemName: file.type.hasPrefix("video/") ? "video" : "doc")
+                            .font(.system(size: 34)).foregroundStyle(theme.textTertiary)
                     }
                 }
-                .frame(height: 154)
-                .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(file.type.hasPrefix("image/") || file.type.hasPrefix("video/")
-                                ? "Preview \(file.name ?? "media")"
-                                : "Open \(file.name ?? "file")")
-            Text(file.name ?? "Untitled file")
-                .font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text)
-                .lineLimit(1).help(file.name ?? "Untitled file")
-            HStack(spacing: 5) {
-                Text(file.uploadedAt.map { formatDateText($0, fallback: "Date unavailable") } ?? file.type)
-                if let size = file.sizeBytes {
-                    Text("·")
-                    Text(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
-                }
-            }
-            .font(.system(size: 10, weight: .medium)).foregroundStyle(theme.textTertiary).lineLimit(1)
-            HStack(spacing: 6) {
-                Button {
-                    copyFileURL(file)
-                } label: {
-                    Label("Copy link", systemImage: "doc.on.doc")
-                }
-                .buttonStyle(.bordered)
-                Button {
-                    openFile(file)
-                } label: {
-                    Label("Open", systemImage: "arrow.up.right.square")
-                }
-                .buttonStyle(.bordered)
-                Button {
-                    Task { await toggleFavorite(file) }
-                } label: {
-                    Label(file.isFavorite == true ? "Favorite" : "Add favorite", systemImage: file.isFavorite == true ? "heart.fill" : "heart")
-                }
-                .buttonStyle(.bordered)
-                .disabled(favoritePending[file.id] != nil || loading || loadingMore || favoriteErrors[file.id] != nil)
-                if favoritePending[file.id] != nil {
-                    ProgressView().controlSize(.small).accessibilityLabel("Saving favorite")
-                }
-            }
-            if let favoriteError = favoriteErrors[file.id] {
-                Text(favoriteError).font(.system(size: 10, weight: .medium)).foregroundStyle(theme.danger)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Refresh the library to confirm the saved state before trying again.")
-                    .font(.system(size: 10, weight: .medium)).foregroundStyle(theme.textSecondary)
-            }
+            .frame(height: 184)
+            .frame(maxWidth: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
-        .padding(10)
-        .background(theme.cardRaised, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 13).stroke(theme.divider, lineWidth: 1))
+        .buttonStyle(.plain)
+        .accessibilityLabel(file.type.hasPrefix("image/") || file.type.hasPrefix("video/")
+                            ? "Preview \(file.name ?? "media")"
+                            : "Open \(file.name ?? "file")")
+        .help(file.name ?? "Open media")
     }
 
     private var monthPicker: some View {
@@ -285,6 +284,22 @@ struct GalleryLibraryNativePanel: View {
 
     private func openFile(_ file: GalleryLibraryItem) {
         model.openNativeDashboard(path: "/cdn/files", label: file.name ?? "CDN file", detailID: file.id)
+    }
+
+    private static func parseDate(_ value: String) -> Date? {
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = fractional.date(from: value) { return date }
+        let standard = ISO8601DateFormatter()
+        standard.formatOptions = [.withInternetDateTime]
+        return standard.date(from: value)
+    }
+
+    private static func libraryDate(for file: GalleryLibraryItem, recent: Bool = false) -> Date? {
+        if recent { return file.uploadedAt.flatMap(parseDate) }
+        return file.photoTakenAt.flatMap(parseDate)
+            ?? file.sourceModifiedAt.flatMap(parseDate)
+            ?? file.uploadedAt.flatMap(parseDate)
     }
 
     @MainActor private func loadAlbums() async {
@@ -318,16 +333,6 @@ struct GalleryLibraryNativePanel: View {
         collection = "album:\(requestedID)"
     }
 
-    private func copyFileURL(_ file: GalleryLibraryItem) {
-        guard var components = URLComponents(url: model.settings.cdnBaseURL.normalizedBaseURL, resolvingAgainstBaseURL: false),
-              let encodedID = file.id.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")) else { return }
-        components.percentEncodedPath = "/files/\(encodedID)"
-        guard let url = components.url, url.scheme == "https", url.host == model.settings.cdnBaseURL.normalizedBaseURL.host else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(url.absoluteString, forType: .string)
-        status = "File link copied"
-    }
-
     @MainActor private func loadPage(offset requestedOffset: Int, reset: Bool, request: UUID) async {
         guard request == activeRequest else { return }
         if reset { loading = true } else { loadingMore = true }
@@ -350,7 +355,7 @@ struct GalleryLibraryNativePanel: View {
             } else {
                 page = try await client.listLibraryPage(offset: requestedOffset, search: search,
                                                         favorites: favoritesOnly, imagesOnly: imagesOnly,
-                                                        videosOnly: videosOnly)
+                                                        videosOnly: videosOnly, recentOnly: recentOnly)
             }
             guard request == activeRequest else { return }
             albumTimeline = page.timeline
@@ -359,15 +364,16 @@ struct GalleryLibraryNativePanel: View {
                 let loaded = Set(files.map(\.id))
                 files.append(contentsOf: page.items.filter { !loaded.contains($0.id) })
             }
-            if reset { favoriteErrors = [:] }
             offset = page.nextOffset
             hasMore = page.hasMore
             error = ""
-            status = "Loaded \(files.count) private files"
         } catch {
             guard request == activeRequest else { return }
-            self.error = error.localizedDescription
-            status = "File library needs attention"
+            if case GalleryAlbumClientError.requestFailed(401, _) = error {
+                self.error = "Your sign-in needs refreshing. Sign in again to load your library."
+            } else {
+                self.error = error.localizedDescription
+            }
         }
     }
 
@@ -383,34 +389,33 @@ struct GalleryLibraryNativePanel: View {
         Task { await loadPage(offset: 0, reset: true, request: request) }
     }
 
-    @MainActor private func toggleFavorite(_ file: GalleryLibraryItem) async {
-        guard favoritePending[file.id] == nil, !impersonating else { return }
+    @MainActor private func toggleFavorite(_ file: GalleryLibraryItem) async -> String? {
+        guard favoritePending[file.id] == nil, !impersonating else { return "Favorite is unavailable for this account." }
         let mutation = UUID()
         favoritePending[file.id] = mutation
-        favoriteErrors[file.id] = nil
         let expected = !(file.isFavorite ?? false)
         let currentSession = sessionIdentity
         defer { if favoritePending[file.id] == mutation { favoritePending[file.id] = nil } }
         do {
             let client = try GalleryAlbumClient(settings: model.settings)
             _ = try await client.setFavorite(expected, for: file.id)
-            guard currentSession == sessionIdentity else { return }
+            guard currentSession == sessionIdentity else { return nil }
             if favoritesOnly && !expected {
                 files.removeAll { $0.id == file.id }
             } else if let index = files.firstIndex(where: { $0.id == file.id }) {
                 files[index] = GalleryLibraryItem(
                     id: file.id, name: file.name, type: file.type, isFavorite: expected,
-                    uploadedAt: file.uploadedAt, sizeBytes: file.sizeBytes
+                    uploadedAt: file.uploadedAt, photoTakenAt: file.photoTakenAt,
+                    sourceModifiedAt: file.sourceModifiedAt, sizeBytes: file.sizeBytes
                 )
             }
-            status = "Favorite saved"
+            return nil
         } catch {
-            guard currentSession == sessionIdentity else { return }
+            guard currentSession == sessionIdentity else { return nil }
             if case GalleryAlbumClientError.unconfirmedMutation = error {
-                favoriteErrors[file.id] = "The favorite update was not confirmed. Refresh before retrying."
-            } else {
-                favoriteErrors[file.id] = error.localizedDescription
+                return "The favorite update could not be confirmed. Refresh the library and try again."
             }
+            return error.localizedDescription
         }
     }
 }
@@ -459,19 +464,33 @@ private struct GalleryLibraryThumbnail: View {
 private struct GalleryLibraryPreview: View {
     let settings: HanasandDesktopSettings
     let file: GalleryLibraryItem
+    let isFavorite: Bool
+    let isSavingFavorite: Bool
+    let onClose: () -> Void
+    let onToggleFavorite: () async -> String?
     @Environment(\.desktopTheme) private var theme
     @State private var image: NSImage?
     @State private var video: NativeCDNFilePreview?
     @State private var error = ""
     @State private var loading = true
     @State private var attempt = 0
+    @State private var favoriteError = ""
 
     var body: some View {
         VStack(spacing: 12) {
             HStack {
                 Text(file.name ?? "Media preview").font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.text).lineLimit(1)
                 Spacer()
-                Button("Close") { dismiss() }.keyboardShortcut(.escape)
+                Button {
+                    Task { favoriteError = await onToggleFavorite() ?? "" }
+                } label: {
+                    Label(isFavorite ? "Favorited" : "Favorite", systemImage: isFavorite ? "heart.fill" : "heart")
+                }
+                .disabled(isSavingFavorite)
+                Button("Close") { onClose() }.keyboardShortcut(.escape)
+            }
+            if !favoriteError.isEmpty {
+                Text(favoriteError).font(.system(size: 12, weight: .medium)).foregroundStyle(theme.danger)
             }
             Group {
                 if file.type.hasPrefix("video/"), let video {
@@ -501,8 +520,6 @@ private struct GalleryLibraryPreview: View {
             attempt: attempt
         )) { await load() }
     }
-
-    @Environment(\.dismiss) private var dismiss
 
     @MainActor private func load() async {
         loading = true; image = nil; video = nil; error = ""

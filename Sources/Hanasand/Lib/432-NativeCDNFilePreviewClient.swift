@@ -13,9 +13,11 @@ struct NativeCDNFilePreviewClient {
     private let baseURL: URL
     private let userID: String
     private let token: String
+    private let proofSigner: (any DesktopDeviceProofSigning)?
     private let sender: Sender
 
-    init(baseURL: URL, userID: String = "", token: String = "", sender: Sender? = nil) throws {
+    init(baseURL: URL, userID: String = "", token: String = "",
+         proofSigner: (any DesktopDeviceProofSigning)? = nil, sender: Sender? = nil) throws {
         guard baseURL.scheme?.lowercased() == "https", baseURL.host != nil,
               baseURL.user == nil, baseURL.password == nil, baseURL.query == nil, baseURL.fragment == nil else {
             throw NativeCDNFilePreviewError.invalidBaseURL
@@ -28,6 +30,7 @@ struct NativeCDNFilePreviewClient {
         self.baseURL = baseURL
         self.userID = user
         self.token = credential
+        self.proofSigner = proofSigner ?? (user.isEmpty ? nil : (try? KeychainDesktopDeviceProofSigner.persistent()))
         self.sender = sender ?? Self.sendBounded
     }
 
@@ -44,8 +47,16 @@ struct NativeCDNFilePreviewClient {
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
         if !userID.isEmpty {
             request.setValue("id=\(userID); access_token=\(token)", forHTTPHeaderField: "Cookie")
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
-        let (data, response) = try await sender(request)
+        let signedRequest = try DesktopAuthenticatedRequestProof.enrichIfAuthenticated(
+            request,
+            authenticated: !userID.isEmpty,
+            sessionToken: token,
+            configuredAPIBaseURL: baseURL.absoluteString,
+            signer: proofSigner
+        )
+        let (data, response) = try await sender(signedRequest)
         guard let http = response as? HTTPURLResponse,
               response.url?.scheme?.lowercased() == "https", response.url?.host == baseURL.host,
               response.url?.user == nil, response.url?.password == nil else { throw NativeCDNFilePreviewError.invalidResponse }
