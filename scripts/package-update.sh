@@ -26,7 +26,6 @@ BUILD_DIR="${ROOT_DIR}/.build/${BUILD_CONFIGURATION}"
 APP_DIR="${DIST_DIR}/Hanasand.app"
 PACKAGE_PATH="${DIST_DIR}/Hanasand-${VERSION}-macos.zip"
 ICON_FILE="${ROOT_DIR}/Resources/Hanasand.icns"
-ENTITLEMENTS_FILE="${ROOT_DIR}/Signing/Hanasand.entitlements"
 
 if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?([-+][A-Za-z0-9.]+)?$ ]]; then
   cat >&2 <<EOF
@@ -123,7 +122,7 @@ else
       echo "Stable macOS releases must use a Developer ID Application identity." >&2
       exit 65
     fi
-    codesign --force --deep --options runtime --entitlements "$ENTITLEMENTS_FILE" --sign "$SIGN_IDENTITY" "$APP_DIR"
+    codesign --force --deep --options runtime --sign "$SIGN_IDENTITY" "$APP_DIR"
     SIGNATURE_DETAILS="$(codesign -dv --verbose=4 "$APP_DIR" 2>&1 || true)"
     SIGNER_TEAM_ID="$(printf '%s\n' "$SIGNATURE_DETAILS" | awk -F '[()]' '/^Authority=/ { if ($2 ~ /^[A-Z0-9]+$/) { print $2; exit } }')"
     BUNDLE_TEAM_ID="$(printf '%s\n' "$SIGNATURE_DETAILS" | awk -F= '/^TeamIdentifier=/ { print $2; exit }')"

@@ -71,12 +71,17 @@ extension HanasandLoginGate {
     }
 
     var masthead: some View {
-        Text("Hanasand")
-            .font(.system(size: 34, weight: .semibold))
-            .tracking(-1.5)
-            .foregroundStyle(theme.accent)
+        VStack(spacing: 9) {
+            Text("Hanasand")
+                .font(.system(size: 46, weight: .semibold, design: .serif))
+                .kerning(0.5)
+                .foregroundStyle(theme.text)
+            Rectangle()
+                .fill(theme.text.opacity(0.22))
+                .frame(width: 44, height: 1)
+        }
         .frame(maxWidth: .infinity, alignment: .center)
-        .padding(.bottom, 8)
+        .padding(.bottom, 14)
     }
 
     var loginCard: some View {

@@ -129,7 +129,7 @@ extension HanasandLoginGate {
             .background(theme.field)
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(focusedField == field ? theme.accent.opacity(0.75) : theme.divider, lineWidth: 1)
+                    .stroke(focusedField == field ? theme.textSecondary.opacity(0.82) : theme.divider, lineWidth: 1)
             )
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
@@ -152,7 +152,7 @@ extension HanasandLoginGate {
             .background(theme.field)
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(focusedField == field ? theme.accent.opacity(0.75) : theme.divider, lineWidth: 1)
+                    .stroke(focusedField == field ? theme.textSecondary.opacity(0.82) : theme.divider, lineWidth: 1)
             )
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
