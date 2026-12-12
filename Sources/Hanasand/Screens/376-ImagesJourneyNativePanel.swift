@@ -18,7 +18,8 @@ struct ImagesJourneyNativePanel: View {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 0) {
+            TopBar()
             HStack(spacing: 6) {
                 ForEach(Section.allCases) { item in
                     Button {
@@ -40,12 +41,15 @@ struct ImagesJourneyNativePanel: View {
                 }
             }
             .padding(.horizontal, 20)
+            .padding(.vertical, 10)
             switch section {
-            case .library: GalleryLibraryNativePanel()
+            case .library: GalleryLibraryNativePanel(onCreateAlbum: { section = .albums })
             case .albums: GalleryAlbumsNativePanel(embedded: true)
             case .upload: GalleryPhotoUploadNativePanel(onLibrary: { section = .library })
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(theme.background)
     }
 
     private enum Section: String, CaseIterable, Identifiable {

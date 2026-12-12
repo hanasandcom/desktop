@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct GalleryLibraryNativePanel: View {
+    var onCreateAlbum: () -> Void = {}
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
     @State private var search = ""
@@ -18,6 +19,7 @@ struct GalleryLibraryNativePanel: View {
     @State private var error = ""
     @State private var activeRequest = UUID()
     @State private var favoritePending: [String: UUID] = [:]
+    @State private var restoring: Set<String> = []
     @State private var preview: GalleryLibraryItem?
     @State private var sessionRevision = 0
 
@@ -36,6 +38,7 @@ struct GalleryLibraryNativePanel: View {
     private var imagesOnly: Bool { collection == "images" }
     private var videosOnly: Bool { collection == "videos" }
     private var recentOnly: Bool { collection == "recent" }
+    private var trashOnly: Bool { collection == "trash" }
     private var groupedFiles: [(key: String, title: String, items: [GalleryLibraryItem])] {
         let grouped = Dictionary(grouping: files) { file -> String in
             guard let date = Self.libraryDate(for: file, recent: recentOnly) else { return "recent" }
@@ -67,25 +70,27 @@ struct GalleryLibraryNativePanel: View {
         if favoritesOnly { return "No favorites yet" }
         if videosOnly { return "No videos yet" }
         if imagesOnly { return "No images yet" }
+        if trashOnly { return "Trash is empty" }
         return search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "No photos yet" : "No matching photos"
     }
     private var emptyMessage: String {
         if selectedAlbumID != nil { return "This album has no photos matching your search." }
         if favoritesOnly { return "Mark files as favorites to find them here." }
+        if trashOnly { return "Deleted files will appear here until they expire." }
         return search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? "Upload photos to start your private library."
             : "Try another search or choose a different collection."
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 0) {
             if !model.hasHanasandAuth {
                 NativeEmptyState(title: "Sign in to view your files", message: "Your private file library uses the authenticated CDN session.")
             } else if impersonating {
                 NativeEmptyState(title: "Return to your own account", message: "The private file library is unavailable while an impersonation token or target account is active.")
             } else {
-                NativeGroupPanel(title: "Library", subtitle: "", fillsAvailableWidth: true) {
-                    HStack(alignment: .top, spacing: 18) {
+                HStack(spacing: 0) {
+                    ScrollView(.vertical) {
                         VStack(alignment: .leading, spacing: 6) {
                             sectionLabel("LIBRARY")
                             collectionButton("All photos", value: "all", icon: "square.grid.2x2")
@@ -94,72 +99,114 @@ struct GalleryLibraryNativePanel: View {
                             collectionButton("Favorites", value: "favorites", icon: "heart")
                             collectionButton("Images", value: "images", icon: "photo")
                             collectionButton("Videos", value: "videos", icon: "video")
-                            if !albums.isEmpty {
-                                sectionLabel("ALBUMS")
-                                ForEach(albums) { album in
-                                    collectionButton(album.name, value: "album:\(album.id)", icon: "rectangle.stack")
-                                }
+                            collectionButton("Trash", value: "trash", icon: "trash")
+                            sectionLabel("ALBUMS")
+                            ForEach(albums) { album in
+                                collectionButton(album.name, value: "album:\(album.id)", icon: "rectangle.stack")
                             }
-                            if !albumError.isEmpty && error.isEmpty {
+                            if albums.isEmpty && albumError.isEmpty {
+                                Text("No albums yet").font(.system(size: 12)).foregroundStyle(theme.textTertiary)
+                                    .padding(.horizontal, 9).padding(.vertical, 5)
+                            }
+                            Button(action: onCreateAlbum) {
+                                Label("New album", systemImage: "plus")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .frame(maxWidth: .infinity, minHeight: 34)
+                                    .background(theme.cardRaised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.top, 4)
+                            if !albumError.isEmpty {
                                 Text(albumError).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.danger)
                                     .fixedSize(horizontal: false, vertical: true)
                                 ActionButton(title: "Retry albums", icon: "arrow.clockwise") { Task { await loadAlbums() } }
                             }
                         }
-                        .frame(width: 190, alignment: .topLeading)
-
-                        Rectangle().fill(theme.divider).frame(width: 1)
-
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack(spacing: 8) {
-                                TextField("Search photos", text: $search)
-                                    .textFieldStyle(.roundedBorder)
-                                    .accessibilityLabel("Search photos")
-                                if selectedAlbumID != nil { monthPicker }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                    }
+                    .frame(width: 220)
+                    Rectangle().fill(theme.divider).frame(width: 1)
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 10) {
+                            Text(selectedAlbumID.flatMap { id in albums.first(where: { $0.id == id })?.name }
+                                 ?? (trashOnly ? "Trash" : collection == "all" ? "Library" : collection.capitalized))
+                                .font(.system(size: 20, weight: .semibold)).foregroundStyle(theme.text)
+                            Spacer(minLength: 8)
+                            TextField("Search photos", text: $search)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(maxWidth: 380)
+                                .accessibilityLabel("Search photos")
+                            if selectedAlbumID != nil { monthPicker }
+                            if !trashOnly {
                                 ActionButton(title: "Upload", icon: "arrow.up.to.line") {
                                     model.openNativeDashboard(path: "/upload", label: "Upload")
                                 }
-                                ActionButton(title: loading ? "Loading…" : "Refresh", icon: "arrow.clockwise") {
-                                    let request = UUID()
-                                    activeRequest = request
-                                    files = []; offset = 0; hasMore = false; error = ""
-                                    Task { await loadPage(offset: 0, reset: true, request: request) }
-                                }.disabled(loading || loadingMore)
                             }
-                            if !error.isEmpty {
-                                HStack(alignment: .top, spacing: 8) {
-                                    Text(error).font(.system(size: 12, weight: .medium)).foregroundStyle(theme.danger).textSelection(.enabled)
-                                    Spacer(minLength: 0)
-                                    ActionButton(title: "Retry", icon: "arrow.clockwise") { retry() }
-                                }
-                            }
-                            if loading && files.isEmpty {
-                                NativeEmptyState(title: "Loading files", message: "Searching the signed-in account’s private CDN library.")
-                            } else if files.isEmpty && error.isEmpty {
-                                NativeEmptyState(title: emptyTitle, message: emptyMessage)
-                            } else if !files.isEmpty {
-                                ForEach(groupedFiles, id: \.key) { group in
-                                    VStack(alignment: .leading, spacing: 12) {
-                                        Text(group.title)
-                                            .font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.text)
-                                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 12)], alignment: .leading, spacing: 12) {
-                                            ForEach(group.items) { file in libraryTile(file) }
-                                        }
-                                    }
-                                    .padding(.top, 8)
-                                }
-                                if hasMore {
-                                    ActionButton(title: loadingMore ? "Loading more…" : "Load more", icon: "chevron.down") { loadMore() }
-                                        .disabled(loading || loadingMore)
-                                }
-                            }
+                            ActionButton(title: loading ? "Loading…" : "Refresh", icon: "arrow.clockwise") {
+                                retry()
+                            }.disabled(loading || loadingMore)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 12)
+                        .overlay(alignment: .bottom) { Rectangle().fill(theme.divider).frame(height: 1) }
+
+                        if !error.isEmpty {
+                            HStack(alignment: .top, spacing: 8) {
+                                Text(error).font(.system(size: 12, weight: .medium)).foregroundStyle(theme.danger).textSelection(.enabled)
+                                Spacer(minLength: 0)
+                                ActionButton(title: "Retry", icon: "arrow.clockwise") { retry() }
+                            }.padding(14)
+                        }
+                        ScrollView(.vertical) {
+                            VStack(alignment: .leading, spacing: 14) {
+                                if loading && files.isEmpty {
+                                    NativeEmptyState(title: "Loading files", message: "Searching the signed-in account’s private CDN library.")
+                                } else if files.isEmpty && error.isEmpty {
+                                    NativeEmptyState(title: emptyTitle, message: emptyMessage)
+                                } else {
+                                    ForEach(groupedFiles, id: \.key) { group in
+                                        VStack(alignment: .leading, spacing: 12) {
+                                            Text(group.title)
+                                                .font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.text)
+                                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 12)], alignment: .leading, spacing: 12) {
+                                                ForEach(group.items) { file in
+                                                    VStack(alignment: .leading, spacing: 6) {
+                                                        libraryTile(file)
+                                                        if trashOnly {
+                                                            HStack {
+                                                                Text(file.name ?? "Deleted file").font(.system(size: 11)).lineLimit(1)
+                                                                Spacer(minLength: 4)
+                                                                Button(restoring.contains(file.id) ? "Restoring…" : "Restore") {
+                                                                    Task { await restore(file) }
+                                                                }
+                                                                .buttonStyle(.bordered)
+                                                                .controlSize(.small)
+                                                                .disabled(restoring.contains(file.id))
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        .padding(.top, 8)
+                                    }
+                                    if hasMore {
+                                        ActionButton(title: loadingMore ? "Loading more…" : "Load more", icon: "chevron.down") { loadMore() }
+                                            .disabled(loading || loadingMore)
+                                    }
+                                }
+                            }
+                            .padding(18)
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .task(id: sessionIdentity) { await loadAlbums() }
         .onChange(of: sessionIdentity) { _, _ in
             collection = "all"
@@ -230,6 +277,19 @@ struct GalleryLibraryNativePanel: View {
         .buttonStyle(.plain)
         .disabled(loading || loadingMore)
         .accessibilityAddTraits(collection == value ? .isSelected : [])
+    }
+
+    @MainActor private func restore(_ file: GalleryLibraryItem) async {
+        guard !restoring.contains(file.id) else { return }
+        restoring.insert(file.id)
+        defer { restoring.remove(file.id) }
+        do {
+            try await GalleryAlbumClient(settings: model.settings).restoreFromTrash(id: file.id)
+            files.removeAll { $0.id == file.id }
+            error = ""
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 
     private func sectionLabel(_ title: String) -> some View {
@@ -345,7 +405,9 @@ struct GalleryLibraryNativePanel: View {
         do {
             let client = try GalleryAlbumClient(settings: model.settings)
             let page: GalleryLibraryPage
-            if let selectedAlbumID {
+            if trashOnly {
+                page = try await client.listTrashPage(offset: requestedOffset, search: search)
+            } else if let selectedAlbumID {
                 page = try await client.listAlbumLibraryPage(
                     albumId: selectedAlbumID,
                     offset: requestedOffset,

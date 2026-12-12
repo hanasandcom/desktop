@@ -156,13 +156,15 @@ struct GalleryLibraryItem: Decodable, Identifiable, Hashable {
     let photoTakenAt: String?
     let sourceModifiedAt: String?
     let sizeBytes: Int?
+    let expiresAt: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, type, isFavorite, uploadedAt, photoTakenAt, sourceModifiedAt, sizeBytes
+        case id, name, type, isFavorite, uploadedAt, photoTakenAt, sourceModifiedAt, sizeBytes, expiresAt
     }
 
     init(id: String, name: String?, type: String, isFavorite: Bool?, uploadedAt: String? = nil,
-         photoTakenAt: String? = nil, sourceModifiedAt: String? = nil, sizeBytes: Int? = nil) {
+         photoTakenAt: String? = nil, sourceModifiedAt: String? = nil, sizeBytes: Int? = nil,
+         expiresAt: String? = nil) {
         self.id = id
         self.name = name
         self.type = type
@@ -171,6 +173,7 @@ struct GalleryLibraryItem: Decodable, Identifiable, Hashable {
         self.photoTakenAt = photoTakenAt
         self.sourceModifiedAt = sourceModifiedAt
         self.sizeBytes = sizeBytes
+        self.expiresAt = expiresAt
     }
 
     init(from decoder: Decoder) throws {
@@ -182,6 +185,7 @@ struct GalleryLibraryItem: Decodable, Identifiable, Hashable {
         uploadedAt = try values.decodeIfPresent(String.self, forKey: .uploadedAt)
         photoTakenAt = try values.decodeIfPresent(String.self, forKey: .photoTakenAt)
         sourceModifiedAt = try values.decodeIfPresent(String.self, forKey: .sourceModifiedAt)
+        expiresAt = try values.decodeIfPresent(String.self, forKey: .expiresAt)
         sizeBytes = (try? values.decodeIfPresent(Int.self, forKey: .sizeBytes))
             ?? (try? values.decodeIfPresent(String.self, forKey: .sizeBytes).flatMap(Int.init))
     }
@@ -197,6 +201,10 @@ struct GalleryLibraryPage: Equatable {
 struct GalleryFavoriteReceipt: Decodable {
     let id: String
     let favorite: Bool
+}
+
+struct GalleryTrashRestoreReceipt: Decodable {
+    let restored: String
 }
 
 struct GalleryFavoritePayload: Encodable {

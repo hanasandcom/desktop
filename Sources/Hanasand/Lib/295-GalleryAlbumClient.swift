@@ -226,6 +226,31 @@ struct GalleryAlbumClient {
         return GalleryLibraryPage(items: rows, nextOffset: offset + rows.count, hasMore: rows.count == 60)
     }
 
+    func listTrashPage(offset: Int = 0, search: String = "") async throws -> GalleryLibraryPage {
+        guard (0...1_000_000).contains(offset) else { throw GalleryAlbumClientError.invalidPage }
+        let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard term.count <= 200, !term.contains("\0") else { throw GalleryAlbumClientError.invalidSearch }
+        var components = URLComponents()
+        components.path = "/files/trash"
+        components.queryItems = [
+            URLQueryItem(name: "limit", value: "60"),
+            URLQueryItem(name: "offset", value: String(offset))
+        ]
+        if !term.isEmpty { components.queryItems?.append(URLQueryItem(name: "search", value: term)) }
+        guard let path = components.string, path.hasPrefix("/") else { throw GalleryAlbumClientError.invalidResponse }
+        let rows = try await decode([GalleryLibraryItem].self, path: String(path.dropFirst()))
+        guard rows.allSatisfy({ !$0.id.isEmpty && $0.id.count <= 128 && !$0.type.isEmpty }) else {
+            throw GalleryAlbumClientError.invalidResponse
+        }
+        return GalleryLibraryPage(items: rows, nextOffset: offset + rows.count, hasMore: rows.count == 60)
+    }
+
+    func restoreFromTrash(id: String) async throws {
+        let receipt = try await sendJSON(GalleryTrashRestoreReceipt.self,
+                                         path: "files/\(segment(id))/restore", method: "POST")
+        guard receipt.restored == id else { throw GalleryAlbumClientError.unconfirmedMutation }
+    }
+
     func listAlbumLibraryPage(albumId: String, offset: Int = 0, search: String = "", month: String = "") async throws -> GalleryLibraryPage {
         let album = try await self.album(id: albumId, offset: offset, search: search, imagesOnly: true, month: month)
         let items = album.items.map { item in
