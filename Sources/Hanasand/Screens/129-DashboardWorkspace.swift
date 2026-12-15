@@ -134,14 +134,6 @@ struct DashboardWorkspace: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .stroke(theme.divider, lineWidth: 1)
         }
-        .overlay(alignment: .bottomTrailing) {
-            Text("Tab completes or opens · Return opens")
-                .font(.system(size: 10, weight: .regular))
-                .foregroundStyle(theme.textTertiary)
-                .padding(.trailing, 12)
-                .offset(y: 20)
-                .accessibilityHidden(true)
-        }
         .padding(.bottom, 20)
     }
 

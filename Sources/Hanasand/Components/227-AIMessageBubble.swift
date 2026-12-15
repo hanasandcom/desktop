@@ -62,9 +62,13 @@ struct AIMessageBubble: View {
                     Spacer(minLength: 0)
                 }
             }
+        }
+        .overlay(alignment: .topTrailing) {
             if isHovered && !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 copyButton
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .padding(.top, message.role == .user ? 6 : 0)
+                    .padding(.trailing, message.role == .user ? 12 : 0)
+                    .transition(.opacity)
             }
         }
         .onHover { hovering in

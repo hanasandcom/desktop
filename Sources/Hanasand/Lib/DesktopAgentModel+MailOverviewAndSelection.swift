@@ -307,7 +307,7 @@ extension DesktopAgentModel {
             mailOverview = overview
             selectedMailAccountUser = overview.mailboxUser ?? selectedMailAccountUser
             selectedMailboxID = overview.selectedMailboxId ?? selectedMailboxID
-            selectedMailMessageID = overview.selectedMessage?.id ?? overview.messages.first?.id ?? selectedMailMessageID
+            selectedMailMessageID = overview.selectedMessage?.id ?? selectedMailMessageID
             let availableMessageIDs = Set((overview.messages + mailSearchResults).map(\.id))
             selectedMailMessageIDs = selectedMailMessageIDs.intersection(availableMessageIDs)
             if let mailboxName = overview.mailboxes.first(where: { $0.id == selectedMailboxID })?.displayName, mailMoveTargetMailboxName.isEmpty {
@@ -315,7 +315,7 @@ extension DesktopAgentModel {
             }
             mailLastSuccessAt = Date()
             mailBackgroundIssue = ""
-            mailSummary = "\(overview.messages.count) messages · \(overview.mailboxes.count) mailboxes"
+            mailSummary = ""
             if !silent {
                 append(meta: "Mail", body: mailSummary, kind: .command)
             }
@@ -365,7 +365,7 @@ extension DesktopAgentModel {
             updated.messages = MailOverviewPageMerge.appending(page.messages, to: current.messages)
             updated.nextCursor = page.nextCursor
             mailOverview = updated
-            mailSummary = "\(updated.messages.count) messages · \(updated.mailboxes.count) mailboxes"
+            mailSummary = ""
         } catch {
             mailSummary = "Could not load older messages: \(error.localizedDescription)"
         }

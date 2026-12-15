@@ -25,10 +25,10 @@ struct DesktopShell: View {
                 NativeAccountRoutePanel(path: accountPath, query: model.selectedNativeDashboardQuery)
             } else if model.hasHanasandAuth {
                 HStack(spacing: 0) {
+                    Sidebar()
+                        .frame(width: model.sidebarVisible ? sidebarWidth : 68)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
                     if model.sidebarVisible {
-                        Sidebar()
-                            .frame(width: sidebarWidth)
-                            .transition(.move(edge: .leading).combined(with: .opacity))
                         SidebarResizeHandle(width: $sidebarWidth)
                     }
                     MainWorkspace(commandFocused: $commandFocused)
@@ -44,6 +44,15 @@ struct DesktopShell: View {
         .background(WindowFrameRestorer(storageKey: "hanasand.desktop.windowFrame"))
         .onChange(of: model.focusCommand) {
             commandFocused = true
+        }
+        .overlay {
+            if model.routeSearchPresented {
+                DesktopRouteSearchPalette(isPresented: $model.routeSearchPresented)
+                    .environmentObject(model)
+                    .environment(\.desktopTheme, theme)
+                    .transition(.opacity)
+                    .zIndex(100)
+            }
         }
     }
 }

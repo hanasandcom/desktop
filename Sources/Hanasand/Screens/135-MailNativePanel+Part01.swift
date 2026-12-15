@@ -48,53 +48,26 @@ extension MailNativePanel {
             headerBar
 
             if let overview {
-                GeometryReader { geometry in
+                GeometryReader { _ in
                     Group {
-                        if MailNativePanelLayout.mode(contentWidth: geometry.size.width) == .expanded {
-                            HStack(alignment: .top, spacing: 0) {
-                                mailboxSidebar(overview)
-                                    .frame(minWidth: 160, idealWidth: 200, maxWidth: 238)
-
-                                Divider()
-                                    .overlay(theme.divider)
-                                    .padding(.horizontal, 10)
-
-                                threadedMessageList(overview)
-                                    .frame(minWidth: 220, idealWidth: 300, maxWidth: 440)
-
-                                Divider()
-                                    .overlay(theme.divider)
-                                    .padding(.horizontal, 10)
-
-                                messageReader(overview)
-                                    .frame(minWidth: 240, maxWidth: .infinity)
-                            }
-                        } else if MailNativePanelLayout.mode(contentWidth: geometry.size.width) == .compact {
-                            let sidebarWidth = MailNativePanelLayout.compactSidebarWidth(contentWidth: geometry.size.width)
-                            HStack(alignment: .top, spacing: 8) {
-                                mailboxSidebar(overview)
-                                    .frame(width: sidebarWidth, alignment: .topLeading)
-
-                                Divider()
-                                    .overlay(theme.divider)
-                                    .frame(width: 1)
-
-                                VStack(alignment: .leading, spacing: 12) {
-                                    threadedMessageList(overview)
-                                        .frame(minHeight: 470, maxHeight: 600, alignment: .topLeading)
-                                    messageReader(overview)
-                                        .frame(minHeight: 360, alignment: .topLeading)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .topLeading)
-                            }
+                        if showsMessageReader {
+                            messageReader(overview)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         } else {
                             VStack(alignment: .leading, spacing: 12) {
-                                mailboxSidebar(overview)
-                                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                                ActionButton(
+                                    title: showsMailboxNavigation ? "Hide mailboxes and filters" : "Mailboxes and filters",
+                                    icon: showsMailboxNavigation ? "chevron.up" : "line.3.horizontal.decrease"
+                                ) {
+                                    withAnimation(.easeInOut(duration: 0.16)) {
+                                        showsMailboxNavigation.toggle()
+                                    }
+                                }
+                                if showsMailboxNavigation {
+                                    mailboxSidebar(overview)
+                                }
                                 threadedMessageList(overview)
-                                    .frame(maxWidth: .infinity, alignment: .topLeading)
-                                messageReader(overview)
-                                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                             }
                         }
                     }
@@ -164,13 +137,15 @@ extension MailNativePanel {
     }
 
     var headerBar: some View {
-        NativeGroupPanel(title: "Mail", subtitle: model.mailSummary) {
+        NativeGroupPanel(title: "", subtitle: "", showsTitle: false) {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 125), spacing: 8)], alignment: .leading, spacing: 8) {
                 Label("\(overview?.messages.count ?? 0) messages", systemImage: "envelope")
                 Label("\(overview?.messages.filter { $0.isRead != true }.count ?? 0) unread", systemImage: "envelope.badge")
                 Label("\(model.selectedMailMessageIDs.count) selected", systemImage: "checkmark.circle")
-                Label(overview?.health?.status.capitalized ?? "Offline", systemImage: connectionIcon)
-                    .foregroundStyle(overview?.health?.status.lowercased() == "healthy" ? theme.green : theme.textSecondary)
+                if let health = overview?.health, health.status.lowercased() != "healthy" {
+                    Label(health.status.capitalized, systemImage: connectionIcon)
+                        .foregroundStyle(theme.danger)
+                }
             }
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(theme.textSecondary)
@@ -182,7 +157,7 @@ extension MailNativePanel {
                 ActionButton(title: "Refresh", icon: "arrow.clockwise") {
                     Task { await model.loadMailOverview() }
                 }
-                ActionButton(title: "Compose", icon: "square.and.pencil") {
+                ActionButton(title: "Create", icon: "square.and.pencil") {
                     guard !model.mailSendIsInFlight else { return }
                     if model.mailComposerExpanded {
                         model.mailComposerExpanded = false

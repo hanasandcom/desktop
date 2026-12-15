@@ -21,6 +21,8 @@ struct DashboardVM: Decodable, Identifiable {
     let created: String?
     let lastUsed: String?
     let description: String?
+    let imageOS: String?
+    let imageVersion: String?
     let cpuLimit: String?
     let memoryLimit: String?
     let ipv4: String?
@@ -64,6 +66,8 @@ struct DashboardVM: Decodable, Identifiable {
         case created
         case lastUsed = "last_used"
         case description = "config_image_description"
+        case imageOS = "config_image_os"
+        case imageVersion = "config_image_version"
         case cpuLimit = "limits_cpu"
         case memoryLimit = "limits_memory"
         case ipv4 = "device_eth0_ipv4_address"

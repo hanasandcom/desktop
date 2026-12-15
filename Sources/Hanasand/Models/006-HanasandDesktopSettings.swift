@@ -11,8 +11,6 @@ import UniformTypeIdentifiers
 import WebKit
 
 struct HanasandDesktopSettings: Codable, Equatable {
-    static let macMiniTunnelCommand = "ssh -N -L 5900:192.168.1.81:5900 -J tekkom@128.39.140.144 tekkom@192.168.1.81"
-
     var websiteBaseURL = "https://hanasand.com"
     var apiBaseURL = "https://api.hanasand.com/api"
     var internalAPIBaseURL = "https://internal.hanasand.com/api"
@@ -24,15 +22,11 @@ struct HanasandDesktopSettings: Codable, Equatable {
     var impersonatingUserName = ""
     var selectedOrganizationID = ""
     var selectedOrganizationUserID = ""
+    var selectedWorkspacePreferenceIsExplicit = false
     var codexAPIPath = "/tools/ai"
     var aiAPIURL = "https://api.hanasand.com/api/tools/ai"
     var desktopAgentBaseURL = "https://localhost:45731"
     var vpnURLScheme = "ciscoanyconnect://"
-    var rdpHost = "localhost:5900"
-    var vncHost = "localhost:5900"
-    var rdpUser = "macmini"
-    var remoteDesktopProtocol = RemoteDesktopProtocol.screenSharing.rawValue
-    var remoteDesktopTunnelCommand = Self.macMiniTunnelCommand
     var serverBaseURL = ""
     var serverStartPath = "/start"
     var serverStopPath = "/stop"
@@ -50,15 +44,11 @@ struct HanasandDesktopSettings: Codable, Equatable {
         case impersonatingUserName
         case selectedOrganizationID
         case selectedOrganizationUserID
+        case selectedWorkspacePreferenceIsExplicit
         case codexAPIPath
         case aiAPIURL
         case desktopAgentBaseURL
         case vpnURLScheme
-        case rdpHost
-        case vncHost
-        case rdpUser
-        case remoteDesktopProtocol
-        case remoteDesktopTunnelCommand
         case serverBaseURL
         case serverStartPath
         case serverStopPath
@@ -80,6 +70,7 @@ struct HanasandDesktopSettings: Codable, Equatable {
         impersonatingUserName = try container.decodeIfPresent(String.self, forKey: .impersonatingUserName) ?? impersonatingUserName
         selectedOrganizationID = try container.decodeIfPresent(String.self, forKey: .selectedOrganizationID) ?? selectedOrganizationID
         selectedOrganizationUserID = try container.decodeIfPresent(String.self, forKey: .selectedOrganizationUserID) ?? selectedOrganizationUserID
+        selectedWorkspacePreferenceIsExplicit = try container.decodeIfPresent(Bool.self, forKey: .selectedWorkspacePreferenceIsExplicit) ?? false
         codexAPIPath = try container.decodeIfPresent(String.self, forKey: .codexAPIPath) ?? codexAPIPath
         aiAPIURL = try container.decodeIfPresent(String.self, forKey: .aiAPIURL) ?? aiAPIURL
         let savedDesktopAgentBaseURL = try container.decodeIfPresent(String.self, forKey: .desktopAgentBaseURL)
@@ -91,13 +82,6 @@ struct HanasandDesktopSettings: Codable, Equatable {
             desktopAgentBaseURL = savedDesktopAgentBaseURL ?? desktopAgentBaseURL
         }
         vpnURLScheme = try container.decodeIfPresent(String.self, forKey: .vpnURLScheme) ?? vpnURLScheme
-        rdpHost = try container.decodeIfPresent(String.self, forKey: .rdpHost) ?? rdpHost
-        // Older Desktop versions used `rdpHost` for both Screen Sharing and RDP.
-        // Copy it into the new VNC field when loading an existing settings file.
-        vncHost = try container.decodeIfPresent(String.self, forKey: .vncHost) ?? rdpHost
-        rdpUser = try container.decodeIfPresent(String.self, forKey: .rdpUser) ?? rdpUser
-        remoteDesktopProtocol = try container.decodeIfPresent(String.self, forKey: .remoteDesktopProtocol) ?? remoteDesktopProtocol
-        remoteDesktopTunnelCommand = try container.decodeIfPresent(String.self, forKey: .remoteDesktopTunnelCommand) ?? remoteDesktopTunnelCommand
         serverBaseURL = try container.decodeIfPresent(String.self, forKey: .serverBaseURL) ?? serverBaseURL
         serverStartPath = try container.decodeIfPresent(String.self, forKey: .serverStartPath) ?? serverStartPath
         serverStopPath = try container.decodeIfPresent(String.self, forKey: .serverStopPath) ?? serverStopPath

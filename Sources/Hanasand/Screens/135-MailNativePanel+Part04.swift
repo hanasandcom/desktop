@@ -74,6 +74,11 @@ extension MailNativePanel {
         VStack(alignment: .leading, spacing: 12) {
             if let message = selectedMessage {
                 NativeGroupPanel(title: message.subjectLabel, subtitle: message.fromLabel) {
+                    ActionButton(title: "Back to messages", icon: "arrow.left") {
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            showsMessageReader = false
+                        }
+                    }
                     LazyVGrid(columns: mailToolbarActionColumns, alignment: .leading, spacing: 8) {
                         mailToolbarActionButton(title: message.isRead == true ? "Unread" : "Read", icon: message.isRead == true ? "envelope.badge" : "envelope.open") {
                             Task { await model.runMailAction(message.isRead == true ? "unread" : "read", message: message) }

@@ -22,7 +22,7 @@ struct EmptyAIChatCard: View {
                 .background(theme.card.opacity(0.82))
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             VStack(spacing: 8) {
-                Text("Start with the task, not the tooling.")
+                Text("What can I help you with?")
                     .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(theme.text)
                 Text("Ask for a feature, a bug fix, or an app. Add context only when it helps.")

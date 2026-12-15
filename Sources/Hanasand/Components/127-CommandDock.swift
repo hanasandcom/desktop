@@ -20,16 +20,11 @@ struct CommandDock: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if showHeader {
+            if !model.aiSocketConnected {
                 HStack(spacing: 0) {
-                    Text(headerTitle)
-                        .foregroundStyle(theme.textSecondary)
                     Spacer()
-                    Button("Status") {
-                        model.runStatusCommand()
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(theme.text)
+                    Text("Offline")
+                        .foregroundStyle(theme.textTertiary)
                 }
                 .font(.system(size: 13, weight: .semibold))
                 .padding(.horizontal, 18)
@@ -66,10 +61,10 @@ struct CommandDock: View {
             .frame(maxWidth: 760)
             .background(theme.commandPanel)
             .clipShape(UnevenRoundedRectangle(
-                topLeadingRadius: showHeader || !model.promptQueue.isEmpty ? 0 : 22,
+                topLeadingRadius: !model.aiSocketConnected || !model.promptQueue.isEmpty ? 0 : 22,
                 bottomLeadingRadius: 22,
                 bottomTrailingRadius: 22,
-                topTrailingRadius: showHeader || !model.promptQueue.isEmpty ? 0 : 22,
+                topTrailingRadius: !model.aiSocketConnected || !model.promptQueue.isEmpty ? 0 : 22,
                 style: .continuous
             ))
             .animation(.easeOut(duration: 0.16), value: model.promptQueue.count)
@@ -87,12 +82,9 @@ struct CommandDock: View {
                 }
                 Divider()
                 if let quota = model.aiRateLimit {
-                    Text("Hourly quota: \(model.quotaUsageLabel(quota.hourlyUsageFraction))")
-                    Text(model.quotaResetLabel(quota.hourlyResetAt, now: model.aiRateLimitClock))
                     Text("Daily quota: \(model.quotaUsageLabel(quota.dailyUsageFraction))")
                     Text(model.quotaResetLabel(quota.dailyResetAt, now: model.aiRateLimitClock))
                 } else {
-                    Text("Hourly quota: Ready")
                     Text("Daily quota: Ready")
                 }
             } label: {
@@ -120,7 +112,6 @@ struct CommandDock: View {
         HStack(spacing: 10) {
             primaryActions
             Spacer(minLength: 8)
-            agentStatus
             secondaryActions
         }
         .font(.system(size: 12, weight: .medium))
@@ -135,7 +126,6 @@ struct CommandDock: View {
                 submitButton
             }
             HStack(spacing: 8) {
-                agentStatus
                 Spacer(minLength: 0)
                 secondaryActions
             }
@@ -149,33 +139,12 @@ struct CommandDock: View {
             CommandDockQuickButton(title: model.isRunning ? "Send next" : "Send now", icon: model.isRunning ? "arrow.turn.down.right" : "paperplane") {
                 model.submitAIChatPrompt()
             }
-            CommandDockQuickButton(title: "Dashboard", icon: "gauge.with.dots.needle") {
-                model.recordCommand("open_section_dashboard")
-            }
-            CommandDockQuickButton(title: "AI drill", icon: "graduationcap") {
-                model.submitAppParityTrainingPrompt()
-            }
         }
     }
 
     private var secondaryActions: some View {
         Group {
-            CommandDockQuickButton(title: "Status", icon: "waveform.path.ecg") {
-                model.runStatusCommand()
-            }
             submitButton
-        }
-    }
-
-    private var agentStatus: some View {
-        HStack(spacing: 5) {
-            ProgressView()
-                .scaleEffect(0.55)
-                .opacity(model.isRunning ? 1 : 0.35)
-            Text(model.status.ok ? "Agent online" : "Agent offline")
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .fixedSize()
         }
     }
 
@@ -206,10 +175,10 @@ struct CommandDock: View {
                 .frame(height: 1)
         }
         .clipShape(UnevenRoundedRectangle(
-            topLeadingRadius: showHeader ? 0 : 22,
+            topLeadingRadius: !model.aiSocketConnected ? 0 : 22,
             bottomLeadingRadius: 0,
             bottomTrailingRadius: 0,
-            topTrailingRadius: showHeader ? 0 : 22,
+            topTrailingRadius: !model.aiSocketConnected ? 0 : 22,
             style: .continuous
         ))
     }
@@ -249,22 +218,6 @@ struct CommandDock: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    var showHeader: Bool {
-        !model.aiMessages.isEmpty || !model.promptQueue.isEmpty
-    }
-
-    var headerTitle: String {
-        let messageCount = model.aiMessages.count
-        let scheduledCount = model.promptQueue.count
-        if messageCount > 0 && scheduledCount > 0 {
-            return "\(messageCount) message\(messageCount == 1 ? "" : "s") · \(scheduledCount) scheduled"
-        }
-        if scheduledCount > 0 {
-            return "\(scheduledCount) scheduled"
-        }
-        return "\(messageCount) message\(messageCount == 1 ? "" : "s")"
     }
 
     var promptPlaceholder: String {

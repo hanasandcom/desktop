@@ -143,21 +143,11 @@ extension LoopbackAgentServer {
                 "open_dashboard_traffic",
                 "server_logs",
                 "settings_summary",
-                "remote_desktop_status",
-                "mac_control_authorize",
                 "codex_prompt:<url-encoded-prompt>",
-                "mac_control_type_text:<url-encoded-text>",
-                "mac_control_pointer_click_at:<x>:<y>",
             ]))
         }
         if request.hasPrefix("POST /command ") {
             let command = Self.commandName(from: request, body: body)
-            if Self.requiresAccessibility(command), !AXIsProcessTrusted() {
-                return http(
-                    body: #"{"ok":false,"message":"Mac Accessibility permission is required before the Hanasand app can control keyboard, Enter, Go/Search, or mouse clicks. Open Privacy & Security -> Accessibility and enable Hanasand, then reopen the app.","accessibilityAllowed":false}"#,
-                    status: "409 Conflict"
-                )
-            }
             onCommand(command)
             if command == "status" {
                 return http(body: encode(AgentStatus.ready(message: "status command executed")))
@@ -276,20 +266,8 @@ extension LoopbackAgentServer {
             if command == "settings_summary" {
                 return http(body: #"{"ok":true,"message":"Settings summary queued in the Desktop app."}"#)
             }
-            if command == "remote_desktop_status" {
-                return http(body: #"{"ok":true,"message":"Remote desktop status shown in the Desktop app."}"#)
-            }
-            if command == "mac_control_authorize" {
-                return http(body: #"{"ok":true,"message":"Mac privacy panes opened for remote-control authorization."}"#)
-            }
             if command.hasPrefix("codex_prompt:") {
                 return http(body: #"{"ok":true,"message":"Codex prompt queued on this Mac from the Hanasand app."}"#)
-            }
-            if command.hasPrefix("mac_control_type_text:") {
-                return http(body: #"{"ok":true,"message":"Text typed on this Mac from the Hanasand app."}"#)
-            }
-            if command.hasPrefix("mac_control_pointer_click_at:") {
-                return http(body: #"{"ok":true,"message":"Mac preview tap clicked on this Mac from the Hanasand app."}"#)
             }
             return http(body: #"{"ok":false,"message":"Command not allowed. GET /commands lists supported commands."}"#, status: "400 Bad Request")
         }

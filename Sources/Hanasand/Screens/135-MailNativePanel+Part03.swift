@@ -15,7 +15,7 @@ extension MailNativePanel {
     func threadedMessageList(_ overview: MailOverviewEnvelope) -> some View {
         NativeGroupPanel(title: "Messages", subtitle: "\(filteredMessages.count) visible · \(threadCount) threads") {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: MailNativePanelLayout.quickFilterMinimumColumnWidth), spacing: 6)], alignment: .leading, spacing: 6) {
-                ForEach(MailQuickFilter.allCases) { filter in
+                ForEach(MailQuickFilter.allCases.filter { $0 != .attachments }) { filter in
                     let selected = quickFilter == filter
                     Button {
                         quickFilter = filter
@@ -151,6 +151,7 @@ extension MailNativePanel {
             .accessibilityLabel(isChecked ? "Deselect \(message.subjectLabel)" : "Select \(message.subjectLabel)")
 
             Button {
+                showsMessageReader = true
                 Task { await model.selectMailMessage(message) }
             } label: {
                 HStack(alignment: .top, spacing: 9) {

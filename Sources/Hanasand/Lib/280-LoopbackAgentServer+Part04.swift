@@ -15,14 +15,8 @@ extension LoopbackAgentServer {
     static func commandName(from request: String, body: Data) -> String {
         let explicit = commandFromBody(body)
         let rawRequest = (explicit ?? request).trimmingCharacters(in: .whitespacesAndNewlines)
-        if rawRequest.hasPrefix("mac_control_type_text:") || rawRequest.lowercased().hasPrefix("mac_control_type_text:") {
-            return rawRequest
-        }
         if rawRequest.hasPrefix("codex_prompt:") || rawRequest.lowercased().hasPrefix("codex_prompt:") {
             return rawRequest
-        }
-        if rawRequest.hasPrefix("mac_control_pointer_click_at:") || rawRequest.lowercased().hasPrefix("mac_control_pointer_click_at:") {
-            return rawRequest.lowercased()
         }
         let lowercasedRequest = rawRequest.lowercased()
         if lowercasedRequest == "ai_audit_desktop_ui" || lowercasedRequest == "audit_desktop" {
@@ -264,15 +258,6 @@ extension LoopbackAgentServer {
         }
         if lowercasedRequest == "settings_summary" || lowercasedRequest == "settings" {
             return "settings_summary"
-        }
-        if lowercasedRequest == "remote_desktop_status" || lowercasedRequest == "rdp_status" || lowercasedRequest == "vnc_status" || lowercasedRequest == "screen_status" {
-            return "remote_desktop_status"
-        }
-        if lowercasedRequest == "mac_control_authorize" || lowercasedRequest == "authorize_mac" || lowercasedRequest == "permissions" {
-            return "mac_control_authorize"
-        }
-        if lowercasedRequest.hasPrefix("mac_control_pointer_click_at:") {
-            return lowercasedRequest
         }
         if lowercasedRequest == "update" {
             return "update"

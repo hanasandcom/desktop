@@ -52,6 +52,7 @@ final class DesktopAgentModel: ObservableObject {
     @Published var sidebarVisible = true {
         didSet { UserDefaults.standard.set(sidebarVisible, forKey: Self.sidebarVisibleKey) }
     }
+    @Published var routeSearchPresented = false
 
     @Published var isRunning = false; @Published var currentTaskState = "Idle"
 
@@ -62,6 +63,11 @@ final class DesktopAgentModel: ObservableObject {
     @Published var pendingApproval: ControlApproval?; @Published var updateStatus = AppUpdateStatus.idle; @Published var updateManifest: AppUpdateManifest?; @Published var stagedUpdatePath: String?
 
     @Published var backgroundInstalledUpdateVersion = ""; @Published var mailSummary = "Ready to load inbox"; @Published var aiSummary = "Ready to connect"; @Published var aiMessages: [AIChatMessage] = []
+    @Published var aiWorkspaceConversations: [DesktopAIConversation] = []
+    @Published var selectedAIWorkspaceConversationID: String?
+    @Published var isLoadingAIWorkspaceConversations = false
+    @Published var aiWorkspaceConversationsError = ""
+    var aiWorkspaceConversationLoadID = UUID()
 
     @Published var aiTrace: [AITraceEvent] = []; @Published var aiClients: [AIConnectedClient] = []; @Published var aiSocketConnected = false; @Published var aiRightRailMode: AIRightRailMode = .hidden
 
@@ -87,9 +93,11 @@ final class DesktopAgentModel: ObservableObject {
     @Published var organizationMembersStatus = ""
     @Published var organizationInviteEmailDraft = ""
     @Published var organizationInviteRoleDraft = "reader"
-    @Published var hostOverview: HostOverviewEnvelope?; @Published var hostOverviewStatus = "Select Hosts to load server access."; @Published var isLoadingHostOverview = false; @Published var hostAccessSearch = ""; @Published var expandedHostID = ""; @Published var hostUserSearch = ""; @Published var visibleHostUserLimit = 30
+    @Published var hostOverview: HostOverviewEnvelope?; @Published var hostOverviewIdentity = ""; @Published var hostOverviewStatus = "Select Hosts to load server access."; @Published var isLoadingHostOverview = false; @Published var hostAccessSearch = ""; @Published var expandedHostID = ""; @Published var hostUserSearch = ""; @Published var visibleHostUserLimit = 30
+    @Published var infrastructureVMInventory: [DashboardVM]?; @Published var infrastructureVMInventoryIdentity = ""; @Published var infrastructureVMInventoryStatus = "Sign in to view accessible VMs."; @Published var isLoadingInfrastructureVMInventory = false
+    @Published var infrastructureOtherWorkspaceVMCounts: [InfrastructureWorkspaceVMCount] = []; @Published var isLoadingOtherWorkspaceVMCounts = false
     @Published var hostUpdates: HostUpdateEnvelope?; @Published var hostUpdatesStatus = "Select Host Updates to load automatic package status."; @Published var isLoadingHostUpdates = false; @Published var selectedHostUpdatesHost: HostUpdateTarget = .inspur; @Published var selectedHostUpdatesView: HostUpdateView = .pending; @Published var hostUpdatesSearch = ""; @Published var visibleHostUpdateLimit = 30
-    var hostOverviewLoadID = UUID(); var hostUpdatesLoadID = UUID()
+    var hostOverviewLoadID = UUID(); var hostUpdatesLoadID = UUID(); var infrastructureVMInventoryLoadID = UUID()
 
     @Published var selectedDashboardTitle = "Dashboard"; @Published var selectedNativeDashboardDetailID = ""; @Published var selectedNativeDashboardQuery: [String: String] = [:]; @Published var nativeCaseHandoffContext: BrowserCaseHandoffContext?; @Published var nativeDashboardPayload = "Select a dashboard card to load native data."; @Published var nativeDashboardStatus = "Ready"; @Published var isLoadingNativeDashboard = false
     var isVisualFixture = false
@@ -173,9 +181,8 @@ final class DesktopAgentModel: ObservableObject {
 
     @Published var documentStatus = "Import PDFs or images to build a document bundle."; @Published var exportedDocumentPath = ""; @Published var imageReviewItems: [DesktopImageReviewItem] = []; @Published var imageReviewIndex = 0
 
-    @Published var imageReviewDecisions: [UUID: ImageReviewDecision] = [:]; @Published var imageReviewHistory: [UUID] = []; @Published var imageReviewStatus = "Import images to start a deferred delete review."; @Published var remoteControlSummary = "Ready for app control."
+    @Published var imageReviewDecisions: [UUID: ImageReviewDecision] = [:]; @Published var imageReviewHistory: [UUID] = []; @Published var imageReviewStatus = "Import images to start a deferred delete review."
 
-    @Published var remoteControlLastCommand = "None"; @Published var remoteControlRequests = 0
 
     static let appearancePreferenceKey = "hanasand.desktop.appearancePreference"
     static let settingsKey = "hanasand.desktop.settings"
@@ -233,6 +240,8 @@ final class DesktopAgentModel: ObservableObject {
         if let savedSection = UserDefaults.standard.string(forKey: Self.selectedSectionKey) {
             if savedSection == "ai" {
                 selectedSection = .command
+            } else if savedSection == "albums" {
+                selectedSection = .images
             } else if let section = DesktopSection(rawValue: savedSection) {
                 selectedSection = section
             }

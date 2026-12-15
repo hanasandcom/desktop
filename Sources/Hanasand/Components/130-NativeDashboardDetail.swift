@@ -249,7 +249,7 @@ struct NativeDashboardDetail: View {
         case "/traffic/map":
             TrafficMapNativePanel()
         case "/images/library":
-            ImagesJourneyNativePanel(initialSection: model.selectedNativeDashboardQuery["section"])
+            ImagesJourneyNativePanel()
         case "/cdn/files":
             NativeCDNFilePreviewPanel(fileID: model.selectedNativeDashboardDetailID)
         case "/shared/album":

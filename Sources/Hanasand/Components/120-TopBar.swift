@@ -14,6 +14,7 @@ struct TopBar: View {
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.desktopTheme) var theme
     @State var confirmLogout = false
+    @State var showOptions = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -21,9 +22,13 @@ struct TopBar: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(theme.text)
             Spacer()
-            AgentStatusPill(status: model.status)
-            UpdateStatusPill(status: model.updateStatus)
-            if model.selectedSection == .command {
+            if !model.status.ok {
+                AgentStatusPill(status: model.status)
+            }
+            if model.updateStatus.shouldShowUpdateAvailable {
+                UpdateStatusPill()
+            }
+            if model.selectedSection != .command {
                 TopBarIconButton(
                     icon: model.aiRightRailMode == .hidden ? "sidebar.right" : "eye.slash",
                     label: model.aiRightRailMode == .hidden ? "Tools" : "Hide",
@@ -32,14 +37,52 @@ struct TopBar: View {
                     model.toggleAIRightRailFromHeader()
                 }
             }
-            Menu {
-                Button("Settings", systemImage: "gearshape") {
-                    model.recordCommand("open_section_settings")
+            if model.hasHanasandAuth {
+                Menu {
+                    Button {
+                        model.usePersonalWorkspace()
+                    } label: {
+                        if model.selectedOrganizationID.isEmpty {
+                            Label("Personal", systemImage: "checkmark")
+                        } else {
+                            Text("Personal")
+                        }
+                    }
+                    if !model.organizationDirectory.isEmpty { Divider() }
+                    ForEach(model.organizationDirectory.filter { organization in
+                        organization.status == "active"
+                            && model.organizationMemberships.contains { $0.id == organization.id && $0.status == "active" }
+                    }) { organization in
+                        Button {
+                            Task { await model.selectOrganization(organization) }
+                        } label: {
+                            if model.selectedOrganizationID == organization.id {
+                                Label(organization.name, systemImage: "checkmark")
+                            } else {
+                                Text(organization.name)
+                            }
+                        }
+                        .disabled(model.selectedOrganizationID == organization.id || model.isLoadingOrganizationDirectory)
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(model.selectedWorkspaceName)
+                            .lineLimit(1)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(theme.textSecondary)
+                    .padding(.horizontal, 8)
+                    .frame(height: 30)
+                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
-                Divider()
-                Button("Log out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                    confirmLogout = true
-                }
+                .menuStyle(.borderlessButton)
+                .help("Switch workspace")
+                .accessibilityLabel("Workspace: \(model.selectedWorkspaceName)")
+            }
+            Button {
+                showOptions.toggle()
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 13, weight: .semibold))
@@ -47,7 +90,38 @@ struct TopBar: View {
                     .frame(width: 30, height: 30)
                     .background(theme.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
-            .menuStyle(.borderlessButton)
+            .buttonStyle(.plain)
+            .popover(isPresented: $showOptions, arrowEdge: .top) {
+                VStack(spacing: 6) {
+                    Button {
+                        showOptions = false
+                        model.recordCommand("open_section_settings")
+                    } label: {
+                        Label("Settings", systemImage: "gearshape")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    Rectangle()
+                        .fill(theme.divider)
+                        .frame(height: 1)
+
+                    Button(role: .destructive) {
+                        showOptions = false
+                        confirmLogout = true
+                    } label: {
+                        Label("Log out", systemImage: "rectangle.portrait.and.arrow.right")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .font(.system(size: 13, weight: .medium))
+                .padding(8)
+                .frame(width: 180)
+                .background(theme.cardRaised)
+            }
             .help("More options")
             .accessibilityLabel("More options")
         }
@@ -68,6 +142,10 @@ struct TopBar: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This clears the desktop app session and returns to the login screen.")
+        }
+        .task(id: model.userIDForRequests) {
+            guard model.hasHanasandAuth else { return }
+            await model.loadOrganizationDirectory()
         }
     }
 }

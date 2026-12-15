@@ -30,14 +30,6 @@ extension DesktopAgentModel {
                 kind: .stopServer
             )
         }
-        if lowered.contains("tunnel") || lowered.contains("remote desktop") || lowered.contains("control this mac") {
-            return ControlApproval(
-                title: "Approve remote tunnel",
-                detail: "This opens the configured tunnel command in Terminal.",
-                command: command,
-                kind: .openTunnel
-            )
-        }
         if lowered.contains("trash images") || lowered.contains("delete images") || lowered.contains("discard images") {
             return ControlApproval(
                 title: "Approve image trash",
@@ -63,15 +55,6 @@ extension DesktopAgentModel {
             detail: "This can interrupt active sessions on the Hanasand server.",
             command: settings.serverStopPath,
             kind: .stopServer
-        ))
-    }
-
-    func requestRemoteTunnelApproval() {
-        requestApproval(ControlApproval(
-            title: "Approve remote tunnel",
-            detail: "This opens the configured tunnel command in Terminal.",
-            command: settings.remoteDesktopTunnelCommand,
-            kind: .openTunnel
         ))
     }
 
@@ -131,9 +114,6 @@ extension DesktopAgentModel {
                 await self.runServerAction(self.settings.serverStopPath)
                 self.currentTaskState = "Idle"
             }
-        case .openTunnel:
-            openRemoteDesktopTunnel()
-            currentTaskState = "Tunnel requested"
         case .trashImages:
             trashDiscardedImages()
             currentTaskState = "Idle"

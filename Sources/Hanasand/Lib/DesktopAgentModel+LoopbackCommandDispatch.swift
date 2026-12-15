@@ -17,16 +17,8 @@ extension DesktopAgentModel {
         if command == "status" {
             status = AgentStatus.ready(message: "status command executed")
             append(meta: "Status", body: "\(status.hostname) · \(status.platform) · \(Int(status.uptimeSeconds / 60)) min", kind: .command)
-        } else if command == "remote_desktop_status" {
-            showRemoteDesktopStatus(source: "Hanasand app")
-        } else if command == "mac_control_authorize" {
-            openRemoteControlPermissions()
         } else if command.hasPrefix("codex_prompt:") {
             runRemoteCodexPrompt(Self.commandPayload(after: "codex_prompt:", in: command))
-        } else if command.hasPrefix("mac_control_type_text:") {
-            typeRemoteText(Self.commandPayload(after: "mac_control_type_text:", in: command))
-        } else if command.hasPrefix("mac_control_pointer_click_at:") {
-            clickPointerFromPhonePreview(at: Self.normalizedPointerPoint(from: command))
         } else if command == "update" {
             beginAutomaticUpdateCheck()
             append(meta: "Update", body: "/api/app", kind: .command)
@@ -74,7 +66,7 @@ extension DesktopAgentModel {
             selectedSection = .ide
             append(meta: "Navigation", body: "Opened IDE section.", kind: .command)
         } else if command == "open_section_mac" {
-            selectedSection = .mac
+            selectedSection = .server
             append(meta: "Navigation", body: "Opened This Mac section.", kind: .command)
         } else if command == "open_section_mail" {
             selectedSection = .mail
@@ -86,8 +78,8 @@ extension DesktopAgentModel {
             selectedSection = .images
             append(meta: "Navigation", body: "Opened Images section.", kind: .command)
         } else if command == "open_section_albums" {
-            selectedSection = .albums
-            append(meta: "Navigation", body: "Opened Albums section.", kind: .command)
+            selectedSection = .images
+            append(meta: "Navigation", body: "Opened Images section.", kind: .command)
         } else if command == "open_section_ai" {
             selectedSection = .command
             append(meta: "Navigation", body: "Opened Chat section.", kind: .command)

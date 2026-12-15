@@ -16,11 +16,9 @@ enum DesktopSection: String, CaseIterable, Identifiable {
     case dashboard
     case browser
     case ide
-    case mac
     case mail
     case documents
     case images
-    case albums
     case server
     case updates
     case settings
@@ -34,12 +32,10 @@ enum DesktopSection: String, CaseIterable, Identifiable {
         case .dashboard: return "Dashboard"
         case .browser: return "Workspace"
         case .ide: return "IDE"
-        case .mac: return "This Mac"
         case .mail: return "Mail"
         case .documents: return "Documents"
         case .images: return "Images"
-        case .albums: return "Albums"
-        case .server: return "Server"
+        case .server: return "Infrastructure"
         case .updates: return "Updates"
         case .settings: return "Settings"
         }
@@ -52,11 +48,9 @@ enum DesktopSection: String, CaseIterable, Identifiable {
         case .dashboard: return "square.grid.2x2"
         case .browser: return "rectangle.3.group"
         case .ide: return "curlybraces.square"
-        case .mac: return "desktopcomputer"
         case .mail: return "envelope"
         case .documents: return "doc.viewfinder"
         case .images: return "photo.on.rectangle.angled"
-        case .albums: return "photo.stack"
         case .server: return "server.rack"
         case .updates: return "arrow.triangle.2.circlepath"
         case .settings: return "gearshape"
@@ -70,11 +64,9 @@ enum DesktopSection: String, CaseIterable, Identifiable {
         case .dashboard: return "3"
         case .browser: return "4"
         case .ide: return "5"
-        case .mac: return "6"
         case .mail: return "7"
         case .documents: return "8"
         case .images: return "9"
-        case .albums: return "0"
         case .server: return "r"
         case .updates: return "u"
         case .settings: return ","

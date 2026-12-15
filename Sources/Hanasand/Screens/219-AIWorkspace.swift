@@ -14,6 +14,7 @@ struct AIWorkspace: View {
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.desktopTheme) var theme
     @State var showImportHint = true
+    @State private var showConversationHistory = false
     let commandFocused: FocusState<Bool>.Binding
 
     var body: some View {
@@ -58,7 +59,7 @@ struct AIWorkspace: View {
     var aiHeader: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(model.aiMessages.isEmpty ? "New chat" : "Chat")
+                Text(model.selectedAIWorkspaceConversationTitle ?? (model.aiMessages.isEmpty ? "New chat" : "Chat"))
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(theme.text)
                 Text("\(model.aiClients.count) model\(model.aiClients.count == 1 ? "" : "s") connected")
@@ -67,6 +68,22 @@ struct AIWorkspace: View {
                     .lineLimit(1)
             }
             Spacer()
+            Button {
+                showConversationHistory = true
+                Task { await model.loadAIConversationHistory() }
+            } label: {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(theme.textSecondary)
+                    .frame(width: 32, height: 30)
+                    .background(theme.card.opacity(0.62))
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .help("Previous chats")
+            .popover(isPresented: $showConversationHistory, arrowEdge: .bottom) {
+                conversationHistoryPopover
+            }
             importContextButton
             Label(model.aiSocketConnected ? "Ready" : "Offline", systemImage: model.aiSocketConnected ? "sparkles" : "bolt.slash")
                 .font(.system(size: 12, weight: .medium))
@@ -84,6 +101,80 @@ struct AIWorkspace: View {
                 .fill(theme.divider.opacity(0.55))
                 .frame(height: 1)
         }
+    }
+
+    private var conversationHistoryPopover: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Previous chats")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(theme.text)
+                Spacer()
+                Button {
+                    model.startNewAIWorkspaceConversation()
+                    showConversationHistory = false
+                } label: {
+                    Label("New chat", systemImage: "square.and.pencil")
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(theme.textSecondary)
+                .help("Start a new chat")
+            }
+
+            if model.isLoadingAIWorkspaceConversations && model.aiWorkspaceConversations.isEmpty {
+                ProgressView("Loading chats…")
+                    .font(.system(size: 12))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 12)
+            } else if !model.aiWorkspaceConversationsError.isEmpty && model.aiWorkspaceConversations.isEmpty {
+                Text(model.aiWorkspaceConversationsError)
+                    .font(.system(size: 12))
+                    .foregroundStyle(theme.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 8)
+            } else if model.aiWorkspaceConversations.isEmpty {
+                Text("Your previous chats will appear here.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(theme.textTertiary)
+                    .padding(.vertical, 12)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 4) {
+                        ForEach(model.aiWorkspaceConversations) { conversation in
+                            Button {
+                                model.selectAIWorkspaceConversation(conversation)
+                                showConversationHistory = false
+                            } label: {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(conversation.title.isEmpty ? "New chat" : conversation.title)
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(theme.text)
+                                        .lineLimit(1)
+                                    if let preview = conversation.messages.last(where: { !$0.content.isEmpty })?.content {
+                                        Text(preview)
+                                            .font(.system(size: 11))
+                                            .foregroundStyle(theme.textTertiary)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 8)
+                                .background(model.selectedAIWorkspaceConversationID == conversation.id ? theme.card : .clear)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .frame(maxHeight: 360)
+            }
+        }
+        .padding(12)
+        .frame(width: 320)
+        .background(theme.background)
     }
 
     var importContextButton: some View {

@@ -89,9 +89,6 @@ struct HanasandAIClient {
     func rateLimitSnapshot(response: URLResponse, payload: AIToolPayload?) -> AIRateLimitSnapshot? {
         guard let http = response as? HTTPURLResponse else { return nil }
 
-        let hourlyLimit = http.intHeader("x-api-key-rate-limit-hour") ?? http.intHeader("x-rate-limit-limit")
-        let hourlyRemaining = http.intHeader("x-api-key-rate-limit-hour-remaining") ?? http.intHeader("x-rate-limit-remaining")
-        let hourlyResetAt = http.dateHeader("x-api-key-rate-limit-hour-reset") ?? http.dateHeader("x-rate-limit-reset")
         let dailyLimit = http.intHeader("x-api-key-rate-limit-day")
         let dailyRemaining = http.intHeader("x-api-key-rate-limit-day-remaining")
         let dailyResetAt = http.dateHeader("x-api-key-rate-limit-day-reset")
@@ -105,14 +102,11 @@ struct HanasandAIClient {
             blockedUntil = Date().addingTimeInterval(max(1, retryAfterSeconds))
         }
         if blockedUntil == nil, http.statusCode == 429 {
-            blockedUntil = hourlyResetAt ?? dailyResetAt ?? Date().addingTimeInterval(15 * 60)
+            blockedUntil = dailyResetAt ?? Date().addingTimeInterval(15 * 60)
         }
 
         let snapshot = AIRateLimitSnapshot(
             blockedUntil: blockedUntil,
-            hourlyLimit: hourlyLimit,
-            hourlyRemaining: hourlyRemaining,
-            hourlyResetAt: hourlyResetAt,
             dailyLimit: dailyLimit,
             dailyRemaining: dailyRemaining,
             dailyResetAt: dailyResetAt

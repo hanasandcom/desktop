@@ -602,7 +602,13 @@ struct DesktopAIWorkspaceClient {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(body)
         }
-        let (data, response) = try await send(request)
+        let authenticatedRequest = try DesktopAuthenticatedRequestProof.enrichIfAuthenticated(
+            request,
+            authenticated: true,
+            sessionToken: token,
+            configuredAPIBaseURL: baseURL.absoluteString
+        )
+        let (data, response) = try await send(authenticatedRequest)
         guard data.count <= 16 * 1024 * 1024, let http = response as? HTTPURLResponse,
               response.url?.scheme?.lowercased() == "https", response.url?.host == baseURL.host else { throw ClientError.invalidResponse }
         return (data, http.statusCode)

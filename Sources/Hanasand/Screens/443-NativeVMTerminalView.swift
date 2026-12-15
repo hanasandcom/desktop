@@ -1,8 +1,20 @@
 import AppKit
 import SwiftUI
 
+private struct NativeTerminalCompactChromeKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var nativeTerminalCompactChrome: Bool {
+        get { self[NativeTerminalCompactChromeKey.self] }
+        set { self[NativeTerminalCompactChromeKey.self] = newValue }
+    }
+}
+
 struct NativeVMTerminalView: View {
     @Environment(\.desktopTheme) private var theme
+    @Environment(\.nativeTerminalCompactChrome) private var compactChrome
     let rows: [NativeTerminalRow]
     let isConnected: Bool
     let generation: Int
@@ -22,8 +34,10 @@ struct NativeVMTerminalView: View {
     let onInput: (String, Int) -> Bool
     let onResize: (Int, Int, Int) -> Void
     @State private var lastSize = CGSize.zero
+    @FocusState private var terminalFocused: Bool
     @State private var draft = ""
     @State private var inputHidden = true
+    @State private var inputError = ""
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -35,8 +49,8 @@ struct NativeVMTerminalView: View {
                             ForEach(row.runs) { run in
                                 Text(run.text)
                                     .foregroundStyle(run.invisible ? color(for: run, foreground: false) : color(for: run, foreground: true))
-                                    .background(color(for: run, foreground: false))
-                                    .font(.system(size: 12, weight: run.bold ? .bold : .regular, design: .monospaced))
+                                    .background(run.background < 0 && !run.inverse ? Color.clear : color(for: run, foreground: false))
+                                    .font(.system(size: 14, weight: run.bold ? .bold : .regular, design: .monospaced))
                                     .italic(run.italic)
                                     .opacity(run.blink && !cursorBlinkOn ? 0 : run.dim ? 0.5 : 1)
                                     .underline(run.underline || run.overline)
@@ -44,26 +58,28 @@ struct NativeVMTerminalView: View {
                             }
                         }
                         .lineLimit(1)
-                        .frame(height: 15, alignment: .leading)
+                        .frame(height: 18, alignment: .leading)
                         .id(row.id)
                     }
                 }
-                .frame(minWidth: 600, minHeight: CGFloat(max(8, rows.count)) * 15, alignment: .topLeading)
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: CGFloat(max(8, rows.count)) * 18, alignment: .topLeading)
                 .padding(12)
                 .contentShape(Rectangle())
                 .focusable()
+                .focused($terminalFocused)
+                .focusEffectDisabled()
                 .onKeyPress { press in handle(press) }
                 .overlay(alignment: .topLeading) {
                     if isConnected && cursorVisible && cursorRow >= 0 && cursorRow < rows.count {
                         Rectangle()
                             .fill(Color.white.opacity(cursorBlink && !cursorBlinkOn ? 0 : 0.72))
-                            .frame(width: cursorStyle == 2 ? 2 : 7.2, height: cursorStyle == 1 ? 2 : 15)
-                            .offset(x: 12 + CGFloat(cursorColumn) * 7.2, y: 12 + CGFloat(cursorRow) * 15 + (cursorStyle == 1 ? 13 : 0))
+                            .frame(width: cursorStyle == 2 ? 2 : 8.4, height: cursorStyle == 1 ? 2 : 18)
+                            .offset(x: 12 + CGFloat(cursorColumn) * 8.4, y: 12 + CGFloat(cursorRow) * 18 + (cursorStyle == 1 ? 16 : 0))
                             .allowsHitTesting(false)
                     }
                 }
                 }
-                .background(Color.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 10))
+                .background(Color.black)
                 .overlay {
                     NativeTerminalPointerBridge(enabled: mouseTracking || alternateScreen, trackingMode: mouseTrackingMode) { column, row, action in
                         if mouseTracking {
@@ -85,7 +101,7 @@ struct NativeVMTerminalView: View {
                 .onChange(of: viewport.size, initial: true) { _, size in
                     guard size != lastSize else { return }
                     lastSize = size
-                    onResize(Int(size.width / 7.2), Int(size.height / 15), generation)
+                    onResize(Int(size.width / 8.4), Int(size.height / 18), generation)
                 }
             }
         }
@@ -95,52 +111,49 @@ struct NativeVMTerminalView: View {
                 cursorBlinkOn.toggle()
             }
         }
+        .onAppear { terminalFocused = true }
         .onChange(of: generation) { _, _ in
             draft = ""
             inputHidden = true
             inputError = ""
         }
         .overlay(alignment: .topTrailing) {
-            Button("Paste") {
-                guard let paste = NSPasteboard.general.string(forType: .string), !paste.isEmpty else { return }
-                let safe = paste.replacingOccurrences(of: "\u{1b}", with: "")
-                guard safe.utf16.count <= 16_384 else { inputError = "Paste exceeds the 16,384 character input limit."; return }
-                draft = safe
-                inputError = ""
+            if !compactChrome {
+                Button("Paste") {
+                    guard let paste = NSPasteboard.general.string(forType: .string), !paste.isEmpty else { return }
+                    let safe = paste.replacingOccurrences(of: "\u{1b}", with: "")
+                    guard safe.utf16.count <= 16_384 else { inputError = "Paste exceeds the 16,384 character input limit."; return }
+                    draft = safe
+                    inputError = ""
+                }
+                .buttonStyle(.bordered).controlSize(.small).padding(8).disabled(!isConnected)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .padding(8)
-            .disabled(!isConnected)
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(alignment: .leading, spacing: 8) {
-                Group {
-                    if inputHidden {
-                        SecureField("Type terminal input", text: $draft)
-                    } else {
-                        TextField("Type terminal input", text: $draft)
+            if !compactChrome {
+                VStack(alignment: .leading, spacing: 8) {
+                    Group {
+                        if inputHidden { SecureField("Type terminal input", text: $draft) }
+                        else { TextField("Type terminal input", text: $draft) }
+                    }
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 12, design: .monospaced))
+                    .onSubmit { sendDraft(asPaste: false) }
+                    .onChange(of: draft) { _, next in if next.utf16.count > 16_384 { draft = limitedInput(next) } }
+                    HStack(spacing: 8) {
+                        Button("Send + Enter") { sendDraft(asPaste: false) }.disabled(!isConnected || draft.isEmpty)
+                        Button("Send Ctrl") { sendControlDraft() }.disabled(!isConnected || draft.count != 1)
+                        Button("Paste text") { sendDraft(asPaste: true) }.disabled(!isConnected || draft.isEmpty)
+                        Button(inputHidden ? "Show input" : "Hide input") { inputHidden.toggle() }
+                        Button("Clear input") { draft = "" }.disabled(draft.isEmpty)
                     }
                 }
-                .textFieldStyle(.roundedBorder)
-                .font(.system(size: 12, design: .monospaced))
-                .onSubmit { sendDraft(asPaste: false) }
-                .onChange(of: draft) { _, next in
-                    if next.utf16.count > 16_384 { draft = limitedInput(next) }
-                }
-                HStack(spacing: 8) {
-                    Button("Send + Enter") { sendDraft(asPaste: false) }.disabled(!isConnected || draft.isEmpty)
-                    Button("Send Ctrl") { sendControlDraft() }.disabled(!isConnected || draft.count != 1)
-                    Button("Paste text") { sendDraft(asPaste: true) }.disabled(!isConnected || draft.isEmpty)
-                    Button(inputHidden ? "Show input" : "Hide input") { inputHidden.toggle() }
-                    Button("Clear input") { draft = "" }.disabled(draft.isEmpty)
-                }
+                .padding(10)
+                .background(.ultraThinMaterial)
             }
-            .padding(10)
-            .background(.ultraThinMaterial)
         }
         .overlay(alignment: .bottomLeading) {
-            if !inputError.isEmpty {
+            if !compactChrome && !inputError.isEmpty {
                 Text(inputError).font(.system(size: 11)).foregroundStyle(.red).padding(8)
             }
         }
@@ -148,6 +161,14 @@ struct NativeVMTerminalView: View {
 
     private func handle(_ press: KeyPress) -> KeyPress.Result {
         guard isConnected else { return .ignored }
+        if press.modifiers.contains(.command), press.characters.lowercased() == "v" {
+            guard let paste = NSPasteboard.general.string(forType: .string), !paste.isEmpty else { return .handled }
+            let safe = paste.replacingOccurrences(of: "\u{1b}", with: "")
+            guard safe.utf16.count <= 16_384 else { inputError = "Paste exceeds the 16,384 character input limit."; return .handled }
+            let value = bracketedPaste ? "\u{1b}[200~\(safe)\u{1b}[201~" : safe
+            inputError = onInput(value, generation) ? "" : "The complete input was not accepted by the console."
+            return .handled
+        }
         if press.modifiers.contains(.control) {
             if let scalar = press.characters.lowercased().unicodeScalars.first, (97...122).contains(scalar.value), let control = UnicodeScalar(scalar.value - 96) {
                 inputError = onInput(String(control), generation) ? "" : "The complete input was not accepted by the console."
@@ -190,9 +211,7 @@ struct NativeVMTerminalView: View {
         if asPaste {
             let safe = draft.replacingOccurrences(of: "\u{1b}", with: "")
             payload = bracketedPaste ? "\u{1b}[200~\(safe)\u{1b}[201~" : safe
-        } else {
-            payload = draft + "\r"
-        }
+        } else { payload = draft + "\r" }
         guard payload.utf16.count <= 16_384 else { inputError = "Input exceeds the 16,384 character limit."; return }
         guard onInput(payload, generation) else { inputError = "The complete input was not accepted by the console."; return }
         inputError = ""
@@ -253,7 +272,6 @@ struct NativeVMTerminalView: View {
     }
 
     @State private var cursorBlinkOn = true
-    @State private var inputError = ""
 }
 
 private struct NativeTerminalPointerBridge: NSViewRepresentable {

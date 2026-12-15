@@ -49,6 +49,8 @@ struct NativeVMInventoryItem: Equatable, Identifiable {
             created: created,
             lastUsed: lastUsed,
             description: imageDescription,
+            imageOS: imageOS,
+            imageVersion: imageVersion,
             cpuLimit: cpuLimit,
             memoryLimit: memoryLimit,
             ipv4: ipv4,

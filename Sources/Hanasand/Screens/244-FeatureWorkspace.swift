@@ -16,38 +16,43 @@ struct FeatureWorkspace<Content: View>: View {
     let subtitle: String
     var contentMaxWidth: CGFloat = 1040
     var initialScrollTarget: String? = nil
+    var fillsAvailableHeight = false
     @ViewBuilder let content: Content
 
     var body: some View {
         ScrollViewReader { proxy in
         VStack(spacing: 0) {
             TopBar()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if !title.isEmpty || !subtitle.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            if !title.isEmpty {
-                                Text(title)
-                                    .font(.system(size: 24, weight: .semibold))
-                                    .foregroundStyle(theme.text)
-                            }
-                            if !subtitle.isEmpty {
-                                Text(subtitle)
-                                    .font(.system(size: 13, weight: .regular))
-                                    .foregroundStyle(theme.textSecondary)
-                                    .lineLimit(2)
-                                    .textSelection(.enabled)
+            GeometryReader { viewport in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        if !title.isEmpty || !subtitle.isEmpty {
+                            VStack(alignment: .leading, spacing: 4) {
+                                if !title.isEmpty {
+                                    Text(title)
+                                        .font(.system(size: 24, weight: .semibold))
+                                        .foregroundStyle(theme.text)
+                                }
+                                if !subtitle.isEmpty {
+                                    Text(subtitle)
+                                        .font(.system(size: 13, weight: .regular))
+                                        .foregroundStyle(theme.textSecondary)
+                                        .lineLimit(2)
+                                        .textSelection(.enabled)
+                                }
                             }
                         }
+                        content
+                            .frame(maxWidth: .infinity, maxHeight: fillsAvailableHeight ? .infinity : nil, alignment: .topLeading)
                     }
-                    content
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: contentMaxWidth,
+                           minHeight: fillsAvailableHeight ? max(0, viewport.size.height - 60) : nil,
+                           alignment: .topLeading)
+                    .padding(.horizontal, 28)
+                    .padding(.top, 28)
+                    .padding(.bottom, 32)
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: contentMaxWidth, alignment: .leading)
-                .padding(.horizontal, 28)
-                .padding(.top, 28)
-                .padding(.bottom, 32)
-                .frame(maxWidth: .infinity)
             }
         }
         .background(theme.background)

@@ -48,16 +48,12 @@ struct MainWorkspace: View {
                 BrowserWorkspace()
             case .ide:
                 IDEWorkspace()
-            case .mac:
-                MacWorkspace()
             case .mail:
                 MailWorkspace()
             case .documents:
                 DocumentWorkspace()
             case .images:
                 ImagesJourneyNativePanel()
-            case .albums:
-                GalleryAlbumsNativePanel()
             case .server:
                 ServerWorkspace()
             case .updates:

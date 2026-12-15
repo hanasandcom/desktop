@@ -211,37 +211,5 @@ extension DesktopAgentModel {
         Task { await checkServerLogs() }
     }
 
-    func configureMacMiniRemoteDesktop() {
-        settings.vncHost = "localhost:5900"
-        settings.rdpUser = "macmini"
-        settings.remoteDesktopProtocol = RemoteDesktopProtocol.screenSharing.rawValue
-        settings.remoteDesktopTunnelCommand = HanasandDesktopSettings.macMiniTunnelCommand
-        remoteControlSummary = "Mac mini Screen Sharing profile is ready."
-        remoteControlLastCommand = "Mac mini profile"
-        append(meta: "Remote desktop", body: "Mac mini profile ready. Start the tunnel, then connect.", kind: .change)
-    }
 
-    func activateForRemoteControl() {
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        NSApplication.shared.windows.first?.makeKeyAndOrderFront(nil)
-    }
-
-    func markRemoteDesktopCommand(_ title: String, detail: String, kind: AgentEvent.Kind = .command) {
-        remoteControlRequests += 1
-        remoteControlLastCommand = title
-        remoteControlSummary = detail
-        append(meta: "Remote desktop", body: detail, kind: kind)
-        recordRun(title: title, detail: detail, kind: kind)
-    }
-
-    func showRemoteDesktopStatus(source: String = "Hanasand app") {
-        selectedSection = .server
-        activateForRemoteControl()
-        markRemoteDesktopCommand(
-            "Status from \(source)",
-            detail: "\(remoteDesktopProtocolLabel) ready for \(remoteDesktopTargetSummary).",
-            kind: .command
-        )
-        currentTaskState = "Remote status shown"
-    }
 }

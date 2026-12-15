@@ -2,7 +2,6 @@ import AppKit
 import SwiftUI
 
 struct GalleryLibraryNativePanel: View {
-    var onCreateAlbum: () -> Void = {}
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
     @State private var search = ""
@@ -10,6 +9,12 @@ struct GalleryLibraryNativePanel: View {
     @State private var selectedMonth = ""
     @State private var albumTimeline: [GalleryAlbumMonth] = []
     @State private var albums: [GalleryAlbum] = []
+    @State private var pinnedAlbumIDs: Set<String> = []
+    @State private var renameAlbumTarget: GalleryAlbum?
+    @State private var renameAlbumDraft = ""
+    @State private var createAlbumRequested = false
+    @State private var deleteAlbumTarget: GalleryAlbum?
+    @State private var shareAlbumTarget: GalleryAlbum?
     @State private var albumError = ""
     @State private var files: [GalleryLibraryItem] = []
     @State private var offset = 0
@@ -22,6 +27,20 @@ struct GalleryLibraryNativePanel: View {
     @State private var restoring: Set<String> = []
     @State private var preview: GalleryLibraryItem?
     @State private var sessionRevision = 0
+    @State private var didInitialGalleryPosition = false
+    @State private var galleryScrollOffset: CGFloat = 0
+    @State private var galleryContentHeight: CGFloat = 0
+    @State private var galleryViewportHeight: CGFloat = 0
+    @State private var hoveredAlbumID: String?
+
+    private var galleryRowsFromBottom: CGFloat {
+        guard galleryContentHeight > galleryViewportHeight else { return 0 }
+        let scrolledFromTop = max(0, -galleryScrollOffset)
+        let distanceFromBottom = max(0, galleryContentHeight - galleryViewportHeight - scrolledFromTop)
+        return distanceFromBottom / 220
+    }
+
+    private var galleryIsAtTop: Bool { galleryScrollOffset >= -1 }
 
     private var impersonating: Bool {
         !model.settings.impersonatingUserID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
@@ -39,15 +58,23 @@ struct GalleryLibraryNativePanel: View {
     private var videosOnly: Bool { collection == "videos" }
     private var recentOnly: Bool { collection == "recent" }
     private var trashOnly: Bool { collection == "trash" }
+    private var orderedAlbums: [GalleryAlbum] {
+        albums.sorted {
+            if pinnedAlbumIDs.contains($0.id) != pinnedAlbumIDs.contains($1.id) {
+                return pinnedAlbumIDs.contains($0.id)
+            }
+            return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+    }
     private var groupedFiles: [(key: String, title: String, items: [GalleryLibraryItem])] {
         let grouped = Dictionary(grouping: files) { file -> String in
             guard let date = Self.libraryDate(for: file, recent: recentOnly) else { return "recent" }
             return String(Calendar.current.dateComponents([.year, .month], from: date).year ?? 0)
                 + "-" + String(format: "%02d", Calendar.current.dateComponents([.year, .month], from: date).month ?? 0)
         }
-        return grouped.keys.sorted(by: >).map { key in
+        return grouped.keys.sorted().map { key in
             let items = (grouped[key] ?? []).sorted {
-                (Self.libraryDate(for: $0, recent: recentOnly) ?? .distantPast) > (Self.libraryDate(for: $1, recent: recentOnly) ?? .distantPast)
+                (Self.libraryDate(for: $0, recent: recentOnly) ?? .distantPast) < (Self.libraryDate(for: $1, recent: recentOnly) ?? .distantPast)
             }
             let title: String
             if key == "recent" { title = "Recently added" }
@@ -101,14 +128,18 @@ struct GalleryLibraryNativePanel: View {
                             collectionButton("Videos", value: "videos", icon: "video")
                             collectionButton("Trash", value: "trash", icon: "trash")
                             sectionLabel("ALBUMS")
-                            ForEach(albums) { album in
-                                collectionButton(album.name, value: "album:\(album.id)", icon: "rectangle.stack")
+                            ForEach(orderedAlbums) { album in
+                                albumCollectionRow(album)
                             }
                             if albums.isEmpty && albumError.isEmpty {
                                 Text("No albums yet").font(.system(size: 12)).foregroundStyle(theme.textTertiary)
                                     .padding(.horizontal, 9).padding(.vertical, 5)
                             }
-                            Button(action: onCreateAlbum) {
+                            Button {
+                                renameAlbumTarget = nil
+                                renameAlbumDraft = ""
+                                createAlbumRequested = true
+                            } label: {
                                 Label("New album", systemImage: "plus")
                                     .font(.system(size: 12, weight: .medium))
                                     .frame(maxWidth: .infinity, minHeight: 34)
@@ -158,8 +189,20 @@ struct GalleryLibraryNativePanel: View {
                                 ActionButton(title: "Retry", icon: "arrow.clockwise") { retry() }
                             }.padding(14)
                         }
-                        ScrollView(.vertical) {
-                            VStack(alignment: .leading, spacing: 14) {
+                        ScrollViewReader { galleryProxy in
+                          ZStack(alignment: .bottomTrailing) {
+                            ScrollView(.vertical) {
+                            Color.clear.frame(height: 0)
+                                .background(GeometryReader { geometry in
+                                    Color.clear.preference(key: GalleryScrollOffsetPreferenceKey.self,
+                                                           value: geometry.frame(in: .named("galleryScroll")).minY)
+                                })
+                            LazyVStack(alignment: .leading, spacing: 14) {
+                                Color.clear.frame(height: 1).id("gallery-oldest-anchor")
+                                    .onAppear { if didInitialGalleryPosition { loadMore() } }
+                                if loadingMore {
+                                    ProgressView("Loading older photos…").font(.system(size: 12)).padding(.vertical, 8)
+                                }
                                 if loading && files.isEmpty {
                                     NativeEmptyState(title: "Loading files", message: "Searching the signed-in account’s private CDN library.")
                                 } else if files.isEmpty && error.isEmpty {
@@ -191,14 +234,46 @@ struct GalleryLibraryNativePanel: View {
                                         }
                                         .padding(.top, 8)
                                     }
-                                    if hasMore {
-                                        ActionButton(title: loadingMore ? "Loading more…" : "Load more", icon: "chevron.down") { loadMore() }
-                                            .disabled(loading || loadingMore)
-                                    }
                                 }
+                                Color.clear.frame(height: 1).id("gallery-newest-anchor")
                             }
                             .padding(18)
                             .frame(maxWidth: .infinity, alignment: .topLeading)
+                            .background(GeometryReader { geometry in
+                                Color.clear.preference(key: GalleryContentHeightPreferenceKey.self, value: geometry.size.height)
+                            })
+                            }
+                            .coordinateSpace(name: "galleryScroll")
+                            .background(GeometryReader { geometry in
+                                Color.clear.preference(key: GalleryViewportHeightPreferenceKey.self, value: geometry.size.height)
+                            })
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            VStack(spacing: 8) {
+                                if galleryIsAtTop || galleryRowsFromBottom >= 10 {
+                                    galleryJumpButton("arrow.up", label: "Go to oldest photos") {
+                                        withAnimation(.easeInOut(duration: 0.25)) { galleryProxy.scrollTo("gallery-oldest-anchor", anchor: .top) }
+                                    }
+                                }
+                                if galleryRowsFromBottom >= 5 {
+                                    galleryJumpButton("arrow.down", label: "Go to newest photos") {
+                                        withAnimation(.easeInOut(duration: 0.25)) { galleryProxy.scrollTo("gallery-newest-anchor", anchor: .bottom) }
+                                    }
+                                }
+                            }
+                            .padding(16)
+                          }
+                          .frame(maxWidth: .infinity, maxHeight: .infinity)
+                          .onPreferenceChange(GalleryScrollOffsetPreferenceKey.self) { galleryScrollOffset = $0 }
+                          .onPreferenceChange(GalleryContentHeightPreferenceKey.self) { galleryContentHeight = $0 }
+                          .onPreferenceChange(GalleryViewportHeightPreferenceKey.self) { galleryViewportHeight = $0 }
+                          .onChange(of: loading) { _, isLoading in
+                            guard !isLoading, !files.isEmpty, !didInitialGalleryPosition else { return }
+                            Task { @MainActor in
+                                await Task.yield()
+                                galleryProxy.scrollTo("gallery-newest-anchor", anchor: .bottom)
+                                didInitialGalleryPosition = true
+                            }
+                          }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
@@ -222,11 +297,45 @@ struct GalleryLibraryNativePanel: View {
             }
             selectRequestedAlbum(requestedID, from: albums)
         }
+        .alert(renameAlbumTarget == nil ? "Create album" : "Rename album", isPresented: Binding(
+            get: { renameAlbumTarget != nil || createAlbumRequested },
+            set: { if !$0 { renameAlbumTarget = nil; createAlbumRequested = false } }
+        )) {
+            TextField("Album name", text: $renameAlbumDraft)
+            Button(renameAlbumTarget == nil ? "Create" : "Save") {
+                if let target = renameAlbumTarget { Task { await renameAlbum(target) } }
+                else { Task { await createAlbum() } }
+            }
+            Button("Cancel", role: .cancel) { renameAlbumTarget = nil; createAlbumRequested = false }
+        }
+        .confirmationDialog("Delete album?", isPresented: Binding(
+            get: { deleteAlbumTarget != nil },
+            set: { if !$0 { deleteAlbumTarget = nil } }
+        ), titleVisibility: .visible) {
+            Button("Delete album", role: .destructive) {
+                if let target = deleteAlbumTarget { Task { await deleteAlbum(target) } }
+            }
+            Button("Cancel", role: .cancel) { deleteAlbumTarget = nil }
+        } message: {
+            Text("The album and its sharing access will be deleted. Original files stay in their owners’ libraries.")
+        }
+        .confirmationDialog("Share album?", isPresented: Binding(
+            get: { shareAlbumTarget != nil },
+            set: { if !$0 { shareAlbumTarget = nil } }
+        ), titleVisibility: .visible) {
+            Button("Create public link") {
+                if let target = shareAlbumTarget { Task { await shareAlbum(target) } }
+            }
+            Button("Cancel", role: .cancel) { shareAlbumTarget = nil }
+        } message: {
+            Text("Anyone with the link can view every item in this album.")
+        }
         .onChange(of: collection) { _, _ in
             selectedMonth = ""
             albumTimeline = []
         }
         .task(id: queryKey) {
+            didInitialGalleryPosition = false
             sessionRevision += 1
             let request = UUID()
             activeRequest = request
@@ -261,6 +370,20 @@ struct GalleryLibraryNativePanel: View {
         }
     }
 
+    private func galleryJumpButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(theme.text)
+                .frame(width: 42, height: 42)
+                .background(theme.cardRaised.opacity(0.96), in: Circle())
+                .overlay(Circle().stroke(theme.divider, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+
     private func collectionButton(_ title: String, value: String, icon: String) -> some View {
         Button {
             collection = value
@@ -277,6 +400,156 @@ struct GalleryLibraryNativePanel: View {
         .buttonStyle(.plain)
         .disabled(loading || loadingMore)
         .accessibilityAddTraits(collection == value ? .isSelected : [])
+    }
+
+    private func albumCollectionRow(_ album: GalleryAlbum) -> some View {
+        let isHovered = hoveredAlbumID == album.id
+        return HStack(spacing: 2) {
+            Button {
+                collection = "album:\(album.id)"
+            } label: {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "rectangle.stack")
+                        .frame(width: 16)
+                    Text(album.name)
+                        .lineLimit(isHovered ? 3 : 1)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                }
+                .font(.system(size: 12, weight: collection == "album:\(album.id)" ? .medium : .regular))
+                .foregroundStyle(collection == "album:\(album.id)" ? theme.accent : theme.textSecondary)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(collection == "album:\(album.id)" ? theme.accentSoft : theme.cardRaised,
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(loading || loadingMore)
+            .accessibilityAddTraits(collection == "album:\(album.id)" ? .isSelected : [])
+
+            if isHovered {
+                Menu {
+                    albumMenuActions(album)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 13, weight: .semibold))
+                        .frame(width: 30, height: 30)
+                        .foregroundStyle(theme.textSecondary)
+                        .background(theme.cardRaised, in: RoundedRectangle(cornerRadius: 7))
+                        .contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .accessibilityLabel("Actions for \(album.name)")
+            }
+        }
+        .onHover { hoveredAlbumID = $0 ? album.id : nil }
+        .contextMenu { albumMenuActions(album) }
+    }
+
+    @ViewBuilder private func albumMenuActions(_ album: GalleryAlbum) -> some View {
+        Button("Open album", systemImage: "rectangle.stack") {
+            collection = "album:\(album.id)"
+        }
+        Button(pinnedAlbumIDs.contains(album.id) ? "Unpin album" : "Pin album",
+              systemImage: pinnedAlbumIDs.contains(album.id) ? "pin.slash" : "pin") {
+            togglePinned(album)
+        }
+        if album.owner == model.userIDForRequests {
+            Button("Rename…", systemImage: "pencil") {
+                renameAlbumTarget = album
+                renameAlbumDraft = album.name
+            }
+            Button(album.isPublic ? "Copy public link" : "Share…", systemImage: "square.and.arrow.up") {
+                if album.isPublic { Task { await copyPublicLink(album) } }
+                else { shareAlbumTarget = album }
+            }
+            Divider()
+            Button("Delete album…", systemImage: "trash", role: .destructive) {
+                deleteAlbumTarget = album
+            }
+        }
+    }
+
+    private var pinnedAlbumsKey: String { "galleryLibraryPinnedAlbums.\(model.settings.userID)" }
+
+    private func togglePinned(_ album: GalleryAlbum) {
+        if pinnedAlbumIDs.contains(album.id) { pinnedAlbumIDs.remove(album.id) }
+        else { pinnedAlbumIDs.insert(album.id) }
+        UserDefaults.standard.set(Array(pinnedAlbumIDs), forKey: pinnedAlbumsKey)
+    }
+
+    @MainActor private func renameAlbum(_ album: GalleryAlbum) async {
+        do {
+            let renamed = try await GalleryAlbumClient(settings: model.settings)
+                .renameAlbum(id: album.id, name: renameAlbumDraft)
+            albums = albums.map { $0.id == renamed.id ? renamed : $0 }
+            renameAlbumTarget = nil
+            albumError = ""
+        } catch {
+            albumError = error.localizedDescription
+        }
+    }
+
+    @MainActor private func createAlbum() async {
+        do {
+            let created = try await GalleryAlbumClient(settings: model.settings).createAlbum(name: renameAlbumDraft)
+            albums.append(created)
+            collection = "album:\(created.id)"
+            createAlbumRequested = false
+            renameAlbumDraft = ""
+            albumError = ""
+        } catch {
+            albumError = error.localizedDescription
+        }
+    }
+
+    @MainActor private func deleteAlbum(_ album: GalleryAlbum) async {
+        do {
+            let client = try GalleryAlbumClient(settings: model.settings)
+            let detail = try await client.album(id: album.id)
+            try await client.deleteAlbum(detail)
+            albums.removeAll { $0.id == album.id }
+            pinnedAlbumIDs.remove(album.id)
+            UserDefaults.standard.set(Array(pinnedAlbumIDs), forKey: pinnedAlbumsKey)
+            if selectedAlbumID == album.id { collection = "all" }
+            deleteAlbumTarget = nil
+            albumError = ""
+        } catch {
+            albumError = error.localizedDescription
+        }
+    }
+
+    @MainActor private func shareAlbum(_ album: GalleryAlbum) async {
+        shareAlbumTarget = nil
+        do {
+            let client = try GalleryAlbumClient(settings: model.settings)
+            let detail = try await client.album(id: album.id)
+            let settings = model.settings
+            let revision = sessionRevision
+            let scopeIsCurrent: @MainActor () -> Bool = {
+                model.settings == settings && sessionRevision == revision && albums.contains(where: { $0.id == album.id })
+            }
+            let result = try await client.setPublicLink(true, for: detail, scopeIsCurrent: scopeIsCurrent)
+            if let url = result.shareURL { NSPasteboard.general.setString(url.absoluteString, forType: .string) }
+            if let updated = try? await client.listAlbums() { albums = updated }
+            albumError = ""
+        } catch {
+            albumError = error.localizedDescription
+        }
+    }
+
+    @MainActor private func copyPublicLink(_ album: GalleryAlbum) async {
+        do {
+            let client = try GalleryAlbumClient(settings: model.settings)
+            guard let token = album.publicToken else { throw GalleryAlbumClientError.invalidPublicLink }
+            let url = try client.publicAlbumURL(token: token)
+            NSPasteboard.general.setString(url.absoluteString, forType: .string)
+            albumError = ""
+        } catch {
+            albumError = error.localizedDescription
+        }
     }
 
     @MainActor private func restore(_ file: GalleryLibraryItem) async {
@@ -366,6 +639,7 @@ struct GalleryLibraryNativePanel: View {
         let settings = model.settings
         let identity = sessionIdentity
         albums = []
+        pinnedAlbumIDs = Set(UserDefaults.standard.stringArray(forKey: pinnedAlbumsKey) ?? [])
         albumError = ""
         guard !impersonating, model.hasHanasandAuth else { return }
         do {
@@ -446,6 +720,7 @@ struct GalleryLibraryNativePanel: View {
     }
 
     @MainActor private func retry() {
+        didInitialGalleryPosition = false
         let request = UUID()
         activeRequest = request
         Task { await loadPage(offset: 0, reset: true, request: request) }
@@ -509,10 +784,21 @@ private struct GalleryLibraryThumbnail: View {
         .clipped()
         .task(id: "\(file.id)|\(sessionRevision)|\(attempt)") {
             image = nil; error = ""
+            let identity = GalleryAlbumSessionIdentity(settings: settings)
+            var hasher = Hasher()
+            hasher.combine(identity.cdnBaseURL)
+            hasher.combine(identity.userID)
+            hasher.combine(identity.authToken)
+            let cacheKey = "\(hasher.finalize())|\(file.id)" as NSString
+            if let cached = GalleryThumbnailImageCache.images.object(forKey: cacheKey) {
+                image = cached
+                return
+            }
             do {
                 let bytes = try await GalleryAlbumClient(settings: settings).thumbnail(for: file.id)
                 guard !Task.isCancelled else { return }
                 guard let decoded = NSImage(data: bytes) else { throw GalleryAlbumClientError.invalidImage }
+                GalleryThumbnailImageCache.images.setObject(decoded, forKey: cacheKey, cost: bytes.count)
                 image = decoded
             } catch {
                 guard !Task.isCancelled else { return }
@@ -521,6 +807,15 @@ private struct GalleryLibraryThumbnail: View {
         }
         .accessibilityLabel("Private thumbnail for \(file.name ?? "image")")
     }
+}
+
+private enum GalleryThumbnailImageCache {
+    static let images: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 240
+        cache.totalCostLimit = 96 * 1024 * 1024
+        return cache
+    }()
 }
 
 private struct GalleryLibraryPreview: View {
@@ -619,4 +914,19 @@ private struct GalleryLibraryPreviewIdentity: Equatable {
     let fileID: String
     let session: GalleryAlbumSessionIdentity
     let attempt: Int
+}
+
+private struct GalleryScrollOffsetPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+private struct GalleryContentHeightPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+private struct GalleryViewportHeightPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }

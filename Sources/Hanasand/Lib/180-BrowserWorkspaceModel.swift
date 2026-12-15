@@ -261,7 +261,7 @@ final class BrowserWorkspaceModel: ObservableObject {
             // Preserve the website Gallery's all-media behavior through the
             // shared native Images route. The section value is consumed by its
             // native panel and is not sent to the CDN as a filter.
-            section = websiteGalleryAlbumsRoute ? "galleryAlbums" : "gallery"
+            section = "gallery"
         }
         let parts = path.split(separator: "/").map(String.init)
         let urlComponents = URLComponents(url: url, resolvingAgainstBaseURL: false)

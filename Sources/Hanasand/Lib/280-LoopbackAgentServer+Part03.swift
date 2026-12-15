@@ -71,8 +71,4 @@ extension LoopbackAgentServer {
             }
     }
 
-    static func requiresAccessibility(_ command: String) -> Bool {
-        command.hasPrefix("mac_control_type_text:")
-            || command.hasPrefix("mac_control_pointer_click_at:")
-    }
 }

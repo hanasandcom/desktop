@@ -109,7 +109,7 @@ extension MailNativePanel {
     }
 
     var quickFilterCounts: [MailQuickFilter: Int] {
-        return Dictionary(uniqueKeysWithValues: MailQuickFilter.allCases.map { filter in
+        return Dictionary(uniqueKeysWithValues: MailQuickFilter.allCases.filter { $0 != .attachments }.map { filter in
             let count = mailFilterSourceMessages.filter { message in
                 filter.matches(
                     isRead: message.isRead,

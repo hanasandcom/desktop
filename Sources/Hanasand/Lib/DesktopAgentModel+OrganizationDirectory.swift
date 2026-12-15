@@ -29,6 +29,10 @@ extension DesktopAgentModel {
         organizationDirectory.first(where: { $0.id == selectedOrganizationID })?.name
     }
 
+    var selectedWorkspaceName: String {
+        selectedOrganizationID.isEmpty ? "Personal" : (selectedOrganizationName ?? "Workspace")
+    }
+
     func canSwitchToOrganization(_ organization: DashboardDirectoryOrganization) -> Bool {
         DashboardOrganizationSwitchPolicy.canSwitch(
             organizationID: organization.id,
@@ -58,6 +62,7 @@ extension DesktopAgentModel {
             }
             settings.selectedOrganizationID = organizationID
             settings.selectedOrganizationUserID = accountID
+            settings.selectedWorkspacePreferenceIsExplicit = true
             organizationDirectoryError = nil
             return true
         } catch {
@@ -68,7 +73,12 @@ extension DesktopAgentModel {
     }
 
     func loadOrganizationDirectory() async {
-        guard !isLoadingOrganizationDirectory else { return }
+        if isLoadingOrganizationDirectory {
+            while isLoadingOrganizationDirectory && !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 50_000_000)
+            }
+            if organizationDirectorySnapshotUserID == userIDForRequests { return }
+        }
         guard hasHanasandAuth else {
             organizationDirectory = []
             organizationMemberships = []
@@ -90,10 +100,22 @@ extension DesktopAgentModel {
         do {
             let snapshot = try await organizationDirectoryClient().loadSnapshot()
             guard organizationDirectoryLoadID == loadID,
-                  selectedDashboardPath == "/organizations",
                   accountID == userIDForRequests,
                   sessionToken == authTokenForRequests else { return }
             applyOrganizationDirectory(snapshot, accountID: accountID)
+            let hasExplicitPreference = settings.selectedWorkspacePreferenceIsExplicit
+                && settings.selectedOrganizationUserID == accountID
+            if !isImpersonatingForOrganizationSwitch, !hasExplicitPreference {
+                let activeMemberships = snapshot.memberships.filter { $0.status == "active" }
+                let activeOrganizations = activeMemberships.compactMap { membership in
+                    snapshot.organizations.first { $0.id == membership.id && $0.status == "active" }
+                }
+                let preferred = activeOrganizations.first { $0.name.localizedCaseInsensitiveCompare("Hanasand") == .orderedSame }
+                    ?? activeOrganizations.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }.first
+                settings.selectedOrganizationID = preferred?.id ?? ""
+                settings.selectedOrganizationUserID = accountID
+                settings.selectedWorkspacePreferenceIsExplicit = false
+            }
             if !isImpersonatingForOrganizationSwitch,
                settings.selectedOrganizationUserID == accountID,
                !settings.selectedOrganizationID.isEmpty,
@@ -102,7 +124,6 @@ extension DesktopAgentModel {
             }
         } catch {
             guard organizationDirectoryLoadID == loadID,
-                  selectedDashboardPath == "/organizations",
                   accountID == userIDForRequests else { return }
             if case OrganizationDirectoryClientError.requestFailed(401, _) = error {
                 organizationDirectoryError = "Your session could not be verified. Sign in again."
@@ -139,7 +160,6 @@ extension DesktopAgentModel {
             // Re-read the organization list and the caller's active memberships before switching.
             let snapshot = try await organizationDirectoryClient().loadSnapshot()
             guard organizationDirectoryLoadID == loadID,
-                  selectedDashboardPath == "/organizations",
                   accountID == userIDForRequests,
                   sessionToken == authTokenForRequests,
                   !isImpersonatingForOrganizationSwitch else { return }
@@ -154,6 +174,7 @@ extension DesktopAgentModel {
 
             settings.selectedOrganizationID = target.id
             settings.selectedOrganizationUserID = accountID
+            settings.selectedWorkspacePreferenceIsExplicit = true
             applyOrganizationDirectory(snapshot, accountID: accountID)
         } catch {
             organizationDirectoryError = error.localizedDescription
@@ -186,7 +207,6 @@ extension DesktopAgentModel {
             let client = try organizationDirectoryClient()
             let createdID = try await client.createOrganization(name: name)
             guard organizationDirectoryLoadID == loadID,
-                  selectedDashboardPath == "/organizations",
                   accountID == userIDForRequests,
                   sessionToken == authTokenForRequests,
                   !isImpersonatingForOrganizationSwitch else { return }
@@ -208,6 +228,7 @@ extension DesktopAgentModel {
 
             settings.selectedOrganizationID = created.id
             settings.selectedOrganizationUserID = accountID
+            settings.selectedWorkspacePreferenceIsExplicit = true
         } catch {
             guard organizationDirectoryLoadID == loadID,
                   selectedDashboardPath == "/organizations",
@@ -218,7 +239,8 @@ extension DesktopAgentModel {
 
     func usePersonalWorkspace() {
         settings.selectedOrganizationID = ""
-        settings.selectedOrganizationUserID = ""
+        settings.selectedOrganizationUserID = userIDForRequests
+        settings.selectedWorkspacePreferenceIsExplicit = true
         organizationDirectoryError = nil
     }
 

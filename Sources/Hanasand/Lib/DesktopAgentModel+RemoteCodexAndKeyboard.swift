@@ -45,9 +45,6 @@ extension DesktopAgentModel {
             return
         }
 
-        remoteControlRequests += 1
-        remoteControlLastCommand = "Codex prompt"
-        remoteControlSummary = "Phone queued Codex on this Mac with run \(runID)."
         currentTaskState = "Codex queued from phone"
         status = AgentStatus.ready(message: "remote Codex queued \(runID)")
         append(meta: "Codex remote", body: "Phone queued Codex run \(runID) at \(promptURL.path).", kind: .command)
@@ -117,69 +114,4 @@ extension DesktopAgentModel {
         "'\(value.replacingOccurrences(of: "'", with: "'\\''"))'"
     }
 
-    func pressRemoteSearch() {
-        selectedSection = .server
-        let script = """
-        tell application "System Events"
-            key code 49 using {command down}
-        end tell
-        """
-        var error: NSDictionary?
-        guard NSAppleScript(source: script)?.executeAndReturnError(&error) != nil else {
-            markRemoteDesktopCommand(
-                "Go/Search failed",
-                detail: error?.description ?? "Could not press Cmd+Space. Grant Accessibility permission if macOS asks.",
-                kind: .error
-            )
-            currentTaskState = "Go/Search failed"
-            return
-        }
-        markRemoteDesktopCommand("Go/Search", detail: "Pressed Cmd+Space from the Hanasand app.", kind: .change)
-        currentTaskState = "Go/Search from app"
-    }
-
-    func pressRemoteEnter() {
-        selectedSection = .server
-        let script = """
-        tell application "System Events"
-            key code 36
-        end tell
-        """
-        var error: NSDictionary?
-        guard NSAppleScript(source: script)?.executeAndReturnError(&error) != nil else {
-            markRemoteDesktopCommand(
-                "Enter failed",
-                detail: error?.description ?? "Could not press Enter. Grant Accessibility permission if macOS asks.",
-                kind: .error
-            )
-            currentTaskState = "Enter failed"
-            return
-        }
-        markRemoteDesktopCommand("Enter", detail: "Pressed Enter from the Hanasand app.", kind: .change)
-        currentTaskState = "Enter from app"
-    }
-
-    func clickPointerAtCurrentLocation() {
-        selectedSection = .server
-        let location = NSEvent.mouseLocation
-        let point = CGPoint(x: location.x, y: NSScreen.main.map { $0.frame.height - location.y } ?? location.y)
-        if let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
-           let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left) {
-            down.post(tap: .cghidEventTap)
-            up.post(tap: .cghidEventTap)
-            markRemoteDesktopCommand(
-                "Pointer clicked",
-                detail: "Clicked the Mac pointer from the Hanasand app.",
-                kind: .change
-            )
-            currentTaskState = "Pointer clicked from app"
-        } else {
-            markRemoteDesktopCommand(
-                "Pointer click failed",
-                detail: "macOS did not allow pointer click injection.",
-                kind: .error
-            )
-            currentTaskState = "Pointer click failed"
-        }
-    }
 }

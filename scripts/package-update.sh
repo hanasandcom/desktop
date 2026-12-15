@@ -118,11 +118,15 @@ else
   fi
 
   if [[ -n "$SIGN_IDENTITY" ]]; then
-    if [[ "$CHANNEL" == "stable" && "$SIGN_IDENTITY" != Developer\ ID\ Application:* ]]; then
-      echo "Stable macOS releases must use a Developer ID Application identity." >&2
+    if [[ "$CHANNEL" == "stable" && "$SIGN_IDENTITY" != Developer\ ID\ Application:* && ! "$SIGN_IDENTITY" =~ ^[A-Fa-f0-9]{40}$ ]]; then
+      echo "Stable macOS releases must use a Developer ID Application identity name or SHA-1 fingerprint." >&2
       exit 65
     fi
-    codesign --force --deep --options runtime --sign "$SIGN_IDENTITY" "$APP_DIR"
+    SIGNING_KEYCHAIN_ARGS=()
+    if [[ -n "${HANASAND_CODESIGN_KEYCHAIN:-}" ]]; then
+      SIGNING_KEYCHAIN_ARGS=(--keychain "$HANASAND_CODESIGN_KEYCHAIN")
+    fi
+    codesign --force --deep --options runtime --sign "$SIGN_IDENTITY" "${SIGNING_KEYCHAIN_ARGS[@]}" "$APP_DIR"
     SIGNATURE_DETAILS="$(codesign -dv --verbose=4 "$APP_DIR" 2>&1 || true)"
     SIGNER_TEAM_ID="$(printf '%s\n' "$SIGNATURE_DETAILS" | awk -F '[()]' '/^Authority=/ { if ($2 ~ /^[A-Z0-9]+$/) { print $2; exit } }')"
     BUNDLE_TEAM_ID="$(printf '%s\n' "$SIGNATURE_DETAILS" | awk -F= '/^TeamIdentifier=/ { print $2; exit }')"
@@ -130,6 +134,12 @@ else
       echo "Signing certificate team $SIGNER_TEAM_ID does not match the signed app team $BUNDLE_TEAM_ID." >&2
       echo "Refusing to package an update with a mismatched Apple signing identity." >&2
       exit 65
+    fi
+    if [[ "$CHANNEL" == "stable" ]]; then
+      if ! printf '%s\n' "$SIGNATURE_DETAILS" | grep -Fqx 'Authority=Developer ID Application: Eirik Hanasand (8VBNY258K7)' || [[ "$BUNDLE_TEAM_ID" != "8VBNY258K7" ]]; then
+        echo "Stable macOS releases must be signed by the Hanasand Developer ID Application identity." >&2
+        exit 65
+      fi
     fi
   else
   cat >&2 <<EOF

@@ -61,12 +61,6 @@ struct ControlPlaneWorkspace: View {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(model.settings.desktopAgentBaseURL, forType: .string)
                         }
-                        ActionButton(title: "Tunnel", icon: "point.3.connected.trianglepath.dotted") {
-                            model.requestRemoteTunnelApproval()
-                        }
-                        ActionButton(title: "Remote", icon: "rectangle.connected.to.line.below") {
-                            model.openRemoteDesktop()
-                        }
                         ActionButton(title: "VPN", icon: "lock.shield") {
                             model.openVPN()
                         }
@@ -112,32 +106,7 @@ struct ControlPlaneWorkspace: View {
                 }
             }
 
-            HStack(alignment: .top, spacing: 12) {
-                NativeGroupPanel(title: "Workflows", subtitle: "") {
-                    ControlButtonGrid {
-                        ActionButton(title: "Mail", icon: "envelope") {
-                            model.selectedSection = .mail
-                        }
-                        ActionButton(title: "Notes", icon: "note.text") {
-                            model.openNativeDashboard(path: "/notes", label: "Notes")
-                        }
-                        ActionButton(title: "Documents", icon: "doc.viewfinder") {
-                            model.selectedSection = .documents
-                        }
-                        ActionButton(title: "Images", icon: "photo.on.rectangle.angled") {
-                            model.selectedSection = .images
-                        }
-                        ActionButton(title: "Clear pages", icon: "trash", tone: .danger) {
-                            model.requestClearDocumentsApproval()
-                        }
-                        ActionButton(title: "Trash images", icon: "trash.slash", tone: .danger) {
-                            model.requestTrashImagesApproval()
-                        }
-                    }
-                }
-
-                ControlRunHistoryPanel()
-            }
+            ControlRunHistoryPanel()
         }
     }
 }

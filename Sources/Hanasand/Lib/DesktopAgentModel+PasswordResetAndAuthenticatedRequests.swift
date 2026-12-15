@@ -189,6 +189,14 @@ extension DesktopAgentModel {
             if !settings.impersonationToken.isEmpty {
                 request.setValue(settings.impersonationToken, forHTTPHeaderField: "x-impersonation-token")
             }
+            let organizationID = selectedOrganizationID.trimmingCharacters(in: .whitespacesAndNewlines)
+            let apiBaseURL = settings.apiBaseURL.normalizedBaseURL
+            if !organizationID.isEmpty, organizationID != "personal",
+               url.scheme?.lowercased() == apiBaseURL.scheme?.lowercased(),
+               url.host?.lowercased() == apiBaseURL.host?.lowercased(),
+               (url.port ?? 443) == (apiBaseURL.port ?? 443) {
+                request.setValue(organizationID, forHTTPHeaderField: "x-organization-id")
+            }
         }
         return request
     }

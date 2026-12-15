@@ -15,7 +15,7 @@ struct UpdatesWorkspace: View {
     @Environment(\.desktopTheme) var theme
 
     var body: some View {
-        FeatureWorkspace(title: "Updates", subtitle: "Desktop package feed, staged installers, and automatic checks") {
+        FeatureWorkspace(title: "Updates", subtitle: "") {
             HStack(spacing: 12) {
                 FeatureCard(title: "Installed", value: DesktopAgentModel.appVersion, icon: "shippingbox")
                 FeatureCard(title: "Latest", value: model.updateManifest?.latestVersion ?? "Checking", icon: "arrow.triangle.2.circlepath")

@@ -57,10 +57,10 @@ extension MailNativePanel {
             }
 
             if let accounts = overview.accessibleAccounts, !accounts.isEmpty {
-                NativeGroupPanel(title: "Accounts", subtitle: "Switch mailbox") {
+                NativeGroupPanel(title: "Shared mailboxes", subtitle: "") {
                     ScrollView(.vertical, showsIndicators: true) {
                         LazyVStack(alignment: .leading, spacing: 7) {
-                            ForEach(accounts.filter { !["admin", "administrator"].contains($0.id.lowercased()) && $0.name?.lowercased() != "administrator" }) { account in
+                            ForEach(accounts.filter { $0.id.caseInsensitiveCompare(overview.mailboxUser ?? "") != .orderedSame }) { account in
                                 accountButton(account, currentUser: overview.mailboxUser)
                             }
                         }

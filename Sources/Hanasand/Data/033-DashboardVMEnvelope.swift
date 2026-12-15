@@ -33,3 +33,11 @@ struct DashboardVMEnvelope: Decodable {
         }
     }
 }
+
+struct InfrastructureWorkspaceVMCount: Identifiable, Equatable {
+    let workspaceID: String
+    let workspaceName: String
+    let count: Int?
+
+    var id: String { workspaceID }
+}

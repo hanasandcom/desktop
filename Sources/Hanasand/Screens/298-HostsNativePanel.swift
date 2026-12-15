@@ -6,52 +6,48 @@ struct HostsNativePanel: View {
     @Environment(\.desktopTheme) var theme
     @State private var consoleHost: HostOverviewEnvelope.Host?
     @State private var initialConsoleHostID: String?
+    @State private var isSearchPresented = false
+    @State private var searchText = ""
 
     init(initialConsoleHostID: String? = nil) {
         _initialConsoleHostID = State(initialValue: initialConsoleHostID)
     }
 
-    private let columns = [GridItem(.adaptive(minimum: 310), spacing: 12, alignment: .top)]
+    private let columns = [GridItem(.adaptive(minimum: 310), spacing: 16, alignment: .top)]
+
+    private var matchingHosts: [HostOverviewEnvelope.Host] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return model.hostOverview?.hosts ?? [] }
+        return (model.hostOverview?.hosts ?? []).filter {
+            "\($0.name) \($0.id.rawValue) \($0.address) \($0.username) \($0.hostname ?? "") \($0.operatingSystem ?? "")"
+                .localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    private var matchingVMs: [DashboardVM] {
+        let items = model.infrastructureVMInventory ?? []
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return items }
+        return items.filter {
+            "\($0.name) \($0.ipv4 ?? "") \($0.owner ?? "") \($0.createdBy ?? "") \($0.accessUsers?.joined(separator: " ") ?? "") \($0.imageOS ?? "") \($0.imageVersion ?? "") \($0.type ?? "") \($0.architecture ?? "") \($0.description ?? "")"
+                .localizedCaseInsensitiveContains(query)
+        }
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
-                    hostSearchField
-                    hostToolbarActions
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    hostSearchField
-                    hostToolbarActions
-                }
-            }
-
-            if model.isLoadingHostOverview {
-                ProgressView(model.hostOverviewStatus)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-                    .background(theme.card, in: RoundedRectangle(cornerRadius: 12))
-            } else if model.hostOverview == nil {
-                NativeEmptyState(title: "Hosts unavailable", message: model.hostOverviewStatus)
-            } else if model.hostOverview?.hosts.isEmpty == true {
-                NativeEmptyState(title: "No hosts reported", message: "The host access service returned no servers.")
-            } else if model.filteredHosts.isEmpty {
-                NativeEmptyState(title: "No matching hosts", message: "Clear or adjust the search field.")
+        Group {
+            if let consoleHost, let hosts = model.hostOverview?.hosts {
+                HostConsoleView(host: consoleHost,
+                                hosts: hosts,
+                                apiBaseURL: model.settings.apiBaseURL,
+                                userID: model.userIDForRequests,
+                                token: model.authTokenForRequests,
+                                isImpersonating: !model.settings.impersonationToken.isEmpty || !model.settings.impersonatingUserID.isEmpty,
+                                onBack: { self.consoleHost = nil })
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-                    ForEach(model.filteredHosts) { host in hostCard(host) }
-                }
+                infrastructureContent
             }
-            Text("Host access is read-only here. Manage your own SSH keys in Profile.")
-                .font(.system(size: 12))
-                .foregroundStyle(theme.textSecondary)
-        }
-        .sheet(item: $consoleHost) { host in
-            HostConsoleView(host: host,
-                            apiBaseURL: model.settings.apiBaseURL,
-                            userID: model.userIDForRequests,
-                            token: model.authTokenForRequests,
-                            isImpersonating: !model.settings.impersonationToken.isEmpty || !model.settings.impersonatingUserID.isEmpty)
         }
         .task(id: model.hostOverview?.hosts.map { $0.id.rawValue }.joined(separator: ",") ?? "") {
             guard let initialConsoleHostID,
@@ -61,95 +57,213 @@ struct HostsNativePanel: View {
         }
     }
 
-    private var hostSearchField: some View {
-        SearchFieldRow(placeholder: "Search hosts by name, address, or system", text: $model.hostAccessSearch)
-    }
+    private var infrastructureContent: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            HStack(spacing: 12) {
+                Text("Infrastructure")
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(theme.text)
+                Spacer()
+                Button { isSearchPresented.toggle() } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(theme.textSecondary)
+                        .frame(width: 38, height: 38)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Search servers and VMs")
+                .accessibilityLabel("Search servers and VMs")
+                .popover(isPresented: $isSearchPresented, arrowEdge: .top) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(theme.textSecondary)
+                        TextField("Name, IP, SSH user, hostname, OS", text: $searchText)
+                            .textFieldStyle(.plain)
+                            .frame(minWidth: 260)
+                        if !searchText.isEmpty {
+                            Button { searchText = "" } label: { Image(systemName: "xmark.circle.fill") }
+                                .buttonStyle(.plain)
+                                .help("Clear search")
+                        }
+                    }
+                    .padding(12)
+                    .frame(width: 360)
+                }
+            }
 
-    private var hostToolbarActions: some View {
-        HStack(spacing: 10) {
-            ActionButton(title: model.isLoadingHostOverview ? "Refreshing…" : "Refresh", icon: "arrow.clockwise") { Task { await model.loadHostOverview() } }
-                .disabled(model.isLoadingHostOverview)
-            ActionButton(title: "SSH keys", icon: "key.horizontal") { model.openNativeDashboard(path: "/profile", label: "Profile") }
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Servers").font(.system(size: 19, weight: .semibold)).foregroundStyle(theme.text)
+                if let overview = model.hostOverview {
+                    if matchingHosts.isEmpty {
+                        Text(searchText.isEmpty ? "No servers available." : "No servers match your search.")
+                            .font(.system(size: 13)).foregroundStyle(theme.textSecondary)
+                    } else {
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+                            ForEach(matchingHosts) { host in hostCard(host) }
+                        }
+                    }
+                    if model.isLoadingHostOverview {
+                        ProgressView().controlSize(.small)
+                    } else if model.hostOverviewStatus.hasPrefix("Could not load hosts:") {
+                        Text(model.hostOverviewStatus).font(.system(size: 12)).foregroundStyle(theme.danger)
+                    }
+                } else if model.isLoadingHostOverview {
+                    ProgressView("Loading…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .multilineTextAlignment(.center)
+                } else {
+                    NativeEmptyState(title: "Servers unavailable", message: model.hostOverviewStatus)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
+                Text("VMs").font(.system(size: 19, weight: .semibold)).foregroundStyle(theme.text)
+                if model.infrastructureVMInventory != nil {
+                    if matchingVMs.isEmpty {
+                        if !searchText.isEmpty {
+                            Text("No VMs match your search.")
+                                .font(.system(size: 13)).foregroundStyle(theme.textSecondary)
+                        } else if model.infrastructureOtherWorkspaceVMCounts.isEmpty {
+                            Text("No VMs.")
+                                .font(.system(size: 13)).foregroundStyle(theme.textSecondary)
+                        } else {
+                            HStack(spacing: 0) {
+                                Text("No VMs (")
+                                Menu {
+                                    ForEach(model.infrastructureOtherWorkspaceVMCounts) { workspace in
+                                        Text("\(workspace.workspaceName) · \(workspace.count.map(String.init) ?? "Unavailable")")
+                                    }
+                                } label: {
+                                    let counts = model.infrastructureOtherWorkspaceVMCounts.compactMap(\.count)
+                                    let allCountsLoaded = counts.count == model.infrastructureOtherWorkspaceVMCounts.count
+                                    Text(allCountsLoaded ? "\(counts.reduce(0, +)) in other workspaces" : "VM counts unavailable")
+                                }
+                                .menuStyle(.borderlessButton)
+                                .fixedSize()
+                                Text(")")
+                            }
+                            .font(.system(size: 13)).foregroundStyle(theme.textSecondary)
+                        }
+                    } else {
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+                            ForEach(matchingVMs) { vm in vmCard(vm) }
+                        }
+                    }
+                    if model.isLoadingInfrastructureVMInventory { ProgressView().controlSize(.small) }
+                } else if model.isLoadingInfrastructureVMInventory {
+                    ProgressView("Loading…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .multilineTextAlignment(.center)
+                } else {
+                    NativeEmptyState(title: "VMs unavailable", message: model.infrastructureVMInventoryStatus)
+                }
+            }
+        }
+        .onChange(of: model.selectedOrganizationID) { _, _ in
+            Task { await model.loadInfrastructureVMInventory() }
         }
     }
 
-    private func hostCard(_ host: HostOverviewEnvelope.Host) -> some View {
-        NativeGroupPanel(title: host.name, subtitle: host.id.rawValue.uppercased()) {
+    private func vmCard(_ vm: DashboardVM) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                ActionButton(title: "Console", icon: "terminal") { consoleHost = host }
-                    .disabled(!hostConsoleMayOpen(
-                        hasAuth: model.hasHanasandAuth,
-                        isImpersonating: !model.settings.impersonationToken.isEmpty || !model.settings.impersonatingUserID.isEmpty,
-                        userID: model.userIDForRequests,
-                        token: model.authTokenForRequests
-                    ))
-                Spacer(minLength: 0)
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    Circle().fill(statusColor(host.status)).frame(width: 8, height: 8)
-                    Text(statusLabel(host.status))
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(statusColor(host.status))
-                    Spacer(minLength: 0)
+                Text(vm.name).font(.system(size: 20, weight: .bold)).foregroundStyle(theme.text)
+                Spacer(minLength: 4)
+                if let status = vm.status, !status.isEmpty {
+                    Text(status.capitalized).font(.system(size: 12, weight: .medium)).foregroundStyle(theme.textSecondary)
                 }
-                Text("Address: \(host.address.isEmpty ? "Not reported" : host.address)")
-                    .font(.system(size: 12, weight: .medium, design: .monospaced))
-                    .foregroundStyle(theme.textSecondary)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            metadata(label: "SSH user", value: host.username.isEmpty ? "Not reported" : host.username)
-            metadata(label: "Hostname", value: host.hostname?.isEmpty == false ? host.hostname! : "Not reported")
-            metadata(label: "Operating system", value: host.operatingSystem?.isEmpty == false ? host.operatingSystem! : "Not reported")
+            Rectangle().fill(theme.divider).frame(height: 1)
+            let operatingSystem = [vm.imageOS, vm.imageVersion].compactMap { $0 }.joined(separator: " ")
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 12) {
+                hostDetail(label: "Address", value: vm.ipv4?.isEmpty == false ? vm.ipv4! : "Not reported")
+                hostDetail(label: "Operating system", value: operatingSystem.isEmpty ? "Not reported" : operatingSystem)
+                hostDetail(label: "Hostname", value: vm.name)
+                hostDetail(label: "Access users", value: vm.accessUsers?.isEmpty == false ? vm.accessUsers!.joined(separator: ", ") : vm.ownerLabel)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(theme.divider, lineWidth: 1))
+    }
 
-            Button {
-                if model.expandedHostID == host.id.rawValue {
-                    model.expandedHostID = ""
-                } else {
-                    model.expandedHostID = host.id.rawValue
-                    model.hostUserSearch = ""
-                    model.visibleHostUserLimit = 30
+    private func hostCard(_ host: HostOverviewEnvelope.Host) -> some View {
+        let canOpenConsole = hostConsoleMayOpen(
+            hasAuth: model.hasHanasandAuth,
+            isImpersonating: !model.settings.impersonationToken.isEmpty || !model.settings.impersonatingUserID.isEmpty,
+            userID: model.userIDForRequests,
+            token: model.authTokenForRequests
+        )
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 8) {
+                Text(host.name).font(.system(size: 20, weight: .bold)).foregroundStyle(theme.text)
+                Spacer(minLength: 4)
+                Button { consoleHost = host } label: { hostActionIcon("terminal", label: "Open \(host.name) console") }
+                    .buttonStyle(.plain)
+                    .disabled(!canOpenConsole)
+                Button { toggleSSHUsers(for: host) } label: {
+                    hostActionIcon(model.expandedHostID == host.id.rawValue ? "key.fill" : "key", label: "Show SSH users for \(host.name)")
                 }
-            } label: {
-                Label(model.expandedHostID == host.id.rawValue ? "Hide SSH access" : "Review SSH access", systemImage: "key.horizontal")
-                    .font(.system(size: 12, weight: .semibold))
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.bordered)
-
+            HStack(spacing: 8) {
+                Circle().fill(statusColor(host.status)).frame(width: 9, height: 9)
+                Text(statusLabel(host.status)).font(.system(size: 15)).foregroundStyle(theme.textSecondary)
+            }
+            Rectangle().fill(theme.divider).frame(height: 1)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 16) {
+                hostDetail(label: "Address", value: host.address.isEmpty ? "Not reported" : host.address)
+                hostDetail(label: "SSH user", value: host.username.isEmpty ? "Not reported" : host.username)
+                hostDetail(label: "Hostname", value: host.hostname?.isEmpty == false ? host.hostname! : "Not reported")
+                hostDetail(label: "Operating system", value: host.operatingSystem?.isEmpty == false ? host.operatingSystem! : "Not reported")
+            }
             if model.expandedHostID == host.id.rawValue {
-                Divider().overlay(theme.divider)
-                Text("Users with SSH keys")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(theme.text)
-                SearchFieldRow(placeholder: "Find by name or username", text: $model.hostUserSearch)
-                let users = model.filteredHostUsers
-                if users.isEmpty {
-                    NativeEmptyState(title: model.hostUserSearch.isEmpty ? "No SSH keys reported" : "No matching users", message: model.hostUserSearch.isEmpty ? "The service did not report any recognized SSH keys." : "Try another name or username.")
+                Rectangle().fill(theme.divider).frame(height: 1)
+                Text("Users with SSH keys").font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.text)
+                if model.hostOverview?.users.isEmpty != false {
+                    Text("No SSH keys reported").font(.system(size: 13)).foregroundStyle(theme.textSecondary)
                 } else {
-                    ForEach(users.prefix(model.visibleHostUserLimit)) { user in
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("\(user.name) · @\(user.username)")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(theme.text)
-                                .fixedSize(horizontal: false, vertical: true)
-                            if user.id == model.userIDForRequests {
-                                Text("This account")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(theme.textSecondary)
-                            }
+                    ForEach(model.hostOverview?.users ?? []) { user in
+                        HStack(spacing: 8) {
+                            Text(user.name).foregroundStyle(theme.text)
+                            Text("@\(user.username)").foregroundStyle(theme.textSecondary)
+                            Spacer()
                             Text(user.keyCount.map { "\($0) \($0 == 1 ? "key" : "keys")" } ?? "Key count not reported")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(theme.textSecondary)
+                                .font(.system(size: 12)).foregroundStyle(theme.textSecondary)
                         }
-                    }
-                    if users.count > model.visibleHostUserLimit {
-                        ActionButton(title: "Show 30 more", icon: "plus") { model.visibleHostUserLimit += 30 }
+                        .font(.system(size: 13))
+                        .padding(.vertical, 6)
                     }
                 }
             }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(theme.divider, lineWidth: 1))
+    }
+
+    private func toggleSSHUsers(for host: HostOverviewEnvelope.Host) {
+        model.expandedHostID = model.expandedHostID == host.id.rawValue ? "" : host.id.rawValue
+    }
+
+    private func hostActionIcon(_ symbol: String, label: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 15, weight: .medium))
+            .foregroundStyle(theme.textSecondary)
+            .frame(width: 40, height: 40)
+            .background(theme.cardRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .help(label)
+            .accessibilityLabel(label)
+    }
+
+    private func hostDetail(label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.system(size: 13)).foregroundStyle(theme.textSecondary)
+            Text(value).font(.system(size: 15, weight: .medium)).foregroundStyle(theme.text).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

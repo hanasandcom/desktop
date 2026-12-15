@@ -17,17 +17,31 @@ struct DocumentWorkspace: View {
     @State var isDropTargeted = false
 
     var body: some View {
-        FeatureWorkspace(title: "Documents", subtitle: model.documentStatus) {
-            HStack(spacing: 10) {
-                ActionButton(title: "Import pages", icon: "square.and.arrow.down") { model.importDocumentPages() }
-                ActionButton(title: "Export PDF", icon: "doc.richtext") { model.exportDocumentPDF() }
-                ActionButton(title: "Clear", icon: "trash", tone: .danger) { confirmClear = true }
-                    .disabled(model.documentPages.isEmpty)
+        FeatureWorkspace(title: "", subtitle: "") {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Documents")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(theme.text)
+                    Text(model.documentStatus)
+                        .font(.system(size: 13))
+                        .foregroundStyle(theme.textSecondary)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 8)
+                HStack(spacing: 8) {
+                    ActionButton(title: "Import", icon: "square.and.arrow.down") { model.importDocumentPages() }
+                    ActionButton(title: "Export PDF", icon: "doc.richtext") { model.exportDocumentPDF() }
+                    if !model.documentPages.isEmpty {
+                        ActionButton(title: "Clear", icon: "trash", tone: .danger) { confirmClear = true }
+                    }
+                }
             }
-            HStack(spacing: 12) {
-                FeatureCard(title: "Pages", value: "\(model.documentPages.count)", icon: "doc.on.doc")
-                FeatureCard(title: "Mode", value: "Import/reorder/export", icon: "arrow.up.arrow.down")
-                FeatureCard(title: "Last export", value: model.exportedDocumentPath.isEmpty ? "None" : URL(fileURLWithPath: model.exportedDocumentPath).lastPathComponent, icon: "checkmark.seal")
+            if !model.documentPages.isEmpty || !model.exportedDocumentPath.isEmpty {
+                HStack(spacing: 12) {
+                    FeatureCard(title: "Pages", value: "\(model.documentPages.count)", icon: "doc.on.doc")
+                    FeatureCard(title: "Last export", value: model.exportedDocumentPath.isEmpty ? "None" : URL(fileURLWithPath: model.exportedDocumentPath).lastPathComponent, icon: "checkmark.seal")
+                }
             }
             if model.documentPages.isEmpty {
                 NativeEmptyState(title: isDropTargeted ? "Drop to import" : "No pages", message: "Drop PDFs/images. Reorder, delete, export.")

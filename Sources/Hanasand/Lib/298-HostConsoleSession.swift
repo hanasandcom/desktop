@@ -61,7 +61,8 @@ final class HostConsoleSession: ObservableObject {
         receiveTask = Task { [weak self, weak next] in
             guard let self, let next else { return }
             do {
-                let auth = try JSONSerialization.data(withJSONObject: ["type": "auth", "id": self.userID, "token": self.token])
+                let proof = try Self.deviceProof(token: self.token, websocketURL: url)
+                let auth = try JSONSerialization.data(withJSONObject: ["type": "auth", "id": self.userID, "token": self.token, "dpop": proof])
                 try await next.send(.string(String(decoding: auth, as: UTF8.self)))
                 while !Task.isCancelled {
                     let message = try await next.receive()
@@ -190,6 +191,23 @@ final class HostConsoleSession: ObservableObject {
     private static func message(type: String, value: String) throws -> String {
         let data = try JSONSerialization.data(withJSONObject: ["type": type, "data": value])
         return String(decoding: data, as: UTF8.self)
+    }
+
+    private static func deviceProof(token: String, websocketURL: URL) throws -> String {
+        guard var components = URLComponents(url: websocketURL, resolvingAgainstBaseURL: false),
+              components.scheme?.lowercased() == "wss" else {
+            throw DesktopDeviceProofError.untrustedTarget
+        }
+        components.scheme = "https"
+        guard let proofURL = components.url else { throw DesktopDeviceProofError.invalidRequest }
+        var request = URLRequest(url: proofURL)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let signed = try DesktopDeviceProof.enrich(request, sessionToken: token)
+        guard let proof = signed.value(forHTTPHeaderField: "dpop") else {
+            throw DesktopDeviceProofError.signingFailed
+        }
+        return proof
     }
 
     private static func plainTerminalText(_ value: String) -> String {

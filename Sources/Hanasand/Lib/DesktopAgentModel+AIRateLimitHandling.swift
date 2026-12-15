@@ -44,9 +44,6 @@ extension DesktopAgentModel {
     func fallbackRateLimitSnapshot() -> AIRateLimitSnapshot {
         AIRateLimitSnapshot(
             blockedUntil: Date().addingTimeInterval(15 * 60),
-            hourlyLimit: nil,
-            hourlyRemaining: nil,
-            hourlyResetAt: Date().addingTimeInterval(15 * 60),
             dailyLimit: nil,
             dailyRemaining: nil,
             dailyResetAt: nil

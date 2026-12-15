@@ -22,4 +22,6 @@ struct MailNativePanel: View {
     @State var approvedRemoteImageMessageID: String?
     @State var inlineImageContents: [String: MailInlineImageContent] = [:]
     @State var inlineImageTokensByCID: [String: String] = [:]
+    @State var showsMessageReader = false
+    @State var showsMailboxNavigation = false
 }

@@ -57,8 +57,11 @@ extension DesktopAgentModel {
     }
 
     func isActiveAIEvent(_ event: AISocketEvent) -> Bool {
-        guard let active = aiActiveConversationID else { return true }
-        return event.conversationId == nil || event.conversationId == active
+        guard let active = aiActiveConversationID,
+              let conversationId = event.conversationId else {
+            return false
+        }
+        return conversationId == active
     }
 
     func appendToActiveAIResponse(_ delta: String) {

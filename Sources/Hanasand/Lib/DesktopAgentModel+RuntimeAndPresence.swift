@@ -169,7 +169,7 @@ extension DesktopAgentModel {
             )
             append(meta: "Agent discovery", body: "Published \(endpoints.joined(separator: ", "))", kind: .note)
         } catch DashboardRequestError.httpStatus(401) {
-            let message = "Your Hanasand session expired. Sign in again to resume LAN discovery."
+            let message = "Session expired. Please sign in again."
             clearLocalHanasandSession()
             loginStatus = message
             append(meta: "Agent discovery", body: message, kind: .error)

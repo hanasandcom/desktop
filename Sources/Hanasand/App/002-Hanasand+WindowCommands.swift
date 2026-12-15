@@ -17,7 +17,7 @@ extension Hanasand {
         model.selectedSection = .control
         model.focusCommand.toggle()
         }
-        .keyboardShortcut("k", modifiers: [.command])
+        .keyboardShortcut("k", modifiers: [.command, .option])
         
         Button("Zoom Window") {
         model.zoomWindow()

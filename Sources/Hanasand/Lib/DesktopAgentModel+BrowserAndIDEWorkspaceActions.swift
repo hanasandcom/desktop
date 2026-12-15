@@ -12,6 +12,10 @@ import WebKit
 
 extension DesktopAgentModel {
 
+    static func shellQuoted(_ value: String) -> String {
+        "'\(value.replacingOccurrences(of: "'", with: "'\\''"))'"
+    }
+
     func clearControlRunHistory() {
         runHistory = []
         currentTaskState = "History cleared"
@@ -31,14 +35,6 @@ extension DesktopAgentModel {
     var serverReachabilityCheckedText: String {
         guard let checkedAt = serverReachability.map(\.checkedAt).max() else { return "Never checked" }
         return "Checked \(DateFormatter.localizedString(from: checkedAt, dateStyle: .none, timeStyle: .short))"
-    }
-
-    var remoteDesktopTargetSummary: String {
-        let protocolKind = RemoteDesktopProtocol(rawValue: settings.remoteDesktopProtocol) ?? .screenSharing
-        let host = protocolKind.connectionHost(in: settings).trimmingCharacters(in: .whitespacesAndNewlines)
-        let user = settings.rdpUser.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !host.isEmpty else { return "No target configured" }
-        return user.isEmpty ? host : "\(user)@\(host)"
     }
 
     func resetNativeLayout() {

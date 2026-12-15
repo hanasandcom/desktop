@@ -56,4 +56,13 @@ enum AppUpdateStatus {
             return false
         }
     }
+
+    var shouldShowUpdateAvailable: Bool {
+        switch self {
+        case .downloading, .installing, .ready, .unavailable:
+            return true
+        case .idle, .checking, .upToDate, .failed:
+            return false
+        }
+    }
 }

@@ -18,10 +18,8 @@ extension Hanasand {
         }
         .keyboardShortcut("r", modifiers: [.command])
         
-        Button("Focus Chat") {
-        model.focusCommand.toggle()
-        }
-        .keyboardShortcut("k", modifiers: [.command])
+        Button("Focus Chat") { model.focusCommand.toggle() }
+            .keyboardShortcut("k", modifiers: [.command, .shift])
         }
     }
 }

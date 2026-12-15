@@ -15,6 +15,9 @@ extension DesktopAgentModel {
     func loadAIPage() async {
         await loadAiModels()
         connectAISocket()
+        Task { [weak self] in
+            await self?.loadAIConversationHistory()
+        }
         if aiTrace.isEmpty {
             appendAITrace(.system, title: "Runtime", detail: "Connected to the Hanasand model pool and ready to stream chat, tools, timings, and file artifacts.")
         }

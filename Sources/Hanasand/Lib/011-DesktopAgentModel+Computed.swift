@@ -19,18 +19,9 @@ extension DesktopAgentModel {
         isCheckingServerReachability || isRunningServerAction
     }
 
-    var remoteDesktopProtocolLabel: String {
-        (RemoteDesktopProtocol(rawValue: settings.remoteDesktopProtocol) ?? .screenSharing).label
-    }
-
-    var remoteDesktopProtocolIcon: String {
-        (RemoteDesktopProtocol(rawValue: settings.remoteDesktopProtocol) ?? .screenSharing).icon
-    }
-
     var selectedMailMessage: MailOverviewEnvelope.Message? {
         mailOverview?.selectedMessage
             ?? mailOverview?.messages.first(where: { $0.id == selectedMailMessageID })
-            ?? mailOverview?.messages.first
     }
 
     var hasDiscardedImages: Bool {

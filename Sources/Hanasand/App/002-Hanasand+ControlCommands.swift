@@ -69,14 +69,6 @@ extension Hanasand {
         
         Divider()
         
-        Button("Remote Tunnel...") {
-        model.requestRemoteTunnelApproval()
-        }
-        
-        Button("Remote Desktop") {
-        model.openRemoteDesktop()
-        }
-        
         Button("VPN") {
         model.openVPN()
         }
