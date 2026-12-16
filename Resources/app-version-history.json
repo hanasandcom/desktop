@@ -1,22 +1,36 @@
 [
-  {
-    "version": "0.1.157",
-    "released_at": "2026-12-16",
-    "notes": "Improves image gallery loading and the Updates page."
-  },
-  {
-    "version": "0.1.155",
-    "released_at": "2026-12-16",
-    "notes": "Automatically relaunches after installing updates and simplifies update status."
-  },
-  {
-    "version": "0.1.154",
-    "released_at": "2026-12-15",
-    "notes": "Fixes VM inventory for selected organization workspaces."
-  },
-  {
-    "version": "0.1.153",
-    "released_at": "2026-12-15T17:20:10Z",
-    "notes": "Fixes VM inventory for selected organization workspaces."
-  }
+  { "version": "0.1.158", "released_at": "2026-12-16", "notes": "Checks for updates on page entry and every five minutes, with clearer release history and dates." },
+  { "version": "0.1.157", "released_at": "2026-12-16T14:01:21Z", "notes": "Improves image gallery loading and the Updates page." },
+  { "version": "0.1.156", "released_at": "2026-12-16T13:37:49Z", "notes": "Adds version history and a verified indicator when the app is up to date." },
+  { "version": "0.1.155", "released_at": "2026-12-16T12:01:16Z", "notes": "Automatically relaunches after installing updates and simplifies update status." },
+  { "version": "0.1.154", "released_at": "2026-12-15T23:02:47Z", "notes": "Fixes VM inventory for selected organization workspaces." },
+  { "version": "0.1.153", "released_at": "2026-12-15T17:26:03Z", "notes": "Fixes VM inventory for selected organization workspaces." },
+  { "version": "0.1.152", "released_at": "2026-12-14T22:52:40Z", "notes": "Improves organization workspace selection and VM inventory." },
+  { "version": "0.1.151", "released_at": "2026-12-14T22:43:07Z", "notes": "Improves workspace switching for shared organization resources." },
+  { "version": "0.1.150", "released_at": "2026-12-14T22:30:02Z", "notes": "Adds workspace-aware VM discovery and counts across workspaces." },
+  { "version": "0.1.149", "released_at": "2026-12-14T22:23:57Z", "notes": "Improves VM loading for organization workspaces." },
+  { "version": "0.1.148", "released_at": "2026-12-14T22:18:24Z", "notes": "Adds infrastructure search across hosts, VMs, addresses, and system details." },
+  { "version": "0.1.147", "released_at": "2026-12-14T16:57:19Z", "notes": "Adds server and VM navigation under Infrastructure." },
+  { "version": "0.1.146", "released_at": "2026-12-14T16:46:36Z", "notes": "Improves Infrastructure console layout and host navigation." },
+  { "version": "0.1.145", "released_at": "2026-12-14T16:41:09Z", "notes": "Adds navigation for previous chats and improves chat recovery." },
+  { "version": "0.1.144", "released_at": "2026-12-14T16:35:59Z", "notes": "Improves responsive page styling across the site." },
+  { "version": "0.1.143", "released_at": "2026-12-14T16:26:37Z", "notes": "Improves mobile styling for the AI workspace." },
+  { "version": "0.1.142", "released_at": "2026-12-14T16:15:02Z", "notes": "Improves previous-chat loading and account-session handling." },
+  { "version": "0.1.141", "released_at": "2026-12-14T15:57:04Z", "notes": "Adds previous chats so you can reopen earlier conversations." },
+  { "version": "0.1.140", "released_at": "2026-12-14T15:17:19Z", "notes": "Opens server consoles in a focused full-page view." },
+  { "version": "0.1.139", "released_at": "2026-12-14T15:01:50Z", "notes": "Removes unused endpoint and remote-control settings." },
+  { "version": "0.1.138", "released_at": "2026-12-14T14:34:07Z", "notes": "Improves VM access across personal and organization workspaces." },
+  { "version": "0.1.137", "released_at": "2026-12-14T12:14:35Z", "notes": "Introduces Infrastructure navigation for servers and virtual machines." },
+  { "version": "0.1.136", "released_at": "2026-12-12T22:47:28Z", "notes": "Restores gallery navigation and scrolling." },
+  { "version": "0.1.135", "released_at": "2026-12-12T22:12:21Z", "notes": "Signs and aligns the desktop photo library." },
+  { "version": "0.1.133", "released_at": "2026-12-12T16:07:36Z", "notes": "Adds notarization to desktop app updates." },
+  { "version": "0.1.130", "released_at": "2026-12-12T15:25:19Z", "notes": "Publishes desktop updates through the production update service." },
+  { "version": "0.1.129", "released_at": "2026-12-12T12:38:32Z", "notes": "Aligns the Images screen with the CDN gallery." },
+  { "version": "0.1.66", "released_at": "2026-09-27T22:25:33Z", "notes": "Early desktop build; source changes are not present in the current repository history." },
+  { "version": "0.1.65", "released_at": "2026-09-27T22:17:18Z", "notes": "Early desktop build; source changes are not present in the current repository history." },
+  { "version": "0.1.64", "released_at": "2026-09-27T22:09:23Z", "notes": "Early desktop build; source changes are not present in the current repository history." },
+  { "version": "0.1.63", "released_at": "2026-09-27T22:03:41Z", "notes": "Early desktop build; source changes are not present in the current repository history." },
+  { "version": "0.1.62", "released_at": "2026-09-27T21:49:33Z", "notes": "Early desktop build; source changes are not present in the current repository history." },
+  { "version": "0.1.61", "released_at": "2026-09-27T21:37:40Z", "notes": "Early desktop build; source changes are not present in the current repository history." },
+  { "version": "0.1.2", "released_at": "2026-09-27T19:51:15Z", "notes": "Initial retained Hanasand Desktop release." }
 ]

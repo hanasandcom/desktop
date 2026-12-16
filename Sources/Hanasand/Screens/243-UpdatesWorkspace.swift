@@ -55,6 +55,9 @@ struct UpdatesWorkspace: View {
                 }
             }
         }
+        .task {
+            await model.checkForUpdates(automatic: true)
+        }
     }
 
     var updatePackageTitle: String {
@@ -89,22 +92,29 @@ private struct VersionHistoryPanel: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         ForEach(Array(visibleReleases.enumerated()), id: \.element.id) { index, release in
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack(spacing: 8) {
-                                    Text("Version \(release.version)")
-                                        .font(.system(size: 14, weight: .bold))
-                                        .foregroundStyle(theme.text)
-                                    Spacer()
-                                    if !release.releasedAt.isEmpty {
-                                        Text(String(release.releasedAt.prefix(10)))
-                                            .font(.system(size: 11, weight: .semibold))
-                                            .foregroundStyle(theme.textTertiary)
+                            HStack(alignment: .top, spacing: 10) {
+                                Image(systemName: release.systemImage)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(theme.accent)
+                                    .frame(width: 20, height: 20)
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 5) {
+                                    HStack(spacing: 8) {
+                                        Text("Version \(release.version)")
+                                            .font(.system(size: 14, weight: .bold))
+                                            .foregroundStyle(theme.text)
+                                        Spacer(minLength: 8)
+                                        if let date = release.formattedReleaseDate {
+                                            Text(date)
+                                                .font(.system(size: 11, weight: .semibold))
+                                                .foregroundStyle(theme.textTertiary)
+                                        }
                                     }
+                                    Text(release.notes)
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(theme.textSecondary)
+                                        .textSelection(.enabled)
                                 }
-                                Text(release.notes)
-                                    .font(.system(size: 13, weight: .medium))
-                                    .foregroundStyle(theme.textSecondary)
-                                    .textSelection(.enabled)
                             }
                             .onAppear {
                                 if index == visibleReleases.count - 1,

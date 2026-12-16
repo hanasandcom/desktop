@@ -93,6 +93,7 @@ extension DesktopAgentModel {
 
     func start() async {
         guard server == nil else { return }
+        beginAutomaticUpdateCheck()
         let port = Self.localAgentPort()
         let next = LoopbackAgentServer(port: port, certificateProvider: { [weak self] in
             self?.desktopAgentSessionCertificate ?? ""
@@ -107,7 +108,6 @@ extension DesktopAgentModel {
             status = AgentStatus.ready(message: "online")
             append(meta: "Agent", body: "https://localhost:\(port)")
             startRemoteCodexWorkerIfAvailable()
-            beginAutomaticUpdateCheck()
             beginDesktopAgentPresence()
             Task { await checkServerReachability(silent: true) }
         } catch {

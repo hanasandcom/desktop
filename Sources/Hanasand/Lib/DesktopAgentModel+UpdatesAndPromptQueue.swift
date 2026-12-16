@@ -45,7 +45,8 @@ extension DesktopAgentModel {
     }
 
     func checkForUpdates(automatic: Bool = false) async {
-        updateStatus = automatic ? .checking(message: "Checking") : .checking(message: "Checking")
+        guard !updateStatus.isBusy else { return }
+        updateStatus = .checking(message: "Checking")
         var downloadedPath: URL?
 
         do {

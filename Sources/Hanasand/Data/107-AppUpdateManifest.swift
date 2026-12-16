@@ -17,10 +17,62 @@ struct AppUpdateRelease: Decodable, Identifiable {
 
     var id: String { version }
 
+    var systemImage: String {
+        let text = notes.lowercased()
+        if text.containsAny(of: ["vm", "server", "infrastructure", "host", "console"]) { return "server.rack" }
+        if text.containsAny(of: ["gallery", "image", "photo", "album"]) { return "photo.stack" }
+        if text.containsAny(of: ["document", "pdf"]) { return "doc.text" }
+        if text.containsAny(of: ["chat", "ai", "conversation", "model"]) { return "sparkles" }
+        if text.containsAny(of: ["site", "responsive", "mobile", "styling", "layout"]) { return "rectangle.3.group" }
+        if text.containsAny(of: ["account", "auth", "session", "sign-in"]) { return "person.crop.circle" }
+        if text.containsAny(of: ["setting", "control", "endpoint", "remote-control"]) { return "slider.horizontal.3" }
+        if text.containsAny(of: ["update", "release", "version", "notarization"]) { return "arrow.triangle.2.circlepath" }
+        if text.containsAny(of: ["bug", "fix", "improv", "restore", "issue"]) { return "ladybug" }
+        return "shippingbox"
+    }
+
+    var formattedReleaseDate: String? {
+        guard let date = Self.parseReleaseDate(releasedAt) else { return nil }
+        let calendar = Calendar.current
+        if calendar.isDateInYesterday(date) { return "Yesterday" }
+        if calendar.isDateInToday(date) {
+            if releasedAt.contains("T") {
+                return RelativeDateTimeFormatter().localizedString(for: date, relativeTo: .now)
+            }
+            return "Today"
+        }
+
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.timeZone = .current
+        formatter.dateFormat = calendar.isDate(date, equalTo: .now, toGranularity: .year) ? "dd.MM" : "dd.MM.yy"
+        return formatter.string(from: date)
+    }
+
+    private static func parseReleaseDate(_ rawValue: String) -> Date? {
+        let internet = ISO8601DateFormatter()
+        internet.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = internet.date(from: rawValue) { return date }
+        internet.formatOptions = [.withInternetDateTime]
+        if let date = internet.date(from: rawValue) { return date }
+
+        let dateOnly = DateFormatter()
+        dateOnly.locale = Locale(identifier: "en_US_POSIX")
+        dateOnly.timeZone = .current
+        dateOnly.dateFormat = "yyyy-MM-dd"
+        return dateOnly.date(from: rawValue)
+    }
+
     enum CodingKeys: String, CodingKey {
         case version
         case releasedAt = "released_at"
         case notes
+    }
+}
+
+private extension String {
+    func containsAny(of values: [String]) -> Bool {
+        values.contains { self.contains($0) }
     }
 }
 
