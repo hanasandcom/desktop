@@ -124,6 +124,12 @@ else
     fi
     SIGNING_KEYCHAIN_ARGS=()
     if [[ -n "${HANASAND_CODESIGN_KEYCHAIN:-}" ]]; then
+      if [[ -n "${HANASAND_CODESIGN_KEYCHAIN_PASSWORD_SERVICE:-}" ]]; then
+        KEYCHAIN_ACCOUNT="$(id -un)"
+        KEYCHAIN_PASSWORD="$(security find-generic-password -a "$KEYCHAIN_ACCOUNT" -s "$HANASAND_CODESIGN_KEYCHAIN_PASSWORD_SERVICE" -w "$HOME/Library/Keychains/login.keychain-db")"
+        security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$HANASAND_CODESIGN_KEYCHAIN"
+        unset KEYCHAIN_PASSWORD
+      fi
       SIGNING_KEYCHAIN_ARGS=(--keychain "$HANASAND_CODESIGN_KEYCHAIN")
     fi
     codesign --force --deep --options runtime --sign "$SIGN_IDENTITY" "${SIGNING_KEYCHAIN_ARGS[@]}" "$APP_DIR"
