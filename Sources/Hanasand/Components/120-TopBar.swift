@@ -18,7 +18,7 @@ struct TopBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(model.selectedSection == .command ? model.selectedProject : model.selectedSection.title)
+            Text(model.selectedSection == .command ? model.selectedProject : model.selectedSection == .updates ? DesktopCopy.text("updates", language: model.selectedLanguage) : model.selectedSection.title)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(theme.text)
             Spacer()
@@ -103,6 +103,20 @@ struct TopBar: View {
                     }
                     .buttonStyle(.plain)
 
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text(DesktopCopy.text("language", language: model.selectedLanguage))
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(theme.textTertiary)
+                        HStack(spacing: 7) {
+                            ForEach([DesktopLanguage.norwegian, .english, .spanish]) { language in
+                                DesktopLanguageButton(language: language, isSelected: model.selectedLanguage == language, compact: true) {
+                                    model.selectLanguage(language)
+                                }
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
                     Rectangle()
                         .fill(theme.divider)
                         .frame(height: 1)
@@ -119,7 +133,7 @@ struct TopBar: View {
                 }
                 .font(.system(size: 13, weight: .medium))
                 .padding(8)
-                .frame(width: 180)
+                .frame(width: 210)
                 .background(theme.cardRaised)
             }
             .help("More options")

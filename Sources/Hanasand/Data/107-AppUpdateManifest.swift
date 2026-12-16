@@ -31,19 +31,21 @@ struct AppUpdateRelease: Decodable, Identifiable {
         return "shippingbox"
     }
 
-    var formattedReleaseDate: String? {
+    func formattedReleaseDate(language: DesktopLanguage) -> String? {
         guard let date = Self.parseReleaseDate(releasedAt) else { return nil }
         let calendar = Calendar.current
-        if calendar.isDateInYesterday(date) { return "Yesterday" }
+        if calendar.isDateInYesterday(date) { return DesktopCopy.text("yesterday", language: language) }
         if calendar.isDateInToday(date) {
             if releasedAt.contains("T") {
-                return RelativeDateTimeFormatter().localizedString(for: date, relativeTo: .now)
+                let relative = RelativeDateTimeFormatter()
+                relative.locale = language.locale
+                return relative.localizedString(for: date, relativeTo: .now)
             }
-            return "Today"
+            return DesktopCopy.text("today", language: language)
         }
 
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
+        formatter.locale = language.locale
         formatter.timeZone = .current
         formatter.dateFormat = calendar.isDate(date, equalTo: .now, toGranularity: .year) ? "dd.MM" : "dd.MM.yy"
         return formatter.string(from: date)

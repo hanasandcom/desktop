@@ -45,6 +45,17 @@ struct SettingsWorkspace: View {
                 }
             }
 
+            NativeGroupPanel(title: DesktopCopy.text("language", language: model.selectedLanguage), subtitle: "") {
+                HStack(spacing: 8) {
+                    ForEach(DesktopLanguage.settingsOrder) { language in
+                        DesktopLanguageButton(language: language, isSelected: model.selectedLanguage == language) {
+                            model.selectLanguage(language)
+                        }
+                    }
+                    Spacer()
+                }
+            }
+
             NativeGroupPanel(title: "Theme", subtitle: "Native appearance") {
                 HStack(spacing: 8) {
                     ForEach(AppearancePreference.allCases) { option in

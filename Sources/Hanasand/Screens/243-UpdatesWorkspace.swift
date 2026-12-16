@@ -15,11 +15,11 @@ struct UpdatesWorkspace: View {
     @Environment(\.desktopTheme) var theme
 
     var body: some View {
-        FeatureWorkspace(title: "Updates", subtitle: "", contentMaxWidth: .infinity, fillsAvailableHeight: true) {
+        FeatureWorkspace(title: DesktopCopy.text("updates", language: model.selectedLanguage), subtitle: "", contentMaxWidth: .infinity, fillsAvailableHeight: true) {
             if !model.updateStatus.isUpToDate {
                 HStack(spacing: 12) {
-                    FeatureCard(title: "Installed", value: DesktopAgentModel.appVersion, icon: "shippingbox")
-                    FeatureCard(title: "Latest", value: model.updateManifest?.latestVersion ?? "Checking", icon: "arrow.triangle.2.circlepath")
+                    FeatureCard(title: DesktopCopy.text("installed", language: model.selectedLanguage), value: DesktopAgentModel.appVersion, icon: "shippingbox")
+                    FeatureCard(title: DesktopCopy.text("latest", language: model.selectedLanguage), value: model.updateManifest?.latestVersion ?? DesktopCopy.text("checking", language: model.selectedLanguage), icon: "arrow.triangle.2.circlepath")
                 }
             }
 
@@ -38,7 +38,7 @@ struct UpdatesWorkspace: View {
                             .background(theme.field)
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-                        Text(model.stagedUpdatePath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "New versions are automatically installed in the background.")
+                        Text(model.stagedUpdatePath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? DesktopCopy.text("backgroundInstall", language: model.selectedLanguage))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(theme.textSecondary)
                             .lineLimit(2)
@@ -61,14 +61,14 @@ struct UpdatesWorkspace: View {
     }
 
     var updatePackageTitle: String {
-        model.backgroundInstalledUpdateVersion.isEmpty ? "Update package" : "Installed update"
+        DesktopCopy.text(model.backgroundInstalledUpdateVersion.isEmpty ? "updatePackage" : "installedUpdate", language: model.selectedLanguage)
     }
 
     var updatePackageSubtitle: String {
         if !model.backgroundInstalledUpdateVersion.isEmpty {
-            return "Version \(model.backgroundInstalledUpdateVersion) is installed and will be used next time you restart the app."
+            return String(format: DesktopCopy.text("restartInstalled", language: model.selectedLanguage), model.backgroundInstalledUpdateVersion)
         }
-        return model.stagedUpdatePath == nil ? "" : "Ready in Application Support"
+        return model.stagedUpdatePath == nil ? "" : DesktopCopy.text("readyInSupport", language: model.selectedLanguage)
     }
 }
 
@@ -82,9 +82,9 @@ private struct VersionHistoryPanel: View {
     }
 
     var body: some View {
-        NativeGroupPanel(title: "Version history", subtitle: "Release notes") {
+        NativeGroupPanel(title: DesktopCopy.text("versionHistory", language: model.selectedLanguage), subtitle: DesktopCopy.text("releaseNotes", language: model.selectedLanguage)) {
             if model.updateHistory.isEmpty {
-                Text("Release notes will appear here as versions are published.")
+                Text(DesktopCopy.text("emptyHistory", language: model.selectedLanguage))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(theme.textTertiary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -100,17 +100,17 @@ private struct VersionHistoryPanel: View {
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 5) {
                                     HStack(spacing: 8) {
-                                        Text("Version \(release.version)")
+                                        Text("\(DesktopCopy.text("version", language: model.selectedLanguage)) \(release.version)")
                                             .font(.system(size: 14, weight: .bold))
                                             .foregroundStyle(theme.text)
                                         Spacer(minLength: 8)
-                                        if let date = release.formattedReleaseDate {
+                                        if let date = release.formattedReleaseDate(language: model.selectedLanguage) {
                                             Text(date)
                                                 .font(.system(size: 11, weight: .semibold))
                                                 .foregroundStyle(theme.textTertiary)
                                         }
                                     }
-                                    Text(release.notes)
+                                    Text(DesktopCopy.releaseNotes(version: release.version, original: release.notes, language: model.selectedLanguage))
                                         .font(.system(size: 13, weight: .medium))
                                         .foregroundStyle(theme.textSecondary)
                                         .textSelection(.enabled)

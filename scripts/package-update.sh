@@ -132,7 +132,11 @@ else
       fi
       SIGNING_KEYCHAIN_ARGS=(--keychain "$HANASAND_CODESIGN_KEYCHAIN")
     fi
-    codesign --force --deep --options runtime --sign "$SIGN_IDENTITY" "${SIGNING_KEYCHAIN_ARGS[@]}" "$APP_DIR"
+    if [[ ${#SIGNING_KEYCHAIN_ARGS[@]} -gt 0 ]]; then
+      codesign --force --deep --options runtime --sign "$SIGN_IDENTITY" "${SIGNING_KEYCHAIN_ARGS[@]}" "$APP_DIR"
+    else
+      codesign --force --deep --options runtime --sign "$SIGN_IDENTITY" "$APP_DIR"
+    fi
     SIGNATURE_DETAILS="$(codesign -dv --verbose=4 "$APP_DIR" 2>&1 || true)"
     SIGNER_TEAM_ID="$(printf '%s\n' "$SIGNATURE_DETAILS" | awk -F '[()]' '/^Authority=/ { if ($2 ~ /^[A-Z0-9]+$/) { print $2; exit } }')"
     BUNDLE_TEAM_ID="$(printf '%s\n' "$SIGNATURE_DETAILS" | awk -F= '/^TeamIdentifier=/ { print $2; exit }')"

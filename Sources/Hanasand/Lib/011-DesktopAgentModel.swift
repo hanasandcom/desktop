@@ -41,6 +41,15 @@ final class DesktopAgentModel: ObservableObject {
         didSet { saveSettings() }
     }
 
+    var selectedLanguage: DesktopLanguage {
+        DesktopLanguage.saved(settings.languageCode)
+    }
+
+    func selectLanguage(_ language: DesktopLanguage) {
+        guard settings.languageCode != language.rawValue else { return }
+        settings.languageCode = language.rawValue
+    }
+
     @Published var appearancePreference: AppearancePreference {
         didSet {
             UserDefaults.standard.set(appearancePreference.rawValue, forKey: Self.appearancePreferenceKey)

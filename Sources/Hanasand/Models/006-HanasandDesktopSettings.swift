@@ -16,6 +16,7 @@ struct HanasandDesktopSettings: Codable, Equatable {
     var internalAPIBaseURL = "https://internal.hanasand.com/api"
     var cdnBaseURL = "https://cdn.hanasand.com/api"
     var authToken = ""
+    var languageCode = DesktopLanguage.english.rawValue
     var userID = ""
     var impersonationToken = ""
     var impersonatingUserID = ""
@@ -38,6 +39,7 @@ struct HanasandDesktopSettings: Codable, Equatable {
         case internalAPIBaseURL
         case cdnBaseURL
         case authToken
+        case languageCode
         case userID
         case impersonationToken
         case impersonatingUserID
@@ -64,6 +66,7 @@ struct HanasandDesktopSettings: Codable, Equatable {
         internalAPIBaseURL = try container.decodeIfPresent(String.self, forKey: .internalAPIBaseURL) ?? internalAPIBaseURL
         cdnBaseURL = try container.decodeIfPresent(String.self, forKey: .cdnBaseURL) ?? cdnBaseURL
         authToken = try container.decodeIfPresent(String.self, forKey: .authToken) ?? authToken
+        languageCode = try container.decodeIfPresent(String.self, forKey: .languageCode) ?? languageCode
         userID = try container.decodeIfPresent(String.self, forKey: .userID) ?? userID
         impersonationToken = try container.decodeIfPresent(String.self, forKey: .impersonationToken) ?? impersonationToken
         impersonatingUserID = try container.decodeIfPresent(String.self, forKey: .impersonatingUserID) ?? impersonatingUserID

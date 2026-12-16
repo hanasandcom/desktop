@@ -70,4 +70,49 @@ enum AppUpdateStatus {
             return false
         }
     }
+
+    func localizedTitle(language: DesktopLanguage) -> String {
+        switch self {
+        case .idle: return DesktopCopy.text("ready", language: language)
+        case .checking: return DesktopCopy.text("checking", language: language)
+        case .downloading: return DesktopCopy.text("downloading", language: language)
+        case .installing: return DesktopCopy.text("installing", language: language)
+        case .ready: return DesktopCopy.text("updateStaged", language: language)
+        case .upToDate: return DesktopCopy.text("upToDate", language: language)
+        case .unavailable: return DesktopCopy.text("noPackage", language: language)
+        case .failed(let message): return message == "Server unavailable" ? message : "Update failed"
+        }
+    }
+
+    func localizedMessage(language: DesktopLanguage) -> String {
+        guard language != .english else { return message }
+        switch self {
+        case .idle:
+            return DesktopCopy.text("idle", language: language)
+        case .checking:
+            return DesktopCopy.text("checking", language: language)
+        case .downloading(let value):
+            let version = value.replacingOccurrences(of: "Downloading ", with: "")
+            return "\(DesktopCopy.text("downloading", language: language)) \(version)"
+        case .installing(let value):
+            let version = value.replacingOccurrences(of: "Installing ", with: "")
+            return "\(DesktopCopy.text("installing", language: language)) \(version)"
+        case .upToDate(let value):
+            let version = value.replacingOccurrences(of: "Version ", with: "").trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "."))
+            return String(format: DesktopCopy.text("versionOnly", language: language), version)
+        case .ready(let value):
+            if let version = value.split(separator: " ").dropFirst().first, value.hasPrefix("Version ") {
+                return String(format: DesktopCopy.text("relaunching", language: language), String(version))
+            }
+            return DesktopCopy.text("ready", language: language)
+        case .unavailable(let value):
+            if let version = value.range(of: #"Version ([0-9.]+)"#, options: .regularExpression) {
+                let fragment = String(value[version]).replacingOccurrences(of: "Version ", with: "")
+                return String(format: DesktopCopy.text("unavailableVersion", language: language), fragment)
+            }
+            return DesktopCopy.text("noPackage", language: language)
+        case .failed(let value):
+            return value == "Server unavailable" ? value : "Update failed"
+        }
+    }
 }

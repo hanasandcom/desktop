@@ -29,10 +29,10 @@ struct AppUpdateCard: View {
                     .background(isUpToDate ? theme.green.opacity(0.15) : theme.accentSoft)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 7) {
-                    Text(model.updateStatus.title)
+                    Text(model.updateStatus.localizedTitle(language: model.selectedLanguage))
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(theme.text)
-                    Text(model.updateStatus.message)
+                    Text(model.updateStatus.localizedMessage(language: model.selectedLanguage))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(theme.textSecondary)
                         .lineLimit(2)
@@ -67,7 +67,11 @@ struct AppUpdateCard: View {
             }
 
             if let manifest = model.updateManifest {
-                Text(manifest.notes)
+                Text(DesktopCopy.releaseNotes(
+                    version: manifest.latestVersion,
+                    original: model.updateHistory.first(where: { $0.version == manifest.latestVersion })?.notes ?? manifest.notes,
+                    language: model.selectedLanguage
+                ))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(theme.textTertiary)
             }
