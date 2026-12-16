@@ -104,14 +104,8 @@ enum DesktopCopy {
             "0.1.135": [.norwegian: "Signerer og tilpasser bildebiblioteket for skrivebordet.", .spanish: "Firma y adapta la biblioteca de fotos de escritorio."],
             "0.1.133": [.norwegian: "Legger til notarization i oppdateringer av skrivebordsappen.", .spanish: "Añade notarización a las actualizaciones de la aplicación de escritorio."],
             "0.1.130": [.norwegian: "Publiserer skrivebordsoppdateringer gjennom oppdateringstjenesten i produksjon.", .spanish: "Publica actualizaciones de escritorio mediante el servicio de actualizaciones de producción."],
-            "0.1.129": [.norwegian: "Tilpasser bildesiden til CDN-galleriet.", .spanish: "Adapta la pantalla de imágenes a la galería CDN."],
-            "0.1.66": [.norwegian: "Tidlig skrivebordsversjon; kildeendringene finnes ikke i den nåværende versjonshistorikken.", .spanish: "Versión inicial de escritorio; los cambios de código fuente no están en el historial actual del repositorio."],
-            "0.1.65": [.norwegian: "Tidlig skrivebordsversjon; kildeendringene finnes ikke i den nåværende versjonshistorikken.", .spanish: "Versión inicial de escritorio; los cambios de código fuente no están en el historial actual del repositorio."],
-            "0.1.64": [.norwegian: "Tidlig skrivebordsversjon; kildeendringene finnes ikke i den nåværende versjonshistorikken.", .spanish: "Versión inicial de escritorio; los cambios de código fuente no están en el historial actual del repositorio."],
-            "0.1.63": [.norwegian: "Tidlig skrivebordsversjon; kildeendringene finnes ikke i den nåværende versjonshistorikken.", .spanish: "Versión inicial de escritorio; los cambios de código fuente no están en el historial actual del repositorio."],
-            "0.1.62": [.norwegian: "Tidlig skrivebordsversjon; kildeendringene finnes ikke i den nåværende versjonshistorikken.", .spanish: "Versión inicial de escritorio; los cambios de código fuente no están en el historial actual del repositorio."],
-            "0.1.61": [.norwegian: "Tidlig skrivebordsversjon; kildeendringene finnes ikke i den nåværende versjonshistorikken.", .spanish: "Versión inicial de escritorio; los cambios de código fuente no están en el historial actual del repositorio."],
-            "0.1.2": [.norwegian: "Første bevarte utgave av Hanasand Desktop.", .spanish: "Primera versión conservada de Hanasand Desktop."],
+            "0.1.129": [.norwegian: "Betaversjon.", .spanish: "Versión beta."],
+            "0.1.2": [.norwegian: "Alfaversjon.", .spanish: "Versión alfa."],
         ]
         return notes[version]?[language] ?? original
     }

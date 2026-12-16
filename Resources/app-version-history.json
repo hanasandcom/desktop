@@ -26,12 +26,6 @@
   { "version": "0.1.135", "released_at": "2026-12-12T22:12:21Z", "notes": "Signs and aligns the desktop photo library." },
   { "version": "0.1.133", "released_at": "2026-12-12T16:07:36Z", "notes": "Adds notarization to desktop app updates." },
   { "version": "0.1.130", "released_at": "2026-12-12T15:25:19Z", "notes": "Publishes desktop updates through the production update service." },
-  { "version": "0.1.129", "released_at": "2026-12-12T12:38:32Z", "notes": "Aligns the Images screen with the CDN gallery." },
-  { "version": "0.1.66", "released_at": "2026-09-27T22:25:33Z", "notes": "Early desktop build; source changes are not present in the current repository history." },
-  { "version": "0.1.65", "released_at": "2026-09-27T22:17:18Z", "notes": "Early desktop build; source changes are not present in the current repository history." },
-  { "version": "0.1.64", "released_at": "2026-09-27T22:09:23Z", "notes": "Early desktop build; source changes are not present in the current repository history." },
-  { "version": "0.1.63", "released_at": "2026-09-27T22:03:41Z", "notes": "Early desktop build; source changes are not present in the current repository history." },
-  { "version": "0.1.62", "released_at": "2026-09-27T21:49:33Z", "notes": "Early desktop build; source changes are not present in the current repository history." },
-  { "version": "0.1.61", "released_at": "2026-09-27T21:37:40Z", "notes": "Early desktop build; source changes are not present in the current repository history." },
-  { "version": "0.1.2", "released_at": "2026-09-27T19:51:15Z", "notes": "Initial retained Hanasand Desktop release." }
+  { "version": "0.1.129", "released_at": "2026-12-12T12:38:32Z", "notes": "Beta release." },
+  { "version": "0.1.2", "released_at": "2026-09-27T19:51:15Z", "notes": "Alpha release." }
 ]
