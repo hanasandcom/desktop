@@ -38,24 +38,22 @@ struct AppUpdateCard: View {
                         .scaleEffect(0.70)
                         .frame(width: 18, height: 18)
                 }
-                UpdateToolbarButton(title: "Check now", tint: theme.accent) {
+                Button {
                     Task {
                         await model.checkForUpdates()
                     }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(theme.accent)
+                        .frame(width: 34, height: 34)
+                        .background(theme.cardRaised)
+                        .clipShape(Circle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Check for updates")
+                .help("Check for updates")
                 .disabled(model.updateStatus.isBusy)
-                if model.stagedUpdatePath != nil {
-                    UpdateToolbarButton(title: "Reveal", tint: theme.text) {
-                        model.revealStagedUpdate()
-                    }
-                }
-            }
-
-            HStack(spacing: 10) {
-                UpdateMetric(label: "Installed", value: model.effectiveInstalledVersion)
-                UpdateMetric(label: "Latest", value: model.updateManifest?.latestVersion ?? "Checking")
-                UpdateMetric(label: "Source", value: "/api/app")
-                UpdateMetric(label: "Channel", value: model.updateManifest?.channel.capitalized ?? "Stable")
             }
 
             if let manifest = model.updateManifest {

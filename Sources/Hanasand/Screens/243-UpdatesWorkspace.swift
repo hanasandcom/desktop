@@ -19,7 +19,6 @@ struct UpdatesWorkspace: View {
             HStack(spacing: 12) {
                 FeatureCard(title: "Installed", value: DesktopAgentModel.appVersion, icon: "shippingbox")
                 FeatureCard(title: "Latest", value: model.updateManifest?.latestVersion ?? "Checking", icon: "arrow.triangle.2.circlepath")
-                FeatureCard(title: "Auto check", value: updateIntervalLabel, icon: "timer")
             }
 
             AppUpdateCard()
@@ -51,21 +50,13 @@ struct UpdatesWorkspace: View {
         }
     }
 
-    var updateIntervalLabel: String {
-        let seconds = DesktopAgentModel.automaticUpdateCheckInterval
-        if seconds >= 60 {
-            return "\(Int(seconds / 60)) min"
-        }
-        return "\(Int(seconds)) sec"
-    }
-
     var updatePackageTitle: String {
         model.backgroundInstalledUpdateVersion.isEmpty ? "Update package" : "Installed update"
     }
 
     var updatePackageSubtitle: String {
         if !model.backgroundInstalledUpdateVersion.isEmpty {
-            return "Installed in place. Active on next launch."
+            return "Version \(model.backgroundInstalledUpdateVersion) is installed and will be used next time you restart the app."
         }
         return model.stagedUpdatePath == nil ? "No local installer staged" : "Ready in Application Support"
     }

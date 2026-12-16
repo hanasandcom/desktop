@@ -58,7 +58,8 @@ extension DesktopAgentModel {
                 if manifest.hasNewerVersion(than: currentVersion) {
                     updateStatus = .unavailable(message: "Update feed is live. Version \(manifest.latestVersion) is listed, but no packaged desktop build is published yet.")
                 } else if !backgroundInstalledUpdateVersion.isEmpty {
-                    updateStatus = .ready(message: "Restart Hanasand to use \(backgroundInstalledUpdateVersion).")
+                    updateStatus = .ready(message: "Version \(backgroundInstalledUpdateVersion) is installed. Relaunching Hanasand…")
+                    relaunchHanasandAfterUpdate(at: Bundle.main.bundleURL)
                 } else {
                     updateStatus = .upToDate(message: "Hanasand Desktop \(Self.appVersion) is current.")
                 }
@@ -73,8 +74,9 @@ extension DesktopAgentModel {
             let installedApp = try await client.installDownloadedApp(from: stagedPath)
             rememberBackgroundInstalledUpdate(version: manifest.latestVersion)
             stagedUpdatePath = installedApp.path
-            updateStatus = .ready(message: "Restart Hanasand to use \(manifest.latestVersion).")
+            updateStatus = .ready(message: "Version \(manifest.latestVersion) is installed. Relaunching Hanasand…")
             append(meta: "Update installed", body: "\(manifest.latestVersion) -> \(installedApp.path)", kind: .change)
+            relaunchHanasandAfterUpdate(at: installedApp)
         } catch {
             if let downloadedPath {
                 stagedUpdatePath = downloadedPath.path
@@ -131,6 +133,31 @@ extension DesktopAgentModel {
     func revealStagedUpdate() {
         guard let stagedUpdatePath else { return }
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: stagedUpdatePath)])
+    }
+
+    func relaunchHanasandAfterUpdate(at appURL: URL) {
+        let currentProcessID = ProcessInfo.processInfo.processIdentifier
+        let relauncher = Process()
+        relauncher.executableURL = URL(fileURLWithPath: "/bin/sh")
+        relauncher.arguments = [
+            "-c",
+            "while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.2; done\nexec /usr/bin/open -n -a \"$2\"",
+            "hanasand-update-relauncher",
+            String(currentProcessID),
+            appURL.path,
+        ]
+        relauncher.standardOutput = FileHandle.nullDevice
+        relauncher.standardError = FileHandle.nullDevice
+
+        do {
+            try relauncher.run()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                NSApp.terminate(nil)
+            }
+        } catch {
+            updateStatus = .ready(message: "Version \(backgroundInstalledUpdateVersion) is installed and will be used next time you restart the app.")
+            append(meta: "Update relaunch failed", body: error.localizedDescription, kind: .error)
+        }
     }
 
     func submitPrompt() {
