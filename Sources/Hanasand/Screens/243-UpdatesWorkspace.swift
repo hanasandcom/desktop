@@ -16,13 +16,6 @@ struct UpdatesWorkspace: View {
 
     var body: some View {
         FeatureWorkspace(title: DesktopCopy.text("updates", language: model.selectedLanguage), subtitle: "", contentMaxWidth: .infinity, fillsAvailableHeight: true) {
-            if !model.updateStatus.isUpToDate {
-                HStack(spacing: 12) {
-                    FeatureCard(title: DesktopCopy.text("installed", language: model.selectedLanguage), value: DesktopAgentModel.appVersion, icon: "shippingbox")
-                    FeatureCard(title: DesktopCopy.text("latest", language: model.selectedLanguage), value: model.updateManifest?.latestVersion ?? DesktopCopy.text("checking", language: model.selectedLanguage), icon: "arrow.triangle.2.circlepath")
-                }
-            }
-
             AppUpdateCard()
 
             VersionHistoryPanel()

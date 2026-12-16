@@ -1,4 +1,5 @@
 [
+  { "version": "0.1.160", "released_at": "2026-12-16T20:04:33Z", "notes": "Removes duplicate installed and latest version cards from Updates." },
   { "version": "0.1.159", "released_at": "2026-12-16T14:50:01Z", "notes": "Adds Norwegian, English, and Spanish language selection with localized update history." },
   { "version": "0.1.158", "released_at": "2026-12-16", "notes": "Checks for updates on page entry and every five minutes, with clearer release history and dates." },
   { "version": "0.1.157", "released_at": "2026-12-16T14:01:21Z", "notes": "Improves image gallery loading and the Updates page." },

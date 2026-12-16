@@ -77,6 +77,7 @@ enum DesktopCopy {
     static func releaseNotes(version: String, original: String, language: DesktopLanguage) -> String {
         guard language != .english else { return original }
         let notes: [String: [DesktopLanguage: String]] = [
+            "0.1.160": [.norwegian: "Fjerner de overflødige versjonskortene for installert og nyeste på Oppdateringer.", .spanish: "Elimina las tarjetas redundantes de versión instalada y más reciente en Actualizaciones."],
             "0.1.159": [.norwegian: "Legger til språkvalg på norsk, engelsk og spansk, med oversatt oppdateringshistorikk.", .spanish: "Añade selección de idioma en noruego, inglés y español, con el historial de actualizaciones traducido."],
             "0.1.158": [.norwegian: "Ser etter oppdateringer når siden åpnes og hvert femte minutt, med tydeligere versjonshistorikk og datoer.", .spanish: "Busca actualizaciones al abrir la página y cada cinco minutos, con un historial de versiones y fechas más claros."],
             "0.1.157": [.norwegian: "Forbedrer lasting av bildegalleriet og oppdateringssiden.", .spanish: "Mejora la carga de la galería de imágenes y la página de actualizaciones."],
