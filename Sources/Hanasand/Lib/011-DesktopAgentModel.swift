@@ -60,7 +60,7 @@ final class DesktopAgentModel: ObservableObject {
         didSet { saveRunHistory() }
     }
 
-    @Published var pendingApproval: ControlApproval?; @Published var updateStatus = AppUpdateStatus.idle; @Published var updateManifest: AppUpdateManifest?; @Published var stagedUpdatePath: String?
+    @Published var pendingApproval: ControlApproval?; @Published var updateStatus = AppUpdateStatus.idle; @Published var updateManifest: AppUpdateManifest?; @Published var updateHistory: [AppUpdateRelease] = []; @Published var stagedUpdatePath: String?
 
     @Published var backgroundInstalledUpdateVersion = ""; @Published var mailSummary = "Ready to load inbox"; @Published var aiSummary = "Ready to connect"; @Published var aiMessages: [AIChatMessage] = []
     @Published var aiWorkspaceConversations: [DesktopAIConversation] = []

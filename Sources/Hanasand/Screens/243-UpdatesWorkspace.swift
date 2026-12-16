@@ -23,6 +23,8 @@ struct UpdatesWorkspace: View {
 
             AppUpdateCard()
 
+            VersionHistoryPanel()
+
             NativeGroupPanel(title: updatePackageTitle, subtitle: updatePackageSubtitle) {
                 HStack(spacing: 10) {
                     Image(systemName: model.stagedUpdatePath == nil ? "tray" : "checkmark.seal.fill")
@@ -32,7 +34,7 @@ struct UpdatesWorkspace: View {
                         .background(theme.field)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-                    Text(model.stagedUpdatePath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "The app will install newer packages in the background after they are downloaded.")
+                    Text(model.stagedUpdatePath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "New versions are automatically installed in the background.")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(theme.textSecondary)
                         .lineLimit(2)
@@ -58,6 +60,48 @@ struct UpdatesWorkspace: View {
         if !model.backgroundInstalledUpdateVersion.isEmpty {
             return "Version \(model.backgroundInstalledUpdateVersion) is installed and will be used next time you restart the app."
         }
-        return model.stagedUpdatePath == nil ? "No local installer staged" : "Ready in Application Support"
+        return model.stagedUpdatePath == nil ? "" : "Ready in Application Support"
+    }
+}
+
+private struct VersionHistoryPanel: View {
+    @EnvironmentObject var model: DesktopAgentModel
+    @Environment(\.desktopTheme) var theme
+
+    var body: some View {
+        NativeGroupPanel(title: "Version history", subtitle: "Release notes") {
+            if model.updateHistory.isEmpty {
+                Text("Release notes will appear here as versions are published.")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(theme.textTertiary)
+            } else {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(model.updateHistory) { release in
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(spacing: 8) {
+                                Text("Version \(release.version)")
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundStyle(theme.text)
+                                Spacer()
+                                if !release.releasedAt.isEmpty {
+                                    Text(String(release.releasedAt.prefix(10)))
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(theme.textTertiary)
+                                }
+                            }
+                            Text(release.notes)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(theme.textSecondary)
+                                .textSelection(.enabled)
+                        }
+                        if release.id != model.updateHistory.last?.id {
+                            Rectangle()
+                                .fill(theme.divider)
+                                .frame(height: 1)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

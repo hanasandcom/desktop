@@ -10,6 +10,20 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WebKit
 
+struct AppUpdateRelease: Decodable, Identifiable {
+    let version: String
+    let releasedAt: String
+    let notes: String
+
+    var id: String { version }
+
+    enum CodingKeys: String, CodingKey {
+        case version
+        case releasedAt = "released_at"
+        case notes
+    }
+}
+
 struct AppUpdateManifest: Decodable {
     let app: String
     let platform: String

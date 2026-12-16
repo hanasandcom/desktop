@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PACKAGE_PATH="${1:-}"
 MANIFEST_PATH="${2:-}"
+HISTORY_PATH="$ROOT_DIR/Resources/app-version-history.json"
 HOST="${HANASAND_UPDATE_HOST:-inspur}"
 CONTAINER="${HANASAND_UPDATE_CONTAINER:-hanasand_api}"
 UPDATE_DIR="/srv/hanasand/app-updates"
@@ -23,6 +24,7 @@ PACKAGE_PATH="$(cd "$(dirname "$PACKAGE_PATH")" && pwd)/$(basename "$PACKAGE_PAT
 MANIFEST_PATH="$(cd "$(dirname "$MANIFEST_PATH")" && pwd)/$(basename "$MANIFEST_PATH")"
 [[ -f "$PACKAGE_PATH" ]] || { echo "Package not found: $PACKAGE_PATH" >&2; exit 66; }
 [[ -f "$MANIFEST_PATH" ]] || { echo "Manifest not found: $MANIFEST_PATH" >&2; exit 66; }
+[[ -f "$HISTORY_PATH" ]] || { echo "Version history not found: $HISTORY_PATH" >&2; exit 66; }
 
 if [[ ! "$HOST" =~ ^[A-Za-z0-9_.-]+$ || ! "$CONTAINER" =~ ^[A-Za-z0-9_.-]+$ ]]; then
   echo "Host and container must be simple SSH/Docker names." >&2
@@ -75,12 +77,12 @@ PY
 VERSION="$APP_VERSION"
 STAGE="~/.cache/hanasand-app-updates/$VERSION"
 ssh "$HOST" "mkdir -p $STAGE"
-rsync -az "$PACKAGE_PATH" "$MANIFEST_PATH" "$HOST:$STAGE/"
+rsync -az "$PACKAGE_PATH" "$MANIFEST_PATH" "$HISTORY_PATH" "$HOST:$STAGE/"
 
 # The host update directory is root-owned. The production API container has
 # the directory bind-mounted read/write; docker cp updates that mounted source
 # through the daemon without giving the SSH account broader host permissions.
-ssh "$HOST" "docker cp $STAGE/$PACKAGE_NAME $CONTAINER:$UPDATE_DIR/$PACKAGE_NAME && docker cp $STAGE/manifest.json $CONTAINER:$UPDATE_DIR/manifest.json"
+ssh "$HOST" "docker cp $STAGE/$PACKAGE_NAME $CONTAINER:$UPDATE_DIR/$PACKAGE_NAME && docker cp $STAGE/manifest.json $CONTAINER:$UPDATE_DIR/manifest-$VERSION.json && docker cp $STAGE/app-version-history.json $CONTAINER:$UPDATE_DIR/history-seed.json && docker cp $STAGE/manifest.json $CONTAINER:$UPDATE_DIR/manifest.json"
 
 FEED="$(ssh "$HOST" 'curl -fsS --max-time 15 "https://api.hanasand.com/api/app?platform=macos&version=0.0.0"')"
 export FEED VERSION EXPECTED_SHA256
@@ -94,6 +96,19 @@ if feed.get("latest_version") != os.environ["VERSION"] or not feed.get("update_a
 if feed.get("sha256", "").lower() != os.environ["EXPECTED_SHA256"].lower():
     raise SystemExit("Live update feed SHA-256 does not match the published package.")
 print(f"Live feed advertises stable Hanasand {feed['latest_version']}.")
+PY
+
+HISTORY="$(ssh "$HOST" 'curl -fsS --max-time 15 "https://api.hanasand.com/api/app/history"')"
+export HISTORY VERSION
+python3 - <<'PY'
+import json
+import os
+
+releases = json.loads(os.environ["HISTORY"])
+versions = {release.get("version") for release in releases}
+if os.environ["VERSION"] not in versions:
+    raise SystemExit(f"Version history did not publish {os.environ['VERSION']}.")
+print(f"Release notes history contains {len(releases)} versions.")
 PY
 
 ssh "$HOST" "rm -rf $STAGE"

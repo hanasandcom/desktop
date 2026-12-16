@@ -53,6 +53,7 @@ extension DesktopAgentModel {
             let client = AppUpdateClient()
             let manifest = try await client.fetchManifest(currentVersion: currentVersion)
             updateManifest = manifest
+            updateHistory = (try? await client.fetchHistory()) ?? updateHistory
 
             guard manifest.updateAvailable else {
                 if manifest.hasNewerVersion(than: currentVersion) {
@@ -61,7 +62,7 @@ extension DesktopAgentModel {
                     updateStatus = .ready(message: "Version \(backgroundInstalledUpdateVersion) is installed. Relaunching Hanasand…")
                     relaunchHanasandAfterUpdate(at: Bundle.main.bundleURL)
                 } else {
-                    updateStatus = .upToDate(message: "Hanasand Desktop \(Self.appVersion) is current.")
+                    updateStatus = .upToDate(message: "Version \(Self.appVersion).")
                 }
                 return
             }

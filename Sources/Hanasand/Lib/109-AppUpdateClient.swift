@@ -36,6 +36,13 @@ struct AppUpdateClient {
         return try JSONDecoder().decode(AppUpdateManifest.self, from: data)
     }
 
+    func fetchHistory() async throws -> [AppUpdateRelease] {
+        let url = apiURL.appendingPathComponent("history")
+        let (data, response) = try await session.data(from: url)
+        try validate(response: response)
+        return try JSONDecoder().decode([AppUpdateRelease].self, from: data)
+    }
+
     func download(manifest: AppUpdateManifest) async throws -> URL {
         guard let expectedChecksum = manifest.sha256,
               expectedChecksum.count == 64,

@@ -1,0 +1,17 @@
+[
+  {
+    "version": "0.1.155",
+    "released_at": "2026-12-16",
+    "notes": "Automatically relaunches after installing updates and simplifies update status."
+  },
+  {
+    "version": "0.1.154",
+    "released_at": "2026-12-15",
+    "notes": "Fixes VM inventory for selected organization workspaces."
+  },
+  {
+    "version": "0.1.153",
+    "released_at": "2026-12-15T17:20:10Z",
+    "notes": "Fixes VM inventory for selected organization workspaces."
+  }
+]

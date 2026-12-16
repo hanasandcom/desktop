@@ -14,17 +14,22 @@ struct AppUpdateCard: View {
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.desktopTheme) var theme
 
+    private var isUpToDate: Bool {
+        if case .upToDate = model.updateStatus { return true }
+        return false
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 14) {
-                Image(systemName: "arrow.triangle.2.circlepath")
+                Image(systemName: isUpToDate ? "checkmark.seal.fill" : "arrow.triangle.2.circlepath")
                     .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(theme.accent)
+                    .foregroundStyle(isUpToDate ? theme.green : theme.accent)
                     .frame(width: 38, height: 38)
-                    .background(theme.accentSoft)
+                    .background(isUpToDate ? theme.green.opacity(0.15) : theme.accentSoft)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 7) {
-                    Text("Auto update")
+                    Text(model.updateStatus.title)
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(theme.text)
                     Text(model.updateStatus.message)
