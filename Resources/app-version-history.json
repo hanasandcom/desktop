@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.1.157",
+    "released_at": "2026-12-16",
+    "notes": "Improves image gallery loading and the Updates page."
+  },
+  {
     "version": "0.1.155",
     "released_at": "2026-12-16",
     "notes": "Automatically relaunches after installing updates and simplifies update status."

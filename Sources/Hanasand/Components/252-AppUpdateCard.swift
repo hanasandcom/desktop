@@ -13,10 +13,10 @@ import WebKit
 struct AppUpdateCard: View {
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.desktopTheme) var theme
+    @State private var refreshRotation = 0.0
 
     private var isUpToDate: Bool {
-        if case .upToDate = model.updateStatus { return true }
-        return false
+        model.updateStatus.isUpToDate
     }
 
     var body: some View {
@@ -47,6 +47,9 @@ struct AppUpdateCard: View {
                     Task {
                         await model.checkForUpdates()
                     }
+                    withAnimation(.easeInOut(duration: 0.55)) {
+                        refreshRotation += 360
+                    }
                 } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 15, weight: .semibold))
@@ -54,6 +57,7 @@ struct AppUpdateCard: View {
                         .frame(width: 34, height: 34)
                         .background(theme.cardRaised)
                         .clipShape(Circle())
+                        .rotationEffect(.degrees(refreshRotation))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Check for updates")

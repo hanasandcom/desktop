@@ -179,7 +179,7 @@ final class DesktopAgentModel: ObservableObject {
 
     @Published var isUploadingFile = false; @Published var isCheckingUploadPath = false; @Published var uploadPathAvailable: Bool?; @Published var documentPages: [DesktopDocumentPage] = []
 
-    @Published var documentStatus = "Import PDFs or images to build a document bundle."; @Published var exportedDocumentPath = ""; @Published var imageReviewItems: [DesktopImageReviewItem] = []; @Published var imageReviewIndex = 0
+    @Published var documentStatus = ""; @Published var exportedDocumentPath = ""; @Published var imageReviewItems: [DesktopImageReviewItem] = []; @Published var imageReviewIndex = 0
 
     @Published var imageReviewDecisions: [UUID: ImageReviewDecision] = [:]; @Published var imageReviewHistory: [UUID] = []; @Published var imageReviewStatus = "Import images to start a deferred delete review."
 

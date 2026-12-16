@@ -48,6 +48,11 @@ enum AppUpdateStatus {
         }
     }
 
+    var isUpToDate: Bool {
+        if case .upToDate = self { return true }
+        return false
+    }
+
     var isServerUnavailable: Bool {
         switch self {
         case .failed(let message):

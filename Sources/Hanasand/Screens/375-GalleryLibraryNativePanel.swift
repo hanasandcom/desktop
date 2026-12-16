@@ -29,6 +29,7 @@ struct GalleryLibraryNativePanel: View {
     @State private var sessionRevision = 0
     @State private var didInitialGalleryPosition = false
     @State private var galleryScrollOffset: CGFloat = 0
+    @State private var previousGalleryScrollOffset: CGFloat = 0
     @State private var galleryContentHeight: CGFloat = 0
     @State private var galleryViewportHeight: CGFloat = 0
     @State private var hoveredAlbumID: String?
@@ -199,7 +200,6 @@ struct GalleryLibraryNativePanel: View {
                                 })
                             LazyVStack(alignment: .leading, spacing: 14) {
                                 Color.clear.frame(height: 1).id("gallery-oldest-anchor")
-                                    .onAppear { if didInitialGalleryPosition { loadMore() } }
                                 if loadingMore {
                                     ProgressView("Loading older photos…").font(.system(size: 12)).padding(.vertical, 8)
                                 }
@@ -264,6 +264,12 @@ struct GalleryLibraryNativePanel: View {
                           }
                           .frame(maxWidth: .infinity, maxHeight: .infinity)
                           .onPreferenceChange(GalleryScrollOffsetPreferenceKey.self) { galleryScrollOffset = $0 }
+                          .onChange(of: galleryScrollOffset) { _, newOffset in
+                            let movedTowardOldest = newOffset > previousGalleryScrollOffset
+                            previousGalleryScrollOffset = newOffset
+                            guard didInitialGalleryPosition, movedTowardOldest, newOffset >= -50 else { return }
+                            loadMore()
+                          }
                           .onPreferenceChange(GalleryContentHeightPreferenceKey.self) { galleryContentHeight = $0 }
                           .onPreferenceChange(GalleryViewportHeightPreferenceKey.self) { galleryViewportHeight = $0 }
                           .onChange(of: loading) { _, isLoading in
@@ -336,6 +342,7 @@ struct GalleryLibraryNativePanel: View {
         }
         .task(id: queryKey) {
             didInitialGalleryPosition = false
+            previousGalleryScrollOffset = 0
             sessionRevision += 1
             let request = UUID()
             activeRequest = request

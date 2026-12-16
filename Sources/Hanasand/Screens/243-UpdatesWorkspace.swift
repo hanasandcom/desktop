@@ -15,36 +15,41 @@ struct UpdatesWorkspace: View {
     @Environment(\.desktopTheme) var theme
 
     var body: some View {
-        FeatureWorkspace(title: "Updates", subtitle: "") {
-            HStack(spacing: 12) {
-                FeatureCard(title: "Installed", value: DesktopAgentModel.appVersion, icon: "shippingbox")
-                FeatureCard(title: "Latest", value: model.updateManifest?.latestVersion ?? "Checking", icon: "arrow.triangle.2.circlepath")
+        FeatureWorkspace(title: "Updates", subtitle: "", contentMaxWidth: .infinity, fillsAvailableHeight: true) {
+            if !model.updateStatus.isUpToDate {
+                HStack(spacing: 12) {
+                    FeatureCard(title: "Installed", value: DesktopAgentModel.appVersion, icon: "shippingbox")
+                    FeatureCard(title: "Latest", value: model.updateManifest?.latestVersion ?? "Checking", icon: "arrow.triangle.2.circlepath")
+                }
             }
 
             AppUpdateCard()
 
             VersionHistoryPanel()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
-            NativeGroupPanel(title: updatePackageTitle, subtitle: updatePackageSubtitle) {
-                HStack(spacing: 10) {
-                    Image(systemName: model.stagedUpdatePath == nil ? "tray" : "checkmark.seal.fill")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(model.stagedUpdatePath == nil ? theme.textTertiary : theme.green)
-                        .frame(width: 34, height: 34)
-                        .background(theme.field)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            if model.updateManifest?.updateAvailable == true {
+                NativeGroupPanel(title: updatePackageTitle, subtitle: updatePackageSubtitle) {
+                    HStack(spacing: 10) {
+                        Image(systemName: model.stagedUpdatePath == nil ? "tray" : "checkmark.seal.fill")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(model.stagedUpdatePath == nil ? theme.textTertiary : theme.green)
+                            .frame(width: 34, height: 34)
+                            .background(theme.field)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-                    Text(model.stagedUpdatePath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "New versions are automatically installed in the background.")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(theme.textSecondary)
-                        .lineLimit(2)
-                        .textSelection(.enabled)
+                        Text(model.stagedUpdatePath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "New versions are automatically installed in the background.")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(theme.textSecondary)
+                            .lineLimit(2)
+                            .textSelection(.enabled)
 
-                    Spacer(minLength: 0)
+                        Spacer(minLength: 0)
 
-                    if model.stagedUpdatePath != nil {
-                        ActionButton(title: "Reveal", icon: "folder") {
-                            model.revealStagedUpdate()
+                        if model.stagedUpdatePath != nil {
+                            ActionButton(title: "Reveal", icon: "folder") {
+                                model.revealStagedUpdate()
+                            }
                         }
                     }
                 }
@@ -67,6 +72,11 @@ struct UpdatesWorkspace: View {
 private struct VersionHistoryPanel: View {
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.desktopTheme) var theme
+    @State private var visibleCount = 10
+
+    private var visibleReleases: [AppUpdateRelease] {
+        Array(model.updateHistory.prefix(visibleCount))
+    }
 
     var body: some View {
         NativeGroupPanel(title: "Version history", subtitle: "Release notes") {
@@ -74,34 +84,47 @@ private struct VersionHistoryPanel: View {
                 Text("Release notes will appear here as versions are published.")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(theme.textTertiary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
-                VStack(alignment: .leading, spacing: 14) {
-                    ForEach(model.updateHistory) { release in
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack(spacing: 8) {
-                                Text("Version \(release.version)")
-                                    .font(.system(size: 14, weight: .bold))
-                                    .foregroundStyle(theme.text)
-                                Spacer()
-                                if !release.releasedAt.isEmpty {
-                                    Text(String(release.releasedAt.prefix(10)))
-                                        .font(.system(size: 11, weight: .semibold))
-                                        .foregroundStyle(theme.textTertiary)
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        ForEach(Array(visibleReleases.enumerated()), id: \.element.id) { index, release in
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack(spacing: 8) {
+                                    Text("Version \(release.version)")
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundStyle(theme.text)
+                                    Spacer()
+                                    if !release.releasedAt.isEmpty {
+                                        Text(String(release.releasedAt.prefix(10)))
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(theme.textTertiary)
+                                    }
+                                }
+                                Text(release.notes)
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(theme.textSecondary)
+                                    .textSelection(.enabled)
+                            }
+                            .onAppear {
+                                if index == visibleReleases.count - 1,
+                                   visibleCount < model.updateHistory.count {
+                                    visibleCount = min(visibleCount + 10, model.updateHistory.count)
                                 }
                             }
-                            Text(release.notes)
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(theme.textSecondary)
-                                .textSelection(.enabled)
-                        }
-                        if release.id != model.updateHistory.last?.id {
-                            Rectangle()
-                                .fill(theme.divider)
-                                .frame(height: 1)
+                            if index < visibleReleases.count - 1 {
+                                Rectangle()
+                                    .fill(theme.divider)
+                                    .frame(height: 1)
+                            }
                         }
                     }
+                    .padding(.trailing, 4)
                 }
+                .scrollIndicators(.automatic)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
