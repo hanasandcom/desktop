@@ -23,7 +23,6 @@ extension Hanasand {
         imageCommands
         CommandGroup(after: .appInfo) {
             Button("Search Routes…") { model.routeSearchPresented = true }
-                .keyboardShortcut("k", modifiers: .command)
         }
     }
 }
