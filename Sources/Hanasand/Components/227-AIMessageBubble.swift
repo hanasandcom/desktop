@@ -41,6 +41,14 @@ struct AIMessageBubble: View {
                         )
                     }
 
+                    if message.role == .user && !message.attachments.isEmpty {
+                        HStack(spacing: 7) {
+                            ForEach(message.attachments.prefix(8)) { attachment in
+                                AIChatAttachmentPreview(attachment: attachment)
+                            }
+                        }
+                    }
+
                     if message.role == .assistant {
                         let referencedFiles = AIFileReferenceParser.references(in: message.content, changedFiles: model.changedFileSummary)
                         if !referencedFiles.isEmpty {
@@ -114,6 +122,56 @@ struct AIMessageBubble: View {
             targets[target.id] = target
         }
         return targets.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+}
+
+private struct AIChatAttachmentPreview: View {
+    @EnvironmentObject private var model: DesktopAgentModel
+    @Environment(\.desktopTheme) private var theme
+    let attachment: AIChatAttachment
+    @State private var image: NSImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Group {
+                if let image {
+                    Image(nsImage: image).resizable().scaledToFill()
+                } else {
+                    Image(systemName: "photo")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(theme.textTertiary)
+                }
+            }
+            .frame(width: 104, height: 78)
+            .clipped()
+            Text(attachment.name)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(theme.textSecondary)
+                .lineLimit(1)
+                .frame(width: 104, alignment: .leading)
+        }
+        .padding(5)
+        .background(theme.cardRaised, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(theme.divider, lineWidth: 1))
+        .task(id: attachment.id) { await loadThumbnail() }
+    }
+
+    @MainActor private func loadThumbnail() async {
+        let settings = model.settings
+        let canUseAccount = settings.impersonatingUserID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && settings.impersonationToken.isEmpty
+        do {
+            let client = try NativeCDNFilePreviewClient(
+                baseURL: settings.cdnBaseURL.normalizedBaseURL,
+                userID: canUseAccount ? settings.userID : "",
+                token: canUseAccount ? settings.authToken : ""
+            )
+            let preview = try await client.load(id: attachment.id, thumbnail: true)
+            guard preview.isImage else { return }
+            image = NSImage(data: preview.data)
+        } catch {
+            image = nil
+        }
     }
 }
 

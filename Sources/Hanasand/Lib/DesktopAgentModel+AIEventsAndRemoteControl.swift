@@ -30,6 +30,9 @@ extension DesktopAgentModel {
         case "prompt_started":
             guard isActiveAIEvent(event) else { return }
             aiActiveConversationID = event.conversationId
+            if let message = event.userMessage {
+                upsertRemoteAIUserMessage(message)
+            }
             ensureActiveAIResponse(conversationId: event.conversationId, assistantMessageId: event.assistantMessageId ?? event.turnId)
             if !aiMessages.isEmpty { isRunning = true }
         case "prompt_tool":
@@ -58,6 +61,33 @@ extension DesktopAgentModel {
         default:
             break
         }
+    }
+
+    func upsertRemoteAIUserMessage(_ message: AISocketUserMessage) {
+        let safeFiles = (message.files ?? []).filter {
+            !$0.id.isEmpty && $0.id.count <= 160 && $0.name.count <= 240
+                && $0.type.lowercased().hasPrefix("image/")
+        }.prefix(25)
+        let attachments = Array(safeFiles)
+        if let index = aiMessages.firstIndex(where: { $0.id == message.id && $0.role == .user }) {
+            aiMessages[index].content = message.content
+            aiMessages[index].attachments = attachments
+            return
+        }
+        aiMessages.append(AIChatMessage(
+            id: message.id,
+            role: .user,
+            content: message.content,
+            createdAt: message.createdAt.flatMap(Self.parseAISocketDate) ?? Date(),
+            attachments: attachments
+        ))
+    }
+
+    private static func parseAISocketDate(_ value: String) -> Date? {
+        let formatter = ISO8601DateFormatter()
+        if let date = formatter.date(from: value) { return date }
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter.date(from: value)
     }
 
     func isActiveAIEvent(_ event: AISocketEvent) -> Bool {

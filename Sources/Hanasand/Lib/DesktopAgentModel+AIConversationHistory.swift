@@ -37,8 +37,9 @@ extension DesktopAgentModel {
         aiMessages = conversation.messages.compactMap { message in
             let progressLabel = Self.stringValue(message.metadata["toolProgressLabel"])
             let activities = Self.toolActivities(message.metadata["toolActivities"])
+            let attachments = Self.chatAttachments(message.metadata["files"])
             guard !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    || message.pending || progressLabel != nil || !activities.isEmpty else { return nil }
+                    || message.pending || progressLabel != nil || !activities.isEmpty || !attachments.isEmpty else { return nil }
             let role: AIChatMessage.Role = message.role == "user" ? .user : .assistant
             return AIChatMessage(
                 id: message.id,
@@ -48,7 +49,8 @@ extension DesktopAgentModel {
                 isPending: message.pending,
                 isError: message.error,
                 toolProgressLabel: progressLabel,
-                toolActivities: activities
+                toolActivities: activities,
+                attachments: attachments
             )
         }
         aiTrace = []
@@ -162,6 +164,19 @@ extension DesktopAgentModel {
         }
     }
 
+    private static func chatAttachments(_ value: DesktopAIJSONValue?) -> [AIChatAttachment] {
+        guard case .array(let values)? = value else { return [] }
+        return values.compactMap { value in
+            guard case .object(let object) = value,
+                  case .string(let id)? = object["id"],
+                  case .string(let name)? = object["name"],
+                  case .string(let type)? = object["type"],
+                  !id.isEmpty, id.utf8.count <= 160,
+                  type.lowercased().hasPrefix("image/") else { return nil }
+            return AIChatAttachment(id: id, name: String(name.prefix(240)), type: String(type.prefix(100)))
+        }.prefix(25).map { $0 }
+    }
+
     private static func workspaceMessage(_ message: AIChatMessage) -> DesktopAIMessage {
         var metadata: [String: DesktopAIJSONValue] = [:]
         if let label = message.toolProgressLabel, !label.isEmpty {
@@ -182,6 +197,15 @@ extension DesktopAgentModel {
                             "canManage": target.canManage.map(DesktopAIJSONValue.bool) ?? .null,
                         ])
                     }),
+                ])
+            })
+        }
+        if !message.attachments.isEmpty {
+            metadata["files"] = .array(message.attachments.map { attachment in
+                .object([
+                    "id": .string(attachment.id),
+                    "name": .string(attachment.name),
+                    "type": .string(attachment.type),
                 ])
             })
         }

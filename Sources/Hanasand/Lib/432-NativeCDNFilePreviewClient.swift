@@ -34,9 +34,17 @@ struct NativeCDNFilePreviewClient {
         self.sender = sender ?? Self.sendBounded
     }
 
-    func load(id: String) async throws -> NativeCDNFilePreview {
+    func load(id: String, thumbnail: Bool = false) async throws -> NativeCDNFilePreview {
         guard Self.validIdentifier(id) else { throw NativeCDNFilePreviewError.invalidIdentifier }
-        let url = baseURL.appendingAPIPath("files/\(segment(id))")
+        var url = baseURL.appendingAPIPath("files/\(segment(id))")
+        if thumbnail {
+            guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+                throw NativeCDNFilePreviewError.invalidBaseURL
+            }
+            components.queryItems = [URLQueryItem(name: "variant", value: "thumbnail")]
+            guard let thumbnailURL = components.url else { throw NativeCDNFilePreviewError.invalidBaseURL }
+            url = thumbnailURL
+        }
         guard url.scheme?.lowercased() == "https", url.host == baseURL.host,
               url.user == nil, url.password == nil else { throw NativeCDNFilePreviewError.invalidBaseURL }
         var request = URLRequest(url: url, timeoutInterval: 30)

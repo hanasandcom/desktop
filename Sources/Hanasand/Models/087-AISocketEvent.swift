@@ -28,6 +28,14 @@ struct AISocketEvent: Decodable {
     let toolTargets: [AISocketToolTarget]?
     let artifacts: [AIArtifact]?
     let overhead: AIOverheadSample?
+    let userMessage: AISocketUserMessage?
+}
+
+struct AISocketUserMessage: Decodable {
+    let id: String
+    let content: String
+    let createdAt: String?
+    let files: [AIChatAttachment]?
 }
 
 struct AISocketToolTarget: Decodable {
