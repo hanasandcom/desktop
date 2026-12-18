@@ -28,6 +28,7 @@ struct AIChatMessage: Identifiable, Equatable {
     var toolProgressLabel: String?
     var toolActivities: [AIToolActivity]
     var attachments: [AIChatAttachment]
+    var artifacts: [AIArtifact]
 
     init(
         id: String = UUID().uuidString,
@@ -41,7 +42,8 @@ struct AIChatMessage: Identifiable, Equatable {
         reconnectedAt: Date? = nil,
         toolProgressLabel: String? = nil,
         toolActivities: [AIToolActivity] = [],
-        attachments: [AIChatAttachment] = []
+        attachments: [AIChatAttachment] = [],
+        artifacts: [AIArtifact] = []
     ) {
         self.id = id
         self.role = role
@@ -55,6 +57,7 @@ struct AIChatMessage: Identifiable, Equatable {
         self.toolProgressLabel = toolProgressLabel
         self.toolActivities = toolActivities
         self.attachments = attachments
+        self.artifacts = artifacts
     }
 
     static let seed = [

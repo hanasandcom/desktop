@@ -118,9 +118,10 @@ extension DesktopAgentModel {
             }
             aiMessages[index].isPending = false
             aiMessages[index].toolProgressLabel = nil
+            aiMessages[index].artifacts = Array(artifacts.prefix(20))
             persistActiveAIMessage(at: index)
         } else if let content, !content.isEmpty, !aiMessages.contains(where: { $0.role == .assistant && $0.content == content }) {
-            aiMessages.append(AIChatMessage(role: .assistant, content: content))
+            aiMessages.append(AIChatMessage(role: .assistant, content: content, artifacts: Array(artifacts.prefix(20))))
             persistActiveAIMessage(at: aiMessages.count - 1)
         }
 

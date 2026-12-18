@@ -11,13 +11,17 @@ import UniformTypeIdentifiers
 import WebKit
 
 struct AIArtifact: Decodable, Equatable {
+    let kind: String?
+    let title: String?
     let label: String?
     let path: String?
+    let url: String?
     let content: String?
     let summary: String?
+    let data: [String: DesktopAIJSONValue]?
 
     var displayTitle: String {
-        label ?? path ?? "Artifact"
+        title ?? label ?? path ?? "Artifact"
     }
 
     var displayDetail: String {

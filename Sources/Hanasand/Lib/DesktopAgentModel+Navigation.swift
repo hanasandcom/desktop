@@ -71,6 +71,13 @@ extension DesktopAgentModel {
         }
         if route.path == "/mail" {
             selectedSection = .mail
+            if let mailboxUser = query["mailboxUser"], !mailboxUser.isEmpty {
+                selectedMailAccountUser = mailboxUser
+            }
+            if let messageID = query["messageId"], !messageID.isEmpty {
+                selectedMailMessageID = messageID
+                Task { await loadMailOverview() }
+            }
         } else if route.path == "/browser" {
             selectedSection = .browser
         } else if route.path == "/ai" {

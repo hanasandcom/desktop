@@ -38,8 +38,9 @@ extension DesktopAgentModel {
             let progressLabel = Self.stringValue(message.metadata["toolProgressLabel"])
             let activities = Self.toolActivities(message.metadata["toolActivities"])
             let attachments = Self.chatAttachments(message.metadata["files"])
+            let artifacts = Self.aiArtifacts(message.metadata["artifacts"])
             guard !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    || message.pending || progressLabel != nil || !activities.isEmpty || !attachments.isEmpty else { return nil }
+                    || message.pending || progressLabel != nil || !activities.isEmpty || !attachments.isEmpty || !artifacts.isEmpty else { return nil }
             let role: AIChatMessage.Role = message.role == "user" ? .user : .assistant
             return AIChatMessage(
                 id: message.id,
@@ -50,7 +51,8 @@ extension DesktopAgentModel {
                 isError: message.error,
                 toolProgressLabel: progressLabel,
                 toolActivities: activities,
-                attachments: attachments
+                attachments: attachments,
+                artifacts: artifacts
             )
         }
         aiTrace = []
@@ -177,6 +179,75 @@ extension DesktopAgentModel {
         }.prefix(25).map { $0 }
     }
 
+    private static func aiArtifacts(_ value: DesktopAIJSONValue?) -> [AIArtifact] {
+        guard case .array(let values)? = value else { return [] }
+        return values.compactMap { value in
+            guard case .object(let object) = value,
+                  case .string(let kind)? = object["kind"],
+                  ["mail_search_results", "mail_message", "app_navigation", "host_power_preview"].contains(kind) else { return nil }
+            return AIArtifact(
+                kind: kind,
+                title: stringValue(object["title"]),
+                label: stringValue(object["label"]),
+                path: stringValue(object["path"]),
+                url: stringValue(object["url"]),
+                content: stringValue(object["content"]),
+                summary: stringValue(object["summary"]),
+                data: object["data"].flatMap { value in
+                    if case .object(let data) = value { return data }
+                    return nil
+                }
+            )
+        }.prefix(20).map { $0 }
+    }
+
+    func openAIArtifact(_ artifact: AIArtifact, result: DesktopAIJSONValue? = nil) {
+        guard let kind = artifact.kind else { return }
+        if kind == "app_navigation" {
+            guard let destination = Self.stringValue(artifact.data?["destination"]) else { return }
+            switch destination {
+            case "chat": selectedSection = .command
+            case "control": selectedSection = .control
+            case "dashboard": selectedSection = .dashboard
+            case "workspace": selectedSection = .browser
+            case "ide": selectedSection = .ide
+            case "mail": selectedSection = .mail
+            case "documents": selectedSection = .documents
+            case "images": selectedSection = .images
+            case "infrastructure": selectedSection = .server
+            case "updates": selectedSection = .updates
+            case "settings": selectedSection = .settings
+            default: break
+            }
+            return
+        }
+        if kind == "host_power_preview" {
+            selectedSection = .server
+            selectedDashboardPath = "/system/hosts"
+            return
+        }
+        let resultObject = result.flatMap { Self.objectValue($0) }
+        let targetValue = kind == "mail_search_results" ? resultObject?["openTarget"] : artifact.data?["openTarget"]
+        guard kind == "mail_search_results" || kind == "mail_message",
+              let target = targetValue.flatMap({ Self.objectValue($0) }),
+              let query = target["query"].flatMap({ Self.objectValue($0) }),
+              let mailboxUser = Self.stringValue(query["mailboxUser"]), !mailboxUser.isEmpty,
+              let messageID = Self.stringValue(query["messageId"]), !messageID.isEmpty else { return }
+        openNativeHanasandRoute(BrowserNativeRoute(
+            path: "/mail",
+            label: "Mail",
+            detailID: nil,
+            caseContext: nil,
+            section: nil,
+            query: ["mailboxUser": mailboxUser, "messageId": messageID]
+        ))
+    }
+
+    private static func objectValue(_ value: DesktopAIJSONValue?) -> [String: DesktopAIJSONValue]? {
+        guard case .object(let result)? = value else { return nil }
+        return result
+    }
+
     private static func workspaceMessage(_ message: AIChatMessage) -> DesktopAIMessage {
         var metadata: [String: DesktopAIJSONValue] = [:]
         if let label = message.toolProgressLabel, !label.isEmpty {
@@ -207,6 +278,20 @@ extension DesktopAgentModel {
                     "name": .string(attachment.name),
                     "type": .string(attachment.type),
                 ])
+            })
+        }
+        if !message.artifacts.isEmpty {
+            metadata["artifacts"] = .array(message.artifacts.prefix(20).map { artifact in
+                var value: [String: DesktopAIJSONValue] = [:]
+                if let kind = artifact.kind { value["kind"] = .string(kind) }
+                if let title = artifact.title { value["title"] = .string(title) }
+                if let label = artifact.label { value["label"] = .string(label) }
+                if let path = artifact.path { value["path"] = .string(path) }
+                if let url = artifact.url { value["url"] = .string(url) }
+                if let content = artifact.content { value["content"] = .string(String(content.prefix(20_000))) }
+                if let summary = artifact.summary { value["summary"] = .string(summary) }
+                if let data = artifact.data { value["data"] = .object(data) }
+                return .object(value)
             })
         }
         return DesktopAIMessage(

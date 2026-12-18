@@ -63,6 +63,14 @@ struct AIMessageBubble: View {
                             }
                             .padding(.top, 4)
                         }
+                        if !message.artifacts.isEmpty {
+                            VStack(alignment: .leading, spacing: 7) {
+                                ForEach(Array(message.artifacts.enumerated()), id: \.offset) { item in
+                                    AIArtifactCard(artifact: item.element)
+                                }
+                            }
+                            .padding(.top, 4)
+                        }
                     }
                 }
                 .padding(message.role == .user ? 14 : 0)
@@ -122,6 +130,172 @@ struct AIMessageBubble: View {
             targets[target.id] = target
         }
         return targets.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+}
+
+private struct AIArtifactCard: View {
+    @EnvironmentObject private var model: DesktopAgentModel
+    @Environment(\.desktopTheme) private var theme
+    let artifact: AIArtifact
+
+    private var isNavigation: Bool { artifact.kind == "app_navigation" || artifact.kind == "host_power_preview" }
+
+    var body: some View {
+        Group {
+            if artifact.kind == "mail_search_results", let results = array(artifact.data?["results"]) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(artifact.displayTitle)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(theme.textSecondary)
+                    ForEach(Array(results.prefix(12).enumerated()), id: \.offset) { item in
+                        if let values = object(item.element) {
+                            Button {
+                                model.openAIArtifact(artifact, result: item.element)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(string(values["subject"]) ?? "(No subject)")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(theme.text)
+                                        .lineLimit(1)
+                                    Text(sender(values["from"]))
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(theme.textSecondary)
+                                        .lineLimit(1)
+                                    Text(string(values["preview"]) ?? "")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(theme.textTertiary)
+                                        .lineLimit(2)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(9)
+                                .background(theme.cardRaised, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    if bool(artifact.data?["searchTruncated"]) == true {
+                        Text("Search was limited. Try a specific mailbox for more results.")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(theme.textTertiary)
+                    }
+                }
+            } else if artifact.kind == "mail_message" {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(sender(artifact.data?["from"]))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(theme.textSecondary)
+                    Text(string(artifact.data?["text"]) ?? "")
+                        .font(.system(size: 12))
+                        .foregroundStyle(theme.text)
+                        .textSelection(.enabled)
+                        .lineLimit(12)
+                    if let attachments = array(artifact.data?["attachments"]), !attachments.isEmpty {
+                        HStack(spacing: 5) {
+                            ForEach(Array(attachments.prefix(8).enumerated()), id: \.offset) { item in
+                                if let values = object(item.element), let name = string(values["name"]) {
+                                    Label(name, systemImage: "paperclip")
+                                        .font(.system(size: 10, weight: .medium))
+                                        .foregroundStyle(theme.textSecondary)
+                                        .lineLimit(1)
+                                }
+                            }
+                        }
+                    }
+                    Button { model.openAIArtifact(artifact) } label: {
+                        Label("Open in Mail", systemImage: "envelope.open")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(theme.accent)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(10)
+                .frame(maxWidth: 600, alignment: .leading)
+                .background(theme.card.opacity(0.72), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(theme.divider, lineWidth: 1))
+            } else {
+                Button { model.openAIArtifact(artifact) } label: {
+                    HStack(spacing: 9) {
+                        Image(systemName: symbol)
+                            .foregroundStyle(theme.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(artifact.displayTitle)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(theme.text)
+                                .lineLimit(1)
+                            Text(detail)
+                                .font(.system(size: 11))
+                                .foregroundStyle(theme.textSecondary)
+                                .lineLimit(2)
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(theme.textTertiary)
+                    }
+                    .padding(10)
+                    .frame(maxWidth: 540, alignment: .leading)
+                    .background(theme.card.opacity(0.72), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(theme.divider, lineWidth: 1))
+                    .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(!isNavigation && artifact.kind != "mail_message")
+            }
+        }
+    }
+
+    private var symbol: String {
+        switch artifact.kind ?? "" {
+        case "app_navigation": "arrowshape.turn.up.right"
+        case "host_power_preview": "server.rack"
+        case "mail_message": "envelope.open"
+        default: "doc.text"
+        }
+    }
+
+    private var detail: String {
+        if artifact.kind == "mail_message" {
+            return String((string(artifact.data?["text"]) ?? "Open this message in Mail.").prefix(180))
+        }
+        if artifact.kind == "host_power_preview" {
+            let action = string(artifact.data?["action"]) == "reboot" ? "Restart" : "Shut down"
+            let running = integer(artifact.data?["runningVmCount"]) ?? 0
+            let unknown = integer(artifact.data?["unverifiedVmCount"]) ?? 0
+            let impact = unknown > 0 ? " · \(unknown) VM status unknown" : ""
+            return "\(action) host · \(running) running VMs affected\(impact). Review in Infrastructure."
+        }
+        return artifact.displayDetail
+    }
+
+    private func string(_ value: DesktopAIJSONValue?) -> String? {
+        guard case .string(let result)? = value else { return nil }
+        return result
+    }
+
+    private func bool(_ value: DesktopAIJSONValue?) -> Bool? {
+        guard case .bool(let result)? = value else { return nil }
+        return result
+    }
+
+    private func integer(_ value: DesktopAIJSONValue?) -> Int? {
+        guard case .number(let result)? = value, result.isFinite else { return nil }
+        return Int(result)
+    }
+
+    private func array(_ value: DesktopAIJSONValue?) -> [DesktopAIJSONValue]? {
+        guard case .array(let result)? = value else { return nil }
+        return result
+    }
+
+    private func object(_ value: DesktopAIJSONValue) -> [String: DesktopAIJSONValue]? {
+        guard case .object(let result) = value else { return nil }
+        return result
+    }
+
+    private func sender(_ value: DesktopAIJSONValue?) -> String {
+        guard let entries = array(value), let first = entries.first,
+              let address = object(first) else { return "" }
+        return string(address["name"]) ?? string(address["email"]) ?? ""
     }
 }
 
