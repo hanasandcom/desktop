@@ -102,7 +102,7 @@ extension DesktopAgentModel {
                     aiMessages[index].isError = false
                     aiMessages[index].reconnectedAt = reconnectedAt
                 }
-                aiMessages.append(AIChatMessage(role: .assistant, content: response.body))
+                finishFallbackAIResponse(response)
                 aiSummary = response.meta
                 aiLastDuration = "HTTP fallback"
                 appendAITrace(.thought, title: "Reconnected", detail: "The HTTP AI endpoint recovered after \(humanReadableDuration(reconnectedAt.timeIntervalSince(startedAt))).")
@@ -147,8 +147,11 @@ extension DesktopAgentModel {
             aiMessages[index].content = response.body
             aiMessages[index].isPending = false
             aiMessages[index].isError = false
+            aiMessages[index].toolProgressLabel = nil
+            persistActiveAIMessage(at: index)
         } else {
             aiMessages.append(AIChatMessage(role: .assistant, content: response.body))
+            persistActiveAIMessage(at: aiMessages.count - 1)
         }
     }
 
@@ -158,8 +161,11 @@ extension DesktopAgentModel {
             aiMessages[index].content = message
             aiMessages[index].isPending = false
             aiMessages[index].isError = true
+            aiMessages[index].toolProgressLabel = nil
+            persistActiveAIMessage(at: index)
         } else {
             aiMessages.append(AIChatMessage(role: .assistant, content: message, isError: true))
+            persistActiveAIMessage(at: aiMessages.count - 1)
         }
     }
 
@@ -234,7 +240,7 @@ extension DesktopAgentModel {
     }
 
     func aiRequestMessages() -> [AIPromptRequest.Message] {
-        let visibleMessages = aiMessages.suffix(12).map { message in
+        let visibleMessages = aiMessages.suffix(12).filter { !$0.content.isEmpty }.map { message in
             AIPromptRequest.Message(role: message.role.rawValue, content: message.content)
         }
         return [AIPromptRequest.Message(role: "system", content: DesktopAITraining.appParityPrimer)] + visibleMessages

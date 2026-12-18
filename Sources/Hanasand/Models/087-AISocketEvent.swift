@@ -15,14 +15,25 @@ struct AISocketEvent: Decodable {
     let clients: [AIConnectedClient]?
     let client: AIConnectedClient?
     let conversationId: String?
+    let requestId: String?
+    let turnId: String?
+    let assistantMessageId: String?
     let clientName: String?
     let delta: String?
     let content: String?
     let error: String?
     let toolId: String?
-    let toolLabel: String?
+    let toolProgressLabel: String?
     let toolState: String?
-    let toolDetail: String?
+    let toolTargets: [AISocketToolTarget]?
     let artifacts: [AIArtifact]?
     let overhead: AIOverheadSample?
+}
+
+struct AISocketToolTarget: Decodable {
+    let id: String
+    let name: String
+    let type: String
+    let state: String?
+    let canManage: Bool?
 }

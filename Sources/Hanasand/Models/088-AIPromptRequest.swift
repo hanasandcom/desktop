@@ -16,8 +16,22 @@ struct AIPromptRequest: Encodable {
         let content: String
     }
 
+    struct UserMessage: Encodable {
+        let id: String
+        let content: String
+        let createdAt: String
+        let files: [File]
+    }
+
+    struct File: Encodable {
+        let name: String
+        let type: String
+    }
+
     let type: String
     let conversationId: String
+    let assistantMessageId: String
+    let userMessage: UserMessage
     let clientName: String
     let messages: [Message]
     let maxTokens: Int

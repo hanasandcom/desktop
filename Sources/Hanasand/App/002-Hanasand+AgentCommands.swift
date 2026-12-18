@@ -17,6 +17,12 @@ extension Hanasand {
         model.runStatusCommand()
         }
         .keyboardShortcut("r", modifiers: [.command])
+
+        Button("Ask Hanasand AI") {
+            model.selectedSection = .command
+            model.focusCommand.toggle()
+        }
+        .keyboardShortcut("k", modifiers: [.command])
         
         Button("Focus Chat") { model.focusCommand.toggle() }
             .keyboardShortcut("k", modifiers: [.command, .shift])

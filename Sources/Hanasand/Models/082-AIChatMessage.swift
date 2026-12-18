@@ -25,6 +25,8 @@ struct AIChatMessage: Identifiable, Equatable {
     var isReconnectNotice: Bool
     var reconnectStartedAt: Date?
     var reconnectedAt: Date?
+    var toolProgressLabel: String?
+    var toolActivities: [AIToolActivity]
 
     init(
         id: String = UUID().uuidString,
@@ -35,7 +37,9 @@ struct AIChatMessage: Identifiable, Equatable {
         isError: Bool = false,
         isReconnectNotice: Bool = false,
         reconnectStartedAt: Date? = nil,
-        reconnectedAt: Date? = nil
+        reconnectedAt: Date? = nil,
+        toolProgressLabel: String? = nil,
+        toolActivities: [AIToolActivity] = []
     ) {
         self.id = id
         self.role = role
@@ -46,9 +50,26 @@ struct AIChatMessage: Identifiable, Equatable {
         self.isReconnectNotice = isReconnectNotice
         self.reconnectStartedAt = reconnectStartedAt
         self.reconnectedAt = reconnectedAt
+        self.toolProgressLabel = toolProgressLabel
+        self.toolActivities = toolActivities
     }
 
     static let seed = [
         AIChatMessage(role: .assistant, content: "Ask a question and I will route it to the fastest connected Hanasand model. Tool use, timing, and file artifacts will appear in the run trace.")
     ]
+}
+
+struct AIToolActivityTarget: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let type: String
+    var state: String?
+    var canManage: Bool?
+}
+
+struct AIToolActivity: Identifiable, Equatable {
+    let id: String
+    var label: String
+    var state: String
+    var targets: [AIToolActivityTarget]
 }

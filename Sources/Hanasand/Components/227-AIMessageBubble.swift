@@ -46,6 +46,15 @@ struct AIMessageBubble: View {
                         if !referencedFiles.isEmpty {
                             AIChangedFilesInlinePanel(files: Array(referencedFiles.prefix(6)))
                         }
+                        let targets = uniqueToolTargets
+                        if !message.isPending && !targets.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                ForEach(targets) { target in
+                                    AIResultTargetCard(target: target)
+                                }
+                            }
+                            .padding(.top, 4)
+                        }
                     }
                 }
                 .padding(message.role == .user ? 14 : 0)
@@ -98,66 +107,73 @@ struct AIMessageBubble: View {
         }
         .buttonStyle(.plain)
     }
+
+    private var uniqueToolTargets: [AIToolActivityTarget] {
+        var targets: [String: AIToolActivityTarget] = [:]
+        for target in message.toolActivities.flatMap(\.targets) {
+            targets[target.id] = target
+        }
+        return targets.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+}
+
+private struct AIResultTargetCard: View {
+    @EnvironmentObject var model: DesktopAgentModel
+    @Environment(\.desktopTheme) var theme
+    let target: AIToolActivityTarget
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: target.type == "vm" ? "desktopcomputer" : "server.rack")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(theme.accent)
+                .frame(width: 30, height: 30)
+                .background(theme.accent.opacity(0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(target.name)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(theme.text)
+                    .lineLimit(1)
+                Text([target.type.uppercased(), target.state].compactMap { $0 }.joined(separator: " · "))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(theme.textTertiary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Button(target.canManage == true ? "Manage" : "Open") {
+                if target.type == "vm" {
+                    model.openNativeDashboard(path: "/vms", label: "VMs", detailID: target.name)
+                } else {
+                    model.selectedSection = .server
+                }
+            }
+            .font(.system(size: 11, weight: .semibold))
+            .buttonStyle(.plain)
+            .foregroundStyle(theme.accent)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: 520, alignment: .leading)
+        .background(theme.card.opacity(0.72))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(theme.divider.opacity(0.72), lineWidth: 1))
+    }
 }
 
 struct AIWorkingProgressView: View {
     @Environment(\.desktopTheme) var theme
-    @EnvironmentObject var model: DesktopAgentModel
     let message: AIChatMessage
 
     var body: some View {
         TimelineView(.periodic(from: message.createdAt, by: 1)) { timeline in
-            VStack(alignment: .leading, spacing: 14) {
-                Text("\(pendingLabel) for \(elapsedText(at: timeline.date))")
-                    .font(.system(size: 13, weight: .semibold))
+            HStack(spacing: 8) {
+                AIProgressShimmer(text: message.toolProgressLabel ?? (message.content.isEmpty ? "Thinking" : "Working"))
+                Text("for \(elapsedText(at: timeline.date))")
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(theme.textTertiary)
-
-                Rectangle()
-                    .fill(theme.divider)
-                    .frame(height: 1)
-
-                if shouldShowLeadIn {
-                    Text(message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? leadInText : message.content)
-                        .font(.system(size: 14, weight: .regular))
-                        .foregroundStyle(theme.text)
-                        .lineSpacing(3)
-                        .textSelection(.enabled)
-                }
-
-                VStack(alignment: .leading, spacing: 12) {
-                    let events = Array(visibleEvents.suffix(8))
-                    if !events.isEmpty {
-                        ForEach(events) { event in
-                            AIWorkingStepRow(event: event)
-                        }
-                    }
-                }
             }
             .frame(maxWidth: 900, alignment: .leading)
-        }
-    }
-
-    var leadInText: String {
-        if let firstTool = visibleEvents.first(where: { $0.kind == .tool }) {
-            return "I’m on it. I’m working through \(firstTool.humanReadableTarget) now, and I’ll keep the concrete files, commands, and results visible here."
-        }
-        return ""
-    }
-
-    var pendingLabel: String {
-        visibleEvents.isEmpty ? "Thinking" : "Working"
-    }
-
-    var shouldShowLeadIn: Bool {
-        !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !visibleEvents.isEmpty
-    }
-
-    var visibleEvents: [AITraceEvent] {
-        model.aiTrace.filter { event in
-            if event.kind == .system || event.kind == .thought { return false }
-            if event.kind == .error && event.title.lowercased().contains("socket") { return false }
-            let clean = event.detail.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            return !clean.isEmpty || event.kind == .file || event.kind == .tool
         }
     }
 
@@ -165,6 +181,41 @@ struct AIWorkingProgressView: View {
         let seconds = max(1, Int(date.timeIntervalSince(message.createdAt).rounded()))
         if seconds < 60 { return "\(seconds)s" }
         return "\(seconds / 60)m \(seconds % 60)s"
+    }
+}
+
+private struct AIProgressShimmer: View {
+    @Environment(\.desktopTheme) var theme
+    @State private var sweep = false
+    let text: String
+
+    var body: some View {
+        let label = HStack(spacing: 7) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 12, weight: .semibold))
+            Text(text)
+                .font(.system(size: 13, weight: .semibold))
+        }
+        label
+            .foregroundStyle(theme.textTertiary)
+            .overlay {
+                GeometryReader { geometry in
+                    LinearGradient(
+                        colors: [.clear, theme.text.opacity(0.76), .clear],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: max(40, geometry.size.width * 0.42))
+                    .offset(x: sweep ? geometry.size.width : -geometry.size.width * 0.42)
+                }
+                .mask(label)
+                .allowsHitTesting(false)
+            }
+            .onAppear {
+                withAnimation(.linear(duration: 1.6).repeatForever(autoreverses: false)) {
+                    sweep = true
+                }
+            }
     }
 }
 

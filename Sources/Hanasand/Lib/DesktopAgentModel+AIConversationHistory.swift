@@ -31,8 +31,14 @@ extension DesktopAgentModel {
 
     func selectAIWorkspaceConversation(_ conversation: DesktopAIConversation) {
         selectedAIWorkspaceConversationID = conversation.id
+        let hasPendingAssistant = conversation.messages.contains { $0.role == "assistant" && $0.pending }
+        aiActiveConversationID = hasPendingAssistant ? conversation.id : nil
+        isRunning = hasPendingAssistant
         aiMessages = conversation.messages.compactMap { message in
-            guard !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            let progressLabel = Self.stringValue(message.metadata["toolProgressLabel"])
+            let activities = Self.toolActivities(message.metadata["toolActivities"])
+            guard !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    || message.pending || progressLabel != nil || !activities.isEmpty else { return nil }
             let role: AIChatMessage.Role = message.role == "user" ? .user : .assistant
             return AIChatMessage(
                 id: message.id,
@@ -40,7 +46,9 @@ extension DesktopAgentModel {
                 content: message.content,
                 createdAt: Self.aiConversationDate(message.createdAt),
                 isPending: message.pending,
-                isError: message.error
+                isError: message.error,
+                toolProgressLabel: progressLabel,
+                toolActivities: activities
             )
         }
         aiTrace = []
@@ -49,10 +57,65 @@ extension DesktopAgentModel {
 
     func startNewAIWorkspaceConversation() {
         selectedAIWorkspaceConversationID = nil
+        aiActiveConversationID = nil
         aiMessages = []
         aiTrace = []
         pendingIDEEdit = nil
         prompt = ""
+    }
+
+    func persistAIWorkspacePrompt(conversationID: String, title: String, userMessage: AIChatMessage, assistantMessage: AIChatMessage) async {
+        do {
+            let client = try DesktopAIWorkspaceClient(settings: settings)
+            var conversation: DesktopAIConversation
+            if let index = aiWorkspaceConversations.firstIndex(where: { $0.id == conversationID }) {
+                conversation = aiWorkspaceConversations[index]
+                if conversation.messages.isEmpty || conversation.title == "New chat" {
+                    conversation.title = String(title.prefix(72))
+                }
+                conversation.updatedAt = ISO8601DateFormatter().string(from: Date())
+                Self.upsert(Self.workspaceMessage(userMessage), into: &conversation.messages)
+                Self.upsert(Self.workspaceMessage(assistantMessage), into: &conversation.messages)
+                aiWorkspaceConversations[index] = conversation
+                try await client.updateConversation(conversation)
+            } else {
+                conversation = DesktopAIConversation(id: conversationID, ownerId: settings.userID, title: String(title.prefix(72)))
+                conversation.messages = [Self.workspaceMessage(userMessage), Self.workspaceMessage(assistantMessage)]
+                aiWorkspaceConversations.insert(conversation, at: 0)
+                try await client.saveConversation(conversation)
+            }
+            try await client.saveMessage(Self.workspaceMessage(userMessage), conversationID: conversationID)
+            try await client.saveMessage(Self.workspaceMessage(assistantMessage), conversationID: conversationID)
+        } catch {
+            aiWorkspaceConversationsError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    func queueAIWorkspaceMessagePersistence(_ message: AIChatMessage, conversationID: String) {
+        let previous = aiWorkspacePersistenceTask
+        aiWorkspacePersistenceTask = Task { @MainActor [weak self] in
+            await previous?.value
+            await self?.persistAIWorkspaceMessage(message, conversationID: conversationID)
+        }
+    }
+
+    func persistAIWorkspaceMessage(_ message: AIChatMessage, conversationID: String) async {
+        do {
+            let client = try DesktopAIWorkspaceClient(settings: settings)
+            try await client.saveMessage(Self.workspaceMessage(message), conversationID: conversationID)
+            guard let index = aiWorkspaceConversations.firstIndex(where: { $0.id == conversationID }) else { return }
+            var conversation = aiWorkspaceConversations[index]
+            let saved = Self.workspaceMessage(message)
+            if let messageIndex = conversation.messages.firstIndex(where: { $0.id == message.id }) {
+                conversation.messages[messageIndex] = saved
+            } else {
+                conversation.messages.append(saved)
+            }
+            conversation.updatedAt = ISO8601DateFormatter().string(from: Date())
+            aiWorkspaceConversations[index] = conversation
+        } catch {
+            aiWorkspaceConversationsError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
     }
 
     var selectedAIWorkspaceConversationTitle: String? {
@@ -65,5 +128,79 @@ extension DesktopAgentModel {
         if let date = formatter.date(from: value) { return date }
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter.date(from: value) ?? Date()
+    }
+
+    private static func stringValue(_ value: DesktopAIJSONValue?) -> String? {
+        guard case .string(let result)? = value else { return nil }
+        return result
+    }
+
+    private static func toolActivities(_ value: DesktopAIJSONValue?) -> [AIToolActivity] {
+        guard case .array(let values)? = value else { return [] }
+        return values.compactMap { value in
+            guard case .object(let object) = value,
+                  case .string(let id)? = object["id"],
+                  case .string(let label)? = object["label"],
+                  case .string(let state)? = object["state"] else { return nil }
+            let targets: [AIToolActivityTarget]
+            if case .array(let targetValues)? = object["targets"] {
+                targets = targetValues.compactMap { targetValue in
+                    guard case .object(let target) = targetValue,
+                          case .string(let targetID)? = target["id"],
+                          case .string(let name)? = target["name"],
+                          case .string(let type)? = target["type"], type == "vm" || type == "host" else { return nil }
+                    let targetState: String?
+                    if case .string(let value)? = target["state"] { targetState = value } else { targetState = nil }
+                    let canManage: Bool?
+                    if case .bool(let value)? = target["canManage"] { canManage = value } else { canManage = nil }
+                    return AIToolActivityTarget(id: targetID, name: name, type: type, state: targetState, canManage: canManage)
+                }
+            } else {
+                targets = []
+            }
+            return AIToolActivity(id: id, label: label, state: state, targets: Array(targets.prefix(100)))
+        }
+    }
+
+    private static func workspaceMessage(_ message: AIChatMessage) -> DesktopAIMessage {
+        var metadata: [String: DesktopAIJSONValue] = [:]
+        if let label = message.toolProgressLabel, !label.isEmpty {
+            metadata["toolProgressLabel"] = .string(label)
+        }
+        if !message.toolActivities.isEmpty {
+            metadata["toolActivities"] = .array(message.toolActivities.map { activity in
+                .object([
+                    "id": .string(activity.id),
+                    "label": .string(activity.label),
+                    "state": .string(activity.state),
+                    "targets": .array(activity.targets.map { target in
+                        .object([
+                            "id": .string(target.id),
+                            "name": .string(target.name),
+                            "type": .string(target.type),
+                            "state": target.state.map(DesktopAIJSONValue.string) ?? .null,
+                            "canManage": target.canManage.map(DesktopAIJSONValue.bool) ?? .null,
+                        ])
+                    }),
+                ])
+            })
+        }
+        return DesktopAIMessage(
+            id: message.id,
+            role: message.role.rawValue,
+            content: message.content,
+            pending: message.isPending,
+            error: message.isError,
+            metadata: metadata,
+            createdAt: ISO8601DateFormatter().string(from: message.createdAt)
+        )
+    }
+
+    private static func upsert(_ message: DesktopAIMessage, into messages: inout [DesktopAIMessage]) {
+        if let index = messages.firstIndex(where: { $0.id == message.id }) {
+            messages[index] = message
+        } else {
+            messages.append(message)
+        }
     }
 }

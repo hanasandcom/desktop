@@ -108,7 +108,7 @@ extension DesktopAgentModel {
         let bestClient = aiClients.sortedForRuntime.first
 
         guard let bestClient else {
-            beginVisibleAIRun(
+            let run = beginVisibleAIRun(
                 prompt: trimmed,
                 prefix: "desktop-http",
                 title: "Finding model",
@@ -116,6 +116,8 @@ extension DesktopAgentModel {
             )
             Task { [weak self] in
                 guard let self else { return }
+                await self.persistAIWorkspacePrompt(conversationID: run.conversationID, title: trimmed,
+                                                    userMessage: userMessage, assistantMessage: run.assistantMessage)
                 defer {
                     self.isRunning = false
                     self.runNextQueuedPrompt()
@@ -126,7 +128,7 @@ extension DesktopAgentModel {
         }
 
         guard let socket = aiSocketTask, aiSocketConnected else {
-            beginVisibleAIRun(
+            let run = beginVisibleAIRun(
                 prompt: trimmed,
                 prefix: "desktop-http",
                 title: "Connecting",
@@ -134,6 +136,8 @@ extension DesktopAgentModel {
             )
             Task { [weak self] in
                 guard let self else { return }
+                await self.persistAIWorkspacePrompt(conversationID: run.conversationID, title: trimmed,
+                                                    userMessage: userMessage, assistantMessage: run.assistantMessage)
                 defer {
                     self.isRunning = false
                     self.runNextQueuedPrompt()
@@ -143,7 +147,9 @@ extension DesktopAgentModel {
             return
         }
 
-        let conversationId = "desktop-\(Int(Date().timeIntervalSince1970 * 1000))-\(UUID().uuidString.prefix(8))"
+        let conversationId = selectedAIWorkspaceConversationID ?? UUID().uuidString.lowercased()
+        selectedAIWorkspaceConversationID = conversationId
+        let assistantMessageID = UUID().uuidString.lowercased()
         aiActiveConversationID = conversationId
         aiRunStartedAt = Date()
         aiLastDuration = "Running"
@@ -153,45 +159,62 @@ extension DesktopAgentModel {
         let request = AIPromptRequest(
             type: "prompt_request",
             conversationId: conversationId,
+            assistantMessageId: assistantMessageID,
+            userMessage: AIPromptRequest.UserMessage(
+                id: userMessage.id,
+                content: userMessage.content,
+                createdAt: ISO8601DateFormatter().string(from: userMessage.createdAt),
+                files: []
+            ),
             clientName: bestClient.name,
             messages: aiRequestMessages(),
             maxTokens: maxTokens,
             temperature: temperature
         )
-        ensureActiveAIResponse(conversationId: conversationId)
+        let assistantMessage = AIChatMessage(id: assistantMessageID, role: .assistant, content: "", isPending: true)
+        ensureActiveAIResponse(conversationId: conversationId, assistantMessageId: assistantMessageID)
 
-        do {
-            let data = try JSONEncoder().encode(request)
-            guard let text = String(data: data, encoding: .utf8) else {
-                throw HanasandAIError.invalidPayload
-            }
-            socket.send(.string(text)) { [weak self] error in
-                guard let self else { return }
-                Task { @MainActor in
-                    if let error {
-                        self.aiSummary = "Reconnecting to model pool"
-                        self.scheduleAISocketReconnect(reason: error.localizedDescription)
-                        Task { [weak self] in
-                            guard let self else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            await self.persistAIWorkspacePrompt(
+                conversationID: conversationId,
+                title: trimmed,
+                userMessage: userMessage,
+                assistantMessage: assistantMessage
+            )
+            do {
+                let data = try JSONEncoder().encode(request)
+                guard let text = String(data: data, encoding: .utf8) else {
+                    throw HanasandAIError.invalidPayload
+                }
+                socket.send(.string(text)) { [weak self] error in
+                    guard let self else { return }
+                    Task { @MainActor in
+                        if let error {
+                            self.aiSummary = "Reconnecting to model pool"
+                            self.scheduleAISocketReconnect(reason: error.localizedDescription)
                             await self.sendFallbackAIChat(trimmed)
                         }
                     }
                 }
+            } catch {
+                self.appendAITrace(.error, title: "Request", detail: error.localizedDescription)
+                self.failActiveAIResponse(error.localizedDescription)
             }
-        } catch {
-            appendAITrace(.error, title: "Request", detail: error.localizedDescription)
-            failActiveAIResponse(error.localizedDescription)
         }
     }
 
-    func beginVisibleAIRun(prompt: String, prefix: String, title: String, detail: String) {
-        let conversationId = "\(prefix)-\(Int(Date().timeIntervalSince1970 * 1000))-\(UUID().uuidString.prefix(8))"
+    func beginVisibleAIRun(prompt: String, prefix: String, title: String, detail: String) -> (conversationID: String, assistantMessage: AIChatMessage) {
+        let conversationId = selectedAIWorkspaceConversationID ?? UUID().uuidString.lowercased()
+        selectedAIWorkspaceConversationID = conversationId
         aiActiveConversationID = conversationId
         aiRunStartedAt = Date()
         aiLastDuration = "Running"
         aiTrace.removeAll()
         seedVisibleAIWork(for: prompt)
-        ensureActiveAIResponse(conversationId: conversationId)
+        let assistantID = UUID().uuidString.lowercased()
+        ensureActiveAIResponse(conversationId: conversationId, assistantMessageId: assistantID)
+        return (conversationId, AIChatMessage(id: assistantID, role: .assistant, content: "", isPending: true))
     }
 
     func seedVisibleAIWork(for prompt: String) {
