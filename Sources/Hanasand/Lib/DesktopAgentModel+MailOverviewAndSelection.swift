@@ -288,7 +288,7 @@ extension DesktopAgentModel {
         currentTaskState = "Idle"
     }
 
-    func loadMailOverview(silent: Bool = false) async {
+    func loadMailOverview(silent: Bool = false, openRequestedMessage: Bool = false) async {
         guard hasHanasandAuth else {
             mailSummary = "Setup needed."
             if silent {
@@ -299,11 +299,20 @@ extension DesktopAgentModel {
             return
         }
 
+        let requestedURL = mailOverviewURL()
         do {
-            let overview: MailOverviewEnvelope = try await requestJSON(
-                mailOverviewURL(),
-                authenticated: true
-            )
+            let overview: MailOverviewEnvelope = try await requestJSON(requestedURL, authenticated: true)
+            guard !Task.isCancelled, requestedURL == mailOverviewURL() else { return }
+            if openRequestedMessage {
+                guard selectedSection == .mail else { return }
+                guard selectedMailAccountUser.isEmpty || overview.mailboxUser == selectedMailAccountUser,
+                      overview.selectedMessage?.id == selectedMailMessageID,
+                      selectedMailboxID.isEmpty || overview.selectedMailboxId == selectedMailboxID else {
+                    mailSummary = "This message is unavailable."
+                    return
+                }
+                mailReaderVisible = true
+            }
             mailOverview = overview
             selectedMailAccountUser = overview.mailboxUser ?? selectedMailAccountUser
             selectedMailboxID = overview.selectedMailboxId ?? selectedMailboxID

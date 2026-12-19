@@ -4,6 +4,7 @@ import Foundation
 struct HostsNativePanel: View {
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.desktopTheme) var theme
+    @State private var detailHostID: HostOverviewEnvelope.Host.ID?
     @State private var consoleHost: HostOverviewEnvelope.Host?
     @State private var initialConsoleHostID: String?
     @State private var isSearchPresented = false
@@ -36,7 +37,9 @@ struct HostsNativePanel: View {
 
     var body: some View {
         Group {
-            if let consoleHost, let hosts = model.hostOverview?.hosts {
+            if model.hostOverviewIdentity != model.infrastructureIdentity && model.hostOverview != nil {
+                ProgressView("Loading hosts…")
+            } else if let consoleHost, let hosts = model.hostOverview?.hosts {
                 HostConsoleView(host: consoleHost,
                                 hosts: hosts,
                                 apiBaseURL: model.settings.apiBaseURL,
@@ -45,8 +48,20 @@ struct HostsNativePanel: View {
                                 isImpersonating: !model.settings.impersonationToken.isEmpty || !model.settings.impersonatingUserID.isEmpty,
                                 onBack: { self.consoleHost = nil })
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else if let detailHostID, let host = model.hostOverview?.hosts.first(where: { $0.id == detailHostID }) {
+                HostInfrastructureDetail(host: host, onBack: { self.detailHostID = nil }, onConsole: { consoleHost = host })
+                    .id(host.id)
             } else {
                 infrastructureContent
+            }
+        }
+        .onChange(of: model.infrastructureIdentity) { _, _ in
+            detailHostID = nil
+            consoleHost = nil
+            Task {
+                async let hosts: Void = model.loadHostOverview()
+                await model.loadInfrastructureVMInventory()
+                _ = await hosts
             }
         }
         .task(id: model.hostOverview?.hosts.map { $0.id.rawValue }.joined(separator: ",") ?? "") {
@@ -93,7 +108,7 @@ struct HostsNativePanel: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 Text("Servers").font(.system(size: 19, weight: .semibold)).foregroundStyle(theme.text)
-                if let overview = model.hostOverview {
+                if model.hostOverview != nil {
                     if matchingHosts.isEmpty {
                         Text(searchText.isEmpty ? "No servers available." : "No servers match your search.")
                             .font(.system(size: 13)).foregroundStyle(theme.textSecondary)
@@ -118,7 +133,9 @@ struct HostsNativePanel: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 Text("VMs").font(.system(size: 19, weight: .semibold)).foregroundStyle(theme.text)
-                if model.infrastructureVMInventory != nil {
+                if model.infrastructureVMInventoryIdentity != model.infrastructureIdentity && model.infrastructureVMInventory != nil {
+                    ProgressView("Loading VMs…")
+                } else if model.infrastructureVMInventory != nil {
                     if matchingVMs.isEmpty {
                         if !searchText.isEmpty {
                             Text("No VMs match your search.")
@@ -146,7 +163,12 @@ struct HostsNativePanel: View {
                         }
                     } else {
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-                            ForEach(matchingVMs) { vm in vmCard(vm) }
+                            ForEach(matchingVMs) { vm in
+                                Button { model.openNativeDashboard(path: "/vms", label: "VMs", detailID: vm.name) } label: {
+                                    vmCard(vm)
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
                     }
                     if model.isLoadingInfrastructureVMInventory { ProgressView().controlSize(.small) }
@@ -159,9 +181,6 @@ struct HostsNativePanel: View {
                 }
             }
         }
-        .onChange(of: model.selectedOrganizationID) { _, _ in
-            Task { await model.loadInfrastructureVMInventory() }
-        }
     }
 
     private func vmCard(_ vm: DashboardVM) -> some View {
@@ -169,11 +188,9 @@ struct HostsNativePanel: View {
             HStack(spacing: 8) {
                 Text(vm.name).font(.system(size: 20, weight: .bold)).foregroundStyle(theme.text)
                 Spacer(minLength: 4)
-                if let status = vm.status, !status.isEmpty {
-                    Text(status.capitalized).font(.system(size: 12, weight: .medium)).foregroundStyle(theme.textSecondary)
-                }
+                Image(systemName: "chevron.right").foregroundStyle(theme.textSecondary)
             }
-            Rectangle().fill(theme.divider).frame(height: 1)
+            VMResourceSummary(vm: vm)
             let operatingSystem = [vm.imageOS, vm.imageVersion].compactMap { $0 }.joined(separator: " ")
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 12) {
                 hostDetail(label: "Address", value: vm.ipv4?.isEmpty == false ? vm.ipv4! : "Not reported")
@@ -242,6 +259,9 @@ struct HostsNativePanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(theme.divider, lineWidth: 1))
+        .contentShape(Rectangle())
+        .onTapGesture { detailHostID = host.id }
+        .accessibilityAction(named: "Open host details") { detailHostID = host.id }
     }
 
     private func toggleSSHUsers(for host: HostOverviewEnvelope.Host) {
@@ -288,6 +308,7 @@ struct HostsNativePanel: View {
 }
 
 struct HostUpdatesNativePanel: View {
+    var fixedHost: HostUpdateTarget? = nil
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.desktopTheme) var theme
 
@@ -297,11 +318,11 @@ struct HostUpdatesNativePanel: View {
         VStack(alignment: .leading, spacing: 14) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) {
-                    hostPicker
+                    if fixedHost == nil { hostPicker }
                     refreshButton
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    hostPicker
+                    if fixedHost == nil { hostPicker }
                     refreshButton
                 }
             }
@@ -311,7 +332,7 @@ struct HostUpdatesNativePanel: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
                     .background(theme.card, in: RoundedRectangle(cornerRadius: 12))
-            } else if let data = model.hostUpdates {
+            } else if let data = model.hostUpdates, fixedHost == nil || data.host == fixedHost {
                 updateOverview(data)
                 updateContents(data)
             } else {
@@ -334,7 +355,7 @@ struct HostUpdatesNativePanel: View {
 
     private var refreshButton: some View {
         ActionButton(title: model.isLoadingHostUpdates ? "Checking…" : "Refresh", icon: "arrow.clockwise") {
-            Task { await model.loadHostUpdateStatus(for: model.selectedHostUpdatesHost) }
+            Task { await model.loadHostUpdateStatus(for: fixedHost ?? model.selectedHostUpdatesHost) }
         }
         .disabled(model.isLoadingHostUpdates)
     }

@@ -1,6 +1,6 @@
 import Foundation
 
-enum HostAvailability: String, Decodable { case online, offline, unknown }
+enum HostAvailability: String, Codable { case online, offline, unknown }
 
 func hostConsoleWebSocketURL(apiBaseURL: String, host: HostOverviewEnvelope.Host.ID) -> URL? {
     guard var components = URLComponents(string: apiBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)),
@@ -26,8 +26,8 @@ func hostConsoleMayOpen(hasAuth: Bool, isImpersonating: Bool, userID: String, to
 }
 
 struct HostOverviewEnvelope: Decodable {
-    struct Host: Decodable, Identifiable {
-        enum ID: String, Decodable { case inspur, ovh }
+    struct Host: Codable, Identifiable {
+        enum ID: String, Codable { case inspur, ovh }
         let id: ID
         let name: String
         let address: String
@@ -69,6 +69,11 @@ struct HostOverviewEnvelope: Decodable {
 
     let hosts: [Host]
     let users: [AccessUser]
+
+    init(cachedHosts: [Host]) {
+        hosts = cachedHosts
+        users = []
+    }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)

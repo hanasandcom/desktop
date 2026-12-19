@@ -24,7 +24,9 @@ extension DesktopAgentModel {
         MailSendIdempotencyStore.shared.beginNewDraft(mailbox: mailSendMailboxScope)
     }
 
-    func runMailAction(_ action: String, message: MailOverviewEnvelope.Message, targetMailboxId: String? = nil, targetMailboxName: String? = nil, reload: Bool = true) async {
+    func runMailAction(_ action: String, message: MailOverviewEnvelope.Message, targetMailboxId: String? = nil, targetMailboxName: String? = nil,
+                       reload: Bool = true, labelName: String? = nil, snoozedUntil: Date? = nil,
+                       onSuccess: (() -> Void)? = nil) async {
         guard hasHanasandAuth else {
             mailSummary = "Setup needed."
             append(meta: "Mail action", body: mailSummary, kind: .error)
@@ -32,12 +34,14 @@ extension DesktopAgentModel {
         }
 
         do {
-            let payload = [
+            var payload = [
                 "mailboxUser": mailOverview?.mailboxUser ?? "",
                 "action": action,
                 "targetMailboxId": targetMailboxId ?? "",
                 "targetMailboxName": targetMailboxName ?? "",
             ]
+            payload["labelName"] = labelName
+            payload["snoozedUntil"] = snoozedUntil.map { ISO8601DateFormatter().string(from: $0) }
             let body = try JSONEncoder().encode(payload)
             let text = try await requestPrettyText(
                 settings.apiBaseURL.normalizedBaseURL.appendingAPIPath("mail/message/\(message.id)/action"),
@@ -47,6 +51,7 @@ extension DesktopAgentModel {
             )
             mailSummary = "Mail action: \(action)"
             append(meta: "Mail action", body: text.isEmpty ? action : String(text.prefix(240)), kind: .change)
+            onSuccess?()
             if reload {
                 await loadMailOverview()
             }

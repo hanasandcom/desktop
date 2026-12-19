@@ -130,7 +130,7 @@ final class MailNativeParityTests: XCTestCase {
             includesMailboxQuery: true
         )
         let getComponents = try XCTUnwrap(URLComponents(url: getURL, resolvingAgainstBaseURL: false))
-        XCTAssertEqual(getComponents.path, "/api/mail/message/message%2Fone/reactions")
+        XCTAssertEqual(getComponents.percentEncodedPath, "/api/mail/message/message%2Fone/reactions")
         XCTAssertEqual(getComponents.queryItems?.first(where: { $0.name == "mailboxUser" })?.value, "person+shared@example.test")
 
         let postURL = try MailReactionRequest.makeURL(

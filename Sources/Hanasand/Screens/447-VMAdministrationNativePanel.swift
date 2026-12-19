@@ -26,7 +26,7 @@ struct VMPlatformAdministrationControls: View {
             } else if isLoading && authorization == nil {
                 ProgressView("Checking platform permissions…")
             } else if authorization?.access.allowed == true, authorization?.access.canEdit == true {
-                ActionButton(title: isMutating ? "Scheduling shutdowns…" : "Review stop all VMs", icon: "stop.circle", tone: .danger) {
+                ActionButton(title: isMutating ? "Scheduling shutdowns…" : "Stop all VMs", icon: "stop.circle", tone: .danger) {
                     pendingStopAll = true
                 }.disabled(isMutating || isLoading)
             } else {
@@ -134,6 +134,7 @@ struct VMAdministrationControls: View {
     @State private var organizations: [DashboardDirectoryOrganization] = []
     @State private var selectedOrganizationID = ""
     @State private var deletionConfirmation = ""
+    @State private var transientFailure: String?
     @State private var pendingConfirmation: NativeVMAdminConfirmation?
     @State private var status = ""
     @State private var isLoading = false
@@ -192,7 +193,7 @@ struct VMAdministrationControls: View {
                                 .font(.caption).foregroundStyle(theme.textSecondary)
                             TextField("Type \(vm.name)", text: $deletionConfirmation)
                                 .textFieldStyle(.roundedBorder)
-                            ActionButton(title: "Review deletion", icon: "trash", tone: .danger) {
+                            ActionButton(title: "Schedule deletion", icon: "trash", tone: .danger) {
                                 pendingConfirmation = .delete
                             }.disabled(isMutating || deletionConfirmation != vm.name)
                         }
@@ -203,7 +204,7 @@ struct VMAdministrationControls: View {
                         }.disabled(isMutating)
                     }
                     if availableActions.contains(.stopAll) {
-                        ActionButton(title: "Review stop all VMs", icon: "stop.circle", tone: .danger) {
+                        ActionButton(title: "Stop all VMs", icon: "stop.circle", tone: .danger) {
                             pendingConfirmation = .stopAll
                         }.disabled(isMutating)
                     }
@@ -230,6 +231,16 @@ struct VMAdministrationControls: View {
             Button("Cancel", role: .cancel) { pendingConfirmation = nil }
         } message: {
             Text(confirmationMessage)
+        }
+        .overlay(alignment: .top) {
+            if let transientFailure {
+                Text(transientFailure).font(.callout).padding(12)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .task(id: transientFailure) {
+                        try? await Task.sleep(for: .seconds(5))
+                        if !Task.isCancelled { self.transientFailure = nil }
+                    }
+            }
         }
         .task(id: scopeKey) { await refreshAuthorization() }
         .onChange(of: model.selectedOrganizationID) { _, _ in
@@ -334,7 +345,7 @@ struct VMAdministrationControls: View {
         switch action {
         case .delete:
             guard deletionConfirmation == vm.name, availableActions.contains(.scheduleDeletion) else { return }
-            await mutate { client, fresh in
+            await mutate(deleting: true) { client, fresh in
                 let receipt = try await client.scheduleDeletion(fresh, confirmation: self.deletionConfirmation)
                 return receipt.message
             }
@@ -350,7 +361,7 @@ struct VMAdministrationControls: View {
         }
     }
 
-    @MainActor private func mutate(_ operation: (NativeVMAdminClient, NativeVMAdminAuthorization) async throws -> String) async {
+    @MainActor private func mutate(deleting: Bool = false, _ operation: (NativeVMAdminClient, NativeVMAdminAuthorization) async throws -> String) async {
         guard !isMutating, model.hasHanasandAuth, !model.isProfileIdentityImpersonating else { return }
         let capturedScope = scopeKey
         isMutating = true
@@ -376,6 +387,17 @@ struct VMAdministrationControls: View {
         } catch {
             status = error.localizedDescription
             authorization = nil
+            guard capturedScope == scopeKey else { return }
+            if deleting, let failure = error as? NativeVMAdminError {
+                switch failure {
+                case .requestFailed(0):
+                    transientFailure = "Unstable connection. Cancelled deletion of VM \(vm.name)."
+                    status = "Refresh to check VM permissions."
+                case .uncertainOutcome:
+                    transientFailure = "Could not verify deletion of VM \(vm.name). Refresh before trying again."
+                default: transientFailure = failure.localizedDescription
+                }
+            }
             // An uncertain write is shown as uncertain. Refreshing current state is the only safe next action.
         }
     }

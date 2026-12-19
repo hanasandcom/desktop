@@ -136,7 +136,7 @@ extension MailOverviewEnvelope {
             !(htmlBody?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
         }
 
-        func renderedHTML(inlineImageTokensByCID: [String: String]) -> String {
+        func renderedHTML(inlineImageTokensByCID: [String: String], light: Bool = false, autoFit: Bool = true) -> String {
             var html = htmlBody?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             if html.isEmpty {
                 html = "<pre>\(bodyText.htmlEscaped)</pre>"
@@ -149,19 +149,20 @@ extension MailOverviewEnvelope {
               <meta charset="utf-8" />
               <meta name="viewport" content="width=device-width, initial-scale=1" />
               <style>
-                :root { color-scheme: dark; }
+                :root { color-scheme: \(light ? "light" : "dark"); }
                 html, body {
                   margin: 0;
                   padding: 0;
-                  background: #0d100d;
-                  color: #edf2e7;
+                  background: \(light ? "#fff" : "#0d100d");
+                  color: \(light ? "#171717" : "#edf2e7");
                   font: 14px -apple-system, BlinkMacSystemFont, "Aptos", sans-serif;
                   line-height: 1.65;
                 }
                 body { padding: 24px; overflow-wrap: anywhere; }
-                img, iframe, video { max-width: 100%; height: auto; border-radius: 14px; }
+                img, iframe, video { height: auto; border-radius: 14px; }
                 a { color: #f07d33; }
-                table { max-width: 100%; border-collapse: collapse; }
+                table { border-collapse: collapse; }
+                \(autoFit ? "body * { box-sizing: border-box; max-width: 100% !important; min-width: 0 !important; overflow-wrap: anywhere; }" : "")
                 pre, code { white-space: pre-wrap; word-break: break-word; }
               </style>
             </head>

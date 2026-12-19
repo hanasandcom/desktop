@@ -121,6 +121,7 @@ final class DesktopAgentModel: ObservableObject {
 
     @Published var noteDraftTitle = ""; @Published var noteDraftContent = ""; @Published var mailOverview: MailOverviewEnvelope?; @Published var selectedMailAccountUser = ""
 
+    @Published var mailReaderVisible = false
     @Published var selectedMailMessageID = ""; @Published var selectedMailboxID = ""; @Published var mailComposeTo = ""; @Published var mailComposeCc = ""
 
     @Published var mailComposeBcc = ""; @Published var mailComposeReplyTo = ""; @Published var mailComposeSubject = ""; @Published var mailComposeBody = ""

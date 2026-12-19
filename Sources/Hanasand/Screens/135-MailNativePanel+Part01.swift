@@ -45,7 +45,7 @@ extension MailNativePanel {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            headerBar
+            if !showsMessageReader { headerBar }
 
             if let overview {
                 GeometryReader { _ in
@@ -75,11 +75,9 @@ extension MailNativePanel {
                 }
                 .frame(minHeight: 590)
 
-                mailSyncBanner
+                if !showsMessageReader { mailSyncBanner }
 
-                if model.mailComposerExpanded {
-                    composeSheet(overview)
-                }
+                if model.mailComposerExpanded && !showsMessageReader { composeSheet(overview) }
         } else {
             NativeGroupPanel(title: "Connect Mail", subtitle: "Inbox, compose, accounts") {
                     HStack(spacing: 10) {
@@ -92,6 +90,20 @@ extension MailNativePanel {
                     }
                     NativeEmptyState(title: "No mailbox", message: "Add API settings, then Load inbox.")
                 }
+            }
+        }
+        .sheet(isPresented: $showsMailReminders) {
+            MailRemindersView(mailboxUser: overview?.mailboxUser ?? "")
+        }
+        .sheet(isPresented: Binding(
+            get: { showsMessageReader && model.mailComposerExpanded },
+            set: { if !$0 { model.mailComposerExpanded = false } }
+        )) {
+            if let overview {
+                VStack(alignment: .trailing) {
+                    Button("Close") { model.mailComposerExpanded = false }
+                    ScrollView { composeSheet(overview) }
+                }.padding().frame(minWidth: 560, minHeight: 480)
             }
         }
         .focusable()
@@ -108,7 +120,7 @@ extension MailNativePanel {
                 await model.loadMailOverview()
             }
         }
-        .task(id: "\(overview?.mailboxUser ?? "")|\(selectedMessage?.id ?? "")") {
+        .task(id: "\(overview?.mailboxUser ?? "")|\(overview?.selectedMessage?.id ?? "")") {
             await loadSelectedMessageReputation()
         }
         .task(id: "\(overview?.mailboxUser ?? "")|\(selectedMessage?.id ?? "")") {
@@ -157,6 +169,7 @@ extension MailNativePanel {
                 SearchFieldRow(placeholder: "Search mail", text: $searchText)
                     .focused($searchFocused)
                     .frame(minWidth: 132)
+                ActionButton(title: "Reminders", icon: "checklist") { showsMailReminders = true }
                 ActionButton(title: "Refresh", icon: "arrow.clockwise") {
                     Task { await model.loadMailOverview() }
                 }

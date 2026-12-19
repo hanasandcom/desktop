@@ -37,7 +37,7 @@ struct TopBar: View {
                     model.toggleAIRightRailFromHeader()
                 }
             }
-            if model.hasHanasandAuth {
+            if model.hasHanasandAuth && !(model.selectedSection == .mail && model.mailReaderVisible) {
                 Menu {
                     Button {
                         model.usePersonalWorkspace()

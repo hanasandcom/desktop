@@ -51,10 +51,15 @@ extension DesktopAgentModel {
         return installed.filter { "\($0.name) \($0.version)".lowercased().contains(query) }
     }
 
+    var infrastructureIdentity: String {
+        let scope = [settings.apiBaseURL.normalizedBaseURL.absoluteString, userIDForRequests,
+                     authTokenForRequests, selectedOrganizationID, String(isProfileIdentityImpersonating)]
+        return SHA256.hash(data: Data(scope.joined(separator: "|").utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
     func loadHostOverview() async {
-        guard !isLoadingHostOverview else { return }
-        let rawIdentity = "\(settings.apiBaseURL.normalizedBaseURL.absoluteString)|\(settings.userID)|\(settings.authToken)"
-        let cacheIdentity = SHA256.hash(data: Data(rawIdentity.utf8)).map { String(format: "%02x", $0) }.joined()
+        let cacheIdentity = infrastructureIdentity
+        let cacheKey = "hostOverview.v1"
         if hostOverviewIdentity != cacheIdentity {
             hostOverview = nil
             hostOverviewIdentity = cacheIdentity
@@ -72,6 +77,13 @@ extension DesktopAgentModel {
             return
         }
 
+        // Store a single short-lived workspace snapshot, excluding SSH access lists and credentials.
+        if hostOverview == nil, let data = UserDefaults.standard.data(forKey: cacheKey),
+           let snapshot = try? JSONDecoder().decode(HostListCache.self, from: data),
+           snapshot.identity == cacheIdentity, snapshot.expiresAt > Date(),
+           Set(snapshot.hosts.map(\.id)).count == snapshot.hosts.count {
+            hostOverview = HostOverviewEnvelope(cachedHosts: snapshot.hosts)
+        }
         let hasCachedOverview = hostOverview != nil
         isLoadingHostOverview = !hasCachedOverview
         if !hasCachedOverview { hostOverviewStatus = "Loading hosts and SSH access" }
@@ -80,21 +92,32 @@ extension DesktopAgentModel {
             let envelope: HostOverviewEnvelope = try await requestJSON(
                 settings.apiBaseURL.normalizedBaseURL.appendingAPIPath("host-overview"), authenticated: true
             )
-            guard !Task.isCancelled, hostOverviewLoadID == loadID else { return }
+            guard !Task.isCancelled, hostOverviewLoadID == loadID, cacheIdentity == infrastructureIdentity else { return }
             hostOverview = envelope
+            let snapshot = HostListCache(identity: cacheIdentity, hosts: envelope.hosts, expiresAt: Date().addingTimeInterval(3600))
+            UserDefaults.standard.set(try? JSONEncoder().encode(snapshot), forKey: cacheKey)
             hostOverviewStatus = envelope.hosts.isEmpty ? "No hosts were reported." : "Loaded \(envelope.hosts.count) hosts and \(envelope.users.count) SSH access users."
         } catch {
-            guard !Task.isCancelled, hostOverviewLoadID == loadID else { return }
+            guard !Task.isCancelled, hostOverviewLoadID == loadID, cacheIdentity == infrastructureIdentity else { return }
+            if case DashboardRequestError.httpStatus(let status) = error, [401, 403].contains(status) {
+                hostOverview = nil
+                UserDefaults.standard.removeObject(forKey: cacheKey)
+            }
             hostOverviewStatus = "Could not load hosts: \(error.localizedDescription)"
         }
     }
 
     func loadInfrastructureVMInventory() async {
+        if infrastructureVMInventoryIdentity != infrastructureIdentity {
+            infrastructureVMInventory = nil
+            infrastructureOtherWorkspaceVMCounts = []
+        }
         await loadOrganizationDirectory()
-        let rawIdentity = "\(settings.apiBaseURL.normalizedBaseURL.absoluteString)|\(settings.userID)|\(settings.authToken)|\(selectedOrganizationID)"
-        let identity = SHA256.hash(data: Data(rawIdentity.utf8)).map { String(format: "%02x", $0) }.joined()
+        guard !Task.isCancelled else { return }
+        let identity = infrastructureIdentity
         if infrastructureVMInventoryIdentity != identity {
             infrastructureVMInventory = nil
+            infrastructureOtherWorkspaceVMCounts = []
             infrastructureVMInventoryIdentity = identity
         }
         let loadID = UUID()
@@ -102,6 +125,7 @@ extension DesktopAgentModel {
         guard hasHanasandAuth,
               settings.impersonationToken.isEmpty,
               settings.impersonatingUserID.isEmpty else {
+            infrastructureVMInventory = nil
             isLoadingInfrastructureVMInventory = false
             infrastructureVMInventoryStatus = hasHanasandAuth ? "Return to your own account to view VM access." : "Sign in to view accessible VMs."
             return
@@ -114,12 +138,15 @@ extension DesktopAgentModel {
             guard !account.isEmpty else { throw NativeVMWorkspaceClientError.invalidEndpoint }
             let url = settings.apiBaseURL.normalizedBaseURL.appendingAPIPath("vms/access/\(account)")
             let snapshot: DashboardVMEnvelope = try await requestJSON(url, authenticated: true)
-            guard !Task.isCancelled, infrastructureVMInventoryLoadID == loadID else { return }
+            guard !Task.isCancelled, infrastructureVMInventoryLoadID == loadID, identity == infrastructureIdentity else { return }
             infrastructureVMInventory = snapshot.resolvedVMs
             infrastructureVMInventoryStatus = snapshot.resolvedVMs.isEmpty ? "No accessible VMs were found." : ""
             await loadOtherWorkspaceVMCounts(account: account, selectedOrganizationID: selectedOrganizationID)
         } catch {
-            guard !Task.isCancelled, infrastructureVMInventoryLoadID == loadID else { return }
+            guard !Task.isCancelled, infrastructureVMInventoryLoadID == loadID, identity == infrastructureIdentity else { return }
+            if case DashboardRequestError.httpStatus(let status) = error, [401, 403].contains(status) {
+                infrastructureVMInventory = nil
+            }
             infrastructureVMInventoryStatus = "Could not load VMs: \(error.localizedDescription)"
         }
     }
@@ -162,6 +189,7 @@ extension DesktopAgentModel {
 
     func loadHostUpdateStatus(for host: HostUpdateTarget) async {
         let loadID = UUID()
+        let scope = infrastructureIdentity
         hostUpdatesLoadID = loadID
         selectedHostUpdatesHost = host
         hostUpdates = nil
@@ -184,7 +212,9 @@ extension DesktopAgentModel {
                     return value.url ?? settings.apiBaseURL.normalizedBaseURL.appendingAPIPath("system/updates")
                 } ?? settings.apiBaseURL.normalizedBaseURL.appendingAPIPath("system/updates")
             let envelope: HostUpdateEnvelope = try await requestJSON(url, authenticated: true)
-            guard !Task.isCancelled, hostUpdatesLoadID == loadID, selectedDashboardPath == "/system/updates", selectedHostUpdatesHost == host, envelope.host == host else { return }
+            guard !Task.isCancelled, hostUpdatesLoadID == loadID, scope == infrastructureIdentity,
+                  selectedDashboardPath == "/system/updates" || isHostsPageActive,
+                  selectedHostUpdatesHost == host, envelope.host == host else { return }
             hostUpdates = envelope
             hostUpdatesStatus = envelope.status.status == "unknown" ? "Waiting for \(host.title) to report." : "Loaded \(host.title) update status and \(envelope.history.count) history entries."
         } catch {
@@ -193,4 +223,10 @@ extension DesktopAgentModel {
             hostUpdatesStatus = "Could not load \(host.title) updates: \(error.localizedDescription)"
         }
     }
+}
+
+private struct HostListCache: Codable {
+    let identity: String
+    let hosts: [HostOverviewEnvelope.Host]
+    let expiresAt: Date
 }

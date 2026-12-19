@@ -88,7 +88,7 @@ struct AILiveBrowserPreviewCard: View {
     private func previewFrame(_ frame: AISocketBrowser.Frame, image: NSImage, interactive: Bool) -> some View {
         GeometryReader { proxy in
             if interactive && preview.browser.state == "live" {
-                frameImage(frame, image: image, size: proxy.size)
+                frameImage(frame, image: image, size: proxy.size, expanded: true)
                     .contentShape(Rectangle())
                     .gesture(clickGesture(frame: frame, size: proxy.size))
                     .simultaneousGesture(DragGesture(minimumDistance: 18).onEnded { value in
@@ -102,7 +102,7 @@ struct AILiveBrowserPreviewCard: View {
                         sendPointerMove(point, frame: frame, size: proxy.size)
                     }
             } else {
-                frameImage(frame, image: image, size: proxy.size)
+                frameImage(frame, image: image, size: proxy.size, expanded: interactive)
             }
         }
         .aspectRatio(CGFloat(frame.width) / CGFloat(frame.height), contentMode: .fit)
@@ -112,14 +112,14 @@ struct AILiveBrowserPreviewCard: View {
         .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(theme.divider, lineWidth: 1))
     }
 
-    private func frameImage(_ frame: AISocketBrowser.Frame, image: NSImage, size: CGSize) -> some View {
+    private func frameImage(_ frame: AISocketBrowser.Frame, image: NSImage, size: CGSize, expanded: Bool = false) -> some View {
         Image(nsImage: image)
             .resizable()
             .scaledToFit()
             .frame(width: size.width, height: size.height)
             .overlay {
                 if let cursor = preview.browser.cursor {
-                    cursorMarker(cursor, frame: frame, size: size)
+                    cursorMarker(cursor, frame: frame, size: size, expanded: expanded)
                 }
             }
     }
@@ -132,15 +132,33 @@ struct AILiveBrowserPreviewCard: View {
         }
     }
 
-    private func cursorMarker(_ cursor: AISocketBrowser.Cursor, frame: AISocketBrowser.Frame, size: CGSize) -> some View {
+    private func cursorMarker(_ cursor: AISocketBrowser.Cursor, frame: AISocketBrowser.Frame, size: CGSize, expanded: Bool) -> some View {
         let x = CGFloat(cursor.x) / CGFloat(max(frame.width, 1)) * size.width
         let y = CGFloat(cursor.y) / CGFloat(max(frame.height, 1)) * size.height
-        return Circle()
-            .fill(cursor.source == "ai" ? Color.blue : Color.orange)
-            .frame(width: cursor.clicked ? 19 : 13, height: cursor.clicked ? 19 : 13)
-            .overlay(Circle().stroke(.white, lineWidth: 2))
-            .position(x: x, y: y)
-            .shadow(color: .black.opacity(0.55), radius: 3)
+        let offsetX: CGFloat = expanded ? 10 : 10 * 20.0 / 24
+        let offsetY: CGFloat = expanded ? 10 : 10 * 22.0 / 26
+        let pearl = Color(red: 1, green: 250.0 / 255, blue: 240.0 / 255)
+        return ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [pearl.opacity(0.45), pearl.opacity(0.16), .clear],
+                                     center: .center, startRadius: 0, endRadius: 36))
+                .frame(width: 72, height: 72)
+            if cursor.clicked {
+                Circle().stroke(pearl.opacity(0.85), lineWidth: 1.5)
+                    .frame(width: 28, height: 28)
+                    .offset(x: -offsetX, y: -offsetY)
+            }
+            IlluminatedPointer()
+                .fill(LinearGradient(colors: [
+                    Color(red: 73.0 / 255, green: 73.0 / 255, blue: 71.0 / 255),
+                    Color(red: 23.0 / 255, green: 23.0 / 255, blue: 25.0 / 255)
+                ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(IlluminatedPointer().stroke(pearl, style: StrokeStyle(lineWidth: 1.4, lineJoin: .round)))
+                .frame(width: expanded ? 24 : 20, height: expanded ? 26 : 22)
+                .shadow(color: .black.opacity(0.45), radius: 2, y: 2)
+        }
+        .position(x: x + offsetX, y: y + offsetY)
+        .allowsHitTesting(false)
     }
 
     private func viewportPoint(_ point: CGPoint, frame: AISocketBrowser.Frame, size: CGSize) -> (x: Int, y: Int)? {
@@ -191,5 +209,20 @@ struct AILiveBrowserPreviewCard: View {
         guard !textInput.isEmpty, textInput.utf16.count <= 1024 else { return }
         model.sendLiveBrowserInput(preview, input: ["type": "text", "text": textInput])
         textInput = ""
+    }
+}
+
+private struct IlluminatedPointer: Shape {
+    func path(in rect: CGRect) -> Path {
+        var pointer = Path()
+        pointer.move(to: CGPoint(x: 2, y: 3))
+        pointer.addQuadCurve(to: CGPoint(x: 3.5, y: 1.6), control: CGPoint(x: 1, y: 0.7))
+        pointer.addLine(to: CGPoint(x: 21, y: 9.2))
+        pointer.addQuadCurve(to: CGPoint(x: 20.8, y: 11.7), control: CGPoint(x: 23.6, y: 10.4))
+        pointer.addLine(to: CGPoint(x: 13, y: 14.6))
+        pointer.addLine(to: CGPoint(x: 9.7, y: 23))
+        pointer.addQuadCurve(to: CGPoint(x: 7.6, y: 22.8), control: CGPoint(x: 8.6, y: 25.5))
+        pointer.closeSubpath()
+        return pointer.applying(CGAffineTransform(scaleX: rect.width / 24, y: rect.height / 26))
     }
 }

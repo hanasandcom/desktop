@@ -75,8 +75,14 @@ extension DesktopAgentModel {
                 selectedMailAccountUser = mailboxUser
             }
             if let messageID = query["messageId"], !messageID.isEmpty {
+                mailReaderVisible = false
+                selectedMailboxID = query["mailboxId"] ?? ""
                 selectedMailMessageID = messageID
-                Task { await loadMailOverview() }
+                let requestedURL = mailOverviewURL()
+                Task {
+                    guard requestedURL == mailOverviewURL() else { return }
+                    await loadMailOverview(openRequestedMessage: true)
+                }
             }
         } else if route.path == "/browser" {
             selectedSection = .browser

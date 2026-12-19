@@ -74,20 +74,16 @@ final class GalleryLibraryTests: XCTestCase {
         XCTAssertEqual(request?.value(forHTTPHeaderField: "Cache-Control"), "no-store")
     }
 
-    func testImagesJourneyFiltersToImagesWhileWebsiteGalleryKeepsAllMedia() async throws {
-        let modes: [(ImagesJourneyLibraryMode, String?)] = [
-            (ImagesJourneyLibraryMode(nativeSection: nil), "images"),
-            (ImagesJourneyLibraryMode(nativeSection: "gallery"), nil),
-        ]
-
-        for (mode, expectedMedia) in modes {
+    func testLibraryFiltersImagesOnlyWhenRequested() async throws {
+        let modes: [(Bool, String?)] = [(true, "images"), (false, nil)]
+        for (imagesOnly, expectedMedia) in modes {
             var request: URLRequest?
             let client = try GalleryAlbumClient(settings: settings) { next in
                 request = next
                 return self.response(next, "[]")
             }
 
-            _ = try await client.listLibraryPage(imagesOnly: mode.mediaFilterIsImageOnly)
+            _ = try await client.listLibraryPage(imagesOnly: imagesOnly)
 
             let media = URLComponents(url: request!.url!, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "media" })?.value

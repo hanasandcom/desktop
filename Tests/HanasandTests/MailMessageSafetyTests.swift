@@ -2,6 +2,23 @@ import XCTest
 @testable import Hanasand
 
 final class MailMessageSafetyTests: XCTestCase {
+    func testReaderAppearanceDoesNotChangeRemoteImagePermissions() throws {
+        let fixture = #"{"id":"A","subject":"Example","from":[],"to":[],"htmlBody":"<table width='960'><tr><td><img src='https://example.test/photo.jpg'></td></tr></table>"}"#
+        let message = try JSONDecoder().decode(MailOverviewEnvelope.Message.self, from: Data(fixture.utf8))
+        let fitted = message.renderedHTML(inlineImageTokensByCID: [:])
+        let actualSize = message.renderedHTML(inlineImageTokensByCID: [:], light: true, autoFit: false)
+        XCTAssertTrue(fitted.contains("color-scheme: dark"))
+        XCTAssertTrue(fitted.contains("max-width: 100% !important"))
+        XCTAssertTrue(actualSize.contains("color-scheme: light"))
+        XCTAssertFalse(actualSize.contains("max-width: 100% !important"))
+        for html in [fitted, actualSize] {
+            let secured = MailMessageSafety.frameHTML(html, approvedRemoteURLs: [])
+            let head = try XCTUnwrap(secured.components(separatedBy: "</head>").first)
+            XCTAssertTrue(head.contains("Content-Security-Policy"))
+            XCTAssertFalse(head.contains("example.test"))
+        }
+    }
+
     func testReputationRequestUsesMessagePathSegmentAndMailboxQuery() throws {
         let url = try MailMessageSafety.makeRequestURL(
             baseURL: URL(string: "https://api.example.test/api/")!,

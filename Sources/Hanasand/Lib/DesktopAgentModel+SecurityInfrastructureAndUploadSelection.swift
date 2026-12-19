@@ -299,7 +299,7 @@ extension DesktopAgentModel {
                 apiBaseURL: settings.apiBaseURL,
                 userID: userIDForRequests,
                 token: authTokenForRequests,
-                organizationID: selectedOrganizationID.isEmpty ? nil : selectedOrganizationID
+                organizationID: (selectedOrganizationID.isEmpty || selectedOrganizationID == "personal") ? nil : selectedOrganizationID
             )
             let currentAccess = try await accessClient.loadManagement(for: vm.name)
             guard currentAccess.canManage, !isProfileIdentityImpersonating else {

@@ -22,7 +22,11 @@ struct MailNativePanel: View {
     @State var approvedRemoteImageMessageID: String?
     @State var inlineImageContents: [String: MailInlineImageContent] = [:]
     @State var inlineImageTokensByCID: [String: String] = [:]
-    @State var showsMessageReader = false
+    @State var showsMailReminders = false
+    var showsMessageReader: Bool {
+        get { model.mailReaderVisible }
+        nonmutating set { model.mailReaderVisible = newValue }
+    }
     @State var showsMailboxNavigation = false
     @State var mailReactions: MailReactionsEnvelope?
     @State var mailReactionsPending = false

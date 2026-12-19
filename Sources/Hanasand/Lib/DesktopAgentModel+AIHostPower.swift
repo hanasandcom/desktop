@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-private struct AIHostPowerImpactEnvelope: Decodable {
+struct AIHostPowerImpactEnvelope: Decodable {
     let host: String
     let displayName: String?
     let hostStatus: String
@@ -33,6 +33,7 @@ extension DesktopAgentModel {
               !settings.authToken.isEmpty, !settings.userID.isEmpty else {
             throw AIHostPowerError.notAuthorized
         }
+        let scope = infrastructureIdentity
         let hostURL = settings.apiBaseURL.normalizedBaseURL.appendingAPIPath("host-overview/\(hostID)")
         let impact: AIHostPowerImpactEnvelope = try await requestJSON(hostURL, authenticated: true)
         guard impact.host == hostID, impact.hostStatus == "online",
@@ -64,11 +65,14 @@ extension DesktopAgentModel {
             confirmation: confirmation,
             confirmedImpact: confirmedImpact
         )
+        guard scope == infrastructureIdentity, !Task.isCancelled else { throw AIHostPowerError.cancelled }
         let payload = try JSONEncoder().encode(body)
         let powerURL = settings.apiBaseURL.normalizedBaseURL.appendingAPIPath("host-overview/\(hostID)/power")
         let receipt: AIHostPowerReceipt = try await requestJSON(powerURL, method: "POST", body: payload, authenticated: true)
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         guard receipt.status == "requested", receipt.host == hostID, receipt.action == action,
-              ISO8601DateFormatter().date(from: receipt.requestedAt) != nil else {
+              (fractional.date(from: receipt.requestedAt) ?? ISO8601DateFormatter().date(from: receipt.requestedAt)) != nil else {
             throw AIHostPowerError.requestNotConfirmed
         }
         return "\(action == "reboot" ? "Restart" : "Power off") requested for \(verifiedDisplayName)."

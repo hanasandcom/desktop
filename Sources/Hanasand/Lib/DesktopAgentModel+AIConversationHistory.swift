@@ -248,7 +248,7 @@ extension DesktopAgentModel {
             detailID: nil,
             caseContext: nil,
             section: nil,
-            query: ["mailboxUser": mailboxUser, "messageId": messageID]
+            query: ["mailboxUser": mailboxUser, "messageId": messageID, "mailboxId": Self.stringValue(query["mailboxId"]) ?? ""]
         ))
     }
 

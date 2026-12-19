@@ -26,6 +26,13 @@ struct VMsNativePanel: View {
     @State private var inventoryLimit = 30
     @State private var isRefreshingInventory = false
     @State private var showMoreFilters = false
+    private enum DetailTab: String, CaseIterable {
+        case overview = "Overview", services = "Services", access = "Access", management = "Management", analytics = "Analytics"
+    }
+    @State private var detailTab = DetailTab.overview
+    @State private var selection = Set<String>()
+    @State private var pendingBatch: String?
+    @State private var isRunningBatch = false
     @State private var selectedVMName: String?
     @State private var pendingPowerAction: (vm: DashboardVM, action: String)?
     @State private var detailReloadToken = 0
@@ -56,25 +63,6 @@ struct VMsNativePanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
-                    SearchFieldRow(placeholder: "Search VM names", text: $inventoryFilter.query)
-                        .frame(minWidth: 220)
-                    ActionButton(title: "Create VM", icon: "plus.circle") { showProvisioning = true; provisioningResumeName = nil }
-                        .disabled(!model.hasHanasandAuth || model.isProfileIdentityImpersonating)
-                    inventoryRefreshButton
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    SearchFieldRow(placeholder: "Search VM names", text: $inventoryFilter.query)
-                    HStack(spacing: 8) {
-                        Spacer(minLength: 0)
-                        ActionButton(title: "Create VM", icon: "plus.circle") { showProvisioning = true; provisioningResumeName = nil }
-                            .disabled(!model.hasHanasandAuth || model.isProfileIdentityImpersonating)
-                        inventoryRefreshButton
-                    }
-                }
-            }
-            VMPlatformAdministrationControls()
             powerActionReviewPanel
             if !powerReviewStatus.isEmpty {
                 Text(powerReviewStatus)
@@ -82,74 +70,11 @@ struct VMsNativePanel: View {
                     .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), alignment: .leading)], alignment: .leading, spacing: 8) {
-                FilterChip(title: "Any power state", active: inventoryFilter.status == "all") { inventoryFilter.status = "all" }
-                FilterChip(title: "Running", active: inventoryFilter.status == "running") { inventoryFilter.status = "running" }
-                FilterChip(title: "Stopped", active: inventoryFilter.status == "stopped") { inventoryFilter.status = "stopped" }
-                FilterChip(title: "All lifecycle states", active: inventoryFilter.lifecycle == "all") { inventoryFilter.lifecycle = "all" }
-                FilterChip(title: "Active", active: inventoryFilter.lifecycle == "active") { inventoryFilter.lifecycle = "active" }
-                FilterChip(title: "Scheduled deletion", active: inventoryFilter.lifecycle == "deleted") { inventoryFilter.lifecycle = "deleted" }
-            }
-            ActionButton(title: showMoreFilters ? "Hide CPU, memory, and editor filters" : "CPU, memory, and editor filters", icon: "line.3.horizontal.decrease") {
-                showMoreFilters.toggle()
-            }
-            if showMoreFilters {
-                NativeGroupPanel(title: "Filter inventory", subtitle: "Filters apply to owned and accessible VMs.") {
-                    LabeledContent("Minimum CPU cores") {
-                        TextField("Any", text: $inventoryFilter.minimumCPU).textFieldStyle(.roundedBorder).frame(maxWidth: 160)
-                    }
-                    LabeledContent("Minimum memory (GiB)") {
-                        TextField("Any", text: $inventoryFilter.minimumMemoryGiB).textFieldStyle(.roundedBorder).frame(maxWidth: 160)
-                    }
-                    LabeledContent("Editor access") {
-                        TextField("Any, with, without, or exact ID", text: $inventoryFilter.editor).textFieldStyle(.roundedBorder).frame(maxWidth: 240)
-                    }
-                }
-            }
-
-            if !inventoryError.isEmpty && model.hasHanasandAuth {
-                Text(inventoryError).font(.system(size: 12, weight: .medium)).foregroundStyle(theme.danger).textSelection(.enabled)
-            }
-            if showProvisioning || provisioningResumeName != nil {
-                VMProvisioningNativePanel(resumeName: provisioningResumeName) {
-                    inventoryRefreshToken += 1
-                }
-                ActionButton(title: "Close setup", icon: "xmark") { showProvisioning = false; provisioningResumeName = nil }
-            }
-            if let inventorySnapshot {
-                let filtered = nativeVMFilterInventory(inventorySnapshot.items, filter: inventoryFilter)
-                if !inventorySnapshot.isComplete {
-                    Text("Partial inventory: one source could not be loaded. Refresh for a complete result.")
-                        .font(.system(size: 12, weight: .medium)).foregroundStyle(theme.accent)
-                }
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-                    FeatureCard(title: "Loaded", value: "\(inventorySnapshot.items.count)", icon: "display.2")
-                    FeatureCard(title: "Running", value: "\(inventorySnapshot.items.filter { ["running", "frozen", "starting"].contains(($0.status ?? "").lowercased()) }.count)", icon: "play.circle")
-                    FeatureCard(title: "Stopped", value: "\(inventorySnapshot.items.filter { ["stopped", "shut off"].contains(($0.status ?? "").lowercased()) }.count)", icon: "pause.circle")
-                }
-                Text("\(filtered.count) matching / \(inventorySnapshot.items.count) loaded VMs")
-                    .font(.system(size: 12, weight: .medium)).foregroundStyle(theme.textSecondary)
-                if filtered.isEmpty {
-                    NativeGroupPanel(title: "No matching VMs", subtitle: "Adjust or clear the active filters.") {
-                        Text("No loaded machines match these filters.").font(.system(size: 13, weight: .medium)).foregroundStyle(theme.textSecondary)
-                        ActionButton(title: "Clear filters", icon: "xmark") { inventoryFilter = NativeVMInventoryFilter() }
-                    }
-                } else {
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-                        ForEach(nativeVMPage(filtered, limit: inventoryLimit)) { vm in vmCard(vm) }
-                    }
-                    if inventoryLimit < filtered.count {
-                        ActionButton(title: "Show more loaded VMs", icon: "ellipsis") { inventoryLimit += 30 }
-                    }
-                }
-            } else if model.hasHanasandAuth {
-                NativeEmptyState(title: isRefreshingInventory ? "Loading VM inventory" : "VM inventory unavailable", message: isRefreshingInventory ? "Reading owned and accessible machines." : "Refresh to retry the inventory request.")
-            } else {
-                NativeEmptyState(title: "Sign in to load VMs", message: "VM inventory requires an authenticated Hanasand session.")
-            }
-
+            if !selection.isEmpty && selectedVMName == nil { selectionControls }
             if let selectedVM = nativeVMDetailSelection(selectedVMName, from: inventorySnapshot?.items ?? []) {
                 vmDetails(selectedVM)
+            } else {
+                inventory
             }
         }
         .confirmationDialog(
@@ -162,7 +87,10 @@ struct VMsNativePanel: View {
         ) {
             if let pendingPowerAction {
                 Button("Confirm \(pendingPowerAction.action)", role: pendingPowerAction.action == "stop" ? .destructive : nil) {
-                    Task { await model.runVirtualMachineAction(pendingPowerAction.vm, action: pendingPowerAction.action) }
+                    Task {
+                        await model.runVirtualMachineAction(pendingPowerAction.vm, action: pendingPowerAction.action)
+                        refreshAfterAction()
+                    }
                     self.pendingPowerAction = nil
                 }
             }
@@ -203,6 +131,7 @@ struct VMsNativePanel: View {
         }
         .onChange(of: inventoryFilter) { _, _ in inventoryLimit = 30 }
         .onChange(of: selectedVMName) { _, _ in
+            detailTab = .overview
             selectedMetricIndex = nil
             metricLimit = 20
             publicServiceName = ""
@@ -212,7 +141,10 @@ struct VMsNativePanel: View {
             pendingPublicServiceCreate = false
             pendingPublicServiceRemoval = nil
         }
-        .onChange(of: model.selectedOrganizationID) { _, _ in
+        .onChange(of: inventoryScope) { _, _ in
+            selection.removeAll()
+            pendingBatch = nil
+            pendingPowerAction = nil
             selectedVMName = nil
             inventorySnapshot = nil
             inventoryError = ""
@@ -220,9 +152,132 @@ struct VMsNativePanel: View {
         }
     }
 
-    private var inventoryScope: String {
-        "\(model.settings.apiBaseURL)|\(model.userIDForRequests)|\(model.authTokenForRequests.hashValue)|\(model.selectedOrganizationID)"
+    @ViewBuilder private var inventory: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                SearchFieldRow(placeholder: "Search VM names", text: $inventoryFilter.query)
+                    .frame(minWidth: 220)
+                ActionButton(title: "Create VM", icon: "plus.circle") { showProvisioning = true; provisioningResumeName = nil }
+                    .disabled(!model.hasHanasandAuth || model.isProfileIdentityImpersonating)
+                inventoryRefreshButton
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                SearchFieldRow(placeholder: "Search VM names", text: $inventoryFilter.query)
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    ActionButton(title: "Create VM", icon: "plus.circle") { showProvisioning = true; provisioningResumeName = nil }
+                        .disabled(!model.hasHanasandAuth || model.isProfileIdentityImpersonating)
+                    inventoryRefreshButton
+                }
+            }
+        }
+        VMPlatformAdministrationControls()
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), alignment: .leading)], alignment: .leading, spacing: 8) {
+            FilterChip(title: "Any power state", active: inventoryFilter.status == "all") { inventoryFilter.status = "all" }
+            FilterChip(title: "Running", active: inventoryFilter.status == "running") { inventoryFilter.status = "running" }
+            FilterChip(title: "Stopped", active: inventoryFilter.status == "stopped") { inventoryFilter.status = "stopped" }
+            FilterChip(title: "All lifecycle states", active: inventoryFilter.lifecycle == "all") { inventoryFilter.lifecycle = "all" }
+            FilterChip(title: "Active", active: inventoryFilter.lifecycle == "active") { inventoryFilter.lifecycle = "active" }
+            FilterChip(title: "Scheduled deletion", active: inventoryFilter.lifecycle == "deleted") { inventoryFilter.lifecycle = "deleted" }
+        }
+        ActionButton(title: showMoreFilters ? "Hide CPU, memory, and editor filters" : "CPU, memory, and editor filters", icon: "line.3.horizontal.decrease") {
+            showMoreFilters.toggle()
+        }
+        if showMoreFilters {
+            NativeGroupPanel(title: "Filter inventory", subtitle: "Filters apply to owned and accessible VMs.") {
+                LabeledContent("Minimum CPU cores") {
+                    TextField("Any", text: $inventoryFilter.minimumCPU).textFieldStyle(.roundedBorder).frame(maxWidth: 160)
+                }
+                LabeledContent("Minimum memory (GiB)") {
+                    TextField("Any", text: $inventoryFilter.minimumMemoryGiB).textFieldStyle(.roundedBorder).frame(maxWidth: 160)
+                }
+                LabeledContent("Editor access") {
+                    TextField("Any, with, without, or exact ID", text: $inventoryFilter.editor).textFieldStyle(.roundedBorder).frame(maxWidth: 240)
+                }
+            }
+        }
+
+        if !inventoryError.isEmpty && model.hasHanasandAuth {
+            Text(inventoryError).font(.system(size: 12, weight: .medium)).foregroundStyle(theme.danger).textSelection(.enabled)
+        }
+        if showProvisioning || provisioningResumeName != nil {
+            VMProvisioningNativePanel(resumeName: provisioningResumeName) {
+                inventoryRefreshToken += 1
+            }
+            ActionButton(title: "Close setup", icon: "xmark") { showProvisioning = false; provisioningResumeName = nil }
+        }
+        if let inventorySnapshot {
+            let filtered = nativeVMFilterInventory(inventorySnapshot.items, filter: inventoryFilter)
+            if !inventorySnapshot.isComplete {
+                Text("Partial inventory: one source could not be loaded. Refresh for a complete result.")
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(theme.accent)
+            }
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+                FeatureCard(title: "Loaded", value: "\(inventorySnapshot.items.count)", icon: "display.2")
+                FeatureCard(title: "Running", value: "\(inventorySnapshot.items.filter { ["running", "frozen", "starting"].contains(($0.status ?? "").lowercased()) }.count)", icon: "play.circle")
+                FeatureCard(title: "Stopped", value: "\(inventorySnapshot.items.filter { ["stopped", "shut off"].contains(($0.status ?? "").lowercased()) }.count)", icon: "pause.circle")
+            }
+            Text("\(filtered.count) matching / \(inventorySnapshot.items.count) loaded VMs")
+                .font(.system(size: 12, weight: .medium)).foregroundStyle(theme.textSecondary)
+            if filtered.isEmpty {
+                NativeGroupPanel(title: "No matching VMs", subtitle: "Adjust or clear the active filters.") {
+                    Text("No loaded machines match these filters.").font(.system(size: 13, weight: .medium)).foregroundStyle(theme.textSecondary)
+                    ActionButton(title: "Clear filters", icon: "xmark") { inventoryFilter = NativeVMInventoryFilter() }
+                }
+            } else {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+                    ForEach(nativeVMPage(filtered, limit: inventoryLimit)) { vm in vmCard(vm) }
+                }
+                if inventoryLimit < filtered.count {
+                    ActionButton(title: "Show more loaded VMs", icon: "ellipsis") { inventoryLimit += 30 }
+                }
+            }
+        } else if model.hasHanasandAuth {
+            NativeEmptyState(title: isRefreshingInventory ? "Loading VM inventory" : "VM inventory unavailable", message: isRefreshingInventory ? "Reading owned and accessible machines." : "Refresh to retry the inventory request.")
+        } else {
+            NativeEmptyState(title: "Sign in to load VMs", message: "VM inventory requires an authenticated Hanasand session.")
+        }
     }
+
+    private func refreshAfterAction() {
+        inventoryRefreshToken += 1
+        detailReloadToken += 1
+        Task { await model.loadInfrastructureVMInventory() }
+    }
+
+    private var selectionControls: some View {
+        HStack {
+            Text("\(selection.count) selected")
+            ForEach(["start", "stop", "restart"], id: \.self) { action in
+                Button(action.capitalized) { pendingBatch = action }
+            }
+            Button("Clear") { selection.removeAll() }
+        }
+        .disabled(isRunningBatch || model.isProfileIdentityImpersonating || powerActionGate.intent(for: powerActionScope) != nil)
+        .confirmationDialog("Confirm VM action", isPresented: Binding(
+            get: { pendingBatch != nil }, set: { if !$0 { pendingBatch = nil } }
+        ), titleVisibility: .visible, presenting: pendingBatch) { action in
+            Button("\(action.capitalized) \(selection.count) selected VMs", role: action == "stop" ? .destructive : nil) {
+                let scope = inventoryScope
+                let machines = inventorySnapshot?.items.filter { selection.contains($0.name) && !$0.isScheduledForDeletion } ?? []
+                isRunningBatch = true
+                Task {
+                    defer { isRunningBatch = false }
+                    for vm in machines {
+                        guard scope == inventoryScope, !Task.isCancelled, !model.isProfileIdentityImpersonating,
+                              powerActionGate.intent(for: powerActionScope) == nil else { break }
+                        await model.runVirtualMachineAction(vm.dashboardVM, action: action)
+                    }
+                    guard scope == inventoryScope else { return }
+                    selection.removeAll()
+                    refreshAfterAction()
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text(selection.sorted().joined(separator: ", ")) }
+    }
+
+    private var inventoryScope: String { model.infrastructureIdentity }
 
     private var powerActionScope: String {
         nativeVMPowerActionScopeKey(
@@ -236,7 +291,7 @@ struct VMsNativePanel: View {
     @ViewBuilder
     private var powerActionReviewPanel: some View {
         if let intent = powerActionGate.intent(for: powerActionScope) {
-            NativeGroupPanel(title: intent.phase == .submitting ? "VM action in progress" : "Review VM action result", subtitle: "A timeout can occur while the VM continues processing.") {
+            NativeGroupPanel(title: intent.phase == .submitting ? "VM action in progress" : "VM action result", subtitle: "A timeout can occur while the VM continues processing.") {
                 Text("\(intent.action.capitalized) request for \(intent.vmName).")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(theme.textSecondary)
@@ -276,13 +331,13 @@ struct VMsNativePanel: View {
 
     func vmCard(_ vm: NativeVMInventoryItem) -> some View {
         NativeGroupPanel(title: vm.name, subtitle: vm.organizationName ?? vm.organizationID ?? "Personal") {
-            LazyVGrid(columns: [GridItem(.flexible(minimum: 0), alignment: .leading)], alignment: .leading, spacing: NativeVMCardLayout.metricSpacing) {
-                FeatureCard(title: "Status", value: vm.status?.capitalized ?? "Unknown", icon: (vm.status ?? "").lowercased() == "running" ? "checkmark.circle" : "circle.dashed")
-                FeatureCard(title: "CPU", value: vm.cpuLimit ?? "Unknown", icon: "cpu")
-                FeatureCard(title: "Memory", value: vm.memoryLimit ?? "Unknown", icon: "memorychip")
-            }
-            Text("Owner \(vm.owner)\(vm.createdBy.map { " · created by \($0)" } ?? "")")
-                .font(.system(size: 12, weight: .medium)).foregroundStyle(theme.textSecondary)
+            Toggle("Select \(vm.name)", isOn: Binding(
+                get: { selection.contains(vm.name) },
+                set: { if $0 { selection.insert(vm.name) } else { selection.remove(vm.name) } }
+            )).toggleStyle(.checkbox)
+                .disabled(vm.isScheduledForDeletion || model.isProfileIdentityImpersonating || isRunningBatch)
+            VMResourceSummary(vm: vm.dashboardVM)
+            VMDeletionCountdown(vm: vm)
             if let description = vm.imageDescription, !description.isEmpty {
                 Text(description)
                     .font(.system(size: 13, weight: .semibold))
@@ -292,10 +347,10 @@ struct VMsNativePanel: View {
 
             HStack(spacing: 8) {
                 Image(systemName: "calendar")
-                Text("Created \(vm.created ?? "Unavailable")")
+                Text("Created \(vm.dashboardVM.createdLabel)")
                 Spacer()
                 Image(systemName: "clock.arrow.circlepath")
-                Text("Last used \(vm.lastUsed ?? "Unavailable")")
+                Text("Last used \(vm.dashboardVM.lastUsedLabel)")
             }
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(theme.textTertiary)
@@ -385,11 +440,18 @@ struct VMsNativePanel: View {
     @ViewBuilder
     private func vmDetails(_ vm: NativeVMInventoryItem) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-          NativeGroupPanel(title: "\(vm.name) details", subtitle: "Host inventory, metrics, and public services") {
+          NativeGroupPanel(title: vm.name, subtitle: vm.organizationName ?? "Personal") {
             HStack(spacing: 8) {
-                ActionButton(title: "Refresh details", icon: "arrow.clockwise") { detailReloadToken += 1 }
-                ActionButton(title: "Close details", icon: "xmark") { selectedVMName = nil }
+                VMResourceSummary(vm: vm.dashboardVM)
+                Spacer()
+                Button { detailTab = .analytics } label: { Image(systemName: "chart.xyaxis.line") }
+                    .help("Analytics").accessibilityLabel("Analytics")
+                Button { detailReloadToken += 1 } label: { Image(systemName: "arrow.clockwise") }
+                    .help("Refresh details")
+                Button { selectedVMName = nil } label: { Image(systemName: "xmark") }
+                    .help("Close details")
             }
+            VMDeletionCountdown(vm: vm)
             if !detailStatus.isEmpty {
                 Text(detailStatus)
                     .font(.system(size: 12, weight: .medium))
@@ -422,71 +484,89 @@ struct VMsNativePanel: View {
                 Text("Resume is available only when a fresh VM details read confirms no stored setup details and your account owns the VM or has platform edit access.")
                     .font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textTertiary)
             }
-            VMAdministrationControls(vm: vm) {
-                inventoryRefreshToken += 1
-                detailReloadToken += 1
+            Picker("Section", selection: $detailTab) {
+                ForEach(DetailTab.allCases, id: \.self) { tab in Text(tab.rawValue).tag(tab) }
+            }.labelsHidden().pickerStyle(.segmented)
+            switch detailTab {
+            case .overview:
+                detailRow("IP address", value: vm.ipv4 ?? "Unavailable")
+                detailRow("Created", value: vm.dashboardVM.createdLabel)
+                detailRow("Last used", value: vm.dashboardVM.lastUsedLabel)
+                detailRow("Failover", value: vm.failoverHost ?? (vm.failoverEnabled == true ? "Enabled" : "Disabled"))
+                storedDetails
+            case .services:
+                publicServicesSection(for: vm)
+            case .management:
+                VMAdministrationControls(vm: vm) { refreshAfterAction() }
+            case .access:
+                NativeVMAccessPanel(vm: vm, canManage: selectedManagement?.canManage == true) { refreshAfterAction() }
+            case .analytics:
+                metricsPanel
             }
-            if let selectedDetails {
-                Text("Stored host details").font(.system(size: 12, weight: .bold)).foregroundStyle(theme.textSecondary)
-                ForEach(Array(selectedDetails.fields.enumerated()), id: \.offset) { _, field in
-                    detailRow(field.0, value: field.1)
-                }
-                if !selectedDetails.profiles.isEmpty {
-                    detailRow("Profiles", value: selectedDetails.profiles.joined(separator: ", "))
+          }
+        }
+    }
+
+    @ViewBuilder private var storedDetails: some View {
+        if let selectedDetails {
+            Text("Stored host details").font(.system(size: 12, weight: .bold)).foregroundStyle(theme.textSecondary)
+            ForEach(Array(selectedDetails.fields.enumerated()), id: \.offset) { _, field in
+                detailRow(field.0, value: field.1)
+            }
+            if !selectedDetails.profiles.isEmpty {
+                detailRow("Profiles", value: selectedDetails.profiles.joined(separator: ", "))
+            }
+        }
+    }
+
+    @ViewBuilder private var metricsPanel: some View {
+        if !selectedMetrics.isEmpty {
+            let latestMetric = selectedMetrics[0]
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                if nativeVMMetricIsStale(latestMetric, now: context.date) {
+                    Text("Metrics have not updated recently.")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(theme.textSecondary)
                 }
             }
-            if !selectedMetrics.isEmpty {
-                let latestMetric = selectedMetrics[0]
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    if nativeVMMetricIsStale(latestMetric, now: context.date) {
-                        Text("Metrics have not updated recently.")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(theme.textSecondary)
-                    }
-                }
-                Text("CPU history · oldest to newest · \(selectedMetrics.count) samples")
-                    .font(.system(size: 12, weight: .bold)).foregroundStyle(theme.textSecondary)
-                GeometryReader { geometry in
-                    cpuHistoryPath(in: geometry.size)
-                        .stroke(theme.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                        .accessibilityLabel("CPU metric history")
-                }
-                .frame(height: 100)
-                Text("Latest metrics · \(latestMetric.recordedAt ?? "time unavailable") · \(latestMetric.powerState ?? "power state unavailable")")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(theme.textSecondary)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), alignment: .leading)], alignment: .leading, spacing: 8) {
-                    ForEach(Array(latestMetric.values.enumerated()), id: \.offset) { _, field in detailRow(field.0, value: field.1) }
-                }
-                Text("Inspect a sample").font(.system(size: 12, weight: .bold)).foregroundStyle(theme.textSecondary)
+            Text("CPU history · oldest to newest · \(selectedMetrics.count) samples")
+                .font(.system(size: 12, weight: .bold)).foregroundStyle(theme.textSecondary)
+            GeometryReader { geometry in
+                cpuHistoryPath(in: geometry.size)
+                    .stroke(theme.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .accessibilityLabel("CPU metric history")
+            }
+            .frame(height: 100)
+            Text("Latest metrics · \(formatDateText(latestMetric.recordedAt, fallback: "time unavailable")) · \(latestMetric.powerState ?? "power state unavailable")")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(theme.textSecondary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), alignment: .leading)], alignment: .leading, spacing: 8) {
+                ForEach(Array(latestMetric.values.enumerated()), id: \.offset) { _, field in detailRow(field.0, value: field.1) }
+            }
+            Text("Inspect a sample").font(.system(size: 12, weight: .bold)).foregroundStyle(theme.textSecondary)
+            LazyVStack(alignment: .leading) {
                 ForEach(Array(selectedMetrics.prefix(metricLimit).enumerated()), id: \.offset) { index, sample in
                     ActionButton(
-                        title: "\(selectedMetricIndex == index ? "✓ " : "")\(sample.recordedAt ?? "Sample \(index + 1)") · CPU \(sample.values.first(where: { $0.0 == "CPU usage (%)" })?.1 ?? "unavailable")%",
+                        title: "\(selectedMetricIndex == index ? "✓ " : "")\(formatDateText(sample.recordedAt, fallback: "Sample \(index + 1)")) · CPU \(sample.values.first(where: { $0.0 == "CPU usage (%)" })?.1 ?? "unavailable")%",
                         icon: "waveform.path"
                     ) { selectedMetricIndex = selectedMetricIndex == index ? nil : index }
+                    .onAppear {
+                        if index + 1 == metricLimit, metricLimit < selectedMetrics.count { metricLimit += 20 }
+                    }
                 }
-                if metricLimit < selectedMetrics.count {
-                    ActionButton(title: "Show more metric samples", icon: "ellipsis") { metricLimit += 20 }
-                }
-                if let selectedMetricIndex, selectedMetrics.indices.contains(selectedMetricIndex) {
-                    let sample = selectedMetrics[selectedMetricIndex]
-                    Text("Sample · \(sample.recordedAt ?? "timestamp unavailable") · \(sample.powerState ?? "power state unavailable")")
-                        .font(.system(size: 12, weight: .bold)).foregroundStyle(theme.textSecondary)
-                    ForEach(Array(sample.values.enumerated()), id: \.offset) { _, field in detailRow(field.0, value: field.1) }
-                    if let poweredOnAt = sample.poweredOnAt { detailRow("Powered on at", value: poweredOnAt) }
-                    if let poweredOffAt = sample.poweredOffAt { detailRow("Powered off at", value: poweredOffAt) }
-                }
-            } else if selectedDetails != nil {
-                Text("No VM metrics were returned.")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(theme.textTertiary)
             }
-            publicServicesSection(for: vm)
-          }
-          NativeVMAccessPanel(vm: vm, canManage: selectedManagement?.canManage == true) {
-              inventoryRefreshToken += 1
-              detailReloadToken += 1
-          }
+            if let selectedMetricIndex, selectedMetrics.indices.contains(selectedMetricIndex) {
+                let sample = selectedMetrics[selectedMetricIndex]
+                Text("Sample · \(formatDateText(sample.recordedAt, fallback: "timestamp unavailable")) · \(sample.powerState ?? "power state unavailable")")
+                    .font(.system(size: 12, weight: .bold)).foregroundStyle(theme.textSecondary)
+                ForEach(Array(sample.values.enumerated()), id: \.offset) { _, field in detailRow(field.0, value: field.1) }
+                if let poweredOnAt = sample.poweredOnAt { detailRow("Powered on at", value: formatDateText(poweredOnAt, fallback: "Unavailable")) }
+                if let poweredOffAt = sample.poweredOffAt { detailRow("Powered off at", value: formatDateText(poweredOffAt, fallback: "Unavailable")) }
+            }
+        } else if selectedDetails != nil {
+            Text("No VM metrics were returned.")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(theme.textTertiary)
         }
     }
 
@@ -548,7 +628,7 @@ struct VMsNativePanel: View {
             if selectedManagement?.canManage == true, !model.isProfileIdentityImpersonating {
                 NativeGroupPanel(title: "Add public service", subtitle: "Create an HTTPS gateway route for this VM") {
                     publicServiceFields
-                    ActionButton(title: isManagingPublicServices ? "Updating services…" : "Review add service", icon: "plus.circle") {
+                    ActionButton(title: isManagingPublicServices ? "Updating services…" : "Add service", icon: "plus.circle") {
                         pendingPublicServiceCreate = true
                     }
                     .disabled(isManagingPublicServices || (selectedManagement?.services.count ?? 0) >= 1_000 || !publicServiceInputReady)
@@ -725,6 +805,7 @@ struct VMsNativePanel: View {
             )
             let result = try await client.loadInventory()
             guard !Task.isCancelled, inventoryScope == currentScope else { return }
+            selection.formIntersection(result.items.filter { !$0.isScheduledForDeletion }.map(\.name))
             inventorySnapshot = result
             if result.isComplete { inventoryError = "" }
             if result.isComplete, let selectedVMName, !result.items.contains(where: { $0.name == selectedVMName }) {
@@ -732,7 +813,10 @@ struct VMsNativePanel: View {
             }
         } catch {
             guard !Task.isCancelled, inventoryScope == currentScope else { return }
-            inventorySnapshot = nil
+            if let failure = error as? NativeVMWorkspaceClientError,
+               [.permissionDenied, .httpStatus(401), .httpStatus(403)].contains(failure) {
+                inventorySnapshot = nil
+            }
             inventoryError = "VM inventory could not be loaded: \(error.localizedDescription)"
         }
     }
@@ -754,7 +838,7 @@ struct VMsNativePanel: View {
                 apiBaseURL: model.settings.apiBaseURL,
                 userID: model.userIDForRequests,
                 token: model.authTokenForRequests,
-                organizationID: model.selectedOrganizationID.isEmpty ? nil : model.selectedOrganizationID
+                organizationID: model.selectedOrganizationID.isEmpty || model.selectedOrganizationID == "personal" ? nil : model.selectedOrganizationID
             )
             async let details = captureVMRead { try await client.loadDetails(for: name) }
             async let metrics = captureVMRead { try await client.loadMetrics(for: name) }
