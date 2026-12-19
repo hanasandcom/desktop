@@ -80,6 +80,8 @@ enum DesktopCopy {
     static func releaseNotes(version: String, original: String, language: DesktopLanguage) -> String {
         guard language != .english else { return original }
         let notes: [String: [DesktopLanguage: String]] = [
+            "0.1.163": [.norwegian: "Retter visning av bilder og delte nettleserøkter i sanntid på tvers av enheter.",
+                        .spanish: "Corrige las imágenes del chat y las vistas del navegador compartidas en tiempo real entre dispositivos."],
             "0.1.161": [.norwegian: "Legger til samlet AI-rutesøk, private bildevisninger med en gang, trygge vertshandlinger og e-postreaksjoner.", .spanish: "Añade búsqueda unificada de rutas con IA, vistas previas privadas instantáneas, acciones seguras para hosts y reacciones de correo."],
             "0.1.162": [.norwegian: "Legger til direkte nettleserforhåndsvisninger og gjenoppretter delte bildeforhåndsvisninger etter tilkobling på nytt.", .spanish: "Añade vistas previas del navegador en tiempo real y restaura las imágenes compartidas al reconectarse."],
             "0.1.160": [.norwegian: "Fjerner de overflødige versjonskortene for installert og nyeste på Oppdateringer.", .spanish: "Elimina las tarjetas redundantes de versión instalada y más reciente en Actualizaciones."],

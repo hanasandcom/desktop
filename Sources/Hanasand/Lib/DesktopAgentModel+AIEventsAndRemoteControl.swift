@@ -65,22 +65,28 @@ extension DesktopAgentModel {
                   assistantMessageID.utf8.count <= 160,
                   aiMessages.contains(where: { $0.id == assistantMessageID && $0.role == .assistant }),
                   let toolID = event.toolId, !toolID.isEmpty, toolID.utf8.count <= 160,
-                  let brokerRequestID = event.brokerRequestId, !brokerRequestID.isEmpty, brokerRequestID.utf8.count <= 200,
-                  let browser = event.browser, !browser.id.isEmpty, browser.id.utf8.count <= 160,
+                  var browser = event.browser, !browser.id.isEmpty, browser.id.utf8.count <= 160,
                   browser.title.utf8.count <= 500, browser.host.utf8.count <= 255,
                   ["live", "closed"].contains(browser.state),
                   browser.cursor.map({ (0..<4096).contains($0.x) && (0..<4096).contains($0.y) && ["ai", "user"].contains($0.source) }) ?? true,
                   browser.favicon.map(isSafeBrowserFavicon) ?? true,
                   browser.frame.map(isSafeLiveBrowserFrame) ?? true else { return }
+            var previews = aiBrowserPreviews[assistantMessageID] ?? []
+            let existing = previews.firstIndex { $0.browser.id == browser.id && $0.toolID == toolID && $0.conversationID == conversationID }
+            if browser.state == "closed" {
+                guard let existing else { return }
+                browser.frame = previews[existing].browser.frame
+                aiBrowserLastPointerSentAt.removeValue(forKey: browser.id)
+            }
+            guard browser.frame != nil else { return }
+            if let existing, browser.favicon == nil { browser.favicon = previews[existing].browser.favicon }
             let preview = AILiveBrowserPreview(
                 conversationID: conversationID,
                 assistantMessageID: assistantMessageID,
                 toolID: toolID,
-                brokerRequestID: brokerRequestID,
                 browser: browser
             )
-            var previews = aiBrowserPreviews[assistantMessageID] ?? []
-            if let index = previews.firstIndex(where: { $0.browser.id == browser.id }) {
+            if let index = existing {
                 previews[index] = preview
             } else {
                 previews.append(preview)
@@ -150,14 +156,13 @@ extension DesktopAgentModel {
                   ["Enter", "Tab", "Escape", "Backspace", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].contains(key) else { return }
         }
         if kind == "text" {
-            guard let text = input["text"] as? String, !text.isEmpty, text.utf8.count <= 8_000 else { return }
+            guard let text = input["text"] as? String, !text.isEmpty, text.utf16.count <= 1024 else { return }
         }
         let payload: [String: Any] = [
             "type": "browser_input",
             "conversationId": preview.conversationID,
             "assistantMessageId": preview.assistantMessageID,
             "toolId": preview.toolID,
-            "brokerRequestId": preview.brokerRequestID,
             "browserId": preview.browser.id,
             "input": input,
         ]
@@ -193,7 +198,9 @@ extension DesktopAgentModel {
             aiImagePreviews.removeValue(forKey: messageID)
             if let index = aiMessages.firstIndex(where: { $0.id == messageID && $0.role == .user }) {
                 aiMessages[index].attachments.removeAll(where: \.isPending)
-                queueAIWorkspaceMessagePersistence(aiMessages[index], conversationID: conversationID)
+                if aiMessages[index].content.isEmpty && aiMessages[index].attachments.isEmpty {
+                    aiMessages.remove(at: index)
+                }
             }
             return
         }
@@ -238,8 +245,7 @@ extension DesktopAgentModel {
             isPending: false,
             localURL: localURL
         )
-        let message = aiMessages[messageIndex]
-        queueAIWorkspaceMessagePersistence(message, conversationID: conversationID)
+        // The sender persists the complete message. Observer slots are transient.
     }
 
     private static func parseAISocketDate(_ value: String) -> Date? {

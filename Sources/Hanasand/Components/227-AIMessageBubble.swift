@@ -56,11 +56,15 @@ struct AIMessageBubble: View {
                     }
 
                     if message.role == .user && !message.attachments.isEmpty {
-                        HStack(spacing: 7) {
-                            ForEach(Array(message.attachments.prefix(8).enumerated()), id: \.offset) { index, attachment in
-                                AIChatAttachmentPreview(attachment: attachment, livePreview: model.aiImagePreviews[message.id]?[index])
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(spacing: 7) {
+                                ForEach(Array(message.attachments.prefix(25).enumerated()), id: \.offset) { index, attachment in
+                                    AIChatAttachmentPreview(attachment: attachment, livePreview: model.aiImagePreviews[message.id]?[index])
+                                        .id(attachment.id)
+                                }
                             }
                         }
+                        .frame(height: 108)
                     }
 
                     if message.role == .assistant {
@@ -467,33 +471,17 @@ private struct AIChatAttachmentPreview: View {
         let settings = model.settings
         let canUseAccount = settings.impersonatingUserID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && settings.impersonationToken.isEmpty
-        do {
-            let client = try NativeCDNFilePreviewClient(
+        guard canUseAccount, !settings.userID.isEmpty, !settings.authToken.isEmpty,
+              let client = try? NativeCDNFilePreviewClient(
                 baseURL: settings.cdnBaseURL.normalizedBaseURL,
-                userID: canUseAccount ? settings.userID : "",
-                token: canUseAccount ? settings.authToken : ""
-            )
-            let preview = try await client.load(id: attachment.id, thumbnail: true)
-            if preview.isImage, let thumbnail = NSImage(data: preview.data) {
-                image = thumbnail
-                return
-            }
-            let original = try await client.load(id: attachment.id)
-            guard original.isImage else { return }
-            image = NSImage(data: original.data)
-        } catch {
-            do {
-                let client = try NativeCDNFilePreviewClient(
-                    baseURL: settings.cdnBaseURL.normalizedBaseURL,
-                    userID: canUseAccount ? settings.userID : "",
-                    token: canUseAccount ? settings.authToken : ""
-                )
-                let original = try await client.load(id: attachment.id)
-                guard original.isImage else { return }
-                image = NSImage(data: original.data)
-            } catch {
-                image = nil
-            }
+                userID: settings.userID, token: settings.authToken
+              ) else { return }
+        for thumbnail in [true, false] {
+            guard !Task.isCancelled else { return }
+            guard let preview = try? await client.load(id: attachment.id, thumbnail: thumbnail),
+                  !Task.isCancelled, preview.isImage, let decoded = NSImage(data: preview.data) else { continue }
+            image = decoded
+            return
         }
     }
 }

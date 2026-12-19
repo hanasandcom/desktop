@@ -48,8 +48,9 @@ extension DesktopAgentModel {
         aiImagePreviews.removeValue(forKey: messageID)
         guard let index = aiMessages.firstIndex(where: { $0.id == messageID && $0.role == .user }) else { return }
         aiMessages[index].attachments.removeAll(where: \.isPending)
-        let message = aiMessages[index]
-        Task { await persistAIWorkspaceMessage(message, conversationID: conversationID) }
+        if aiMessages[index].content.isEmpty && aiMessages[index].attachments.isEmpty {
+            aiMessages.remove(at: index)
+        }
     }
 
     func sendAIImageSlotNotice(conversationID: String, messageID: String, count: Int) async {

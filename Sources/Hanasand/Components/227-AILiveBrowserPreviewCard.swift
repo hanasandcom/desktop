@@ -67,7 +67,12 @@ struct AILiveBrowserPreviewCard: View {
 
     private var expandedBrowser: some View {
         VStack(alignment: .leading, spacing: 10) {
-            header
+            HStack {
+                header
+                Button { isExpanded = false } label: { Image(systemName: "xmark.circle.fill") }
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityLabel(Text("Close"))
+            }
             if let frame, let image {
                 previewFrame(frame, image: image, interactive: true)
                     .frame(maxHeight: .infinity)
@@ -82,7 +87,7 @@ struct AILiveBrowserPreviewCard: View {
     @ViewBuilder
     private func previewFrame(_ frame: AISocketBrowser.Frame, image: NSImage, interactive: Bool) -> some View {
         GeometryReader { proxy in
-            if interactive {
+            if interactive && preview.browser.state == "live" {
                 frameImage(frame, image: image, size: proxy.size)
                     .contentShape(Rectangle())
                     .gesture(clickGesture(frame: frame, size: proxy.size))
@@ -141,8 +146,8 @@ struct AILiveBrowserPreviewCard: View {
     private func viewportPoint(_ point: CGPoint, frame: AISocketBrowser.Frame, size: CGSize) -> (x: Int, y: Int)? {
         guard size.width > 0, size.height > 0,
               point.x >= 0, point.y >= 0, point.x < size.width, point.y < size.height else { return nil }
-        return (Int((point.x / size.width * CGFloat(frame.width)).rounded()),
-                Int((point.y / size.height * CGFloat(frame.height)).rounded()))
+        return (Int((point.x / size.width * CGFloat(frame.width)).rounded(.down)),
+                Int((point.y / size.height * CGFloat(frame.height)).rounded(.down)))
     }
 
     private func sendPointerMove(_ point: CGPoint, frame: AISocketBrowser.Frame, size: CGSize) {
@@ -167,7 +172,7 @@ struct AILiveBrowserPreviewCard: View {
             }
             HStack(spacing: 6) {
                 TextField("Type into the page", text: $textInput).textFieldStyle(.roundedBorder).onSubmit(sendText)
-                Button("Send") { sendText() }.buttonStyle(.borderedProminent).disabled(textInput.isEmpty)
+                Button("Send") { sendText() }.buttonStyle(.borderedProminent).disabled(textInput.isEmpty || textInput.utf16.count > 1024)
             }
         }
     }
@@ -183,8 +188,8 @@ struct AILiveBrowserPreviewCard: View {
     }
 
     private func sendText() {
-        guard !textInput.isEmpty else { return }
-        model.sendLiveBrowserInput(preview, input: ["type": "text", "text": String(textInput.prefix(2_000))])
+        guard !textInput.isEmpty, textInput.utf16.count <= 1024 else { return }
+        model.sendLiveBrowserInput(preview, input: ["type": "text", "text": textInput])
         textInput = ""
     }
 }
