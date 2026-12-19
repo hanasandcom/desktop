@@ -22,6 +22,11 @@ extension DesktopAgentModel {
         case "snapshot":
             aiClients = (event.clients ?? []).sortedForRuntime
             updateAISummaryFromClients()
+            if selectedAIWorkspaceConversationID != nil, !isRunning {
+                Task { [weak self] in
+                    await self?.refreshSelectedAIConversationFromServer()
+                }
+            }
         case "update":
             if let client = event.client {
                 upsertAIClient(client)

@@ -474,10 +474,26 @@ private struct AIChatAttachmentPreview: View {
                 token: canUseAccount ? settings.authToken : ""
             )
             let preview = try await client.load(id: attachment.id, thumbnail: true)
-            guard preview.isImage else { return }
-            image = NSImage(data: preview.data)
+            if preview.isImage, let thumbnail = NSImage(data: preview.data) {
+                image = thumbnail
+                return
+            }
+            let original = try await client.load(id: attachment.id)
+            guard original.isImage else { return }
+            image = NSImage(data: original.data)
         } catch {
-            image = nil
+            do {
+                let client = try NativeCDNFilePreviewClient(
+                    baseURL: settings.cdnBaseURL.normalizedBaseURL,
+                    userID: canUseAccount ? settings.userID : "",
+                    token: canUseAccount ? settings.authToken : ""
+                )
+                let original = try await client.load(id: attachment.id)
+                guard original.isImage else { return }
+                image = NSImage(data: original.data)
+            } catch {
+                image = nil
+            }
         }
     }
 }

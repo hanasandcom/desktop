@@ -29,6 +29,15 @@ extension DesktopAgentModel {
         }
     }
 
+    func refreshSelectedAIConversationFromServer() async {
+        guard let conversationID = selectedAIWorkspaceConversationID else { return }
+        await loadAIConversationHistory()
+        guard !isRunning,
+              selectedAIWorkspaceConversationID == conversationID,
+              let conversation = aiWorkspaceConversations.first(where: { $0.id == conversationID }) else { return }
+        selectAIWorkspaceConversation(conversation)
+    }
+
     func selectAIWorkspaceConversation(_ conversation: DesktopAIConversation) {
         selectedAIWorkspaceConversationID = conversation.id
         let hasPendingAssistant = conversation.messages.contains { $0.role == "assistant" && $0.pending }
