@@ -80,6 +80,8 @@ enum DesktopCopy {
     static func releaseNotes(version: String, original: String, language: DesktopLanguage) -> String {
         guard language != .english else { return original }
         let notes: [String: [DesktopLanguage: String]] = [
+            "0.1.165": [.norwegian: "Legger til Markdown-svar, kompakte bilder i chatten og tre temaer med matchende nettleserpekere.",
+                        .spanish: "Añade respuestas en Markdown, imágenes compactas en el chat y tres temas con cursores a juego."],
             "0.1.164": [.norwegian: "Legger til påminnelser i E-post, vertsdetaljer og en lysende peker i delte nettleserøkter.",
                         .spanish: "Añade recordatorios de correo, detalles del servidor y un cursor iluminado en las vistas compartidas del navegador."],
             "0.1.163": [.norwegian: "Retter visning av bilder og delte nettleserøkter i sanntid på tvers av enheter.",

@@ -223,7 +223,12 @@ final class DesktopAgentModel: ObservableObject {
 
     init() {
         let saved = UserDefaults.standard.string(forKey: Self.appearancePreferenceKey)
-        appearancePreference = AppearancePreference(rawValue: saved ?? "") ?? .system
+        let systemIsLight = NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
+        let preference = AppearancePreference.migrate(saved, systemIsLight: systemIsLight)
+        appearancePreference = preference
+        if let saved, saved != preference.rawValue {
+            UserDefaults.standard.set(preference.rawValue, forKey: Self.appearancePreferenceKey)
+        }
         var restoredSettings: HanasandDesktopSettings
         if let data = UserDefaults.standard.data(forKey: Self.settingsKey),
            let decoded = try? JSONDecoder().decode(HanasandDesktopSettings.self, from: data) {

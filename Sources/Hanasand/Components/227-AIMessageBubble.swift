@@ -31,14 +31,32 @@ struct AIMessageBubble: View {
                 if message.role == .user {
                     Spacer(minLength: 0)
                 }
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 8) {
                     if message.role == .assistant && message.isPending {
                         AIWorkingProgressView(message: message)
-                    } else {
-                        AIMessageContentView(
-                            content: message.content,
-                            isError: message.isError
-                        )
+                    } else if !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        AIMessageContentView(content: message.content, isError: message.isError,
+                                             rendersMarkdown: message.role == .assistant)
+                            .padding(message.role == .user ? 14 : 0)
+                            .background {
+                                if message.role == .user {
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(theme.cardRaised)
+                                        .strokeBorder(theme.divider, lineWidth: 1)
+                                }
+                            }
+                    }
+                    if message.role == .user && !message.attachments.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(spacing: 7) {
+                                ForEach(Array(message.attachments.prefix(25).enumerated()), id: \.offset) { index, attachment in
+                                    AIChatAttachmentPreview(attachment: attachment, livePreview: model.aiImagePreviews[message.id]?[index])
+                                        .id(attachment.id)
+                                }
+                            }
+                        }
+                        .defaultScrollAnchor(.trailing)
+                        .frame(height: 108)
                     }
 
                     if message.role == .assistant,
@@ -53,18 +71,6 @@ struct AIMessageBubble: View {
                                 }
                             }
                         }
-                    }
-
-                    if message.role == .user && !message.attachments.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            LazyHStack(spacing: 7) {
-                                ForEach(Array(message.attachments.prefix(25).enumerated()), id: \.offset) { index, attachment in
-                                    AIChatAttachmentPreview(attachment: attachment, livePreview: model.aiImagePreviews[message.id]?[index])
-                                        .id(attachment.id)
-                                }
-                            }
-                        }
-                        .frame(height: 108)
                     }
 
                     if message.role == .assistant {
@@ -91,16 +97,7 @@ struct AIMessageBubble: View {
                         }
                     }
                 }
-                .padding(message.role == .user ? 14 : 0)
-                .frame(maxWidth: message.role == .user ? 720 : 900, alignment: .leading)
-                .background(message.role == .user ? theme.cardRaised : Color.clear)
-                .overlay {
-                    if message.role == .user {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(theme.divider, lineWidth: 1)
-                    }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: message.role == .user ? 14 : 0, style: .continuous))
+                .frame(maxWidth: message.role == .user ? 720 : 900, alignment: message.role == .user ? .trailing : .leading)
                 if message.role == .assistant {
                     Spacer(minLength: 0)
                 }

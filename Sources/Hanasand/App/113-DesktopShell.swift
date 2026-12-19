@@ -38,6 +38,7 @@ struct DesktopShell: View {
             }
         }
         .background(theme.background)
+        .tint(theme.accent)
         .foregroundStyle(theme.text)
         .environment(\.desktopTheme, theme)
         .preferredColorScheme(model.appearancePreference.preferredColorScheme)

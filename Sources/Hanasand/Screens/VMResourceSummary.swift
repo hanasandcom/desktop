@@ -6,9 +6,9 @@ struct VMResourceSummary: View {
 
     private var statusColor: Color {
         switch vm.status?.lowercased() {
-        case "online", "running": .green
-        case "starting", "stopping", "restarting", "frozen": .orange
-        case "offline", "error", "failed": .red
+        case "online", "running": theme.success
+        case "starting", "stopping", "restarting", "frozen": theme.warning
+        case "offline", "error", "failed": theme.danger
         default: theme.textSecondary
         }
     }
@@ -36,6 +36,7 @@ struct VMResourceSummary: View {
 }
 
 struct VMDeletionCountdown: View {
+    @Environment(\.desktopTheme) private var theme
     let vm: NativeVMInventoryItem
 
     private var deadline: Date? {
@@ -49,14 +50,14 @@ struct VMDeletionCountdown: View {
         if vm.isScheduledForDeletion {
             if vm.deletionError?.isEmpty == false {
                 Text("Deletion failed for \(vm.name). Refresh to check its status.")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(theme.danger)
             } else if let deadline {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     if deadline > context.date {
                         Text("Deletion \(deadline, style: .relative) from now · \(deadline.formatted(date: .abbreviated, time: .shortened))")
                     } else { Text("Deletion pending") }
-                }.foregroundStyle(.orange)
-            } else { Text("Scheduled for deletion").foregroundStyle(.orange) }
+                }.foregroundStyle(theme.warning)
+            } else { Text("Scheduled for deletion").foregroundStyle(theme.warning) }
         }
     }
 }

@@ -11,5 +11,5 @@ import UniformTypeIdentifiers
 import WebKit
 
 struct DesktopThemeKey: EnvironmentKey {
-    static let defaultValue = DesktopTheme(preference: .dark, systemScheme: .dark)
+    static let defaultValue = DesktopTheme(preference: .obsidian, systemScheme: .dark)
 }

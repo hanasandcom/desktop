@@ -137,25 +137,26 @@ struct AILiveBrowserPreviewCard: View {
         let y = CGFloat(cursor.y) / CGFloat(max(frame.height, 1)) * size.height
         let offsetX: CGFloat = expanded ? 10 : 10 * 20.0 / 24
         let offsetY: CGFloat = expanded ? 10 : 10 * 22.0 / 26
-        let pearl = Color(red: 1, green: 250.0 / 255, blue: 240.0 / 255)
+        let edge = theme.cursorEdge
         return ZStack {
             Circle()
-                .fill(RadialGradient(colors: [pearl.opacity(0.45), pearl.opacity(0.16), .clear],
-                                     center: .center, startRadius: 0, endRadius: 36))
+                .fill(RadialGradient(stops: [
+                    .init(color: theme.cursorGlow.opacity(0.32), location: 0),
+                    .init(color: theme.cursorGlow.opacity(0.11), location: 0.45),
+                    .init(color: theme.cursorGlow.opacity(0), location: 0.71)
+                ], center: .center, startRadius: 0, endRadius: 36))
                 .frame(width: 72, height: 72)
             if cursor.clicked {
-                Circle().stroke(pearl.opacity(0.85), lineWidth: 1.5)
+                Circle().stroke(edge, lineWidth: 1.5)
                     .frame(width: 28, height: 28)
                     .offset(x: -offsetX, y: -offsetY)
             }
             IlluminatedPointer()
-                .fill(LinearGradient(colors: [
-                    Color(red: 73.0 / 255, green: 73.0 / 255, blue: 71.0 / 255),
-                    Color(red: 23.0 / 255, green: 23.0 / 255, blue: 25.0 / 255)
-                ], startPoint: .topLeading, endPoint: .bottomTrailing))
-                .overlay(IlluminatedPointer().stroke(pearl, style: StrokeStyle(lineWidth: 1.4, lineJoin: .round)))
+                .fill(LinearGradient(colors: [theme.cursorStart, theme.cursorEnd],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(IlluminatedPointer().stroke(edge, style: StrokeStyle(lineWidth: 1.4, lineJoin: .round)))
                 .frame(width: expanded ? 24 : 20, height: expanded ? 26 : 22)
-                .shadow(color: .black.opacity(0.45), radius: 2, y: 2)
+                .shadow(color: theme.shadow, radius: 2, y: 2)
         }
         .position(x: x + offsetX, y: y + offsetY)
         .allowsHitTesting(false)

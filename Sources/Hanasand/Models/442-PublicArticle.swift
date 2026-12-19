@@ -378,6 +378,7 @@ enum PublicArticleMarkdown {
             var dashEnd = value.endIndex
             if leadingColon { dashStart = value.index(after: dashStart) }
             if trailingColon { dashEnd = value.index(before: dashEnd) }
+            guard dashStart < dashEnd else { return nil }
             let dashRange = value[dashStart..<dashEnd]
             guard !dashRange.isEmpty, dashRange.allSatisfy({ $0 == "-" }),
                   value.filter({ $0 == ":" }).count == (leadingColon ? 1 : 0) + (trailingColon ? 1 : 0) else { return nil }
