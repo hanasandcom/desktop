@@ -15,15 +15,12 @@ struct HanasandLogo: View {
     }
 
     var body: some View {
-        ZStack {
-            Color.black
-            if let logoImage {
-                Image(nsImage: logoImage)
-                    .renderingMode(.original)
-                    .resizable()
-                    .scaledToFit()
-            }
+        if let logoImage {
+            Image(nsImage: logoImage)
+                .renderingMode(.original)
+                .resizable()
+                .scaledToFit()
+                .accessibilityLabel("Hanasand logo")
         }
-        .accessibilityLabel("Hanasand logo")
     }
 }
