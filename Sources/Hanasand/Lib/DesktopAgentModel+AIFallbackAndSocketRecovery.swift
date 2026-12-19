@@ -246,11 +246,23 @@ extension DesktopAgentModel {
         return [AIPromptRequest.Message(role: "system", content: .string(DesktopAITraining.appParityPrimer))] + visibleMessages
     }
 
-    func receiveAISocketMessages() async {
-        guard let socket = aiSocketTask else { return }
+    func receiveAISocketMessages(_ socket: URLSessionWebSocketTask, auth: String) async {
+        guard socket === aiSocketTask else { return }
+        let timeout = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 15_000_000_000)
+            guard !Task.isCancelled, let self, self.aiSocketTask === socket, !self.aiSocketConnected else { return }
+            socket.cancel(with: .goingAway, reason: nil)
+        }
+        defer { timeout.cancel() }
+        var sentAuth = false
         while !Task.isCancelled {
             do {
+                if !sentAuth {
+                    try await socket.send(.string(auth))
+                    sentAuth = true
+                }
                 let message = try await socket.receive()
+                guard aiSocketTask === socket, !Task.isCancelled else { return }
                 let text: String
                 switch message {
                 case .string(let value):
@@ -261,18 +273,30 @@ extension DesktopAgentModel {
                     text = ""
                 }
                 guard !text.isEmpty else { continue }
+                // The gateway sends a public model snapshot before verifying the observer.
+                if !aiSocketConnected {
+                    guard let event = try? JSONDecoder().decode(AISocketEvent.self, from: Data(text.utf8)) else { continue }
+                    switch event.type {
+                    case "auth_error": throw URLError(.userAuthenticationRequired)
+                    case "auth_ok":
+                        timeout.cancel()
+                        aiSocketConnected = true
+                        aiSocketReconnectAttempt = 0
+                        updateAISummaryFromClients()
+                    case "snapshot": await handleAISocketText(text)
+                    default: break
+                    }
+                    continue
+                }
                 await handleAISocketText(text)
             } catch {
+                guard aiSocketTask === socket else { return }
+                socket.cancel(with: .goingAway, reason: nil)
                 aiSocketConnected = false
                 aiSocketTask = nil
                 if !Task.isCancelled {
                     scheduleAISocketReconnect(reason: error.localizedDescription)
-                    if aiMessages.contains(where: { $0.isPending && $0.role == .assistant }),
-                       let lastUserPrompt = aiMessages.last(where: { $0.role == .user })?.content {
-                        Task { [weak self] in
-                            await self?.sendFallbackAIChat(lastUserPrompt)
-                        }
-                    }
+                    // A pending turn can belong to another device. Never resubmit on disconnect.
                 }
                 return
             }

@@ -8,7 +8,7 @@ private final class DesktopAIWorkspaceRedirectBlocker: NSObject, URLSessionTaskD
     }
 }
 
-private enum DesktopAIWorkspaceSession {
+enum DesktopAIWorkspaceSession {
     static let shared: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieStorage = nil; config.httpShouldSetCookies = false; config.urlCache = nil

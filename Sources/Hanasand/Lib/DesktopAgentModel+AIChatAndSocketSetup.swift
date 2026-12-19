@@ -126,16 +126,21 @@ extension DesktopAgentModel {
                 }
             }
             socketRequest.timeoutInterval = 30
-            let task = URLSession.shared.webSocketTask(with: socketRequest)
+            guard let proof = signedRequest.value(forHTTPHeaderField: "dpop"), !proof.isEmpty else {
+                throw DesktopDeviceProofError.invalidRequest
+            }
+            let auth = try JSONEncoder().encode([
+                "type": "auth", "id": settings.userID, "token": settings.authToken, "dpop": proof
+            ])
+            let task = DesktopAIWorkspaceSession.shared.webSocketTask(with: socketRequest)
             aiSocketTask = task
-            aiSocketConnected = true
-            aiSocketReconnectAttempt = 0
+            aiSocketConnected = false
             aiSummary = aiClients.isEmpty ? "Connecting to model pool" : aiSummary
             task.resume()
 
             aiReceiveTask?.cancel()
             aiReceiveTask = Task { [weak self] in
-                await self?.receiveAISocketMessages()
+                await self?.receiveAISocketMessages(task, auth: String(decoding: auth, as: UTF8.self))
             }
         } catch {
             aiSocketTask = nil
@@ -456,19 +461,17 @@ extension DesktopAgentModel {
     func handleLocalAIBrowserCommand(_ prompt: String) -> Bool {
         guard let command = BrowserChatCommand.parse(prompt) else { return false }
 
-        aiMessages.append(AIChatMessage(role: .user, content: prompt))
         switch command.kind {
         case .open:
-            let resolved = BrowserTargetResolver.resolve(command.target)
-            openAIInlineBrowser(url: resolved.url, title: resolved.title, source: "AI chat")
-            aiMessages.append(AIChatMessage(role: .assistant, content: "Opened \(resolved.title) in the inline AI browser."))
-            appendAITrace(.tool, title: "Browser", detail: "Opened \(resolved.url) from a local AI chat command.")
+            return false
         case .popOut:
+            aiMessages.append(AIChatMessage(role: .user, content: prompt))
             let resolved = BrowserTargetResolver.resolve(command.target)
             popOutBrowser(url: resolved.url, title: resolved.title, minified: false, source: "AI chat")
             aiMessages.append(AIChatMessage(role: .assistant, content: "Popped out \(resolved.title) in the Hanasand floating browser."))
             appendAITrace(.tool, title: "Browser pop out", detail: "Opened \(resolved.url) in the existing floating browser.")
         case .popOutCurrent:
+            aiMessages.append(AIChatMessage(role: .user, content: prompt))
             popOutBrowser(source: "AI chat")
             aiMessages.append(AIChatMessage(role: .assistant, content: "Popped out the current Workspace browser page."))
             appendAITrace(.tool, title: "Browser pop out", detail: "Opened \(browserActiveAddress) in the existing floating browser.")
