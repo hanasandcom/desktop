@@ -1,5 +1,5 @@
 [
-  { "version": "0.1.161", "released_at": "2026-12-19T00:05:01Z", "notes": "Adds unified AI route search, instant private image previews, safe host actions, and mail reactions." },
+  { "version": "0.1.161", "released_at": "2026-12-19T00:14:53Z", "notes": "Adds unified AI route search, instant private image previews, safe host actions, and mail reactions." },
   { "version": "0.1.160", "released_at": "2026-12-16T20:04:33Z", "notes": "Removes duplicate installed and latest version cards from Updates." },
   { "version": "0.1.159", "released_at": "2026-12-16T14:50:01Z", "notes": "Adds Norwegian, English, and Spanish language selection with localized update history." },
   { "version": "0.1.158", "released_at": "2026-12-16", "notes": "Checks for updates on page entry and every five minutes, with clearer release history and dates." },
