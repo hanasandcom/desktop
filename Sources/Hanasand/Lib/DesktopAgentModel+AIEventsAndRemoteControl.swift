@@ -53,6 +53,34 @@ extension DesktopAgentModel {
                   let encoded = preview.split(separator: ",", maxSplits: 1).last,
                   Data(base64Encoded: String(encoded)) != nil else { return }
             aiImagePreviews[messageID, default: [:]][index] = preview
+        case "prompt_browser":
+            guard isActiveAIEvent(event),
+                  let conversationID = event.conversationId,
+                  let assistantMessageID = event.assistantMessageId,
+                  assistantMessageID.utf8.count <= 160,
+                  aiMessages.contains(where: { $0.id == assistantMessageID && $0.role == .assistant }),
+                  let toolID = event.toolId, !toolID.isEmpty, toolID.utf8.count <= 160,
+                  let brokerRequestID = event.brokerRequestId, !brokerRequestID.isEmpty, brokerRequestID.utf8.count <= 200,
+                  let browser = event.browser, !browser.id.isEmpty, browser.id.utf8.count <= 160,
+                  browser.title.utf8.count <= 500, browser.host.utf8.count <= 255,
+                  ["live", "closed"].contains(browser.state),
+                  browser.cursor.map({ (0..<4096).contains($0.x) && (0..<4096).contains($0.y) && ["ai", "user"].contains($0.source) }) ?? true,
+                  browser.favicon.map(isSafeBrowserFavicon) ?? true,
+                  browser.frame.map(isSafeLiveBrowserFrame) ?? true else { return }
+            let preview = AILiveBrowserPreview(
+                conversationID: conversationID,
+                assistantMessageID: assistantMessageID,
+                toolID: toolID,
+                brokerRequestID: brokerRequestID,
+                browser: browser
+            )
+            var previews = aiBrowserPreviews[assistantMessageID] ?? []
+            if let index = previews.firstIndex(where: { $0.browser.id == browser.id }) {
+                previews[index] = preview
+            } else {
+                previews.append(preview)
+            }
+            aiBrowserPreviews[assistantMessageID] = previews
         case "prompt_tool":
             guard isActiveAIEvent(event) else { return }
             aiActiveConversationID = event.conversationId
@@ -79,6 +107,59 @@ extension DesktopAgentModel {
         default:
             break
         }
+    }
+
+    private func isSafeLiveBrowserFrame(_ frame: AISocketBrowser.Frame) -> Bool {
+        frame.encoding == "jpeg"
+            && frame.image.utf8.count <= 256 * 1024
+            && frame.width > 0 && frame.width <= 4096
+            && frame.height > 0 && frame.height <= 4096
+            && Data(base64Encoded: frame.image) != nil
+    }
+
+    private func isSafeBrowserFavicon(_ value: String) -> Bool {
+        value.utf8.count <= 32_768
+            && ["data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,"].contains { value.hasPrefix($0) }
+            && Data(base64Encoded: String(value.split(separator: ",", maxSplits: 1).last ?? "")) != nil
+    }
+
+    func sendLiveBrowserInput(_ preview: AILiveBrowserPreview, input: [String: Any]) {
+        let isSelected = selectedAIWorkspaceConversationID == preview.conversationID
+            || (selectedAIWorkspaceConversationID == nil && aiActiveConversationID == preview.conversationID)
+        guard preview.browser.state == "live", isSelected,
+              let socket = aiSocketTask, aiSocketConnected else { return }
+        guard let kind = input["type"] as? String,
+              ["click", "move", "scroll", "key", "text"].contains(kind) else { return }
+        if kind == "move" {
+            let now = Date()
+            guard now.timeIntervalSince(aiBrowserLastPointerSentAt[preview.browser.id] ?? .distantPast) >= 0.1 else { return }
+            aiBrowserLastPointerSentAt[preview.browser.id] = now
+        }
+        if ["click", "move"].contains(kind) {
+            guard let x = input["x"] as? Int, let y = input["y"] as? Int,
+                  let frame = preview.browser.frame,
+                  (0..<frame.width).contains(x), (0..<frame.height).contains(y) else { return }
+        }
+        if kind == "key" {
+            guard let key = input["key"] as? String,
+                  ["Enter", "Tab", "Escape", "Backspace", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].contains(key) else { return }
+        }
+        if kind == "text" {
+            guard let text = input["text"] as? String, !text.isEmpty, text.utf8.count <= 8_000 else { return }
+        }
+        let payload: [String: Any] = [
+            "type": "browser_input",
+            "conversationId": preview.conversationID,
+            "assistantMessageId": preview.assistantMessageID,
+            "toolId": preview.toolID,
+            "brokerRequestId": preview.brokerRequestID,
+            "browserId": preview.browser.id,
+            "input": input,
+        ]
+        guard JSONSerialization.isValidJSONObject(payload),
+              let data = try? JSONSerialization.data(withJSONObject: payload),
+              let text = String(data: data, encoding: .utf8) else { return }
+        Task { try? await socket.send(.string(text)) }
     }
 
     func upsertRemoteAIUserMessage(_ message: AISocketUserMessage) {

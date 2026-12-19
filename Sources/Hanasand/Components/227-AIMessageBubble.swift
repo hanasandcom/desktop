@@ -41,6 +41,20 @@ struct AIMessageBubble: View {
                         )
                     }
 
+                    if message.role == .assistant,
+                       let liveBrowsers = model.aiBrowserPreviews[message.id], !liveBrowsers.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(alignment: .top, spacing: 8) {
+                                ForEach(liveBrowsers, id: \.browser.id) { liveBrowser in
+                                    AILiveBrowserPreviewCard(
+                                        preview: liveBrowser,
+                                        activityTitle: message.toolProgressLabel ?? DesktopCopy.text("browserWorking", language: model.selectedLanguage)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     if message.role == .user && !message.attachments.isEmpty {
                         HStack(spacing: 7) {
                             ForEach(Array(message.attachments.prefix(8).enumerated()), id: \.offset) { index, attachment in

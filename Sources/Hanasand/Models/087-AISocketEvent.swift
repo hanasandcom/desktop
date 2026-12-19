@@ -34,6 +34,40 @@ struct AISocketEvent: Decodable {
     let index: Int?
     let file: AISocketImageFile?
     let preview: String?
+    let brokerRequestId: String?
+    let browser: AISocketBrowser?
+}
+
+struct AISocketBrowser: Decodable, Equatable {
+    struct Cursor: Decodable, Equatable {
+        let x: Int
+        let y: Int
+        let clicked: Bool
+        let source: String
+    }
+
+    struct Frame: Decodable, Equatable {
+        let encoding: String
+        let image: String
+        let width: Int
+        let height: Int
+    }
+
+    let id: String
+    let title: String
+    let host: String
+    let state: String
+    let frame: Frame?
+    let cursor: Cursor?
+    let favicon: String?
+}
+
+struct AILiveBrowserPreview: Equatable {
+    let conversationID: String
+    let assistantMessageID: String
+    let toolID: String
+    let brokerRequestID: String
+    let browser: AISocketBrowser
 }
 
 struct AISocketUserMessage: Decodable {

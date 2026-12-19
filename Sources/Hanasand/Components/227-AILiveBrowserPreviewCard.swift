@@ -1,0 +1,190 @@
+import AppKit
+import SwiftUI
+
+struct AILiveBrowserPreviewCard: View {
+    @Environment(\.desktopTheme) private var theme
+    @EnvironmentObject private var model: DesktopAgentModel
+    let preview: AILiveBrowserPreview
+    let activityTitle: String
+    @State private var textInput = ""
+    @State private var isExpanded = false
+
+    private var frame: AISocketBrowser.Frame? { preview.browser.frame }
+    private var image: NSImage? {
+        guard let frame, let data = Data(base64Encoded: frame.image) else { return nil }
+        return NSImage(data: data)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header
+            if let frame, let image {
+                previewFrame(frame, image: image, interactive: false)
+            } else {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Loading preview")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(theme.textSecondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 100, alignment: .center)
+                .background(Color.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            }
+        }
+        .padding(11)
+        .frame(width: 324, alignment: .leading)
+        .background(theme.cardRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(theme.divider, lineWidth: 1))
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .onTapGesture { isExpanded = true }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(DesktopCopy.text("openBrowserPreview", language: model.selectedLanguage))
+        .sheet(isPresented: $isExpanded) { expandedBrowser }
+    }
+
+    private var header: some View {
+        HStack(spacing: 7) {
+            if let icon = browserFavicon() {
+                Image(nsImage: icon).resizable().scaledToFit().frame(width: 18, height: 18)
+            } else {
+                Image(systemName: "globe").frame(width: 18, height: 18)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(activityTitle).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Text(DesktopCopy.text("usingBrowser", language: model.selectedLanguage) + " · " + preview.browser.host)
+                    .font(.system(size: 10, weight: .medium)).foregroundColor(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func browserFavicon() -> NSImage? {
+        guard let raw = preview.browser.favicon,
+              let encoded = raw.split(separator: ",", maxSplits: 1).last,
+              let data = Data(base64Encoded: String(encoded)) else { return nil }
+        return NSImage(data: data)
+    }
+
+    private var expandedBrowser: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header
+            if let frame, let image {
+                previewFrame(frame, image: image, interactive: true)
+                    .frame(maxHeight: .infinity)
+            }
+            if preview.browser.state == "live" { expandedControls }
+        }
+        .padding(16)
+        .frame(minWidth: 760, minHeight: 520)
+        .background(theme.background.ignoresSafeArea())
+    }
+
+    @ViewBuilder
+    private func previewFrame(_ frame: AISocketBrowser.Frame, image: NSImage, interactive: Bool) -> some View {
+        GeometryReader { proxy in
+            if interactive {
+                frameImage(frame, image: image, size: proxy.size)
+                    .contentShape(Rectangle())
+                    .gesture(clickGesture(frame: frame, size: proxy.size))
+                    .simultaneousGesture(DragGesture(minimumDistance: 18).onEnded { value in
+                        guard abs(value.translation.height) >= 18 else { return }
+                        model.sendLiveBrowserInput(preview, input: [
+                            "type": "scroll", "deltaY": Int((-value.translation.height * 2).rounded()),
+                        ])
+                    })
+                    .onContinuousHover { phase in
+                        guard case .active(let point) = phase else { return }
+                        sendPointerMove(point, frame: frame, size: proxy.size)
+                    }
+            } else {
+                frameImage(frame, image: image, size: proxy.size)
+            }
+        }
+        .aspectRatio(CGFloat(frame.width) / CGFloat(frame.height), contentMode: .fit)
+        .frame(maxWidth: interactive ? .infinity : 302)
+        .background(Color.black)
+        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(theme.divider, lineWidth: 1))
+    }
+
+    private func frameImage(_ frame: AISocketBrowser.Frame, image: NSImage, size: CGSize) -> some View {
+        Image(nsImage: image)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size.width, height: size.height)
+            .overlay {
+                if let cursor = preview.browser.cursor {
+                    cursorMarker(cursor, frame: frame, size: size)
+                }
+            }
+    }
+
+    private func clickGesture(frame: AISocketBrowser.Frame, size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 0).onEnded { value in
+            guard abs(value.translation.width) < 5, abs(value.translation.height) < 5,
+                  let point = viewportPoint(value.location, frame: frame, size: size) else { return }
+            model.sendLiveBrowserInput(preview, input: ["type": "click", "x": point.x, "y": point.y])
+        }
+    }
+
+    private func cursorMarker(_ cursor: AISocketBrowser.Cursor, frame: AISocketBrowser.Frame, size: CGSize) -> some View {
+        let x = CGFloat(cursor.x) / CGFloat(max(frame.width, 1)) * size.width
+        let y = CGFloat(cursor.y) / CGFloat(max(frame.height, 1)) * size.height
+        return Circle()
+            .fill(cursor.source == "ai" ? Color.blue : Color.orange)
+            .frame(width: cursor.clicked ? 19 : 13, height: cursor.clicked ? 19 : 13)
+            .overlay(Circle().stroke(.white, lineWidth: 2))
+            .position(x: x, y: y)
+            .shadow(color: .black.opacity(0.55), radius: 3)
+    }
+
+    private func viewportPoint(_ point: CGPoint, frame: AISocketBrowser.Frame, size: CGSize) -> (x: Int, y: Int)? {
+        guard size.width > 0, size.height > 0,
+              point.x >= 0, point.y >= 0, point.x < size.width, point.y < size.height else { return nil }
+        return (Int((point.x / size.width * CGFloat(frame.width)).rounded()),
+                Int((point.y / size.height * CGFloat(frame.height)).rounded()))
+    }
+
+    private func sendPointerMove(_ point: CGPoint, frame: AISocketBrowser.Frame, size: CGSize) {
+        guard let position = viewportPoint(point, frame: frame, size: size) else { return }
+        model.sendLiveBrowserInput(preview, input: ["type": "move", "x": position.x, "y": position.y])
+    }
+
+    private var expandedControls: some View {
+        VStack(spacing: 7) {
+            HStack(spacing: 5) {
+                browserKey("↵", key: "Enter")
+                browserKey("Tab", key: "Tab")
+                browserKey("Esc", key: "Escape")
+                browserKey("⌫", key: "Backspace")
+                browserKey("↑", key: "ArrowUp")
+                browserKey("↓", key: "ArrowDown")
+                browserKey("←", key: "ArrowLeft")
+                browserKey("→", key: "ArrowRight")
+                Spacer()
+                Button("Scroll up") { sendScroll(-500) }.buttonStyle(.bordered).controlSize(.small)
+                Button("Scroll down") { sendScroll(500) }.buttonStyle(.bordered).controlSize(.small)
+            }
+            HStack(spacing: 6) {
+                TextField("Type into the page", text: $textInput).textFieldStyle(.roundedBorder).onSubmit(sendText)
+                Button("Send") { sendText() }.buttonStyle(.borderedProminent).disabled(textInput.isEmpty)
+            }
+        }
+    }
+
+    private func browserKey(_ title: String, key: String) -> some View {
+        Button(title) { model.sendLiveBrowserInput(preview, input: ["type": "key", "key": key]) }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+    }
+
+    private func sendScroll(_ deltaY: Int) {
+        model.sendLiveBrowserInput(preview, input: ["type": "scroll", "deltaY": deltaY])
+    }
+
+    private func sendText() {
+        guard !textInput.isEmpty else { return }
+        model.sendLiveBrowserInput(preview, input: ["type": "text", "text": String(textInput.prefix(2_000))])
+        textInput = ""
+    }
+}

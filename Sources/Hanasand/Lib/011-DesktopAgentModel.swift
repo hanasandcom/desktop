@@ -74,6 +74,8 @@ final class DesktopAgentModel: ObservableObject {
     @Published var backgroundInstalledUpdateVersion = ""; @Published var mailSummary = "Ready to load inbox"; @Published var aiSummary = "Ready to connect"; @Published var aiMessages: [AIChatMessage] = []
     @Published var aiPromptImages: [AIChatImageDraft] = []
     @Published var aiImagePreviews: [String: [Int: String]] = [:]
+    @Published var aiBrowserPreviews: [String: [AILiveBrowserPreview]] = [:]
+    var aiBrowserLastPointerSentAt: [String: Date] = [:]
     @Published var aiWorkspaceConversations: [DesktopAIConversation] = []
     @Published var selectedAIWorkspaceConversationID: String?
     @Published var isLoadingAIWorkspaceConversations = false
