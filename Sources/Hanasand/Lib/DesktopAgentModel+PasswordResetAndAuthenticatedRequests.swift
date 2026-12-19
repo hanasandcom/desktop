@@ -219,8 +219,12 @@ extension DesktopAgentModel {
         return components?.url ?? settings.apiBaseURL.normalizedBaseURL.appendingAPIPath("mail/overview")
     }
 
-    func requestJSON<T: Decodable>(_ url: URL, method: String = "GET", body: Data? = nil, authenticated: Bool = false) async throws -> T {
-        let outgoing = try outgoingRequest(url, method: method, body: body, authenticated: authenticated)
+    func requestJSON<T: Decodable>(_ url: URL, method: String = "GET", body: Data? = nil,
+                                   authenticated: Bool = false, idempotencyKey: String? = nil) async throws -> T {
+        var outgoing = try outgoingRequest(url, method: method, body: body, authenticated: authenticated)
+        if let idempotencyKey {
+            outgoing.setValue(idempotencyKey, forHTTPHeaderField: "Idempotency-Key")
+        }
         let (data, response) = try await URLSession.shared.data(for: outgoing)
         try validateHTTP(response)
         return try JSONDecoder().decode(T.self, from: data)

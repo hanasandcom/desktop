@@ -5,12 +5,78 @@ import CryptoKit
 import Darwin
 import Foundation
 import Network
+import OSLog
 import PDFKit
 import SwiftUI
 import UniformTypeIdentifiers
 import WebKit
 
+private struct PreparedAIChatImage: Sendable {
+    let index: Int
+    let data: Data
+    let preview: String
+    let preparationMilliseconds: Double
+
+    init(index: Int, data: Data, preview: String, preparationMilliseconds: Double) {
+        self.index = index
+        self.data = data
+        self.preview = preview
+        self.preparationMilliseconds = preparationMilliseconds
+    }
+
+    init(data: Data, preview: String, preparationMilliseconds: Double) {
+        self.init(index: 0, data: data, preview: preview, preparationMilliseconds: preparationMilliseconds)
+    }
+}
+
+private struct UploadedAIChatImage: Sendable {
+    let index: Int
+    let attachment: AIChatAttachment
+}
+
 extension DesktopAgentModel {
+    fileprivate func prepareAIChatImage(_ image: AIChatImageDraft, index: Int, conversationID: String,
+                            messageID: String) async throws -> PreparedAIChatImage {
+        let preview = try await Task.detached(priority: .userInitiated) {
+            try NativeAIChatImageEncoder.encodePreview(image.url)
+        }.value
+        await sendAIImagePreviewNotice(conversationID: conversationID, messageID: messageID, index: index, preview: preview)
+        let started = DispatchTime.now().uptimeNanoseconds
+        let data = try await Task.detached(priority: .userInitiated) {
+            try NativeAIChatImageEncoder.encode(image.url)
+        }.value
+        return PreparedAIChatImage(index: index, data: data, preview: preview,
+                                   preparationMilliseconds: Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000)
+    }
+
+    fileprivate func uploadAIChatImage(data: Data, image: AIChatImageDraft, index: Int) async throws -> UploadedAIChatImage {
+        let uploader = try NativeCDNUploadClient(
+            cdnBaseURL: settings.cdnBaseURL.normalizedBaseURL,
+            userID: userIDForRequests,
+            token: authTokenForRequests
+        )
+        let uploadStarted = DispatchTime.now().uptimeNanoseconds
+        let result = try await uploader.upload(
+            data: data,
+            name: image.name,
+            description: "Private AI chat image",
+            type: "image/jpeg",
+            restorePrivate: true
+        )
+        let uploadMilliseconds = Double(DispatchTime.now().uptimeNanoseconds - uploadStarted) / 1_000_000
+        Logger(subsystem: "com.hanasand.desktop", category: "AIImageUpload")
+            .info("image_upload_ms=\(uploadMilliseconds, format: .fixed(precision: 1))")
+        return UploadedAIChatImage(
+            index: index,
+            attachment: AIChatAttachment(id: result.id, name: image.name, type: "image/jpeg", localURL: image.url)
+        )
+    }
+
+    func recordAIImagePreparation(_ milliseconds: Double) {
+        Logger(subsystem: "com.hanasand.desktop", category: "AIImageUpload")
+            .info("image_prepare_ms=\(milliseconds, format: .fixed(precision: 1))")
+    }
+
 
     func loadAIPage() async {
         await loadAiModels()
@@ -27,22 +93,55 @@ extension DesktopAgentModel {
         if aiSocketTask != nil { return }
         aiSocketReconnectTask?.cancel()
         aiSocketReconnectTask = nil
-        guard let url = settings.apiBaseURL.websocketBaseURL?.appendingPathComponent("client/ws/gpt") else {
+        guard let url = settings.apiBaseURL.websocketBaseURL?.appendingPathComponent("client/ws/gpt"),
+              !settings.userID.isEmpty, !settings.authToken.isEmpty,
+              settings.impersonationToken.isEmpty, settings.impersonatingUserID.isEmpty else {
             aiSummary = "Invalid websocket URL"
             appendAITrace(.error, title: "Socket", detail: "Could not derive a websocket URL from \(settings.apiBaseURL).")
             return
         }
 
-        let task = URLSession.shared.webSocketTask(with: url)
-        aiSocketTask = task
-        aiSocketConnected = true
-        aiSocketReconnectAttempt = 0
-        aiSummary = aiClients.isEmpty ? "Connecting to model pool" : aiSummary
-        task.resume()
+        do {
+            guard var proofComponents = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+                throw DesktopDeviceProofError.invalidRequest
+            }
+            proofComponents.scheme = "https"
+            guard let proofURL = proofComponents.url else { throw DesktopDeviceProofError.invalidRequest }
+            var proofRequest = URLRequest(url: proofURL)
+            proofRequest.setValue("Bearer \(settings.authToken)", forHTTPHeaderField: "Authorization")
+            proofRequest.setValue(settings.userID, forHTTPHeaderField: "id")
+            if !selectedOrganizationID.isEmpty && selectedOrganizationID != "personal" {
+                proofRequest.setValue(selectedOrganizationID, forHTTPHeaderField: "x-organization-id")
+            }
+            let signedRequest = try DesktopAuthenticatedRequestProof.enrichIfAuthenticated(
+                proofRequest,
+                authenticated: true,
+                sessionToken: settings.authToken,
+                configuredAPIBaseURL: settings.apiBaseURL
+            )
+            var socketRequest = URLRequest(url: url)
+            for header in ["Authorization", "id", "x-organization-id", "dpop", "x-device-proof-url", "x-device-proof-method", "x-device-public-jwk"] {
+                if let value = signedRequest.value(forHTTPHeaderField: header) {
+                    socketRequest.setValue(value, forHTTPHeaderField: header)
+                }
+            }
+            socketRequest.timeoutInterval = 30
+            let task = URLSession.shared.webSocketTask(with: socketRequest)
+            aiSocketTask = task
+            aiSocketConnected = true
+            aiSocketReconnectAttempt = 0
+            aiSummary = aiClients.isEmpty ? "Connecting to model pool" : aiSummary
+            task.resume()
 
-        aiReceiveTask?.cancel()
-        aiReceiveTask = Task { [weak self] in
-            await self?.receiveAISocketMessages()
+            aiReceiveTask?.cancel()
+            aiReceiveTask = Task { [weak self] in
+                await self?.receiveAISocketMessages()
+            }
+        } catch {
+            aiSocketTask = nil
+            aiSocketConnected = false
+            aiSummary = error.localizedDescription
+            appendAITrace(.error, title: "Socket", detail: "Could not authenticate the AI connection.")
         }
     }
 
@@ -70,7 +169,12 @@ extension DesktopAgentModel {
 
     func submitAIChatPrompt(_ rawPrompt: String, maxTokens: Int = 900, temperature: Double = 0.7) {
         let trimmed = rawPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        let selectedImages = aiPromptImages
+        guard !trimmed.isEmpty || !selectedImages.isEmpty else { return }
+        if !selectedImages.isEmpty, (isRunning || isAIRateLimited || !aiSocketConnected || aiSocketTask == nil) {
+            aiSummary = "Connect to a live model before sending images. Your selected images are still attached."
+            return
+        }
         if isAIRateLimited {
             schedulePrompt(trimmed)
             if rawPrompt == prompt {
@@ -89,25 +193,43 @@ extension DesktopAgentModel {
             prompt = ""
         }
 
-        if handleLocalAIBrowserCommand(trimmed) {
+        if selectedImages.isEmpty, handleLocalAIBrowserCommand(trimmed) {
             return
         }
-        if let editCommand = IDEEditChatCommand.parse(trimmed) {
+        if selectedImages.isEmpty, let editCommand = IDEEditChatCommand.parse(trimmed) {
             aiMessages.append(AIChatMessage(role: .user, content: trimmed))
             createPendingIDEEdit(editCommand)
             return
         }
-        if handleLocalAIIDECommand(trimmed) {
+        if selectedImages.isEmpty, handleLocalAIIDECommand(trimmed) {
             return
         }
 
         isRunning = true
 
-        let userMessage = AIChatMessage(role: .user, content: trimmed)
+        let messageText = trimmed.isEmpty && !selectedImages.isEmpty ? "Please describe these images." : trimmed
+        let userMessageID = UUID().uuidString.lowercased()
+        let userAttachments = selectedImages.enumerated().map { index, image in
+            AIChatAttachment(
+                id: "pending:\(userMessageID):\(index)",
+                name: image.name,
+                type: image.type,
+                isPending: true,
+                localURL: image.url
+            )
+        }
+        let userMessage = AIChatMessage(id: userMessageID, role: .user, content: messageText, attachments: userAttachments)
         aiMessages.append(userMessage)
+        if !selectedImages.isEmpty { aiPromptImages.removeAll { selected in selectedImages.contains(where: { $0.id == selected.id }) } }
         let bestClient = aiClients.sortedForRuntime.first
 
         guard let bestClient else {
+            if !selectedImages.isEmpty {
+                isRunning = false
+                aiMessages.removeAll(where: { $0.id == userMessage.id })
+                aiSummary = "No live model is connected. Your images remain selected; connect a model and try again."
+                return
+            }
             let run = beginVisibleAIRun(
                 prompt: trimmed,
                 prefix: "desktop-http",
@@ -128,6 +250,13 @@ extension DesktopAgentModel {
         }
 
         guard let socket = aiSocketTask, aiSocketConnected else {
+            if !selectedImages.isEmpty {
+                isRunning = false
+                aiPromptImages = selectedImages
+                aiMessages.removeAll(where: { $0.id == userMessage.id })
+                aiSummary = "The live model connection is unavailable. Your images are still attached."
+                return
+            }
             let run = beginVisibleAIRun(
                 prompt: trimmed,
                 prefix: "desktop-http",
@@ -156,21 +285,6 @@ extension DesktopAgentModel {
         aiTrace.removeAll()
         seedVisibleAIWork(for: trimmed)
 
-        let request = AIPromptRequest(
-            type: "prompt_request",
-            conversationId: conversationId,
-            assistantMessageId: assistantMessageID,
-            userMessage: AIPromptRequest.UserMessage(
-                id: userMessage.id,
-                content: userMessage.content,
-                createdAt: ISO8601DateFormatter().string(from: userMessage.createdAt),
-                files: []
-            ),
-            clientName: bestClient.name,
-            messages: aiRequestMessages(),
-            maxTokens: maxTokens,
-            temperature: temperature
-        )
         let assistantMessage = AIChatMessage(id: assistantMessageID, role: .assistant, content: "", isPending: true)
         ensureActiveAIResponse(conversationId: conversationId, assistantMessageId: assistantMessageID)
 
@@ -182,7 +296,98 @@ extension DesktopAgentModel {
                 userMessage: userMessage,
                 assistantMessage: assistantMessage
             )
+            var uploadedDraftIDs = Set<String>()
             do {
+                var uploadedByIndex = Array<AIChatAttachment?>(repeating: nil, count: selectedImages.count)
+                var imageDataByIndex = Array<Data?>(repeating: nil, count: selectedImages.count)
+                if !selectedImages.isEmpty {
+                    await self.sendAIImageSlotNotice(conversationID: conversationId, messageID: userMessage.id, count: selectedImages.count)
+                    var nextPreparation = 0
+                    try await withThrowingTaskGroup(of: PreparedAIChatImage.self) { group in
+                        for _ in 0..<min(3, selectedImages.count) {
+                            let index = nextPreparation
+                            let image = selectedImages[index]
+                            nextPreparation += 1
+                            group.addTask {
+                                try await self.prepareAIChatImage(image, index: index, conversationID: conversationId,
+                                                                 messageID: userMessage.id)
+                            }
+                        }
+                        while let prepared = try await group.next() {
+                            guard prepared.data.count <= 20 * 1024 * 1024 else { throw NativePublicMediaImportError.tooLarge }
+                            imageDataByIndex[prepared.index] = prepared.data
+                            self.recordAIImagePreparation(prepared.preparationMilliseconds)
+                            if nextPreparation < selectedImages.count {
+                                let index = nextPreparation
+                                let nextImage = selectedImages[index]
+                                nextPreparation += 1
+                                group.addTask {
+                                    try await self.prepareAIChatImage(nextImage, index: index, conversationID: conversationId,
+                                                                     messageID: userMessage.id)
+                                }
+                            }
+                        }
+                    }
+                    let totalImageBytes = imageDataByIndex.compactMap { $0 }.reduce(0) { $0 + $1.count }
+                    guard totalImageBytes <= 20 * 1024 * 1024 else { throw NativePublicMediaImportError.tooLarge }
+
+                    var nextUpload = 0
+                    try await withThrowingTaskGroup(of: UploadedAIChatImage.self) { group in
+                        for _ in 0..<min(3, selectedImages.count) {
+                            let index = nextUpload
+                            let image = selectedImages[index]
+                            guard let data = imageDataByIndex[index] else { throw NativePublicMediaImportError.invalidResponse }
+                            nextUpload += 1
+                            group.addTask {
+                                try await self.uploadAIChatImage(data: data, image: image, index: index)
+                            }
+                        }
+                        while let result = try await group.next() {
+                            uploadedByIndex[result.index] = result.attachment
+                            uploadedDraftIDs.insert(selectedImages[result.index].id)
+                            if let messageIndex = self.aiMessages.firstIndex(where: { $0.id == userMessage.id }) {
+                                self.aiMessages[messageIndex].attachments[result.index] = result.attachment
+                                self.queueAIWorkspaceMessagePersistence(self.aiMessages[messageIndex], conversationID: conversationId)
+                            }
+                            await self.sendAIImageReadyNotice(conversationID: conversationId, messageID: userMessage.id,
+                                                              index: result.index, attachment: result.attachment)
+                            if nextUpload < selectedImages.count {
+                                let index = nextUpload
+                                let image = selectedImages[index]
+                                guard let data = imageDataByIndex[index] else { throw NativePublicMediaImportError.invalidResponse }
+                                nextUpload += 1
+                                group.addTask {
+                                    try await self.uploadAIChatImage(data: data, image: image, index: index)
+                                }
+                            }
+                        }
+                    }
+                }
+                let uploaded = uploadedByIndex.compactMap { $0 }
+                let imageData = imageDataByIndex.compactMap { $0 }
+                var requestMessages = self.aiRequestMessages()
+                if !imageData.isEmpty, let last = requestMessages.indices.last {
+                    var parts: [DesktopAIJSONValue] = [.object(["type": .string("text"), "text": .string(messageText)])]
+                    parts += imageData.map { data in
+                        .object(["type": .string("image_url"), "image_url": .object(["url": .string("data:image/jpeg;base64,\(data.base64EncodedString())")])])
+                    }
+                    requestMessages[last] = AIPromptRequest.Message(role: "user", content: .array(parts))
+                }
+                let request = AIPromptRequest(
+                    type: "prompt_request",
+                    conversationId: conversationId,
+                    assistantMessageId: assistantMessageID,
+                    userMessage: AIPromptRequest.UserMessage(
+                        id: userMessage.id,
+                        content: trimmed,
+                        createdAt: ISO8601DateFormatter().string(from: userMessage.createdAt),
+                        files: uploaded.map { .init(id: $0.id, name: $0.name, type: $0.type) }
+                    ),
+                    clientName: bestClient.name,
+                    messages: requestMessages,
+                    maxTokens: maxTokens,
+                    temperature: temperature
+                )
                 let data = try JSONEncoder().encode(request)
                 guard let text = String(data: data, encoding: .utf8) else {
                     throw HanasandAIError.invalidPayload
@@ -193,11 +398,23 @@ extension DesktopAgentModel {
                         if let error {
                             self.aiSummary = "Reconnecting to model pool"
                             self.scheduleAISocketReconnect(reason: error.localizedDescription)
-                            await self.sendFallbackAIChat(trimmed)
+                            if selectedImages.isEmpty {
+                                await self.sendFallbackAIChat(trimmed)
+                            } else {
+                                self.failActiveAIResponse("The image request could not be sent. Your uploaded images remain attached to this chat.")
+                            }
                         }
                     }
                 }
             } catch {
+                if !selectedImages.isEmpty {
+                    await self.sendAIImageSlotNotice(conversationID: conversationId, messageID: userMessage.id, count: 0)
+                    self.aiPromptImages.insert(contentsOf: selectedImages.filter { !uploadedDraftIDs.contains($0.id) }, at: 0)
+                    if let index = self.aiMessages.firstIndex(where: { $0.id == userMessage.id }) {
+                        self.aiMessages[index].attachments.removeAll(where: \.isPending)
+                        self.queueAIWorkspaceMessagePersistence(self.aiMessages[index], conversationID: conversationId)
+                    }
+                }
                 self.appendAITrace(.error, title: "Request", detail: error.localizedDescription)
                 self.failActiveAIResponse(error.localizedDescription)
             }

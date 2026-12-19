@@ -72,6 +72,8 @@ final class DesktopAgentModel: ObservableObject {
     @Published var pendingApproval: ControlApproval?; @Published var updateStatus = AppUpdateStatus.idle; @Published var updateManifest: AppUpdateManifest?; @Published var updateHistory: [AppUpdateRelease] = []; @Published var stagedUpdatePath: String?
 
     @Published var backgroundInstalledUpdateVersion = ""; @Published var mailSummary = "Ready to load inbox"; @Published var aiSummary = "Ready to connect"; @Published var aiMessages: [AIChatMessage] = []
+    @Published var aiPromptImages: [AIChatImageDraft] = []
+    @Published var aiImagePreviews: [String: [Int: String]] = [:]
     @Published var aiWorkspaceConversations: [DesktopAIConversation] = []
     @Published var selectedAIWorkspaceConversationID: String?
     @Published var isLoadingAIWorkspaceConversations = false
@@ -209,6 +211,7 @@ final class DesktopAgentModel: ObservableObject {
     var updateTask: Task<Void, Never>?
     var desktopPresenceTask: Task<Void, Never>?
     var aiSocketTask: URLSessionWebSocketTask?
+    var aiImageSlotCreatedAt: [String: Date] = [:]
     var aiReceiveTask: Task<Void, Never>?
     var aiSocketReconnectTask: Task<Void, Never>?
     var aiRateLimitTask: Task<Void, Never>?

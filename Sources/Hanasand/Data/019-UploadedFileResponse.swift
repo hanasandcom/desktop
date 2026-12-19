@@ -14,4 +14,5 @@ struct UploadedFileResponse: Decodable {
     let id: String
     let name: String?
     let path: String?
+    let owner: String?
 }

@@ -109,6 +109,59 @@ final class MailNativeParityTests: XCTestCase {
         XCTAssertEqual(merged.map(\.id), ["one", "two", "three"])
     }
 
+    func testMailReactionSendGuardPreventsDuplicateRepliesAndAllowsRetryAfterFailure() {
+        var guardState = MailReactionSendGuard()
+        let key = "owner@example.test|message-1|👍"
+
+        XCTAssertTrue(guardState.begin(key: key, alreadyReacted: false))
+        XCTAssertFalse(guardState.begin(key: key, alreadyReacted: false), "A second tap while sending must not send another reply")
+        guardState.finish(key: key, succeeded: false)
+        XCTAssertTrue(guardState.begin(key: key, alreadyReacted: false), "A failed request can be retried")
+        guardState.finish(key: key, succeeded: true)
+        XCTAssertFalse(guardState.begin(key: key, alreadyReacted: false), "A successful reply must not be sent twice")
+        XCTAssertFalse(guardState.begin(key: "owner@example.test|message-2|👍", alreadyReacted: true))
+    }
+
+    func testMailReactionURLsAreScopedAndRequireSecureTransport() throws {
+        let getURL = try MailReactionRequest.makeURL(
+            baseURL: URL(string: "https://api.example.test/api/")!,
+            mailboxUser: "person+shared@example.test",
+            messageID: "message/one",
+            includesMailboxQuery: true
+        )
+        let getComponents = try XCTUnwrap(URLComponents(url: getURL, resolvingAgainstBaseURL: false))
+        XCTAssertEqual(getComponents.path, "/api/mail/message/message%2Fone/reactions")
+        XCTAssertEqual(getComponents.queryItems?.first(where: { $0.name == "mailboxUser" })?.value, "person+shared@example.test")
+
+        let postURL = try MailReactionRequest.makeURL(
+            baseURL: URL(string: "https://api.example.test/api/")!,
+            mailboxUser: "person+shared@example.test",
+            messageID: "message-one",
+            includesMailboxQuery: false
+        )
+        XCTAssertNil(URLComponents(url: postURL, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "mailboxUser" }))
+        XCTAssertThrowsError(try MailReactionRequest.makeURL(
+            baseURL: URL(string: "http://api.example.test/api")!,
+            mailboxUser: "owner",
+            messageID: "message-one",
+            includesMailboxQuery: false
+        ))
+    }
+
+    @MainActor
+    func testMailReactionIdempotencyKeySurvivesStoreRecreation() {
+        let suite = "MailReactionIdempotencyTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = MailReactionIdempotencyStore(defaults: defaults)
+        let key = first.key(mailboxUser: "owner@example.test", messageID: "message-1", emoji: "👍")
+        let recreated = MailReactionIdempotencyStore(defaults: defaults)
+
+        XCTAssertEqual(recreated.key(mailboxUser: "owner@example.test", messageID: "message-1", emoji: "👍"), key)
+        XCTAssertNotEqual(recreated.key(mailboxUser: "owner@example.test", messageID: "message-2", emoji: "👍"), key)
+        XCTAssertNotEqual(recreated.key(mailboxUser: "owner@example.test", messageID: "message-1", emoji: "❤️"), key)
+    }
+
     @MainActor
     func testInboxPaginationAllowsOneRequestPerAccountAndFolderScope() {
         let state = MailInboxPaginationState()

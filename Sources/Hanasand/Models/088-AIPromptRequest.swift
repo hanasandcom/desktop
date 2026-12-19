@@ -13,7 +13,7 @@ import WebKit
 struct AIPromptRequest: Encodable {
     struct Message: Encodable {
         let role: String
-        let content: String
+        let content: DesktopAIJSONValue
     }
 
     struct UserMessage: Encodable {
@@ -24,6 +24,7 @@ struct AIPromptRequest: Encodable {
     }
 
     struct File: Encodable {
+        let id: String
         let name: String
         let type: String
     }

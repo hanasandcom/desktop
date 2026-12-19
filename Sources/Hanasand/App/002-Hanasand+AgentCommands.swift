@@ -18,9 +18,8 @@ extension Hanasand {
         }
         .keyboardShortcut("r", modifiers: [.command])
 
-        Button("Ask Hanasand AI") {
-            model.selectedSection = .command
-            model.focusCommand.toggle()
+        Button("Search or Ask Hanasand AI") {
+            model.routeSearchPresented = true
         }
         .keyboardShortcut("k", modifiers: [.command])
         

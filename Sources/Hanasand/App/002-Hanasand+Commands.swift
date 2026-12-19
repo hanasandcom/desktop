@@ -22,7 +22,7 @@ extension Hanasand {
         documentCommands
         imageCommands
         CommandGroup(after: .appInfo) {
-            Button("Search Routes…") { model.routeSearchPresented = true }
+            Button("Search or Ask Hanasand AI…") { model.routeSearchPresented = true }
         }
     }
 }

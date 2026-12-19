@@ -42,6 +42,8 @@ struct NativeCDNUploadClient {
     private let baseURL: URL
     private let authenticationHeaders: [String: String]?
     private let isGuest: Bool
+    private let userID: String
+    private let token: String
     private let send: Sender
 
     init(cdnBaseURL: URL, userID: String, token: String, send: Sender? = nil) throws {
@@ -64,11 +66,13 @@ struct NativeCDNUploadClient {
             throw NativePublicMediaImportError.invalidCredentials
         }
         baseURL = cdnBaseURL
+        self.userID = user
+        self.token = credential
         self.send = send ?? NativeCDNUploadSession.send
     }
 
     func upload(fileURL: URL, name: String, description: String, path: String, type: String) async throws -> UploadedFileResponse {
-        let values = try Self.validate(name: name, description: description, path: path, type: type)
+        _ = try Self.validate(name: name, description: description, path: path, type: type)
         guard let size = try? fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 else {
             throw NativePublicMediaImportError.emptyMedia
         }
@@ -77,6 +81,24 @@ struct NativeCDNUploadClient {
         guard !data.isEmpty else { throw NativePublicMediaImportError.emptyMedia }
         guard data.count <= NativePublicMediaImportLimits.maxBytes else { throw NativePublicMediaImportError.tooLarge }
 
+        return try await upload(
+            data: data,
+            name: name,
+            description: description,
+            path: path,
+            type: type,
+            restorePrivate: false
+        )
+    }
+
+    func upload(data: Data, name: String, description: String, path: String = "", type: String,
+                restorePrivate: Bool) async throws -> UploadedFileResponse {
+        let values = try Self.validate(name: name, description: description, path: path, type: type)
+        guard !data.isEmpty else { throw NativePublicMediaImportError.emptyMedia }
+        guard data.count <= NativePublicMediaImportLimits.maxBytes else { throw NativePublicMediaImportError.tooLarge }
+        if restorePrivate && (isGuest || userID.isEmpty || token.isEmpty) {
+            throw NativePublicMediaImportError.signInRequired
+        }
         let boundary = "Boundary-\(UUID().uuidString)"
         let body = Self.multipartBody(
             boundary: boundary,
@@ -84,7 +106,8 @@ struct NativeCDNUploadClient {
             name: values.name,
             description: values.description,
             path: isGuest ? nil : values.path,
-            type: values.type
+            type: values.type,
+            restorePrivate: restorePrivate
         )
         var request = URLRequest(url: baseURL.appendingPathComponent("files"), timeoutInterval: 90)
         request.httpMethod = "POST"
@@ -96,7 +119,13 @@ struct NativeCDNUploadClient {
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
         for (header, value) in authenticationHeaders ?? [:] { request.setValue(value, forHTTPHeaderField: header) }
 
-        let (responseData, response) = try await send(request)
+        let outgoing = try DesktopAuthenticatedRequestProof.enrichIfAuthenticated(
+            request,
+            authenticated: !isGuest,
+            sessionToken: token,
+            configuredAPIBaseURL: baseURL.absoluteString
+        )
+        let (responseData, response) = try await send(outgoing)
         guard let http = response as? HTTPURLResponse,
               response.url?.scheme?.lowercased() == "https", response.url?.host == baseURL.host,
               response.url?.port == baseURL.port else {
@@ -113,7 +142,8 @@ struct NativeCDNUploadClient {
         }
         guard let uploaded = try? JSONDecoder().decode(UploadedFileResponse.self, from: responseData),
               Self.validServerID(uploaded.id),
-              uploaded.path.map(Self.validServerPath) ?? true else {
+              uploaded.path.map(Self.validServerPath) ?? true,
+              !restorePrivate || uploaded.owner == userID else {
             throw NativePublicMediaImportError.invalidResponse
         }
         return uploaded
@@ -136,11 +166,13 @@ struct NativeCDNUploadClient {
         return url.absoluteString
     }
 
-    static func multipartBody(boundary: String, fileData: Data, name: String, description: String, path: String?, type: String) -> Data {
+    static func multipartBody(boundary: String, fileData: Data, name: String, description: String, path: String?, type: String,
+                              restorePrivate: Bool = false) -> Data {
         var body = Data()
         let fields: [(String, String)] = [("name", name), ("description", description), ("path", path ?? ""), ("type", type)]
             .filter { !$0.1.isEmpty }
-        for (field, value) in fields {
+        let uploadFields = fields + (restorePrivate ? [("restorePrivate", "true")] : [])
+        for (field, value) in uploadFields {
             body.appendMultipartBoundary(boundary)
             body.appendUTF8("Content-Disposition: form-data; name=\"\(field)\"\r\n\r\n")
             body.appendUTF8("\(value)\r\n")

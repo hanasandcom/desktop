@@ -40,6 +40,9 @@ struct CommandDock: View {
             }
 
             VStack(spacing: 12) {
+                if !model.aiPromptImages.isEmpty {
+                    imageDraftStrip
+                }
                 TextField(promptPlaceholder, text: $model.prompt, axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14, weight: .medium))
@@ -136,6 +139,10 @@ struct CommandDock: View {
 
     private var primaryActions: some View {
         Group {
+            CommandDockQuickButton(title: "Add images", icon: "photo.badge.plus") {
+                model.chooseAIChatImages()
+            }
+            .disabled(model.aiPromptImages.count >= 25 || model.isRunning)
             CommandDockQuickButton(title: model.isRunning ? "Send next" : "Send now", icon: model.isRunning ? "arrow.turn.down.right" : "paperplane") {
                 model.submitAIChatPrompt()
             }
@@ -225,7 +232,60 @@ struct CommandDock: View {
     }
 
     var canSubmit: Bool {
-        !model.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !model.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !model.aiPromptImages.isEmpty
+    }
+
+    private var imageDraftStrip: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(model.aiPromptImages) { draft in
+                    AIDraftImageTile(draft: draft) { model.removeAIChatImage(draft) }
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct AIDraftImageTile: View {
+    @Environment(\.desktopTheme) private var theme
+    let draft: AIChatImageDraft
+    let remove: () -> Void
+    @State private var thumbnail: NSImage?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Group {
+                if let thumbnail {
+                    Image(nsImage: thumbnail).resizable().scaledToFill()
+                } else {
+                    Image(systemName: "photo")
+                        .foregroundStyle(theme.textTertiary)
+                }
+            }
+            .frame(width: 42, height: 36)
+            .clipped()
+            Text(draft.name)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(theme.textSecondary)
+                .lineLimit(1)
+                .frame(maxWidth: 150)
+            Button(action: remove) {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(theme.textTertiary)
+            }
+            .buttonStyle(.plain)
+            .help("Remove image")
+        }
+        .padding(5)
+        .background(theme.cardRaised, in: RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).stroke(theme.divider, lineWidth: 1))
+        .task(id: draft.id) {
+            let access = draft.url.startAccessingSecurityScopedResource()
+            defer { if access { draft.url.stopAccessingSecurityScopedResource() } }
+            if let data = try? Data(contentsOf: draft.url) { thumbnail = NSImage(data: data) }
+        }
     }
 }
 

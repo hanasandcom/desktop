@@ -24,4 +24,10 @@ struct MailNativePanel: View {
     @State var inlineImageTokensByCID: [String: String] = [:]
     @State var showsMessageReader = false
     @State var showsMailboxNavigation = false
+    @State var mailReactions: MailReactionsEnvelope?
+    @State var mailReactionsPending = false
+    @State var mailReactionSendingEmoji: String?
+    @State var mailReactionNotice = ""
+    @State var mailReactionError = ""
+    @State var mailReactionSendGuard = MailReactionSendGuard()
 }

@@ -70,6 +70,67 @@ extension MailNativePanel {
         }
     }
 
+    func loadSelectedMessageReactions() async {
+        guard let message = selectedMessage, let mailboxUser = overview?.mailboxUser else {
+            mailReactions = nil
+            mailReactionsPending = false
+            mailReactionNotice = ""
+            mailReactionError = ""
+            return
+        }
+        let messageID = message.id
+        mailReactions = nil
+        mailReactionsPending = true
+        mailReactionNotice = ""
+        mailReactionError = ""
+        do {
+            let result = try await model.loadMailReactions(messageID: messageID, mailboxUser: mailboxUser)
+            guard !Task.isCancelled, selectedMessage?.id == messageID, overview?.mailboxUser == mailboxUser else { return }
+            mailReactions = result
+            mailReactionsPending = false
+        } catch {
+            guard !Task.isCancelled, selectedMessage?.id == messageID else { return }
+            mailReactionsPending = false
+            mailReactionError = error.localizedDescription
+        }
+    }
+
+    func sendSelectedMailReaction(_ emoji: String, message: MailOverviewEnvelope.Message, overview: MailOverviewEnvelope) {
+        guard MailReactionRequest.supportedEmojis.contains(emoji), let mailboxUser = overview.mailboxUser,
+              overview.canSend, mailReactionSendingEmoji == nil else { return }
+        let key = "\(mailboxUser)|\(message.id)|\(emoji)"
+        let alreadyReacted = mailReactions?.mine.contains(emoji) == true
+        guard mailReactionSendGuard.begin(key: key, alreadyReacted: alreadyReacted) else { return }
+        let idempotencyKey = MailReactionIdempotencyStore.shared.key(
+            mailboxUser: mailboxUser, messageID: message.id, emoji: emoji
+        )
+        mailReactionSendingEmoji = emoji
+        mailReactionNotice = ""
+        mailReactionError = ""
+        var succeeded = false
+        Task { @MainActor in
+            defer {
+                mailReactionSendGuard.finish(key: key, succeeded: succeeded)
+                mailReactionSendingEmoji = nil
+            }
+            do {
+                try await model.sendMailReaction(
+                    messageID: message.id, mailboxUser: mailboxUser, emoji: emoji, idempotencyKey: idempotencyKey
+                )
+                succeeded = true
+                guard selectedMessage?.id == message.id, self.overview?.mailboxUser == mailboxUser else { return }
+                var updated = mailReactions ?? MailReactionsEnvelope(counts: [:], mine: [])
+                updated.counts[emoji, default: 0] += 1
+                if !updated.mine.contains(emoji) { updated.mine.append(emoji) }
+                mailReactions = updated
+                mailReactionNotice = "Reaction reply sent."
+            } catch {
+                guard selectedMessage?.id == message.id, self.overview?.mailboxUser == mailboxUser else { return }
+                mailReactionError = error.localizedDescription
+            }
+        }
+    }
+
     func messageReader(_ overview: MailOverviewEnvelope) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             if let message = selectedMessage {
@@ -120,6 +181,8 @@ extension MailNativePanel {
                             Task { await model.runMailAction("trash", message: message) }
                         }
                     }
+
+                    mailReactionControls(message: message, overview: overview)
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text("To  \(message.to.isEmpty ? "No recipient listed" : message.to.map(\.displayName).joined(separator: ", "))")
@@ -206,6 +269,69 @@ extension MailNativePanel {
                 }
             }
         }
+    }
+
+    func mailReactionControls(message: MailOverviewEnvelope.Message, overview: MailOverviewEnvelope) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Choose an emoji to send it as a reply to the sender.")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(theme.textSecondary)
+            HStack(spacing: 7) {
+                ForEach(MailReactionRequest.supportedEmojis, id: \.self) { emoji in
+                    let selected = mailReactions?.mine.contains(emoji) == true
+                    Button {
+                        sendSelectedMailReaction(emoji, message: message, overview: overview)
+                    } label: {
+                        Text("\(emoji)  \(mailReactions?.counts[emoji] ?? 0)")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(selected ? theme.accent : theme.text)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(selected ? theme.accent.opacity(0.14) : theme.cardRaised, in: Capsule())
+                            .overlay(Capsule().stroke(selected ? theme.accent.opacity(0.45) : theme.divider, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(mailReactionsPending || mailReactionSendingEmoji != nil || selected || !overview.canSend || mailReactions == nil)
+                    .accessibilityLabel("Send \(emoji) reaction reply")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+                if mailReactionSendingEmoji != nil {
+                    ProgressView().controlSize(.small)
+                    Text("Sending reply…")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(theme.textSecondary)
+                } else if !overview.canSend {
+                    Text("This mailbox cannot send replies.")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(theme.textTertiary)
+                }
+            }
+            if !mailReactionError.isEmpty {
+                Text(mailReactionError)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(theme.danger)
+                    .accessibilityAddTraits(.updatesFrequently)
+            } else if !mailReactionNotice.isEmpty {
+                Text(mailReactionNotice)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(theme.textSecondary)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+            if mailReactionsPending {
+                ProgressView("Loading reactions…").controlSize(.small)
+            } else if mailReactions == nil, !mailReactionError.isEmpty {
+                Button("Retry loading reactions") {
+                    Task { await loadSelectedMessageReactions() }
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(theme.accent)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.card.opacity(0.7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(theme.divider, lineWidth: 1))
     }
 
     func attachmentPanel(_ attachments: [MailOverviewEnvelope.Attachment], message: MailOverviewEnvelope.Message) -> some View {

@@ -111,6 +111,9 @@ extension MailNativePanel {
         .task(id: "\(overview?.mailboxUser ?? "")|\(selectedMessage?.id ?? "")") {
             await loadSelectedMessageReputation()
         }
+        .task(id: "\(overview?.mailboxUser ?? "")|\(selectedMessage?.id ?? "")") {
+            await loadSelectedMessageReactions()
+        }
         .task(id: "\(searchText)|\(model.selectedMailboxID)") {
             let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !query.isEmpty else {

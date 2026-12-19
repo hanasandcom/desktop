@@ -241,9 +241,9 @@ extension DesktopAgentModel {
 
     func aiRequestMessages() -> [AIPromptRequest.Message] {
         let visibleMessages = aiMessages.suffix(12).filter { !$0.content.isEmpty }.map { message in
-            AIPromptRequest.Message(role: message.role.rawValue, content: message.content)
+            AIPromptRequest.Message(role: message.role.rawValue, content: .string(message.content))
         }
-        return [AIPromptRequest.Message(role: "system", content: DesktopAITraining.appParityPrimer)] + visibleMessages
+        return [AIPromptRequest.Message(role: "system", content: .string(DesktopAITraining.appParityPrimer))] + visibleMessages
     }
 
     func receiveAISocketMessages() async {

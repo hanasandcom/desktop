@@ -43,8 +43,8 @@ struct AIMessageBubble: View {
 
                     if message.role == .user && !message.attachments.isEmpty {
                         HStack(spacing: 7) {
-                            ForEach(message.attachments.prefix(8)) { attachment in
-                                AIChatAttachmentPreview(attachment: attachment)
+                            ForEach(Array(message.attachments.prefix(8).enumerated()), id: \.offset) { index, attachment in
+                                AIChatAttachmentPreview(attachment: attachment, livePreview: model.aiImagePreviews[message.id]?[index])
                             }
                         }
                     }
@@ -212,6 +212,8 @@ private struct AIArtifactCard: View {
                 .frame(maxWidth: 600, alignment: .leading)
                 .background(theme.card.opacity(0.72), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(theme.divider, lineWidth: 1))
+            } else if artifact.kind == "host_power_preview" {
+                AIHostPowerPreviewCard(artifact: artifact)
             } else {
                 Button { model.openAIArtifact(artifact) } label: {
                     HStack(spacing: 9) {
@@ -299,17 +301,114 @@ private struct AIArtifactCard: View {
     }
 }
 
+private struct AIHostPowerPreviewCard: View {
+    @EnvironmentObject private var model: DesktopAgentModel
+    @Environment(\.desktopTheme) private var theme
+    let artifact: AIArtifact
+    @State private var isSending = false
+    @State private var status = ""
+
+    private var hostID: String { string(artifact.data?["host"]?.flatObject?["id"]) ?? "" }
+    private var hostName: String { string(artifact.data?["host"]?.flatObject?["displayName"]) ?? hostID.capitalized }
+    private var action: String { string(artifact.data?["action"]) ?? "" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 9) {
+                Image(systemName: "server.rack")
+                    .foregroundStyle(theme.accent)
+                Text("\(action == "reboot" ? "Restart" : "Shut down") \(hostName)")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(theme.text)
+            }
+            Text(detail)
+                .font(.system(size: 11))
+                .foregroundStyle(theme.textSecondary)
+            HStack {
+                if !status.isEmpty {
+                    Text(status)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(theme.textSecondary)
+                }
+                Spacer()
+                Button {
+                    guard !isSending else { return }
+                    isSending = true
+                    status = "Checking current workload…"
+                    Task { @MainActor in
+                        defer { isSending = false }
+                        do {
+                            status = try await model.requestAIHostPower(hostID: hostID, displayName: hostName, action: action)
+                        } catch {
+                            status = error.localizedDescription
+                        }
+                    }
+                } label: {
+                    Label(isSending ? "Working…" : (action == "reboot" ? "Restart host" : "Shut down host"), systemImage: action == "reboot" ? "arrow.clockwise" : "power")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(action == "poweroff" ? theme.danger : theme.accent)
+                }
+                .buttonStyle(.plain)
+                .disabled(isSending || !["inspur", "ovh"].contains(hostID) || !["poweroff", "reboot"].contains(action))
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: 540, alignment: .leading)
+        .background(theme.card.opacity(0.72), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(theme.divider, lineWidth: 1))
+    }
+
+    private var detail: String {
+        let vmCount = integer(artifact.data?["runningVmCount"]) ?? 0
+        let serviceCount = integer(artifact.data?["runningServiceCount"]) ?? 0
+        let unknown = integer(artifact.data?["unverifiedVmCount"]) ?? 0
+        let extra = unknown > 0 ? " \(unknown) VM statuses could not be verified." : ""
+        return "\(serviceCount) running services and \(vmCount) running VMs reported. Current impact will be checked before any action.\(extra)"
+    }
+
+    private func string(_ value: DesktopAIJSONValue?) -> String? {
+        guard case .string(let result)? = value else { return nil }
+        return result
+    }
+
+    private func integer(_ value: DesktopAIJSONValue?) -> Int? {
+        guard case .number(let result)? = value, result.isFinite else { return nil }
+        return Int(result)
+    }
+}
+
+private extension DesktopAIJSONValue {
+    var flatObject: [String: DesktopAIJSONValue]? {
+        guard case .object(let object) = self else { return nil }
+        return object
+    }
+}
+
 private struct AIChatAttachmentPreview: View {
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
     let attachment: AIChatAttachment
+    let livePreview: String?
     @State private var image: NSImage?
+    @State private var shimmer = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Group {
                 if let image {
                     Image(nsImage: image).resizable().scaledToFill()
+                } else if attachment.isPending {
+                    ZStack {
+                        theme.cardRaised
+                        Image(systemName: "photo")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(theme.textTertiary)
+                        LinearGradient(
+                            colors: [.clear, theme.text.opacity(0.13), .clear],
+                            startPoint: shimmer ? .topLeading : .bottomTrailing,
+                            endPoint: shimmer ? .bottomTrailing : .topLeading
+                        )
+                    }
                 } else {
                     Image(systemName: "photo")
                         .font(.system(size: 18, weight: .medium))
@@ -327,7 +426,27 @@ private struct AIChatAttachmentPreview: View {
         .padding(5)
         .background(theme.cardRaised, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(theme.divider, lineWidth: 1))
-        .task(id: attachment.id) { await loadThumbnail() }
+        .task(id: attachment.id + (livePreview ?? "")) {
+            if let livePreview, let encoded = livePreview.split(separator: ",", maxSplits: 1).last,
+               let data = Data(base64Encoded: String(encoded)), let liveImage = NSImage(data: data) {
+                image = liveImage
+            }
+            if let localURL = attachment.localURL {
+                let access = localURL.startAccessingSecurityScopedResource()
+                defer { if access { localURL.stopAccessingSecurityScopedResource() } }
+                if let data = try? Data(contentsOf: localURL), let local = NSImage(data: data) {
+                    image = local
+                }
+            }
+            if !attachment.isPending { await loadThumbnail() }
+        }
+        .task(id: attachment.isPending) {
+            guard attachment.isPending else { return }
+            while !Task.isCancelled {
+                withAnimation(.easeInOut(duration: 0.8)) { shimmer.toggle() }
+                try? await Task.sleep(nanoseconds: 800_000_000)
+            }
+        }
     }
 
     @MainActor private func loadThumbnail() async {

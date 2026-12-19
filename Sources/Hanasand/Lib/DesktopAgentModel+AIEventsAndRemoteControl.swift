@@ -35,6 +35,24 @@ extension DesktopAgentModel {
             }
             ensureActiveAIResponse(conversationId: event.conversationId, assistantMessageId: event.assistantMessageId ?? event.turnId)
             if !aiMessages.isEmpty { isRunning = true }
+        case "image_slots":
+            guard let conversationID = event.conversationId, isActiveAIEvent(event),
+                  let messageID = event.messageId, messageID.utf8.count <= 160,
+                  let count = event.count, (0...25).contains(count) else { return }
+            handleAIImageSlots(conversationID: conversationID, messageID: messageID, count: count)
+        case "image_ready":
+            guard let conversationID = event.conversationId, isActiveAIEvent(event),
+                  let messageID = event.messageId, let index = event.index, let file = event.file else { return }
+            handleAIImageReady(conversationID: conversationID, messageID: messageID, index: index, file: file)
+        case "image_preview":
+            guard event.conversationId != nil, isActiveAIEvent(event),
+                  let messageID = event.messageId, messageID.utf8.count <= 160,
+                  let index = event.index, (0..<25).contains(index),
+                  let preview = event.preview, preview.utf8.count <= 12_288,
+                  preview.hasPrefix("data:image/jpeg;base64,"),
+                  let encoded = preview.split(separator: ",", maxSplits: 1).last,
+                  Data(base64Encoded: String(encoded)) != nil else { return }
+            aiImagePreviews[messageID, default: [:]][index] = preview
         case "prompt_tool":
             guard isActiveAIEvent(event) else { return }
             aiActiveConversationID = event.conversationId
@@ -71,7 +89,7 @@ extension DesktopAgentModel {
         let attachments = Array(safeFiles)
         if let index = aiMessages.firstIndex(where: { $0.id == message.id && $0.role == .user }) {
             aiMessages[index].content = message.content
-            aiMessages[index].attachments = attachments
+            if !attachments.isEmpty { aiMessages[index].attachments = attachments }
             return
         }
         aiMessages.append(AIChatMessage(
@@ -81,6 +99,61 @@ extension DesktopAgentModel {
             createdAt: message.createdAt.flatMap(Self.parseAISocketDate) ?? Date(),
             attachments: attachments
         ))
+    }
+
+    func handleAIImageSlots(conversationID: String, messageID: String, count: Int) {
+        if count == 0 {
+            aiImageSlotCreatedAt.removeValue(forKey: messageID)
+            aiImagePreviews.removeValue(forKey: messageID)
+            if let index = aiMessages.firstIndex(where: { $0.id == messageID && $0.role == .user }) {
+                aiMessages[index].attachments.removeAll(where: \.isPending)
+                queueAIWorkspaceMessagePersistence(aiMessages[index], conversationID: conversationID)
+            }
+            return
+        }
+        let placeholders = (0..<count).map { index in
+            AIChatAttachment(
+                id: "pending:\(messageID):\(index)",
+                name: "Image \(index + 1)",
+                type: "image/pending",
+                isPending: true
+            )
+        }
+        if let index = aiMessages.firstIndex(where: { $0.id == messageID && $0.role == .user }) {
+            if aiMessages[index].attachments.count == count,
+               aiMessages[index].attachments.allSatisfy({ $0.localURL != nil }) {
+                aiImageSlotCreatedAt[messageID] = Date()
+                return
+            }
+            aiMessages[index].attachments = placeholders
+        } else {
+            aiMessages.append(AIChatMessage(id: messageID, role: .user, content: "", attachments: placeholders))
+        }
+        aiImageSlotCreatedAt[messageID] = Date()
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 120_000_000_000)
+            self?.clearAIImageSlot(messageID: messageID, conversationID: conversationID)
+        }
+    }
+
+    func handleAIImageReady(conversationID: String, messageID: String, index: Int, file: AISocketImageFile) {
+        guard (0..<25).contains(index), !file.id.isEmpty, file.id.utf8.count <= 160,
+              !file.name.isEmpty, file.name.utf8.count <= 240,
+              file.type.lowercased().hasPrefix("image/"),
+              let messageIndex = aiMessages.firstIndex(where: { $0.id == messageID && $0.role == .user }),
+              aiMessages[messageIndex].attachments.indices.contains(index) else { return }
+        let localURL = aiMessages[messageIndex].attachments[index].id == file.id
+            ? aiMessages[messageIndex].attachments[index].localURL
+            : nil
+        aiMessages[messageIndex].attachments[index] = AIChatAttachment(
+            id: file.id,
+            name: file.name,
+            type: file.type,
+            isPending: false,
+            localURL: localURL
+        )
+        let message = aiMessages[messageIndex]
+        queueAIWorkspaceMessagePersistence(message, conversationID: conversationID)
     }
 
     private static func parseAISocketDate(_ value: String) -> Date? {

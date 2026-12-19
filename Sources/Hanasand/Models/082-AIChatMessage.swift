@@ -65,8 +65,36 @@ struct AIChatMessage: Identifiable, Equatable {
     ]
 }
 
-struct AIChatAttachment: Identifiable, Equatable, Decodable {
+struct AIChatAttachment: Identifiable, Equatable, Decodable, Sendable {
     let id: String
+    let name: String
+    let type: String
+    var isPending: Bool
+    var localURL: URL?
+
+    init(id: String, name: String, type: String, isPending: Bool = false, localURL: URL? = nil) {
+        self.id = id
+        self.name = name
+        self.type = type
+        self.isPending = isPending
+        self.localURL = localURL
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, name, type }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        type = try values.decode(String.self, forKey: .type)
+        isPending = false
+        localURL = nil
+    }
+}
+
+struct AIChatImageDraft: Identifiable, Equatable, Sendable {
+    let id: String
+    let url: URL
     let name: String
     let type: String
 }
