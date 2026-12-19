@@ -81,6 +81,8 @@ final class DesktopAgentModel: ObservableObject {
     @Published var isLoadingAIWorkspaceConversations = false
     @Published var aiWorkspaceConversationsError = ""
     var aiWorkspaceConversationLoadID = UUID()
+    @Published var savingChatIDs = Set<String>()
+    @Published var chatEditError = ""
     var aiWorkspacePersistenceTask: Task<Void, Never>?
 
     @Published var aiTrace: [AITraceEvent] = []; @Published var aiClients: [AIConnectedClient] = []; @Published var aiSocketConnected = false; @Published var aiRightRailMode: AIRightRailMode = .hidden

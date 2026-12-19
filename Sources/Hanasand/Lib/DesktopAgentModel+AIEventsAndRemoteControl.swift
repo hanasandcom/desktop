@@ -19,6 +19,8 @@ extension DesktopAgentModel {
         }
 
         switch event.type {
+        case "conversation_updated":
+            applyChatHistoryUpdate(event)
         case "snapshot":
             aiClients = (event.clients ?? []).sortedForRuntime
             updateAISummaryFromClients()

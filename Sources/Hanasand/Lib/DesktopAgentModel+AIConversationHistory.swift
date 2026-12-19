@@ -17,7 +17,6 @@ extension DesktopAgentModel {
             let workspace = try await client.loadWorkspace()
             guard aiWorkspaceConversationLoadID == loadID else { return }
             aiWorkspaceConversations = workspace.conversations
-                .filter { $0.archivedAt == nil }
                 .sorted { $0.updatedAt > $1.updatedAt }
             if let selectedAIWorkspaceConversationID,
                !aiWorkspaceConversations.contains(where: { $0.id == selectedAIWorkspaceConversationID }) {
@@ -83,14 +82,14 @@ extension DesktopAgentModel {
             var conversation: DesktopAIConversation
             if let index = aiWorkspaceConversations.firstIndex(where: { $0.id == conversationID }) {
                 conversation = aiWorkspaceConversations[index]
-                if conversation.messages.isEmpty || conversation.title == "New chat" {
+                if conversation.title == "New chat" {
                     conversation.title = String(title.prefix(72))
                 }
                 conversation.updatedAt = ISO8601DateFormatter().string(from: Date())
                 Self.upsert(Self.workspaceMessage(userMessage), into: &conversation.messages)
                 Self.upsert(Self.workspaceMessage(assistantMessage), into: &conversation.messages)
                 aiWorkspaceConversations[index] = conversation
-                try await client.updateConversation(conversation)
+                // Message upserts set the initial title server-side without overwriting a rename.
             } else {
                 conversation = DesktopAIConversation(id: conversationID, ownerId: settings.userID, title: String(title.prefix(72)))
                 conversation.messages = [Self.workspaceMessage(userMessage), Self.workspaceMessage(assistantMessage)]

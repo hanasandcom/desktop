@@ -3,6 +3,8 @@ import SwiftUI
 struct VMResourceSummary: View {
     @Environment(\.desktopTheme) private var theme
     let vm: DashboardVM
+    var usage: VMUsage? = nil
+    var showsUsage = false
 
     private var statusColor: Color {
         switch vm.status?.lowercased() {
@@ -18,14 +20,25 @@ struct VMResourceSummary: View {
             HStack {
                 Circle().fill(statusColor).frame(width: 8, height: 8)
                 Text(vm.statusLabel).foregroundStyle(theme.textSecondary)
+                if showsUsage {
+                    Spacer(minLength: 4)
+                    if let stamp = usage?.timestamp {
+                        Text("Sample · " + formatDateText(stamp, fallback: stamp))
+                            .help(stamp).foregroundStyle(theme.textTertiary).font(.caption)
+                    } else {
+                        Text("No sample").foregroundStyle(theme.textTertiary).font(.caption)
+                    }
+                }
             }
             HStack(spacing: 6) {
-                pill("CPU", vm.cpuLimit, .blue)
-                pill("RAM", vm.memoryLimit, .purple)
+                pill("CPU", showsUsage ? usage?.cpuLabel : vm.cpuLimit, .blue)
+                pill("RAM", showsUsage ? usage?.memoryLabel : vm.memoryLimit, .purple)
             }
+            .minimumScaleFactor(0.8)
+            .help(showsUsage ? (usage?.timestamp.map { "Last measured " + formatDateText($0, fallback: $0) } ?? "No measurement available") : "Configured limits")
             Divider().overlay(theme.divider)
             Label(vm.ownerLabel, systemImage: "person").foregroundStyle(theme.textSecondary)
-        }.font(.system(size: 12, weight: .medium))
+        }.font(.system(size: 12, weight: .medium)).lineLimit(1)
     }
 
     private func pill(_ title: String, _ value: String?, _ color: Color) -> some View {

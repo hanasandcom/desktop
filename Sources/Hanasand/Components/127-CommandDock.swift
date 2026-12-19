@@ -53,10 +53,7 @@ struct CommandDock: View {
                         model.submitAIChatPrompt()
                     }
 
-                ViewThatFits(in: .horizontal) {
-                    actionRow
-                    compactActionRows
-                }
+                actionRow
             }
             .padding(.horizontal, 18)
             .padding(.top, 26)
@@ -113,46 +110,30 @@ struct CommandDock: View {
 
     private var actionRow: some View {
         HStack(spacing: 10) {
-            primaryActions
-            Spacer(minLength: 8)
-            secondaryActions
-        }
-        .font(.system(size: 12, weight: .medium))
-        .foregroundStyle(theme.textSecondary)
-    }
-
-    private var compactActionRows: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                primaryActions
-                Spacer(minLength: 0)
-                submitButton
+            Button(action: model.chooseAIChatImages) {
+                Image(systemName: "photo.badge.plus")
+                    .font(.system(size: 17, weight: .medium))
+                    .frame(width: 32, height: 32)
+                    .contentShape(Rectangle())
             }
-            HStack(spacing: 8) {
-                Spacer(minLength: 0)
-                secondaryActions
-            }
-        }
-        .font(.system(size: 12, weight: .medium))
-        .foregroundStyle(theme.textSecondary)
-    }
-
-    private var primaryActions: some View {
-        Group {
-            CommandDockQuickButton(title: "Add images", icon: "photo.badge.plus") {
-                model.chooseAIChatImages()
-            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Add images")
+            .help("Add images")
             .disabled(model.aiPromptImages.count >= 25 || model.isRunning)
-            CommandDockQuickButton(title: model.isRunning ? "Send next" : "Send now", icon: model.isRunning ? "arrow.turn.down.right" : "paperplane") {
-                model.submitAIChatPrompt()
-            }
-        }
-    }
 
-    private var secondaryActions: some View {
-        Group {
+            if !model.promptQueue.isEmpty {
+                CommandDockQuickButton(
+                    title: model.isRunning ? "Send next" : "Send now",
+                    icon: model.isRunning ? "arrow.turn.down.right" : "paperplane",
+                    action: model.submitAIChatPrompt
+                )
+                .disabled(!canSubmit)
+            }
+            Spacer(minLength: 8)
             submitButton
         }
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(theme.textSecondary)
     }
 
     private var submitButton: some View {

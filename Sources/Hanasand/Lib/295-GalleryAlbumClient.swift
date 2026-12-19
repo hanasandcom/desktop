@@ -202,15 +202,15 @@ struct GalleryAlbumClient {
 
     func listLibraryPage(offset: Int = 0, search: String = "", favorites: Bool = false,
                          imagesOnly: Bool = false, videosOnly: Bool = false,
-                         recentOnly: Bool = false) async throws -> GalleryLibraryPage {
-        guard (0...1_000_000).contains(offset) else { throw GalleryAlbumClientError.invalidPage }
+                         recentOnly: Bool = false, pageSize: Int = 60) async throws -> GalleryLibraryPage {
+        guard (1...100).contains(pageSize), (0...1_000_000).contains(offset) else { throw GalleryAlbumClientError.invalidPage }
         guard !(imagesOnly && videosOnly) else { throw GalleryAlbumClientError.invalidMediaFilter }
         let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
         guard term.count <= 200, !term.contains("\0") else { throw GalleryAlbumClientError.invalidSearch }
         var components = URLComponents()
         components.path = "/files/user/\(try segment(userId))"
         components.queryItems = [
-            URLQueryItem(name: "limit", value: "60"),
+            URLQueryItem(name: "limit", value: String(pageSize)),
             URLQueryItem(name: "offset", value: String(offset)),
             URLQueryItem(name: "search", value: term)
         ]
@@ -223,7 +223,7 @@ struct GalleryAlbumClient {
         guard rows.allSatisfy({ !$0.id.isEmpty && $0.id.count <= 128 && !$0.type.isEmpty }) else {
             throw GalleryAlbumClientError.invalidResponse
         }
-        return GalleryLibraryPage(items: rows, nextOffset: offset + rows.count, hasMore: rows.count == 60)
+        return GalleryLibraryPage(items: rows, nextOffset: offset + rows.count, hasMore: rows.count == pageSize)
     }
 
     func listTrashPage(offset: Int = 0, search: String = "") async throws -> GalleryLibraryPage {

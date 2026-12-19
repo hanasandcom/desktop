@@ -15,6 +15,12 @@ struct AISocketEvent: Decodable {
     let clients: [AIConnectedClient]?
     let client: AIConnectedClient?
     let conversationId: String?
+    let title: String?
+    let updatedAt: String?
+    let archivedAt: String?
+    let sidebarPinnedAt: String?
+    let archived: Bool?
+    let pinned: Bool?
     let requestId: String?
     let turnId: String?
     let assistantMessageId: String?

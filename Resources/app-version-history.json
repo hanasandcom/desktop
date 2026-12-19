@@ -1,5 +1,5 @@
 [
-  { "version": "0.1.166", "released_at": "2026-12-19T02:22:09Z", "notes": "Removes the black background behind the sidebar logo." },
+  { "version": "0.1.166", "released_at": "2026-12-19T02:34:43Z", "notes": "Opens Images at the newest photos, aligns VM cards and shows measured usage. Adds live chat renaming and history actions, simplifies the composer and removes the logo background." },
   { "version": "0.1.165", "released_at": "2026-12-19T01:44:00Z", "notes": "Adds Markdown replies, compact chat images and three themes with matching browser cursors." },
   { "version": "0.1.164", "released_at": "2026-12-19T01:22:00Z", "notes": "Adds Mail reminders, host details and an illuminated cursor in shared browser previews." },
   { "version": "0.1.163", "released_at": "2026-12-19T01:17:39Z", "notes": "Fixes live chat images and shared browser previews across devices." },

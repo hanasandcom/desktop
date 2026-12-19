@@ -27,9 +27,7 @@ struct GalleryLibraryNativePanel: View {
     @State private var restoring: Set<String> = []
     @State private var preview: GalleryLibraryItem?
     @State private var sessionRevision = 0
-    @State private var didInitialGalleryPosition = false
     @State private var galleryScrollOffset: CGFloat = 0
-    @State private var previousGalleryScrollOffset: CGFloat = 0
     @State private var galleryContentHeight: CGFloat = 0
     @State private var galleryViewportHeight: CGFloat = 0
     @State private var hoveredAlbumID: String?
@@ -200,6 +198,9 @@ struct GalleryLibraryNativePanel: View {
                                 })
                             LazyVStack(alignment: .leading, spacing: 14) {
                                 Color.clear.frame(height: 1).id("gallery-oldest-anchor")
+                                if hasMore && !loadingMore && galleryContentHeight <= galleryViewportHeight {
+                                    Button("Load older photos") { loadMore() }.buttonStyle(.link)
+                                }
                                 if loadingMore {
                                     ProgressView("Loading older photos…").font(.system(size: 12)).padding(.vertical, 8)
                                 }
@@ -243,13 +244,15 @@ struct GalleryLibraryNativePanel: View {
                                 Color.clear.preference(key: GalleryContentHeightPreferenceKey.self, value: geometry.size.height)
                             })
                             }
+                            .defaultScrollAnchor(.bottom)
+                            .id(files.isEmpty)
                             .coordinateSpace(name: "galleryScroll")
                             .background(GeometryReader { geometry in
                                 Color.clear.preference(key: GalleryViewportHeightPreferenceKey.self, value: geometry.size.height)
                             })
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             VStack(spacing: 8) {
-                                if galleryIsAtTop || galleryRowsFromBottom >= 10 {
+                                if !galleryIsAtTop && galleryRowsFromBottom >= 10 {
                                     galleryJumpButton("arrow.up", label: "Go to oldest photos") {
                                         withAnimation(.easeInOut(duration: 0.25)) { galleryProxy.scrollTo("gallery-oldest-anchor", anchor: .top) }
                                     }
@@ -264,22 +267,12 @@ struct GalleryLibraryNativePanel: View {
                           }
                           .frame(maxWidth: .infinity, maxHeight: .infinity)
                           .onPreferenceChange(GalleryScrollOffsetPreferenceKey.self) { galleryScrollOffset = $0 }
-                          .onChange(of: galleryScrollOffset) { _, newOffset in
-                            let movedTowardOldest = newOffset > previousGalleryScrollOffset
-                            previousGalleryScrollOffset = newOffset
-                            guard didInitialGalleryPosition, movedTowardOldest, newOffset >= -50 else { return }
+                          .onChange(of: galleryScrollOffset) { oldOffset, newOffset in
+                            guard oldOffset < 0, newOffset > oldOffset, newOffset >= -100 else { return }
                             loadMore()
                           }
                           .onPreferenceChange(GalleryContentHeightPreferenceKey.self) { galleryContentHeight = $0 }
                           .onPreferenceChange(GalleryViewportHeightPreferenceKey.self) { galleryViewportHeight = $0 }
-                          .onChange(of: loading) { _, isLoading in
-                            guard !isLoading, !files.isEmpty, !didInitialGalleryPosition else { return }
-                            Task { @MainActor in
-                                await Task.yield()
-                                galleryProxy.scrollTo("gallery-newest-anchor", anchor: .bottom)
-                                didInitialGalleryPosition = true
-                            }
-                          }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
@@ -341,8 +334,6 @@ struct GalleryLibraryNativePanel: View {
             albumTimeline = []
         }
         .task(id: queryKey) {
-            didInitialGalleryPosition = false
-            previousGalleryScrollOffset = 0
             sessionRevision += 1
             let request = UUID()
             activeRequest = request
@@ -350,7 +341,9 @@ struct GalleryLibraryNativePanel: View {
             favoritePending = [:]
             preview = nil
             guard !impersonating, model.hasHanasandAuth else { return }
-            do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+            if !search.isEmpty {
+                do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+            }
             await loadPage(offset: 0, reset: true, request: request)
         }
         .onDisappear { activeRequest = UUID(); preview = nil }
@@ -588,7 +581,15 @@ struct GalleryLibraryNativePanel: View {
         } label: {
             Group {
                 if file.type.hasPrefix("image/") {
-                    GalleryLibraryThumbnail(settings: model.settings, file: file, sessionRevision: sessionRevision)
+                    GeometryReader { tile in
+                        let rect = tile.frame(in: .named("galleryScroll"))
+                        if galleryViewportHeight > 0 && rect.maxY > 0 && rect.minY < galleryViewportHeight {
+                            GalleryLibraryThumbnail(settings: model.settings, file: file, sessionRevision: sessionRevision)
+                                .frame(width: tile.size.width, height: tile.size.height)
+                        } else {
+                            theme.card
+                        }
+                    }
                 } else {
                     ZStack {
                         theme.card
@@ -698,7 +699,8 @@ struct GalleryLibraryNativePanel: View {
             } else {
                 page = try await client.listLibraryPage(offset: requestedOffset, search: search,
                                                         favorites: favoritesOnly, imagesOnly: imagesOnly,
-                                                        videosOnly: videosOnly, recentOnly: recentOnly)
+                                                        videosOnly: videosOnly, recentOnly: recentOnly,
+                                                        pageSize: requestedOffset == 0 ? 24 : 60)
             }
             guard request == activeRequest else { return }
             albumTimeline = page.timeline
@@ -722,12 +724,12 @@ struct GalleryLibraryNativePanel: View {
 
     @MainActor private func loadMore() {
         guard hasMore, !loading, !loadingMore else { return }
+        loadingMore = true
         let request = activeRequest
         Task { await loadPage(offset: offset, reset: false, request: request) }
     }
 
     @MainActor private func retry() {
-        didInitialGalleryPosition = false
         let request = UUID()
         activeRequest = request
         Task { await loadPage(offset: 0, reset: true, request: request) }

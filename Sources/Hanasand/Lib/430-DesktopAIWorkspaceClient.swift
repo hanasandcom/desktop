@@ -530,6 +530,10 @@ struct DesktopAIWorkspaceClient {
         let _: EmptyResponse = try await request(path, method: "PUT", body: conversation.persistencePayload())
     }
 
+    func patchChat(id: String, fields: [String: DesktopAIJSONValue]) async throws -> DesktopAIConversation {
+        try await request("ai/conversations/\(try segment(id))", method: "PUT", body: fields)
+    }
+
     func deleteConversation(id: String) async throws {
         let _: EmptyResponse = try await request("ai/conversations/\(try segment(id))", method: "DELETE", body: nil)
     }

@@ -74,6 +74,24 @@ final class GalleryLibraryTests: XCTestCase {
         XCTAssertEqual(request?.value(forHTTPHeaderField: "Cache-Control"), "no-store")
     }
 
+    func testInitialCapturePageDoesNotFetchOlderPagesOrUseUploadOrder() async throws {
+        var requests = [URLRequest]()
+        let client = try GalleryAlbumClient(settings: settings) { request in
+            requests.append(request)
+            let rows = (0..<24).map { #"{"id":"\#($0)","type":"image/jpeg","photo_taken_at":"2026-12-19T01:00:00Z"}"# }
+            return self.response(request, "[" + rows.joined(separator: ",") + "]")
+        }
+        let page = try await client.listLibraryPage(pageSize: 24)
+        XCTAssertEqual(requests.count, 1)
+        let query = URLComponents(url: try XCTUnwrap(requests.first?.url), resolvingAgainstBaseURL: false)?.queryItems
+        XCTAssertEqual(query?.first { $0.name == "limit" }?.value, "24")
+        XCTAssertEqual(query?.first { $0.name == "offset" }?.value, "0")
+        XCTAssertNil(query?.first { $0.name == "sort" })
+        XCTAssertEqual(page.items.first?.photoTakenAt, "2026-12-19T01:00:00Z")
+        XCTAssertEqual(page.nextOffset, 24)
+        XCTAssertTrue(page.hasMore)
+    }
+
     func testLibraryFiltersImagesOnlyWhenRequested() async throws {
         let modes: [(Bool, String?)] = [(true, "images"), (false, nil)]
         for (imagesOnly, expectedMedia) in modes {

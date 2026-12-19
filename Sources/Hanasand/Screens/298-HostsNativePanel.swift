@@ -7,6 +7,8 @@ struct HostsNativePanel: View {
     @State private var detailHostID: HostOverviewEnvelope.Host.ID?
     @State private var consoleHost: HostOverviewEnvelope.Host?
     @State private var initialConsoleHostID: String?
+    @State private var usage: [String: VMUsage] = [:]
+    @State private var usageScope = ""
     @State private var isSearchPresented = false
     @State private var searchText = ""
 
@@ -170,6 +172,7 @@ struct HostsNativePanel: View {
                                 .buttonStyle(.plain)
                             }
                         }
+                        .task(id: model.infrastructureIdentity) { await refreshUsage() }
                     }
                     if model.isLoadingInfrastructureVMInventory { ProgressView().controlSize(.small) }
                 } else if model.isLoadingInfrastructureVMInventory {
@@ -183,20 +186,35 @@ struct HostsNativePanel: View {
         }
     }
 
+    @MainActor private func refreshUsage() async {
+        let scope = model.infrastructureIdentity
+        let url = model.settings.apiBaseURL.normalizedBaseURL.appendingAPIPath("vm/metrics")
+        while !Task.isCancelled && scope == model.infrastructureIdentity {
+            let samples: [VMUsage]? = try? await model.requestJSON(url, authenticated: true)
+            guard !Task.isCancelled, scope == model.infrastructureIdentity else { return }
+            let names = Set((model.infrastructureVMInventory ?? []).map(\.name))
+            usage = Dictionary((samples ?? []).filter { names.contains($0.name) }.map { ($0.name, $0) },
+                               uniquingKeysWith: { first, _ in first })
+            usageScope = scope
+            do { try await Task.sleep(for: .seconds(60)) } catch { return }
+        }
+    }
+
     private func vmCard(_ vm: DashboardVM) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Text(vm.name).font(.system(size: 20, weight: .bold)).foregroundStyle(theme.text)
+                    .lineLimit(1).truncationMode(.middle).help(vm.name)
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.right").foregroundStyle(theme.textSecondary)
             }
-            VMResourceSummary(vm: vm)
+            VMResourceSummary(vm: vm, usage: usageScope == model.infrastructureIdentity ? usage[vm.name] : nil, showsUsage: true)
             let operatingSystem = [vm.imageOS, vm.imageVersion].compactMap { $0 }.joined(separator: " ")
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 12) {
-                hostDetail(label: "Address", value: vm.ipv4?.isEmpty == false ? vm.ipv4! : "Not reported")
-                hostDetail(label: "Operating system", value: operatingSystem.isEmpty ? "Not reported" : operatingSystem)
-                hostDetail(label: "Hostname", value: vm.name)
-                hostDetail(label: "Access users", value: vm.accessUsers?.isEmpty == false ? vm.accessUsers!.joined(separator: ", ") : vm.ownerLabel)
+                vmDetail(label: "Address", value: vm.ipv4?.isEmpty == false ? vm.ipv4! : "Not reported")
+                vmDetail(label: "Operating system", value: operatingSystem.isEmpty ? "Not reported" : operatingSystem)
+                vmDetail(label: "Hostname", value: vm.name)
+                vmDetail(label: "Access users", value: vm.accessUsers?.isEmpty == false ? vm.accessUsers!.joined(separator: ", ") : vm.ownerLabel)
             }
         }
         .padding(16)
@@ -277,6 +295,16 @@ struct HostsNativePanel: View {
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .help(label)
             .accessibilityLabel(label)
+    }
+
+    private func vmDetail(label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.system(size: 13)).foregroundStyle(theme.textSecondary)
+            Text(verbatim: value).font(.system(size: 15, weight: .medium)).foregroundStyle(theme.text)
+                .truncationMode(.middle).help(value).textSelection(.enabled)
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func hostDetail(label: String, value: String) -> some View {

@@ -15,6 +15,7 @@ struct AIWorkspace: View {
     @Environment(\.desktopTheme) var theme
     @State var showImportHint = true
     @State private var showConversationHistory = false
+    @State private var showingArchivedChats = false
     let commandFocused: FocusState<Bool>.Binding
 
     var body: some View {
@@ -122,50 +123,34 @@ struct AIWorkspace: View {
                 .help("Start a new chat")
             }
 
-            if model.isLoadingAIWorkspaceConversations && model.aiWorkspaceConversations.isEmpty {
-                ProgressView("Loading chats…")
-                    .font(.system(size: 12))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 12)
-            } else if !model.aiWorkspaceConversationsError.isEmpty && model.aiWorkspaceConversations.isEmpty {
-                Text(model.aiWorkspaceConversationsError)
-                    .font(.system(size: 12))
-                    .foregroundStyle(theme.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.vertical, 8)
-            } else if model.aiWorkspaceConversations.isEmpty {
-                Text("Your previous chats will appear here.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(theme.textTertiary)
-                    .padding(.vertical, 12)
+            let chats = model.aiWorkspaceConversations.filter { ($0.archivedAt != nil) == showingArchivedChats }
+            if showingArchivedChats || model.aiWorkspaceConversations.contains(where: { $0.archivedAt != nil }) {
+                Picker("History", selection: $showingArchivedChats) {
+                    Text("Chats").tag(false)
+                    Text("Archived").tag(true)
+                }.pickerStyle(.segmented).labelsHidden()
+            }
+            if !model.chatEditError.isEmpty {
+                Text(model.chatEditError).font(.caption).foregroundStyle(theme.danger)
+            }
+            if chats.isEmpty {
+                if model.isLoadingAIWorkspaceConversations {
+                    ProgressView("Loading chats…")
+                } else {
+                    Text(model.aiWorkspaceConversationsError.isEmpty
+                         ? (showingArchivedChats ? "No archived chats." : "Your previous chats will appear here.")
+                         : model.aiWorkspaceConversationsError)
+                        .font(.system(size: 12)).foregroundStyle(theme.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
+                }
             } else {
                 ScrollView {
                     LazyVStack(spacing: 4) {
-                        ForEach(model.aiWorkspaceConversations) { conversation in
-                            Button {
+                        ForEach(chats.filter(\.isSidebarPinned) + chats.filter { !$0.isSidebarPinned }) { conversation in
+                            ChatHistoryRow(chat: conversation) {
                                 model.selectAIWorkspaceConversation(conversation)
                                 showConversationHistory = false
-                            } label: {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(conversation.title.isEmpty ? "New chat" : conversation.title)
-                                        .font(.system(size: 13, weight: .medium))
-                                        .foregroundStyle(theme.text)
-                                        .lineLimit(1)
-                                    if let preview = conversation.messages.last(where: { !$0.content.isEmpty })?.content {
-                                        Text(preview)
-                                            .font(.system(size: 11))
-                                            .foregroundStyle(theme.textTertiary)
-                                            .lineLimit(1)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 8)
-                                .background(model.selectedAIWorkspaceConversationID == conversation.id ? theme.card : .clear)
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
