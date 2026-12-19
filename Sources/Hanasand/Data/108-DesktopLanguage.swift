@@ -81,6 +81,7 @@ enum DesktopCopy {
         guard language != .english else { return original }
         let notes: [String: [DesktopLanguage: String]] = [
             "0.1.161": [.norwegian: "Legger til samlet AI-rutesøk, private bildevisninger med en gang, trygge vertshandlinger og e-postreaksjoner.", .spanish: "Añade búsqueda unificada de rutas con IA, vistas previas privadas instantáneas, acciones seguras para hosts y reacciones de correo."],
+            "0.1.162": [.norwegian: "Legger til direkte nettleserforhåndsvisninger og gjenoppretter delte bildeforhåndsvisninger etter tilkobling på nytt.", .spanish: "Añade vistas previas del navegador en tiempo real y restaura las imágenes compartidas al reconectarse."],
             "0.1.160": [.norwegian: "Fjerner de overflødige versjonskortene for installert og nyeste på Oppdateringer.", .spanish: "Elimina las tarjetas redundantes de versión instalada y más reciente en Actualizaciones."],
             "0.1.159": [.norwegian: "Legger til språkvalg på norsk, engelsk og spansk, med oversatt oppdateringshistorikk.", .spanish: "Añade selección de idioma en noruego, inglés y español, con el historial de actualizaciones traducido."],
             "0.1.158": [.norwegian: "Ser etter oppdateringer når siden åpnes og hvert femte minutt, med tydeligere versjonshistorikk og datoer.", .spanish: "Busca actualizaciones al abrir la página y cada cinco minutos, con un historial de versiones y fechas más claros."],
