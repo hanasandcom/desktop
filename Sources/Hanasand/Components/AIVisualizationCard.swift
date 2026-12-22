@@ -47,6 +47,10 @@ private struct VisualizationSection: View {
         VStack(alignment: .leading, spacing: 9) {
             if let title = section.title { Text(verbatim: title).font(.headline) }
             switch section.kind {
+            case .drawing, .scene3d:
+                if let graphic = section.graphic {
+                    VisualizationGraphicView(graphic: graphic)
+                }
             case .metrics:
                 LazyVGrid(columns: [GridItem(section.items.count == 1 ? .flexible() : .adaptive(minimum: 130), spacing: 8)], alignment: .leading) {
                     ForEach(section.items.indices, id: \.self) { index in

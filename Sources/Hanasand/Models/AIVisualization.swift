@@ -1,7 +1,7 @@
 import Foundation
 
 struct AIVisualization {
-    enum Kind: String { case metrics, bars, line, steps, table }
+    enum Kind: String { case metrics, bars, line, steps, table, drawing, scene3d }
     enum Tone: String { case neutral, positive, warning, negative }
     struct Item {
         let label: String
@@ -14,6 +14,7 @@ struct AIVisualization {
         let title: String?
         let unit: String?
         let items: [Item]
+        var graphic: VisualizationGraphic? = nil
     }
     let title: String
     let subtitle: String?
@@ -21,7 +22,7 @@ struct AIVisualization {
 
     private enum Invalid: Error { case payload }
 
-    private static func text(_ field: DesktopAIJSONValue?, _ limit: Int) throws -> String? {
+    static func text(_ field: DesktopAIJSONValue?, _ limit: Int) throws -> String? {
         guard let field else { return nil }
         guard case .string(let value) = field, value.utf16.count <= limit,
               !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -52,14 +53,20 @@ struct AIVisualization {
         self.title = title
         subtitle = try Self.text(data["subtitle"], 240)
         var count = 0
+        var budget = VisualizationGraphic.Budget()
         sections = try rows.map { row in
             guard case .object(let fields) = row,
-                  fields.keys.allSatisfy(["type", "title", "unit", "items"].contains),
-                  case .string(let type)? = fields["type"], let kind = Kind(rawValue: type),
+                  case .string(let type)? = fields["type"], let kind = Kind(rawValue: type) else { throw Invalid.payload }
+            let title = try Self.text(fields["title"], 96)
+            if kind == .drawing || kind == .scene3d {
+                let graphic = try VisualizationGraphic(kind, fields, budget: &budget)
+                return Section(kind: kind, title: title, unit: nil, items: [], graphic: graphic)
+            }
+            guard fields.keys.allSatisfy(["type", "title", "unit", "items"].contains),
                   case .array(let items)? = fields["items"], (1...24).contains(items.count),
                   count + items.count <= 64 else { throw Invalid.payload }
             count += items.count
-            return Section(kind: kind, title: try Self.text(fields["title"], 96), unit: try Self.text(fields["unit"], 16),
+            return Section(kind: kind, title: title, unit: try Self.text(fields["unit"], 16),
                            items: try items.map { try Self.item($0, kind: kind) })
         }
     }

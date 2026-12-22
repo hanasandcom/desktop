@@ -83,10 +83,20 @@ private struct VisualizationSurface: View {
 }
 
 extension VisualizationTests {
+    @MainActor func testGraphicWindows() async throws {
+        let input = ProcessInfo.processInfo.environment["GRAPHIC_SAMPLE"]
+        let sample = try input.map { try String(contentsOfFile: $0, encoding: .utf8) } ?? GraphicTests.sample
+        try await renderWindows(sample, prefix: "graphic-")
+    }
+
     @MainActor func testChatAndShortcutWindows() async throws {
-        let model = DesktopAgentModel(visualFixture: ())
         let input = ProcessInfo.processInfo.environment["VISUALIZATION_SAMPLE"]
         let sample = try input.map { try String(contentsOfFile: $0, encoding: .utf8) } ?? fixture
+        try await renderWindows(sample, prefix: "")
+    }
+
+    @MainActor private func renderWindows(_ sample: String, prefix: String) async throws {
+        let model = DesktopAgentModel(visualFixture: ())
         model.selectedAIWorkspaceConversationID = "week"
         await model.handleAISocketText("""
         {"type":"prompt_complete","conversationId":"week","assistantMessageId":"answer","artifacts":[\(sample)]}
@@ -95,8 +105,12 @@ extension VisualizationTests {
         XCTAssertEqual(answer.id, "answer")
         XCTAssertTrue(answer.content.isEmpty)
         let card = try AIVisualization(XCTUnwrap(answer.artifacts.first))
-        XCTAssertEqual(card.sections.map(\.kind), [.metrics, .bars, .line, .steps, .table])
-        XCTAssertEqual(card.sections[0].items[0].value, 45)
+        if prefix.isEmpty {
+            XCTAssertEqual(card.sections.map(\.kind), [.metrics, .bars, .line, .steps, .table])
+            XCTAssertEqual(card.sections[0].items[0].value, 45)
+        } else {
+            XCTAssertTrue(card.sections.contains { $0.graphic != nil })
+        }
         let theme = DesktopTheme(preference: .graphite, systemScheme: .dark)
         _ = NSApplication.shared
         for shortcut in [false, true] {
@@ -121,7 +135,7 @@ extension VisualizationTests {
             let bytes = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
             XCTAssertGreaterThan(bytes.count, 5000)
             if let folder = ProcessInfo.processInfo.environment["VISUALIZATION_OUTPUT"] {
-                try bytes.write(to: URL(fileURLWithPath: folder).appendingPathComponent(shortcut ? "shortcut.png" : "chat.png"))
+                try bytes.write(to: URL(fileURLWithPath: folder).appendingPathComponent(prefix + (shortcut ? "shortcut.png" : "chat.png")))
             }
         }
     }
