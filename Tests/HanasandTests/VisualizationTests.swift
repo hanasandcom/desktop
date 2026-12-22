@@ -85,11 +85,26 @@ private struct VisualizationSurface: View {
 extension VisualizationTests {
     @MainActor func testChatAndShortcutWindows() async throws {
         let model = DesktopAgentModel(visualFixture: ())
-        let artifact = try JSONDecoder().decode(AIArtifact.self, from: Data(fixture.utf8))
-        model.aiMessages = [AIChatMessage(role: .assistant, content: "Weekly orders", artifacts: [artifact])]
+        let input = ProcessInfo.processInfo.environment["VISUALIZATION_SAMPLE"]
+        let sample = try input.map { try String(contentsOfFile: $0, encoding: .utf8) } ?? fixture
+        model.selectedAIWorkspaceConversationID = "week"
+        await model.handleAISocketText("""
+        {"type":"prompt_complete","conversationId":"week","assistantMessageId":"answer","artifacts":[\(sample)]}
+        """)
+        let answer = try XCTUnwrap(model.aiMessages.last)
+        XCTAssertEqual(answer.id, "answer")
+        XCTAssertTrue(answer.content.isEmpty)
+        let card = try AIVisualization(XCTUnwrap(answer.artifacts.first))
+        XCTAssertEqual(card.sections.map(\.kind), [.metrics, .bars, .line, .steps, .table])
+        XCTAssertEqual(card.sections[0].items[0].value, 45)
         let theme = DesktopTheme(preference: .graphite, systemScheme: .dark)
         _ = NSApplication.shared
         for shortcut in [false, true] {
+            if shortcut {
+                var chat = DesktopAIConversation(id: "week", ownerId: "test")
+                chat.messages = [DesktopAgentModel.workspaceMessage(answer)]
+                model.selectAIWorkspaceConversation(chat)
+            }
             let content = VisualizationSurface(shortcut: shortcut).environmentObject(model)
                 .environment(\.desktopTheme, theme).frame(width: shortcut ? 740 : 1050, height: 820)
                 .background(theme.background)
