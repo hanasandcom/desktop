@@ -278,6 +278,7 @@ extension DesktopAgentModel {
 
     func finishActiveAIResponse(content: String?, artifacts: [AIArtifact], overhead: AIOverheadSample?, assistantMessageId: String? = nil) {
         isRunning = false
+        let artifacts = artifacts.prefix(20).compactMap(\.validatedForChat)
         aiLastDuration = elapsedAIRunText(overhead: overhead)
         if let index = responseMessageIndex(assistantMessageId: assistantMessageId) {
             if let content, !content.isEmpty {
@@ -285,15 +286,15 @@ extension DesktopAgentModel {
             }
             aiMessages[index].isPending = false
             aiMessages[index].toolProgressLabel = nil
-            aiMessages[index].artifacts = Array(artifacts.prefix(20))
+            aiMessages[index].artifacts = artifacts
             persistActiveAIMessage(at: index)
-        } else if let content, !content.isEmpty, !aiMessages.contains(where: { $0.role == .assistant && $0.content == content }) {
-            aiMessages.append(AIChatMessage(role: .assistant, content: content, artifacts: Array(artifacts.prefix(20))))
+        } else if !artifacts.isEmpty || (content?.isEmpty == false && !aiMessages.contains(where: { $0.role == .assistant && $0.content == content })) {
+            aiMessages.append(AIChatMessage(id: assistantMessageId ?? UUID().uuidString, role: .assistant, content: content ?? "", artifacts: artifacts))
             persistActiveAIMessage(at: aiMessages.count - 1)
         }
 
         if !artifacts.isEmpty {
-            for artifact in artifacts.prefix(8) {
+            for artifact in artifacts.prefix(8) where artifact.kind != "visualization" {
                 appendAITrace(.file, title: artifact.displayTitle, detail: artifact.displayDetail)
             }
         }

@@ -37,6 +37,11 @@ struct DesktopRouteSearchPalette: View {
     @FocusState private var chatFocused: Bool
     @State private var isAskingAI = false
 
+    init(isPresented: Binding<Bool>, opensChat: Bool = false) {
+        _isPresented = isPresented
+        _isAskingAI = State(initialValue: opensChat)
+    }
+
     private var items: [DesktopRouteSearchItem] {
         let sections = DesktopSection.allCases
         let sectionItems = sections.map { section in

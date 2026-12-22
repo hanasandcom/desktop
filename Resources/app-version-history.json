@@ -1,4 +1,5 @@
 [
+  { "version": "0.1.167", "released_at": "2026-12-22T21:46:27Z", "notes": "Adds interactive charts, metrics, steps and tables to Chat and Command-K, including saved conversations." },
   { "version": "0.1.166", "released_at": "2026-12-19T02:34:43Z", "notes": "Opens Images at the newest photos, aligns VM cards and shows measured usage. Adds live chat renaming and history actions, simplifies the composer and removes the logo background." },
   { "version": "0.1.165", "released_at": "2026-12-19T01:44:00Z", "notes": "Adds Markdown replies, compact chat images and three themes with matching browser cursors." },
   { "version": "0.1.164", "released_at": "2026-12-19T01:22:00Z", "notes": "Adds Mail reminders, host details and an illuminated cursor in shared browser previews." },

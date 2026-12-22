@@ -46,7 +46,7 @@ extension DesktopAgentModel {
             let progressLabel = Self.stringValue(message.metadata["toolProgressLabel"])
             let activities = Self.toolActivities(message.metadata["toolActivities"])
             let attachments = Self.chatAttachments(message.metadata["files"])
-            let artifacts = Self.aiArtifacts(message.metadata["artifacts"])
+            let artifacts = message.role == "assistant" ? Self.aiArtifacts(message.metadata["artifacts"]) : []
             guard !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     || message.pending || progressLabel != nil || !activities.isEmpty || !attachments.isEmpty || !artifacts.isEmpty else { return nil }
             let role: AIChatMessage.Role = message.role == "user" ? .user : .assistant
@@ -192,7 +192,7 @@ extension DesktopAgentModel {
         return values.compactMap { value in
             guard case .object(let object) = value,
                   case .string(let kind)? = object["kind"],
-                  ["mail_search_results", "mail_message", "app_navigation", "host_power_preview"].contains(kind) else { return nil }
+                  ["mail_search_results", "mail_message", "app_navigation", "host_power_preview", "visualization"].contains(kind) else { return nil }
             return AIArtifact(
                 kind: kind,
                 title: stringValue(object["title"]),
@@ -205,7 +205,7 @@ extension DesktopAgentModel {
                     if case .object(let data) = value { return data }
                     return nil
                 }
-            )
+            ).validatedForChat
         }.prefix(20).map { $0 }
     }
 
@@ -256,7 +256,7 @@ extension DesktopAgentModel {
         return result
     }
 
-    private static func workspaceMessage(_ message: AIChatMessage) -> DesktopAIMessage {
+    static func workspaceMessage(_ message: AIChatMessage) -> DesktopAIMessage {
         var metadata: [String: DesktopAIJSONValue] = [:]
         if let label = message.toolProgressLabel, !label.isEmpty {
             metadata["toolProgressLabel"] = .string(label)

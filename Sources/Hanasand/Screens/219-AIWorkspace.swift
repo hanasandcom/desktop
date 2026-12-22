@@ -44,7 +44,7 @@ struct AIWorkspace: View {
         }
         .background(theme.background)
         .task {
-            await model.loadAIPage()
+            if !model.isVisualFixture { await model.loadAIPage() }
         }
         .onAppear {
             showImportHint = true

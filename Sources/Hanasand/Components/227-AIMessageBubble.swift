@@ -25,6 +25,14 @@ struct AIMessageBubble: View {
         }
     }
 
+    private var showsMessageText: Bool {
+        let text = message.content.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return false }
+        guard message.role == .assistant else { return true }
+        if message.artifacts.contains(where: { $0.kind == "visualization" && $0.title == text }) { return false }
+        return !(text.contains("\"visualization\"") && (text.hasPrefix("{") || text.hasPrefix("<tool_call>") || text.hasPrefix("```json")))
+    }
+
     var standardMessage: some View {
         VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 6) {
             HStack {
@@ -34,7 +42,7 @@ struct AIMessageBubble: View {
                 VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 8) {
                     if message.role == .assistant && message.isPending {
                         AIWorkingProgressView(message: message)
-                    } else if !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    } else if showsMessageText {
                         AIMessageContentView(content: message.content, isError: message.isError,
                                              rendersMarkdown: message.role == .assistant)
                             .padding(message.role == .user ? 14 : 0)
@@ -90,7 +98,13 @@ struct AIMessageBubble: View {
                         if !message.artifacts.isEmpty {
                             VStack(alignment: .leading, spacing: 7) {
                                 ForEach(Array(message.artifacts.enumerated()), id: \.offset) { item in
-                                    AIArtifactCard(artifact: item.element)
+                                    if item.element.kind == "visualization" {
+                                        if let card = try? AIVisualization(item.element) {
+                                            AIVisualizationCard(card: card)
+                                        }
+                                    } else {
+                                        AIArtifactCard(artifact: item.element)
+                                    }
                                 }
                             }
                             .padding(.top, 4)
@@ -104,7 +118,7 @@ struct AIMessageBubble: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            if isHovered && !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if isHovered && showsMessageText {
                 copyButton
                     .padding(.top, message.role == .user ? 6 : 0)
                     .padding(.trailing, message.role == .user ? 12 : 0)

@@ -80,6 +80,8 @@ enum DesktopCopy {
     static func releaseNotes(version: String, original: String, language: DesktopLanguage) -> String {
         guard language != .english else { return original }
         let notes: [String: [DesktopLanguage: String]] = [
+            "0.1.167": [.norwegian: "Viser interaktive diagrammer, nøkkeltall, trinn og tabeller i chat og ⌘K, også i lagrede samtaler.",
+                        .spanish: "Añade gráficos interactivos, métricas, pasos y tablas al chat y a ⌘K, también en conversaciones guardadas."],
             "0.1.166": [.norwegian: "Viser de nyeste bildene først og målt ressursbruk på like store VM-kort. Legger til chatmeny og navneendring i sanntid, forenkler skrivefeltet og fjerner logobakgrunnen.",
                         .spanish: "Muestra primero las fotos más recientes y el uso real en tarjetas de máquinas virtuales uniformes. Añade un menú y cambio de nombre en tiempo real a los chats, simplifica el editor y elimina el fondo del logotipo."],
             "0.1.165": [.norwegian: "Legger til Markdown-svar, kompakte bilder i chatten og tre temaer med matchende nettleserpekere.",
