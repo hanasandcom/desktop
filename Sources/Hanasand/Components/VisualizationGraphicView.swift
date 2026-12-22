@@ -59,6 +59,7 @@ final class GraphicSceneView: SCNView {
     private var current = [VisualizationGraphic.Object]()
     private var center = SIMD3<Float>.zero
     private var radius: Float = 1
+    private var samples = [SIMD3<Float>]()
     private var yaw: Float = 0
     private var pitch: Float = 0
 
@@ -74,22 +75,62 @@ final class GraphicSceneView: SCNView {
         let bounds = model.boundingSphere
         center = SIMD3<Float>(bounds.center)
         radius = max(Float(bounds.radius), 0.0001)
+        // Fit actual mesh points and transformed primitive bounds, excluding the shadow.
+        samples = zip(objects, model.childNodes).flatMap { object, node -> [SIMD3<Float>] in
+            if case .mesh(let vertices, let indices, _) = object {
+                return Set(indices).map { SIMD3<Float>(vertices[Int($0)]) }
+            }
+            return (0..<8).map { i in
+                let corner = SIMD3<Float>(i & 1 == 0 ? -0.5 : 0.5, i & 2 == 0 ? -0.5 : 0.5, i & 4 == 0 ? -0.5 : 0.5)
+                return node.simdConvertPosition(corner, to: model)
+            }
+        }
+        addGroundShadow(to: scene.rootNode)
         let camera = SCNNode()
         camera.camera = SCNCamera()
-        camera.camera?.fieldOfView = 40
+        camera.camera?.fieldOfView = 26
         camera.camera?.automaticallyAdjustsZRange = true
         scene.rootNode.addChildNode(camera)
-        for (type, power) in [(SCNLight.LightType.ambient, 480.0), (.directional, 880.0)] {
+        func studioLight(_ type: SCNLight.LightType, _ power: CGFloat, _ x: CGFloat, _ y: CGFloat, _ color: NSColor) {
             let light = SCNNode()
             light.light = SCNLight()
             light.light?.type = type
             light.light?.intensity = power
-            light.eulerAngles = SCNVector3(-0.7, -0.55, 0)
+            light.light?.color = color
+            light.eulerAngles = SCNVector3(x, y, 0)
             camera.addChildNode(light)
         }
+        studioLight(.ambient, 360, 0, 0, .white)
+        studioLight(.directional, 840, -0.75, -0.65, NSColor(srgbRed: 1, green: 0.96, blue: 0.91, alpha: 1))
+        studioLight(.directional, 310, -0.15, 1.1, NSColor(srgbRed: 0.79, green: 0.89, blue: 1, alpha: 1))
+        studioLight(.directional, 740, -0.45, 2.7, .white)
         self.scene = scene
         pointOfView = camera
         resetOrbit()
+    }
+
+    private func addGroundShadow(to root: SCNNode) {
+        guard let first = samples.first else { return }
+        let low = samples.reduce(first) { simd_min($0, $1) }
+        let high = samples.reduce(first) { simd_max($0, $1) }
+        let span = high - low
+        let width = max(span.x, radius * 0.12)
+        let depth = max(span.z, radius * 0.12)
+        let plane = SCNPlane(width: CGFloat(width * 1.65), height: CGFloat(depth * 1.75))
+        let material = SCNMaterial()
+        material.lightingModel = .constant
+        material.writesToDepthBuffer = false
+        material.diffuse.contents = NSImage(size: NSSize(width: 256, height: 256), flipped: false) { rect in
+            let middle = NSPoint(x: rect.midX, y: rect.midY)
+            NSGradient(colors: [NSColor.black.withAlphaComponent(0.6), NSColor.black.withAlphaComponent(0.32),
+                                NSColor.black.withAlphaComponent(0)])?.draw(fromCenter: middle, radius: 0, toCenter: middle, radius: 128, options: [])
+            return true
+        }
+        plane.materials = [material]
+        let shadow = SCNNode(geometry: plane)
+        shadow.simdPosition = SIMD3((low.x + high.x) / 2, low.y - radius * 0.002, (low.z + high.z) / 2)
+        shadow.simdEulerAngles.x = -.pi / 2
+        root.addChildNode(shadow)
     }
 
     private func resetOrbit() {
@@ -105,11 +146,31 @@ final class GraphicSceneView: SCNView {
 
     private func updateCamera() {
         guard let camera = pointOfView, bounds.width > 0, bounds.height > 0 else { return }
-        let aspect = min(1, Float(bounds.width / bounds.height))
-        let distance = radius * 1.08 / sin(atan(tan(Float.pi / 9) * aspect))
+        let aspect = Float(bounds.width / bounds.height)
         let direction = SIMD3<Float>(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
-        camera.simdPosition = center + distance * direction
-        camera.simdLook(at: center)
+        let right = SIMD3<Float>(cos(yaw), 0, -sin(yaw))
+        let up = simd_cross(direction, right)
+        let halfHeight = tan(Float.pi * 13 / 180)
+        // Fit both sides of the perspective frustum independently so asymmetric scenes stay centered.
+        func fit(_ axis: SIMD3<Float>, slope: Float) -> (offset: Float, distance: Float) {
+            var low = Float.infinity
+            var high = -Float.infinity
+            for point in samples {
+                let delta = point - center
+                let depth = simd_dot(delta, direction) * slope
+                let projected = simd_dot(delta, axis)
+                low = min(low, projected - depth)
+                high = max(high, projected + depth)
+            }
+            return ((high + low) / 2, (high - low) / (2 * slope))
+        }
+        guard !samples.isEmpty else { return }
+        let horizontal = fit(right, slope: halfHeight * aspect / 1.14)
+        let vertical = fit(up, slope: halfHeight / 1.18)
+        let target = center + right * horizontal.offset + up * vertical.offset
+        let distance = max(radius * 0.1, horizontal.distance, vertical.distance)
+        camera.simdPosition = target + distance * direction
+        camera.simdLook(at: target)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -160,7 +221,9 @@ final class GraphicSceneView: SCNView {
         let material = SCNMaterial()
         material.diffuse.contents = paint(rgb)
         material.isDoubleSided = true
-        material.lightingModel = .lambert
+        material.lightingModel = .blinn
+        material.specular.contents = NSColor(white: 0.3, alpha: 1)
+        material.shininess = 0.42
         geometry.materials = [material]
         node.geometry = geometry
         return node
