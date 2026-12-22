@@ -126,10 +126,38 @@ extension VisualizationTests {
             let window = NSWindow(contentRect: CGRect(x: -5000, y: -5000, width: shortcut ? 740 : 1050, height: 820),
                                   styleMask: [.borderless], backing: .buffered, defer: false)
             window.contentView = host
+            let capture = ProcessInfo.processInfo.environment["GRAPHIC_WINDOW_CAPTURE"]
+            if capture != nil { window.center() }
             window.orderFrontRegardless()
             defer { window.orderOut(nil) }
             try await Task.sleep(for: .milliseconds(350))
             host.layoutSubtreeIfNeeded()
+            if let capture {
+                // AppKit's bitmap cache omits the SceneKit Metal layer. Capture only this test window.
+                if shortcut && !prefix.isEmpty {
+                    func findScene(_ view: NSView) -> GraphicSceneView? {
+                        if let scene = view as? GraphicSceneView { return scene }
+                        for child in view.subviews {
+                            if let scene = findScene(child) { return scene }
+                        }
+                        return nil
+                    }
+                    if let scene = findScene(host) {
+                        let scroll = try XCTUnwrap(scene.enclosingScrollView)
+                        let document = try XCTUnwrap(scroll.documentView)
+                        let rect = scene.convert(scene.bounds, to: document)
+                        document.scroll(NSPoint(x: 0, y: max(0, rect.minY - 4)))
+                        try await Task.sleep(for: .milliseconds(350))
+                    }
+                }
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+                let filename = shortcut ? "shortcut.png" : "chat.png"
+                process.arguments = ["-x", "-o", "-l", String(window.windowNumber), capture + "/" + filename]
+                try process.run()
+                process.waitUntilExit()
+                XCTAssertEqual(process.terminationStatus, 0)
+            }
             let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
             host.cacheDisplay(in: host.bounds, to: bitmap)
             let bytes = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
