@@ -69,7 +69,7 @@ struct HanasandAIClient {
             ?? "No response."
         let meta = payload?.status == "configured_later" ? "Hanasand AI" : "Hanasand AI"
 
-        return HanasandAIResponse(meta: meta, body: text)
+        return HanasandAIResponse(meta: meta, body: text, quota: rateLimitSnapshot(response: response, payload: payload))
     }
 
     struct AIRequest: Encodable {

@@ -993,7 +993,6 @@
 "Daily check history has not been published in the available snapshot." = "Historie for daglig kontroll er ikke offentliggjort i det tilgjengelige skjermbildet.";
 "Daily history is temporarily unavailable. The current checks remain available." = "Dagshistorien er midlertidig ikke tilgjengelig. Kontrollene er fortsatt tilgjengelig.";
 "Daily quota: %@" = "Dagskvote: %@";
-"Daily quota: Ready" = "Dagskvote: Klar";
 "Daily searches" = "Daglig søk";
 "Dark" = "Mørk";
 "Dark Web Monitoring" = "Overvåking av mørke nett";
@@ -2601,7 +2600,6 @@
 "Open profile" = "Åpne profil";
 "Open profile, manage roles, or review account actions" = "Åpne profil, behandle roller eller gjennomgå kontotiltak";
 "Open public source" = "Åpne offentlig kildekode";
-"Open quota controls" = "Åpne kvoteinnstillinger";
 "Open result" = "Åpne resultat";
 "Open rule" = "Åpen regel";
 "Open runs" = "Åpne kjøringer";
@@ -3372,7 +3370,6 @@
 "Reveal Source" = "Vis kilde";
 "Reveal in Finder" = "Vis i Finder";
 "Reveal working directory" = "Vis arbeidsmappe";
-"Reveal working folder" = "Vis arbeidsmappe";
 "Review" = "Gjennomgåelse";
 "Review (inferred)" = "Gjennomgåelse (utgitt)";
 "Review AI setup request" = "Sjekk forespørsel om KI-oppsett";
@@ -4995,8 +4992,6 @@
 "Worker status" = "Arbeidstakerstatus";
 "Workflow record" = "Registrering av arbeidsstrøm";
 "Working" = "Jobber";
-"Working folder and quota" = "Arbeidsmappe og kvote";
-"Working locally" = "Jobber lokalt";
 "Working tree" = "Arbeidstre";
 "Working tree clean" = "Ingen lokale endringer";
 "Working…" = "Jobber …";
@@ -5072,3 +5067,4 @@
 "tools" = "verktøy";
 "unknown date" = "ukjent dato";
 "update history" = "oppdateringshistorikk";
+"Chat requests from this Mac per minute" = "Chatforespørsler fra denne Macen per minutt";

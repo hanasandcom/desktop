@@ -91,40 +91,6 @@ extension DesktopAgentModel {
         runNextQueuedPrompt()
     }
 
-    func quotaFooterTitle(now: Date = Date()) -> String {
-        guard let snapshot = aiRateLimit else { return selectedLanguage.locale.desktopText("Working locally") }
-        if let blockedUntil = snapshot.blockedUntil, blockedUntil > now {
-            let seconds = Int(blockedUntil.timeIntervalSince(now).rounded(.up))
-            if seconds <= 60 * 60 {
-                let key = seconds <= 60 ? "Limit reached, try again in %lld minute" : "Limit reached, try again in %lld minutes"
-                return String(format: selectedLanguage.locale.desktopText(key), max(1, (seconds + 59) / 60))
-            }
-            return String(format: selectedLanguage.locale.desktopText("Limit reached, try again at %@"), Self.quotaTimeFormatter.string(from: blockedUntil))
-        }
-        if let resetAt = snapshot.nextResetAt, resetAt > now {
-            let duration = Duration.seconds(resetAt.timeIntervalSince(now))
-            let formatted = duration.formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(selectedLanguage.locale))
-            return String(format: selectedLanguage.locale.desktopText("Limited for %@"), formatted)
-        }
-        return selectedLanguage.locale.desktopText("Working locally")
-    }
-
-    func quotaUsageLabel(_ fraction: Double?) -> String {
-        guard let fraction else { return selectedLanguage.locale.desktopText("No recent pressure") }
-        switch fraction {
-        case ..<0.25:
-            return selectedLanguage.locale.desktopText("Fresh")
-        case ..<0.5:
-            return selectedLanguage.locale.desktopText("Light use")
-        case ..<0.75:
-            return selectedLanguage.locale.desktopText("Steady use")
-        case ..<0.92:
-            return selectedLanguage.locale.desktopText("Mostly used")
-        default:
-            return selectedLanguage.locale.desktopText("Nearly used")
-        }
-    }
-
     func quotaResetLabel(_ date: Date?, now: Date = Date()) -> String {
         guard let date, date > now else { return selectedLanguage.locale.desktopText("Ready now") }
         let seconds = Int(date.timeIntervalSince(now).rounded(.up))

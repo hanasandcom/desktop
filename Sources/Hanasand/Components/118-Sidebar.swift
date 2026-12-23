@@ -104,30 +104,11 @@ struct Sidebar: View {
             .scrollIndicators(.hidden)
             .padding(.horizontal, 8)
 
-            if model.sidebarVisible {
             Rectangle()
                 .fill(theme.divider)
                 .frame(height: 1)
                 .padding(.horizontal, 16)
-
-            NavRow(icon: DesktopSection.settings.icon, title: DesktopSection.settings.title, isSelected: model.selectedSection == .settings) {
-                model.selectedSection = .settings
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 10)
-            } else {
-                Button { model.selectedSection = .settings } label: {
-                    Image(systemName: DesktopSection.settings.icon)
-                        .font(.system(size: 15))
-                        .foregroundStyle(model.selectedSection == .settings ? theme.accent : theme.textSecondary)
-                        .frame(width: 38, height: 38)
-                        .frame(maxWidth: .infinity)
-                        .background(model.selectedSection == .settings ? theme.sidebarSelected : Color.clear)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .help(locale.desktopText(DesktopSection.settings.title))
-            }
+            SidebarAccount()
         }
         .background(theme.sidebar)
     }

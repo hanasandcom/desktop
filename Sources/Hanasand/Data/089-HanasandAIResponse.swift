@@ -13,4 +13,5 @@ import WebKit
 struct HanasandAIResponse {
     let meta: String
     let body: String
+    var quota: AIRateLimitSnapshot?
 }

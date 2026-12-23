@@ -993,7 +993,6 @@
 "Daily check history has not been published in the available snapshot." = "Daily check history has not been published in the available snapshot.";
 "Daily history is temporarily unavailable. The current checks remain available." = "Daily history is temporarily unavailable. The current checks remain available.";
 "Daily quota: %@" = "Daily quota: %@";
-"Daily quota: Ready" = "Daily quota: Ready";
 "Daily searches" = "Daily searches";
 "Dark" = "Dark";
 "Dark Web Monitoring" = "Dark Web Monitoring";
@@ -2601,7 +2600,6 @@
 "Open profile" = "Open profile";
 "Open profile, manage roles, or review account actions" = "Open profile, manage roles, or review account actions";
 "Open public source" = "Open public source";
-"Open quota controls" = "Open quota controls";
 "Open result" = "Open result";
 "Open rule" = "Open rule";
 "Open runs" = "Open runs";
@@ -3372,7 +3370,6 @@
 "Reveal Source" = "Reveal Source";
 "Reveal in Finder" = "Reveal in Finder";
 "Reveal working directory" = "Reveal working directory";
-"Reveal working folder" = "Reveal working folder";
 "Review" = "Review";
 "Review (inferred)" = "Review (inferred)";
 "Review AI setup request" = "Review AI setup request";
@@ -4995,8 +4992,6 @@
 "Worker status" = "Worker status";
 "Workflow record" = "Workflow record";
 "Working" = "Working";
-"Working folder and quota" = "Working folder and quota";
-"Working locally" = "Working locally";
 "Working tree" = "Working tree";
 "Working tree clean" = "Working tree clean";
 "Working…" = "Working…";
@@ -5072,3 +5067,4 @@
 "tools" = "tools";
 "unknown date" = "unknown date";
 "update history" = "update history";
+"Chat requests from this Mac per minute" = "Chat requests from this Mac per minute";

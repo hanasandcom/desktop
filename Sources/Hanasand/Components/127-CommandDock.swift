@@ -68,41 +68,6 @@ struct CommandDock: View {
                 style: .continuous
             ))
             .animation(.easeOut(duration: 0.16), value: model.promptQueue.count)
-
-            Menu {
-                Button {
-                    NSWorkspace.shared.open(URL(fileURLWithPath: model.status.cwd, isDirectory: true))
-                } label: {
-                    Label("Reveal working folder", systemImage: "folder")
-                }
-                Button {
-                    model.openNativeDashboard(path: "/system/rates", label: "Rate limits")
-                } label: {
-                    Label("Open quota controls", systemImage: "gauge.with.needle")
-                }
-                Divider()
-                if let quota = model.aiRateLimit {
-                    Text("Daily quota: \(model.quotaUsageLabel(quota.dailyUsageFraction))")
-                    Text(model.quotaResetLabel(quota.dailyResetAt, now: model.aiRateLimitClock))
-                } else {
-                    Text("Daily quota: Ready")
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "desktopcomputer")
-                    Text(model.quotaFooterTitle(now: model.aiRateLimitClock))
-                    Text(model.status.cwd)
-                        .lineLimit(1)
-                    Image(systemName: "chevron.down")
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(model.isAIRateLimited ? theme.textTertiary : theme.textSecondary)
-            .frame(maxWidth: 760, alignment: .leading)
-            .padding(.top, 14)
-            .help("Working folder and quota")
         }
         .frame(maxWidth: .infinity)
         .padding(.bottom, 20)

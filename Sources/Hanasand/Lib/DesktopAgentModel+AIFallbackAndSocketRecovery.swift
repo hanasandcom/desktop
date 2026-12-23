@@ -150,6 +150,9 @@ extension DesktopAgentModel {
     }
 
     func finishFallbackAIResponse(_ response: HanasandAIResponse) {
+        if let quota = response.quota, quota.dailyUsageFraction != nil {
+            aiRateLimit = quota
+        }
         isRunning = false
         if let index = aiMessages.lastIndex(where: { $0.isPending && $0.role == .assistant }) {
             aiMessages[index].content = response.body
