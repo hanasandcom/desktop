@@ -27,13 +27,17 @@ struct AccountSubscriptionEnvelope: Decodable, Equatable {
     let subscription: Subscription?
     let entitlements: [Entitlement]
     let quotas: [Quota]
+    let credits: Int?
+    let aiCoverage: String?
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         subscription = try container.decodeIfPresent(Subscription.self, forKey: .subscription)
         entitlements = try container.decodeIfPresent([Entitlement].self, forKey: .entitlements) ?? []
+        aiCoverage = try? container.decode(String.self, forKey: .aiCoverage)
+        credits = (try? container.decode(Int.self, forKey: .credits)).flatMap { $0 >= 0 ? $0 : nil }
         quotas = try container.decodeIfPresent([Quota].self, forKey: .quotas) ?? []
     }
 
-    private enum CodingKeys: String, CodingKey { case subscription, entitlements, quotas }
+    private enum CodingKeys: String, CodingKey { case subscription, entitlements, quotas, credits, aiCoverage }
 }

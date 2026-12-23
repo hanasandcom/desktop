@@ -2,26 +2,42 @@ import XCTest
 @testable import Hanasand
 
 final class SidebarUsageTests: XCTestCase {
-    func testMinuteWindow() {
-        let now = Date()
-        var usage = DesktopChatUsage()
-        XCTAssertEqual(usage.count(at: now), 0)
-        for i in 0..<6 { usage.record(at: now.addingTimeInterval(Double(i))) }
-        XCTAssertEqual(usage.fraction(at: now.addingTimeInterval(59), quota: nil), 0.6)
-        XCTAssertEqual(usage.count(at: now.addingTimeInterval(60)), 0)
-        usage.record(at: now.addingTimeInterval(65))
-        XCTAssertEqual(usage.count(at: now.addingTimeInterval(66)), 1)
+    private func allowance(_ json: String, now: Date = .distantPast) throws -> ChatAllowance? {
+        let account = try JSONDecoder().decode(AccountSubscriptionEnvelope.self, from: Data(json.utf8))
+        return ChatAllowance(account: account, now: now)
     }
 
-    func testServerDailyUsageWinsUntilReset() {
-        let now = Date()
-        let response = HTTPURLResponse(url: URL(string: "https://example.org")!, statusCode: 200, httpVersion: nil,
-            headerFields: ["x-api-key-rate-limit-day": "80", "x-api-key-rate-limit-day-remaining": "20"])!
-        let client = HanasandAIClient(apiURL: response.url!, token: "", userId: "")
-        var quota = try? client.decodeResponse(data: Data("ok".utf8), response: response).quota
-        let usage = DesktopChatUsage()
-        XCTAssertEqual(usage.fraction(at: now, quota: quota), 0.75)
-        quota?.dailyResetAt = now
-        XCTAssertEqual(usage.fraction(at: now, quota: quota), 0)
+    func testSubscriptionBeforeCreditsAndDailyReset() throws {
+        let json = """
+        {"subscription":{"planId":"pro","status":"active","cancelAtPeriodEnd":false},"credits":42,"aiCoverage":"subscription",
+         "quotas":[{"key":"searchesPerDay","limit":100,"remaining":15},
+                   {"key":"aiMessagesPerDay","limit":80,"used":30,"remaining":50,"resetsAt":"2026-12-24T00:00:00.000Z"}]}
+        """
+        let daily = try XCTUnwrap(allowance(json))
+        XCTAssertEqual(daily.used, 30)
+        XCTAssertEqual(daily.fraction, 0.375)
+        XCTAssertEqual(daily.credits, 42)
+        XCTAssertEqual(daily.source(Locale(identifier: "en")), "Covered by your Pro subscription")
+        XCTAssertNil(try allowance(json, now: .distantFuture))
+        XCTAssertEqual(Locale(identifier: "nb").desktopText("Manage usage"), "Administrer bruk")
+    }
+
+    func testCreditCoverageAfterDailyLimit() throws {
+        let json = """
+        {"credits":9,"aiCoverage":"credits","quotas":[{"key":"aiMessagesPerDay","limit":80,"used":80,"remaining":0}]}
+        """
+        let daily = try XCTUnwrap(allowance(json))
+        XCTAssertEqual(daily.fraction, 1)
+        XCTAssertEqual(daily.credits, 9)
+        XCTAssertEqual(daily.source(Locale(identifier: "en")), "Using credits")
+    }
+
+    func testNoLocalEstimateOrUnrelatedQuota() throws {
+        XCTAssertNil(try allowance("{}"))
+        XCTAssertNil(try allowance(#"{"quotas":[{"key":"searchesPerDay","limit":100,"used":85,"remaining":15}]}"#))
+        XCTAssertNil(try allowance(#"{"quotas":[{"key":"aiMessagesPerDay","limit":80,"used":40,"remaining":50}]}"#))
+        let daily = try XCTUnwrap(allowance(#"{"quotas":[{"key":"aiMessagesPerDay","limit":80,"used":0,"remaining":80}]}"#))
+        XCTAssertNil(daily.credits)
+        XCTAssertNil(daily.source(Locale(identifier: "en")))
     }
 }

@@ -5067,4 +5067,16 @@
 "tools" = "herramientas";
 "unknown date" = "fecha desconocida";
 "update history" = "historial de actualizaciones";
-"Chat requests from this Mac per minute" = "Solicitudes de chat desde este Mac por minuto";
+"AI usage" = "Uso de IA";
+"Daily limit" = "Límite diario";
+"Credits" = "Créditos";
+"Manage usage" = "Gestionar uso";
+"%@ used · %@ left" = "%@ usado · %@ restante";
+"Using credits" = "Se usan créditos";
+"Covered by your %@ subscription" = "Tu suscripción %@ cubre el uso";
+"Using subscription" = "Tu suscripción cubre el uso";
+"Using free allowance" = "Se usa la cuota gratuita";
+"No allowance or credits remaining" = "No quedan cuota ni créditos";
+"No daily allowance" = "Sin cuota diaria";
+"Loading usage…" = "Cargando uso…";
+"Usage unavailable" = "Uso no disponible";

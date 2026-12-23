@@ -353,7 +353,6 @@ extension DesktopAgentModel {
         lastChatActivity.removeAll()
         disconnectAISocket()
         aiSummary = "Ready to connect"
-        chatUsage = DesktopChatUsage()
         aiRateLimitTask?.cancel()
         aiRateLimit = nil
         aiClients = []

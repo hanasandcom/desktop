@@ -5067,4 +5067,16 @@
 "tools" = "verktøy";
 "unknown date" = "ukjent dato";
 "update history" = "oppdateringshistorikk";
-"Chat requests from this Mac per minute" = "Chatforespørsler fra denne Macen per minutt";
+"AI usage" = "KI-bruk";
+"Daily limit" = "Daglig grense";
+"Credits" = "Kreditter";
+"Manage usage" = "Administrer bruk";
+"%@ used · %@ left" = "%@ brukt · %@ igjen";
+"Using credits" = "Bruken dekkes av kreditter";
+"Covered by your %@ subscription" = "Bruken dekkes av %@-abonnementet ditt";
+"Using subscription" = "Bruken dekkes av abonnementet ditt";
+"Using free allowance" = "Bruken dekkes av gratiskvoten";
+"No allowance or credits remaining" = "Ingen kvote eller kreditter igjen";
+"No daily allowance" = "Ingen dagskvote";
+"Loading usage…" = "Henter bruk…";
+"Usage unavailable" = "Bruksdata er utilgjengelige";

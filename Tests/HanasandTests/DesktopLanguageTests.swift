@@ -43,7 +43,6 @@ final class DesktopLanguageTests: XCTestCase {
         model.settings.userID = "Demo"
         model.settings.authToken = "fixture"
         model.profile = DashboardProfile(id: "Demo", name: "Demo Account", username: "demo", avatar: nil, active: true, roles: nil, token: nil, expiresAt: nil)
-        for _ in 0..<6 { model.chatUsage.record(at: Date()) }
         model.selectedSection = .settings
         let host = NSHostingView(rootView: DesktopShell().environmentObject(model).frame(width: 1160, height: 760))
         let window = NSWindow(contentRect: CGRect(x: -5000, y: -5000, width: 1160, height: 760),

@@ -1,36 +1,8 @@
 import SwiftUI
 
-// Match the gateway's fixed minute window. Other devices sharing the IP are not observable here.
-struct DesktopChatUsage {
-    static let limit = 10
-    private var start: Date?
-    private var requests = 0
-
-    mutating func record(at date: Date) {
-        if count(at: date) == 0 {
-            start = date
-            requests = 0
-        }
-        requests += 1
-    }
-
-    func count(at date: Date) -> Int {
-        guard let start, (0..<60).contains(date.timeIntervalSince(start)) else { return 0 }
-        return requests
-    }
-
-    func fraction(at date: Date, quota: AIRateLimitSnapshot?) -> Double {
-        if let quota, quota.dailyResetAt.map({ $0 > date }) ?? true, let usage = quota.dailyUsageFraction {
-            return usage
-        }
-        return min(1, Double(count(at: date)) / Double(Self.limit))
-    }
-}
-
 struct SidebarAccount: View {
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
-    @Environment(\.locale) private var locale
     @State private var account: Identity?
 
     private struct Identity: Decodable {
@@ -88,9 +60,9 @@ struct SidebarAccount: View {
             .help("Settings")
             .accessibilityLabel("Settings")
             .accessibilityValue(Text(verbatim: name))
-            TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                usageRing(at: timeline.date)
-            }
+            SidebarUsageButton()
+                .id([user, model.settings.apiBaseURL, String(model.authTokenForRequests.hashValue),
+                     String(model.settings.impersonationToken.hashValue)])
         }
         .foregroundStyle(theme.textSecondary)
         .padding(.horizontal, model.sidebarVisible ? 16 : 0)
@@ -106,29 +78,5 @@ struct SidebarAccount: View {
             guard !Task.isCancelled, loaded?.id == id else { return }
             account = loaded
         }
-    }
-
-    private func usageRing(at now: Date) -> some View {
-        let quota = model.aiRateLimit
-        let usage = model.chatUsage
-        let fraction = usage.fraction(at: now, quota: quota)
-        let daily = quota?.dailyUsageFraction != nil && (quota?.dailyResetAt.map { $0 > now } ?? true)
-        let label = daily
-            ? String(format: locale.desktopText("Daily quota: %@"), fraction.formatted(.percent.locale(locale)))
-            : locale.desktopText("Chat requests from this Mac per minute") + " · \(usage.count(at: now))/\(DesktopChatUsage.limit)"
-        let hint = model.isAIRateLimited ? label + " · " + model.quotaResetLabel(quota?.blockedUntil, now: now) : label
-        return ZStack {
-            Circle().stroke(theme.textTertiary.opacity(0.36), lineWidth: 2)
-            Circle().trim(from: 0, to: fraction)
-                .stroke(model.isAIRateLimited ? theme.danger : theme.textSecondary, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            RoundedRectangle(cornerRadius: 1.6).fill(model.isAIRateLimited ? theme.danger : theme.textTertiary)
-                .frame(width: 7, height: 7).rotationEffect(.degrees(45))
-        }
-        .frame(width: 21, height: 21)
-        .padding(5)
-        .help(hint)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: hint))
     }
 }

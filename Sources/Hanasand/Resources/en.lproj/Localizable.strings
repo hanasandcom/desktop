@@ -5067,4 +5067,16 @@
 "tools" = "tools";
 "unknown date" = "unknown date";
 "update history" = "update history";
-"Chat requests from this Mac per minute" = "Chat requests from this Mac per minute";
+"AI usage" = "AI usage";
+"Daily limit" = "Daily limit";
+"Credits" = "Credits";
+"Manage usage" = "Manage usage";
+"%@ used · %@ left" = "%@ used · %@ left";
+"Using credits" = "Using credits";
+"Covered by your %@ subscription" = "Covered by your %@ subscription";
+"Using subscription" = "Using subscription";
+"Using free allowance" = "Using free allowance";
+"No allowance or credits remaining" = "No allowance or credits remaining";
+"No daily allowance" = "No daily allowance";
+"Loading usage…" = "Loading usage…";
+"Usage unavailable" = "Usage unavailable";

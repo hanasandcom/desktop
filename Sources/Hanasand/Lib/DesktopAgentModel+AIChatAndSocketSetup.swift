@@ -411,7 +411,6 @@ extension DesktopAgentModel {
                 self.lastChatActivity[assistantMessageID] = Date()
                 do {
                     try await socket.send(.string(text))
-                    if self.aiSocketTask === socket { self.chatUsage.record(at: Date()) }
                 } catch {
                     guard !Task.isCancelled, self.pendingChatReply?.id == assistantMessageID else { return }
                     self.chatSendSockets[assistantMessageID] = nil
