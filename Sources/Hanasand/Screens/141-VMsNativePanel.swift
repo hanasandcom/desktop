@@ -330,8 +330,24 @@ struct VMsNativePanel: View {
         .disabled(isRefreshingInventory || !model.hasHanasandAuth)
     }
 
+    private func vmHeading(_ vm: NativeVMInventoryItem) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            VMNameLabel(vm: vm.dashboardVM).font(.system(size: 16, weight: .black))
+            if let organization = vm.organizationName ?? vm.organizationID {
+                Text(verbatim: organization)
+            } else {
+                Text("Personal")
+            }
+        }
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(theme.textTertiary)
+        .lineLimit(1)
+        .textSelection(.enabled)
+    }
+
     func vmCard(_ vm: NativeVMInventoryItem) -> some View {
-        NativeGroupPanel(title: vm.name, subtitle: vm.organizationName ?? vm.organizationID ?? "Personal") {
+        NativeGroupPanel(title: "", subtitle: "", showsTitle: false) {
+            vmHeading(vm)
             Toggle("Select \(vm.name)", isOn: Binding(
                 get: { selection.contains(vm.name) },
                 set: { if $0 { selection.insert(vm.name) } else { selection.remove(vm.name) } }
@@ -441,7 +457,8 @@ struct VMsNativePanel: View {
     @ViewBuilder
     private func vmDetails(_ vm: NativeVMInventoryItem) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-          NativeGroupPanel(title: vm.name, subtitle: vm.organizationName ?? "Personal") {
+          NativeGroupPanel(title: "", subtitle: "", showsTitle: false) {
+            vmHeading(vm)
             HStack(spacing: 8) {
                 VMResourceSummary(vm: vm.dashboardVM)
                 Spacer()

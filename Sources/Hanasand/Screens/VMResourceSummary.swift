@@ -1,9 +1,9 @@
 import SwiftUI
 
-struct VMResourceSummary: View {
+struct VMNameLabel: View {
     @Environment(\.desktopTheme) private var theme
     let vm: DashboardVM
-    @Environment(\.vmSamples) private var samples
+    @Environment(\.locale) private var locale
 
     private var statusColor: Color {
         switch vm.status?.lowercased() {
@@ -15,17 +15,25 @@ struct VMResourceSummary: View {
     }
 
     var body: some View {
+        let status = locale.desktopText(vm.statusLabel)
+        HStack(spacing: 8) {
+            Circle().fill(statusColor).frame(width: 8, height: 8).accessibilityHidden(true)
+            Text(verbatim: vm.name).lineLimit(1).truncationMode(.middle).foregroundStyle(theme.text)
+        }
+        .help(vm.name + " · " + status)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(verbatim: status))
+    }
+}
+
+struct VMResourceSummary: View {
+    @Environment(\.desktopTheme) private var theme
+    @Environment(\.vmSamples) private var samples
+    let vm: DashboardVM
+
+    var body: some View {
         let resources = VMResourceLabels(vm: vm, sample: samples[vm.name])
         VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Circle().fill(statusColor).frame(width: 8, height: 8)
-                Text(vm.statusLabel).foregroundStyle(theme.textSecondary)
-                if let stamp = resources.timestamp, !stamp.isEmpty {
-                    Spacer(minLength: 4)
-                    Text("Sample · " + formatDateText(stamp, fallback: stamp))
-                        .help(stamp).foregroundStyle(theme.textTertiary).font(.caption)
-                }
-            }
             HStack(spacing: 6) {
                 pill("CPU", resources.cpu, .blue)
                 pill("RAM", resources.memory, .purple)

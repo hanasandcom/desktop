@@ -187,8 +187,7 @@ struct HostsNativePanel: View {
     private func vmCard(_ vm: DashboardVM) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                Text(vm.name).font(.system(size: 20, weight: .bold)).foregroundStyle(theme.text)
-                    .lineLimit(1).truncationMode(.middle).help(vm.name)
+                VMNameLabel(vm: vm).font(.system(size: 20, weight: .bold))
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.right").foregroundStyle(theme.textSecondary)
             }
