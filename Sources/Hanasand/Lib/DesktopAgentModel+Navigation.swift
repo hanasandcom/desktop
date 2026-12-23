@@ -25,9 +25,10 @@ extension DesktopAgentModel {
     }
 
     func closeNativeDashboardPage() {
+        if selectedSection == .dashboard { selectedSection = previousMainSection }
         selectedDashboardPath = nil
         selectedDashboardTitle = "Dashboard"
-        nativeDashboardPayload = "Select a dashboard card to load native data."
+        nativeDashboardPayload = "Select a page in the sidebar."
         nativeDashboardStatus = "Ready"
         backupServices = []
         backupFiles = []

@@ -33,8 +33,12 @@ final class DesktopAgentModel: ObservableObject {
         didSet { UserDefaults.standard.set(customProjectTitles, forKey: Self.customProjectsKey) }
     }
 
+    private(set) var previousMainSection: DesktopSection = .command
     @Published var selectedSection: DesktopSection = .control {
-        didSet { if !isVisualFixture { UserDefaults.standard.set(selectedSection.rawValue, forKey: Self.selectedSectionKey) } }
+        didSet {
+            if selectedSection == .dashboard && oldValue != .dashboard { previousMainSection = oldValue }
+            if !isVisualFixture { UserDefaults.standard.set(selectedSection.rawValue, forKey: Self.selectedSectionKey) }
+        }
     }
 
     @Published var settings: HanasandDesktopSettings {
@@ -115,7 +119,7 @@ final class DesktopAgentModel: ObservableObject {
     @Published var hostUpdates: HostUpdateEnvelope?; @Published var hostUpdatesStatus = "Select Host Updates to load automatic package status."; @Published var isLoadingHostUpdates = false; @Published var selectedHostUpdatesHost: HostUpdateTarget = .inspur; @Published var selectedHostUpdatesView: HostUpdateView = .pending; @Published var hostUpdatesSearch = ""; @Published var visibleHostUpdateLimit = 30
     var hostOverviewLoadID = UUID(); var hostUpdatesLoadID = UUID(); var infrastructureVMInventoryLoadID = UUID()
 
-    @Published var selectedDashboardTitle = "Dashboard"; @Published var selectedNativeDashboardDetailID = ""; @Published var selectedNativeDashboardQuery: [String: String] = [:]; @Published var nativeCaseHandoffContext: BrowserCaseHandoffContext?; @Published var nativeDashboardPayload = "Select a dashboard card to load native data."; @Published var nativeDashboardStatus = "Ready"; @Published var isLoadingNativeDashboard = false
+    @Published var selectedDashboardTitle = "Dashboard"; @Published var selectedNativeDashboardDetailID = ""; @Published var selectedNativeDashboardQuery: [String: String] = [:]; @Published var nativeCaseHandoffContext: BrowserCaseHandoffContext?; @Published var nativeDashboardPayload = "Select a page in the sidebar."; @Published var nativeDashboardStatus = "Ready"; @Published var isLoadingNativeDashboard = false
     var isVisualFixture = false
     var nativeDashboardLoadID = UUID()
 

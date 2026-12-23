@@ -59,5 +59,16 @@ final class DesktopLanguageTests: XCTestCase {
             let data = try XCTUnwrap(image.representation(using: .png, properties: [:]))
             try data.write(to: URL(fileURLWithPath: path).appendingPathComponent(language.rawValue + ".png"))
         }
+        var chat = DesktopAIConversation(ownerId: "Demo", title: "Weekend plans")
+        chat.messages = [DesktopAIMessage(role: "assistant", content: "Two routes through the mountains")]
+        model.aiWorkspaceConversations = [chat, DesktopAIConversation(ownerId: "Demo", title: "Voice call")]
+        model.selectedSection = .command
+        try await Task.sleep(for: .milliseconds(400))
+        host.layoutSubtreeIfNeeded()
+        let sidebar = CGRect(x: 0, y: 0, width: 260, height: 760)
+        let capture = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: sidebar))
+        host.cacheDisplay(in: sidebar, to: capture)
+        let png = try XCTUnwrap(capture.representation(using: .png, properties: [:]))
+        try png.write(to: URL(fileURLWithPath: path).appendingPathComponent("chat.png"))
     }
 }

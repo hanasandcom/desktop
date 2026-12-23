@@ -11,18 +11,13 @@ import UniformTypeIdentifiers
 import WebKit
 
 struct AIWorkspace: View {
-    @Environment(\.locale) private var locale
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.desktopTheme) var theme
-    @State var showImportHint = true
-    @State private var showConversationHistory = false
-    @State private var showingArchivedChats = false
     let commandFocused: FocusState<Bool>.Binding
 
     var body: some View {
         VStack(spacing: 0) {
             TopBar()
-            aiHeader
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     if model.aiInlineBrowserVisible, let tab = model.aiBrowserTab {
@@ -53,143 +48,6 @@ struct AIWorkspace: View {
                 if model.pendingChatReply != nil { await model.refreshSelectedAIConversationFromServer() }
             }
         }
-        .onAppear {
-            showImportHint = true
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
-                withAnimation(.easeInOut(duration: 0.24)) {
-                    showImportHint = false
-                }
-            }
-        }
-    }
-
-    var aiHeader: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(model.selectedAIWorkspaceConversationTitle ?? locale.desktopText(model.aiMessages.isEmpty ? "New chat" : "Chat"))
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(theme.text)
-                (model.aiClients.count == 1 ? Text("\(model.aiClients.count) model connected") : Text("\(model.aiClients.count) models connected"))
-                    .font(.system(size: 13, weight: .regular))
-                    .foregroundStyle(theme.textTertiary)
-                    .lineLimit(1)
-            }
-            Spacer()
-            Button {
-                showConversationHistory = true
-                Task { await model.loadAIConversationHistory() }
-            } label: {
-                Image(systemName: "clock.arrow.circlepath")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(theme.textSecondary)
-                    .frame(width: 32, height: 30)
-                    .background(theme.card.opacity(0.62))
-                    .clipShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .help("Previous chats")
-            .popover(isPresented: $showConversationHistory, arrowEdge: .bottom) {
-                conversationHistoryPopover
-            }
-            importContextButton
-            Label(model.aiSocketConnected ? "Ready" : "Offline", systemImage: model.aiSocketConnected ? "sparkles" : "bolt.slash")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(model.aiSocketConnected ? theme.textSecondary : theme.textTertiary)
-                .padding(.horizontal, 11)
-                .frame(height: 30)
-                .background(theme.card.opacity(0.78))
-                .clipShape(Capsule())
-        }
-        .padding(.horizontal, 28)
-        .frame(height: 68)
-        .background(theme.background.opacity(0.98))
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(theme.divider.opacity(0.55))
-                .frame(height: 1)
-        }
-    }
-
-    private var conversationHistoryPopover: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Previous chats")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(theme.text)
-                Spacer()
-                Button {
-                    model.startNewAIWorkspaceConversation()
-                    showConversationHistory = false
-                } label: {
-                    Label("New chat", systemImage: "square.and.pencil")
-                        .font(.system(size: 12, weight: .medium))
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(theme.textSecondary)
-                .help("Start a new chat")
-            }
-
-            let chats = model.aiWorkspaceConversations.filter { ($0.archivedAt != nil) == showingArchivedChats }
-            if showingArchivedChats || model.aiWorkspaceConversations.contains(where: { $0.archivedAt != nil }) {
-                Picker("History", selection: $showingArchivedChats) {
-                    Text("Chats").tag(false)
-                    Text("Archived").tag(true)
-                }.pickerStyle(.segmented).labelsHidden()
-            }
-            if !model.chatEditError.isEmpty {
-                Text(model.chatEditError).font(.caption).foregroundStyle(theme.danger)
-            }
-            if chats.isEmpty {
-                if model.isLoadingAIWorkspaceConversations {
-                    ProgressView("Loading chats…")
-                } else {
-                    Text(model.aiWorkspaceConversationsError.isEmpty
-                         ? locale.desktopText(showingArchivedChats ? "No archived chats." : "Your previous chats will appear here.")
-                         : model.aiWorkspaceConversationsError)
-                        .font(.system(size: 12)).foregroundStyle(theme.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
-                }
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 4) {
-                        ForEach(chats.filter(\.isSidebarPinned) + chats.filter { !$0.isSidebarPinned }) { conversation in
-                            ChatHistoryRow(chat: conversation) {
-                                model.selectAIWorkspaceConversation(conversation)
-                                showConversationHistory = false
-                            }
-                        }
-                    }
-                }
-                .frame(maxHeight: 360)
-            }
-        }
-        .padding(12)
-        .frame(width: 320)
-        .background(theme.background)
-    }
-
-    var importContextButton: some View {
-        Button {
-            model.openNativeDashboard(path: "/s", label: "Shares")
-        } label: {
-            HStack(spacing: 7) {
-                Image(systemName: "folder.badge.plus")
-                    .font(.system(size: 12, weight: .medium))
-                if showImportHint {
-                    Text("Import context")
-                        .font(.system(size: 12, weight: .medium))
-                        .transition(.opacity.combined(with: .move(edge: .trailing)))
-                }
-            }
-            .foregroundStyle(theme.textSecondary)
-            .padding(.horizontal, showImportHint ? 11 : 8)
-            .frame(height: 30)
-            .background(theme.card.opacity(0.62))
-            .clipShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .help("Import a repo or attach a share when you need workspace context")
     }
 
     var chatPane: some View {

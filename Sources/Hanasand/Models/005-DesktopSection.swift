@@ -29,7 +29,7 @@ enum DesktopSection: String, CaseIterable, Identifiable {
         switch self {
         case .command: return "Chat"
         case .control: return "Control"
-        case .dashboard: return "Dashboard"
+        case .dashboard: return "Overview"
         case .browser: return "Workspace"
         case .ide: return "IDE"
         case .mail: return "Mail"

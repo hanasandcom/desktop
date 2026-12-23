@@ -19,7 +19,9 @@ struct TopBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(model.selectedSection == .command ? model.selectedProject : locale.desktopText(model.selectedSection.title))
+            let title = model.selectedSection == .dashboard && model.selectedDashboardPath != nil
+                ? model.selectedDashboardTitle : model.selectedSection.title
+            Text(model.selectedSection == .command ? model.selectedProject : locale.desktopText(title))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(theme.text)
             Spacer()

@@ -43,7 +43,11 @@ struct MainWorkspace: View {
             case .control:
                 ControlPlaneWorkspace(commandFocused: commandFocused)
             case .dashboard:
-                DashboardWorkspace()
+                if model.selectedDashboardPath == nil {
+                    Color.clear.onAppear { model.openNativeDashboard(path: "/dashboard", label: "Overview") }
+                } else {
+                    NativeDashboardDetail()
+                }
             case .browser:
                 BrowserWorkspace()
             case .ide:

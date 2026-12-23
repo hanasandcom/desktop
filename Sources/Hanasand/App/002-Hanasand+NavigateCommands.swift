@@ -15,7 +15,8 @@ extension Hanasand {
         CommandMenu(model.selectedLanguage.locale.desktopText("Navigate")) {
         ForEach(DesktopSection.allCases) { section in
         Button(model.selectedLanguage.locale.desktopText(section.title)) {
-        model.selectedSection = section
+        if section == .dashboard { model.openNativeDashboard(path: "/dashboard", label: "Overview") }
+        else { model.selectedSection = section }
         }
         .keyboardShortcut(section.shortcutKey, modifiers: [.command, .option])
         }
