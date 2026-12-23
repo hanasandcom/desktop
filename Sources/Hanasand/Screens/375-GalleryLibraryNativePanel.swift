@@ -162,10 +162,8 @@ struct GalleryLibraryNativePanel: View {
                                  ?? (trashOnly ? "Trash" : collection == "all" ? "Library" : collection.capitalized))
                                 .font(.system(size: 20, weight: .semibold)).foregroundStyle(theme.text)
                             Spacer(minLength: 8)
-                            TextField("Search photos", text: $search)
-                                .textFieldStyle(.roundedBorder)
+                            GallerySearchField(search: $search)
                                 .frame(maxWidth: 380)
-                                .accessibilityLabel("Search photos")
                             if selectedAlbumID != nil { monthPicker }
                             if !trashOnly {
                                 ActionButton(title: "Upload", icon: "arrow.up.to.line") {
