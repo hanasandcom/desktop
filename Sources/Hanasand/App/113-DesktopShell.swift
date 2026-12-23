@@ -13,7 +13,6 @@ import WebKit
 struct DesktopShell: View {
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.colorScheme) var colorScheme
-    @AppStorage("hanasand.desktop.sidebarWidth") var sidebarWidth = 260.0
     @FocusState var commandFocused: Bool
 
     var body: some View {
@@ -26,11 +25,8 @@ struct DesktopShell: View {
             } else if model.hasHanasandAuth {
                 HStack(spacing: 0) {
                     Sidebar()
-                        .frame(width: model.sidebarVisible ? sidebarWidth : 68)
+                        .modifier(ResizableSidebar(.main, collapsed: !model.sidebarVisible))
                         .transition(.move(edge: .leading).combined(with: .opacity))
-                    if model.sidebarVisible {
-                        SidebarResizeHandle(width: $sidebarWidth)
-                    }
                     MainWorkspace(commandFocused: $commandFocused)
                 }
             } else {

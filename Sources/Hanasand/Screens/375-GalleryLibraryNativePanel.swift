@@ -155,8 +155,7 @@ struct GalleryLibraryNativePanel: View {
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                     }
-                    .frame(width: 220)
-                    Rectangle().fill(theme.divider).frame(width: 1)
+                    .modifier(ResizableSidebar(.images))
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: 10) {
                             Text(selectedAlbumID.flatMap { id in albums.first(where: { $0.id == id })?.name }

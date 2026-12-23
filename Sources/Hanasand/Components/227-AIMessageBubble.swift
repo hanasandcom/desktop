@@ -553,18 +553,22 @@ struct AIWorkingProgressView: View {
         TimelineView(.periodic(from: message.createdAt, by: 1)) { timeline in
             HStack(spacing: 8) {
                 AIProgressShimmer(text: message.toolProgressLabel ?? locale.desktopText(message.content.isEmpty ? "Thinking" : "Working"))
-                Text("for \(elapsedText(at: timeline.date))")
-                    .font(.system(size: 12, weight: .medium))
+                Spacer(minLength: 8)
+                Text(verbatim: Self.elapsedText(since: message.createdAt, at: timeline.date))
+                    .font(.system(size: 13, weight: .semibold))
+                    .monospacedDigit()
+                    .fixedSize()
                     .foregroundStyle(theme.textTertiary)
             }
             .frame(maxWidth: 900, alignment: .leading)
         }
     }
 
-    func elapsedText(at date: Date) -> String {
-        let seconds = max(1, Int(date.timeIntervalSince(message.createdAt).rounded()))
+    static func elapsedText(since start: Date, at date: Date) -> String {
+        let seconds = max(1, Int(date.timeIntervalSince(start).rounded()))
         if seconds < 60 { return "\(seconds)s" }
-        return "\(seconds / 60)m \(seconds % 60)s"
+        if seconds < 3600 { return "\(seconds / 60)m \(seconds % 60)s" }
+        return "\(seconds / 3600)h \(seconds / 60 % 60)m \(seconds % 60)s"
     }
 }
 

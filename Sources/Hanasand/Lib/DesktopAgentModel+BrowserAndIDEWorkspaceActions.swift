@@ -38,7 +38,9 @@ extension DesktopAgentModel {
     }
 
     func resetNativeLayout() {
-        UserDefaults.standard.removeObject(forKey: "hanasand.desktop.sidebarWidth")
+        for sidebar in SidebarLayout.allCases {
+            UserDefaults.standard.removeObject(forKey: sidebar.storageKey)
+        }
         UserDefaults.standard.removeObject(forKey: "hanasand.desktop.windowFrame")
         sidebarVisible = true
         selectedSection = .control
