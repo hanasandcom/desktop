@@ -579,20 +579,20 @@ struct GalleryLibraryNativePanel: View {
             else { openFile(file) }
         } label: {
             Group {
-                if file.type.hasPrefix("image/") {
-                    GeometryReader { tile in
-                        let rect = tile.frame(in: .named("galleryScroll"))
-                        if galleryViewportHeight > 0 && rect.maxY > 0 && rect.minY < galleryViewportHeight {
-                            GalleryLibraryThumbnail(settings: model.settings, file: file, sessionRevision: sessionRevision)
-                                .frame(width: tile.size.width, height: tile.size.height)
-                        } else {
-                            theme.card
+                if file.type.hasPrefix("image/") || file.type.hasPrefix("video/") {
+                    // The lazy grid owns visibility. A second viewport test can suppress the
+                    // first load when the scroll view starts at its bottom anchor.
+                    GalleryLibraryThumbnail(settings: model.settings, file: file, sessionRevision: sessionRevision, trash: trashOnly)
+                        .overlay(alignment: .bottomTrailing) {
+                            if file.type.hasPrefix("video/") {
+                                Image(systemName: "video.fill").foregroundStyle(.white)
+                                    .padding(6).background(.black.opacity(0.55), in: Capsule()).padding(8)
+                            }
                         }
-                    }
                 } else {
                     ZStack {
                         theme.card
-                        Image(systemName: file.type.hasPrefix("video/") ? "video" : "doc")
+                        Image(systemName: "doc")
                             .font(.system(size: 34)).foregroundStyle(theme.textTertiary)
                     }
                 }
@@ -729,6 +729,7 @@ struct GalleryLibraryNativePanel: View {
     }
 
     @MainActor private func retry() {
+        sessionRevision += 1
         let request = UUID()
         activeRequest = request
         Task { await loadPage(offset: 0, reset: true, request: request) }
@@ -765,10 +766,14 @@ struct GalleryLibraryNativePanel: View {
     }
 }
 
-private struct GalleryLibraryThumbnail: View {
+struct GalleryLibraryThumbnail: View {
     let settings: HanasandDesktopSettings
     let file: GalleryLibraryItem
     let sessionRevision: Int
+    let trash: Bool
+    var fetch: (HanasandDesktopSettings, String, Bool) async throws -> Data = { settings, id, trash in
+        try await GalleryAlbumClient(settings: settings).thumbnail(for: id, trash: trash)
+    }
     @Environment(\.desktopTheme) private var theme
     @State private var image: NSImage?
     @State private var error = ""
@@ -778,7 +783,10 @@ private struct GalleryLibraryThumbnail: View {
         ZStack {
             theme.card
             if let image {
-                Image(nsImage: image).resizable().scaledToFill()
+                GeometryReader { tile in
+                    Image(nsImage: image).resizable().scaledToFill()
+                        .frame(width: tile.size.width, height: tile.size.height)
+                }
             } else if !error.isEmpty {
                 VStack(spacing: 5) {
                     Image(systemName: "photo.badge.exclamationmark").foregroundStyle(theme.danger)
@@ -797,13 +805,14 @@ private struct GalleryLibraryThumbnail: View {
             hasher.combine(identity.cdnBaseURL)
             hasher.combine(identity.userID)
             hasher.combine(identity.authToken)
+            hasher.combine(trash)
             let cacheKey = "\(hasher.finalize())|\(file.id)" as NSString
             if let cached = GalleryThumbnailImageCache.images.object(forKey: cacheKey) {
                 image = cached
                 return
             }
             do {
-                let bytes = try await GalleryAlbumClient(settings: settings).thumbnail(for: file.id)
+                let bytes = try await fetch(settings, file.id, trash)
                 guard !Task.isCancelled else { return }
                 guard let decoded = NSImage(data: bytes) else { throw GalleryAlbumClientError.invalidImage }
                 GalleryThumbnailImageCache.images.setObject(decoded, forKey: cacheKey, cost: bytes.count)

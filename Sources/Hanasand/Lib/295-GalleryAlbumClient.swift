@@ -273,16 +273,16 @@ struct GalleryAlbumClient {
         return receipt
     }
 
-    func thumbnail(for id: String) async throws -> Data {
-        try await imageData(for: id, thumbnail: true)
+    func thumbnail(for id: String, trash: Bool = false) async throws -> Data {
+        try await imageData(for: id, thumbnail: true, trash: trash)
     }
 
     func originalImage(for id: String) async throws -> Data {
         try await imageData(for: id, thumbnail: false)
     }
 
-    private func imageData(for id: String, thumbnail: Bool) async throws -> Data {
-        let path = "files/\(try segment(id))" + (thumbnail ? "?variant=thumbnail" : "")
+    private func imageData(for id: String, thumbnail: Bool, trash: Bool = false) async throws -> Data {
+        let path = "files/\(try segment(id))" + (thumbnail ? "?variant=thumbnail" : "") + (trash ? "&trash=1" : "")
         let (data, response) = try await perform(path: path, method: "GET", accept: "image/*")
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw GalleryAlbumClientError.requestFailed((response as? HTTPURLResponse)?.statusCode ?? 0, "Image unavailable")
