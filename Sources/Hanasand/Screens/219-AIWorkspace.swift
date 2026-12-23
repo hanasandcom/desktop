@@ -45,7 +45,13 @@ struct AIWorkspace: View {
         }
         .background(theme.background)
         .task {
-            if !model.isVisualFixture { await model.loadAIPage() }
+            guard !model.isVisualFixture else { return }
+            await model.loadAIPage()
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(20)) } catch { return }
+                model.checkChatSocket()
+                if model.pendingChatReply != nil { await model.refreshSelectedAIConversationFromServer() }
+            }
         }
         .onAppear {
             showImportHint = true

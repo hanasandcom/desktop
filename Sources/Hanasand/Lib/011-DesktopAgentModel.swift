@@ -215,6 +215,11 @@ final class DesktopAgentModel: ObservableObject {
     var codexWorkerProcess: Process?
     var updateTask: Task<Void, Never>?
     var desktopPresenceTask: Task<Void, Never>?
+    var chatJobs: [String: Task<Void, Never>] = [:]
+    var chatSendSockets: [String: ObjectIdentifier] = [:]
+    var interruptedReplies: [String] = []
+    var lastChatActivity: [String: Date] = [:]
+    var chatPingID: UUID?
     var aiSocketTask: URLSessionWebSocketTask?
     var aiImageSlotCreatedAt: [String: Date] = [:]
     var aiReceiveTask: Task<Void, Never>?

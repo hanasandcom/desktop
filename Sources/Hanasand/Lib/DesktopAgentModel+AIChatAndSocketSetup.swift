@@ -79,11 +79,14 @@ extension DesktopAgentModel {
 
 
     func loadAIPage() async {
-        await loadAiModels()
-        connectAISocket()
-        Task { [weak self] in
-            await self?.loadAIConversationHistory()
+        checkChatSocket()
+        async let models: Void = loadAiModels()
+        if selectedAIWorkspaceConversationID != nil {
+            await refreshSelectedAIConversationFromServer()
+        } else {
+            await loadAIConversationHistory()
         }
+        await models
         if aiTrace.isEmpty {
             appendAITrace(.system, title: "Runtime", detail: "Connected to the Hanasand model pool and ready to stream chat, tools, timings, and file artifacts.")
         }
@@ -151,6 +154,7 @@ extension DesktopAgentModel {
     }
 
     func disconnectAISocket() {
+        chatPingID = nil
         aiSocketReconnectTask?.cancel()
         aiSocketReconnectTask = nil
         aiReceiveTask?.cancel()
@@ -241,15 +245,16 @@ extension DesktopAgentModel {
                 title: "Finding model",
                 detail: "No live websocket model is selected yet. Using the authenticated Hanasand AI endpoint so progress is still visible."
             )
-            Task { [weak self] in
+            chatJobs[run.assistantMessage.id] = Task { [weak self] in
                 guard let self else { return }
+                defer { self.chatJobs[run.assistantMessage.id] = nil }
                 await self.persistAIWorkspacePrompt(conversationID: run.conversationID, title: trimmed,
                                                     userMessage: userMessage, assistantMessage: run.assistantMessage)
-                defer {
-                    self.isRunning = false
-                    self.runNextQueuedPrompt()
-                }
+                guard !Task.isCancelled, self.pendingChatReply?.id == run.assistantMessage.id else { return }
                 await self.sendFallbackAIChat(trimmed)
+                guard !Task.isCancelled, self.selectedAIWorkspaceConversationID == run.conversationID else { return }
+                self.isRunning = false
+                self.runNextQueuedPrompt()
             }
             return
         }
@@ -268,15 +273,16 @@ extension DesktopAgentModel {
                 title: "Connecting",
                 detail: "The websocket is not ready. Falling back to the authenticated Hanasand AI endpoint and showing progress here."
             )
-            Task { [weak self] in
+            chatJobs[run.assistantMessage.id] = Task { [weak self] in
                 guard let self else { return }
+                defer { self.chatJobs[run.assistantMessage.id] = nil }
                 await self.persistAIWorkspacePrompt(conversationID: run.conversationID, title: trimmed,
                                                     userMessage: userMessage, assistantMessage: run.assistantMessage)
-                defer {
-                    self.isRunning = false
-                    self.runNextQueuedPrompt()
-                }
+                guard !Task.isCancelled, self.pendingChatReply?.id == run.assistantMessage.id else { return }
                 await self.sendFallbackAIChat(trimmed)
+                guard !Task.isCancelled, self.selectedAIWorkspaceConversationID == run.conversationID else { return }
+                self.isRunning = false
+                self.runNextQueuedPrompt()
             }
             return
         }
@@ -293,8 +299,9 @@ extension DesktopAgentModel {
         let assistantMessage = AIChatMessage(id: assistantMessageID, role: .assistant, content: "", isPending: true)
         ensureActiveAIResponse(conversationId: conversationId, assistantMessageId: assistantMessageID)
 
-        Task { [weak self] in
+        chatJobs[assistantMessageID] = Task { [weak self] in
             guard let self else { return }
+            defer { self.chatJobs[assistantMessageID] = nil }
             await self.persistAIWorkspacePrompt(
                 conversationID: conversationId,
                 title: trimmed,
@@ -303,6 +310,7 @@ extension DesktopAgentModel {
             )
             var uploadedDraftIDs = Set<String>()
             do {
+                try Task.checkCancellation()
                 var uploadedByIndex = Array<AIChatAttachment?>(repeating: nil, count: selectedImages.count)
                 var imageDataByIndex = Array<Data?>(repeating: nil, count: selectedImages.count)
                 if !selectedImages.isEmpty {
@@ -397,19 +405,18 @@ extension DesktopAgentModel {
                 guard let text = String(data: data, encoding: .utf8) else {
                     throw HanasandAIError.invalidPayload
                 }
-                socket.send(.string(text)) { [weak self] error in
-                    guard let self else { return }
-                    Task { @MainActor in
-                        if let error {
-                            self.aiSummary = "Reconnecting to model pool"
-                            self.scheduleAISocketReconnect(reason: error.localizedDescription)
-                            if selectedImages.isEmpty {
-                                await self.sendFallbackAIChat(trimmed)
-                            } else {
-                                self.failActiveAIResponse("The image request could not be sent. Your uploaded images remain attached to this chat.")
-                            }
-                        }
-                    }
+                try Task.checkCancellation()
+                guard self.pendingChatReply?.id == assistantMessageID else { return }
+                self.chatSendSockets[assistantMessageID] = ObjectIdentifier(socket)
+                self.lastChatActivity[assistantMessageID] = Date()
+                do {
+                    try await socket.send(.string(text))
+                } catch {
+                    guard !Task.isCancelled, self.pendingChatReply?.id == assistantMessageID else { return }
+                    self.chatSendSockets[assistantMessageID] = nil
+                    if self.aiSocketTask === socket { self.scheduleAISocketReconnect(reason: error.localizedDescription) }
+                    // A failed write may have reached the gateway. Never replay a possible action.
+                    self.failActiveAIResponse("The request was interrupted. Check the conversation before retrying.")
                 }
             } catch {
                 if !selectedImages.isEmpty {
@@ -420,6 +427,7 @@ extension DesktopAgentModel {
                         self.queueAIWorkspaceMessagePersistence(self.aiMessages[index], conversationID: conversationId)
                     }
                 }
+                guard !Task.isCancelled, self.pendingChatReply?.id == assistantMessageID else { return }
                 self.appendAITrace(.error, title: "Request", detail: error.localizedDescription)
                 self.failActiveAIResponse(error.localizedDescription)
             }

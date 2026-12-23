@@ -18,6 +18,17 @@ extension DesktopAgentModel {
             return
         }
 
+        if event.type.hasPrefix("prompt_"), let id = event.assistantMessageId ?? event.turnId {
+            if isActiveAIEvent(event), let active = pendingChatReply, active.id != id,
+               aiMessages.contains(where: { $0.role == .assistant && $0.id == id && !$0.isPending }) { return }
+            if interruptedReplies.contains(id) { return }
+            if event.type == "prompt_complete" || event.type == "prompt_error" {
+                chatSendSockets[id] = nil
+                lastChatActivity[id] = nil
+            } else if isActiveAIEvent(event) {
+                lastChatActivity[id] = Date()
+            }
+        }
         switch event.type {
         case "conversation_updated":
             applyChatHistoryUpdate(event)

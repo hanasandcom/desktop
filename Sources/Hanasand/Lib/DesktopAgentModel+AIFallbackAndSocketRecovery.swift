@@ -30,26 +30,31 @@ extension DesktopAgentModel {
     }
 
     func sendFallbackAIChat(_ prompt: String) async {
+        guard let replyID = pendingChatReply?.id else { return }
         let context = ([DesktopAITraining.appParityPrimer] + aiMessages.suffix(8).map { "\($0.role.rawValue): \($0.content)" }).joined(separator: "\n\n")
         do {
             let response = try await fallbackAIClient().send(
                 prompt: prompt,
                 context: context
             )
+            guard !Task.isCancelled, pendingChatReply?.id == replyID else { return }
             finishFallbackAIResponse(response)
             aiSummary = response.meta
             aiLastDuration = "HTTP fallback"
         } catch {
+            guard !Task.isCancelled, pendingChatReply?.id == replyID else { return }
             if isAuthSessionFailure(error) {
                 appendAITrace(.system, title: "Session refresh", detail: "The Hanasand session was refreshed below the hood. Retrying the chat request once.")
                 do {
                     try await Task.sleep(nanoseconds: 1_000_000_000)
                     let response = try await fallbackAIClient().send(prompt: prompt, context: context)
+                    guard !Task.isCancelled, pendingChatReply?.id == replyID else { return }
                     finishFallbackAIResponse(response)
                     aiSummary = response.meta
                     aiLastDuration = "HTTP fallback"
                     return
                 } catch {
+                    guard !Task.isCancelled, pendingChatReply?.id == replyID else { return }
                     if let snapshot = self.rateLimitSnapshot(from: error) {
                         self.applyAIRateLimit(snapshot)
                         self.finishRateLimitedAIResponse()
@@ -66,7 +71,7 @@ extension DesktopAgentModel {
                 return
             }
             if isTemporaryAIOutage(error) {
-                await retryFallbackAIChat(prompt: prompt, context: context, firstError: error)
+                await retryFallbackAIChat(replyID: replyID, prompt: prompt, context: context, firstError: error)
                 return
             }
             failFallbackAIResponse(humanReadableAIError(error))
@@ -74,7 +79,7 @@ extension DesktopAgentModel {
         }
     }
 
-    func retryFallbackAIChat(prompt: String, context: String, firstError: Error) async {
+    func retryFallbackAIChat(replyID: String, prompt: String, context: String, firstError: Error) async {
         let startedAt = Date()
         let noticeID = "ai-reconnect-\(Int(startedAt.timeIntervalSince1970 * 1000))"
         aiMessages.append(AIChatMessage(
@@ -92,6 +97,7 @@ extension DesktopAgentModel {
 
         while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled, pendingChatReply?.id == replyID else { return }
             do {
                 let response = try await fallbackAIClient().send(prompt: prompt, context: context)
                 let reconnectedAt = Date()
@@ -102,12 +108,14 @@ extension DesktopAgentModel {
                     aiMessages[index].isError = false
                     aiMessages[index].reconnectedAt = reconnectedAt
                 }
+                guard !Task.isCancelled, pendingChatReply?.id == replyID else { return }
                 finishFallbackAIResponse(response)
                 aiSummary = response.meta
                 aiLastDuration = "HTTP fallback"
                 appendAITrace(.thought, title: "Reconnected", detail: "The HTTP AI endpoint recovered after \(humanReadableDuration(reconnectedAt.timeIntervalSince(startedAt))).")
                 return
             } catch {
+                guard !Task.isCancelled, pendingChatReply?.id == replyID else { return }
                 if let snapshot = rateLimitSnapshot(from: error) {
                     applyAIRateLimit(snapshot)
                     if let index = aiMessages.firstIndex(where: { $0.id == noticeID }) {
@@ -282,6 +290,9 @@ extension DesktopAgentModel {
                         timeout.cancel()
                         aiSocketConnected = true
                         aiSocketReconnectAttempt = 0
+                        if pendingChatReply != nil {
+                            Task { [weak self] in await self?.refreshSelectedAIConversationFromServer() }
+                        }
                         updateAISummaryFromClients()
                     case "snapshot": await handleAISocketText(text)
                     default: break

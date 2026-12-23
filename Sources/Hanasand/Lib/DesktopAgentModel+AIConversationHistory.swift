@@ -18,7 +18,7 @@ extension DesktopAgentModel {
             guard aiWorkspaceConversationLoadID == loadID else { return }
             aiWorkspaceConversations = workspace.conversations
                 .sorted { $0.updatedAt > $1.updatedAt }
-            if let selectedAIWorkspaceConversationID,
+            if let selectedAIWorkspaceConversationID, pendingChatReply == nil,
                !aiWorkspaceConversations.contains(where: { $0.id == selectedAIWorkspaceConversationID }) {
                 self.selectedAIWorkspaceConversationID = nil
             }
@@ -30,18 +30,21 @@ extension DesktopAgentModel {
 
     func refreshSelectedAIConversationFromServer() async {
         guard let conversationID = selectedAIWorkspaceConversationID else { return }
+        let pendingID = pendingChatReply?.id
         await loadAIConversationHistory()
-        guard !isRunning,
-              selectedAIWorkspaceConversationID == conversationID,
-              let conversation = aiWorkspaceConversations.first(where: { $0.id == conversationID }) else { return }
-        selectAIWorkspaceConversation(conversation)
+        guard !Task.isCancelled, selectedAIWorkspaceConversationID == conversationID,
+              pendingChatReply?.id == pendingID else { return }
+        let saved = aiWorkspaceConversations.first { $0.id == conversationID }
+        if pendingID != nil {
+            reconcileChatReply(aiWorkspaceConversationsError.isEmpty && !isLoadingAIWorkspaceConversations ? saved : nil)
+        } else if !isRunning, let saved, aiWorkspaceConversationsError.isEmpty {
+            selectAIWorkspaceConversation(saved)
+        }
     }
 
     func selectAIWorkspaceConversation(_ conversation: DesktopAIConversation) {
         selectedAIWorkspaceConversationID = conversation.id
-        let hasPendingAssistant = conversation.messages.contains { $0.role == "assistant" && $0.pending }
-        aiActiveConversationID = hasPendingAssistant ? conversation.id : nil
-        isRunning = hasPendingAssistant
+        let latestID = conversation.messages.last?.id
         aiMessages = conversation.messages.compactMap { message in
             let progressLabel = Self.stringValue(message.metadata["toolProgressLabel"])
             let activities = Self.toolActivities(message.metadata["toolActivities"])
@@ -50,18 +53,25 @@ extension DesktopAgentModel {
             guard !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     || message.pending || progressLabel != nil || !activities.isEmpty || !attachments.isEmpty || !artifacts.isEmpty else { return nil }
             let role: AIChatMessage.Role = message.role == "user" ? .user : .assistant
+            let active = message.pending && message.id == latestID && !interruptedReplies.contains(message.id)
+            let stopped = message.pending && !active && message.content.isEmpty
             return AIChatMessage(
                 id: message.id,
                 role: role,
-                content: message.content,
+                content: stopped ? selectedLanguage.locale.desktopText("Stopped") : message.content,
                 createdAt: Self.aiConversationDate(message.createdAt),
-                isPending: message.pending,
+                isPending: active,
                 isError: message.error,
-                toolProgressLabel: progressLabel,
+                toolProgressLabel: active ? progressLabel : nil,
                 toolActivities: activities,
                 attachments: attachments,
                 artifacts: artifacts
             )
+        }
+        isRunning = pendingChatReply != nil
+        aiActiveConversationID = isRunning ? conversation.id : nil
+        if let reply = pendingChatReply, Date().timeIntervalSince(reply.createdAt) >= 720 {
+            reconcileChatReply(nil)
         }
         aiTrace = []
         pendingIDEEdit = nil
@@ -69,6 +79,7 @@ extension DesktopAgentModel {
 
     func startNewAIWorkspaceConversation() {
         selectedAIWorkspaceConversationID = nil
+        isRunning = false
         aiActiveConversationID = nil
         aiMessages = []
         aiTrace = []

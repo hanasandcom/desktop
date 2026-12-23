@@ -130,6 +130,17 @@ struct CommandDock: View {
                 .disabled(!canSubmit)
             }
             Spacer(minLength: 8)
+            if model.pendingChatReply != nil {
+                Button(action: model.stopChatReply) {
+                    Image(systemName: "pause.fill")
+                        .foregroundStyle(theme.commandPanel)
+                        .frame(width: 32, height: 32)
+                        .background(theme.text, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Stop")
+                .help("Stop")
+            }
             submitButton
         }
         .font(.system(size: 12, weight: .medium))

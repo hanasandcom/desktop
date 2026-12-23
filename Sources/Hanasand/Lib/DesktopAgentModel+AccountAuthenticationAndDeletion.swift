@@ -346,6 +346,11 @@ extension DesktopAgentModel {
         clearPendingDeletionState()
         cancelPasswordReset()
         selectedSection = .control
+        for job in chatJobs.values { job.cancel() }
+        chatJobs.removeAll()
+        chatSendSockets.removeAll()
+        interruptedReplies.removeAll()
+        lastChatActivity.removeAll()
         disconnectAISocket()
         aiSummary = "Ready to connect"
         aiClients = []
