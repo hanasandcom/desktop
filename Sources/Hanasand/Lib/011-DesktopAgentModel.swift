@@ -219,7 +219,6 @@ final class DesktopAgentModel: ObservableObject {
     var chatSendSockets: [String: ObjectIdentifier] = [:]
     var interruptedReplies: [String] = []
     var lastChatActivity: [String: Date] = [:]
-    @Published var usageRevision = UUID()
     var chatPingID: UUID?
     var aiSocketTask: URLSessionWebSocketTask?
     var aiImageSlotCreatedAt: [String: Date] = [:]

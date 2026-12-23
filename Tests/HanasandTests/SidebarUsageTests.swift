@@ -41,3 +41,12 @@ final class SidebarUsageTests: XCTestCase {
         XCTAssertNil(daily.source(Locale(identifier: "en")))
     }
 }
+
+extension SidebarUsageTests {
+    @MainActor func testBetaUsageMessageFollowsAppLanguage() {
+        let key = SidebarUsageButton.betaMessage
+        XCTAssertEqual(Locale(identifier: "en").desktopText(key), "Usage is unlimited during Beta testing.")
+        XCTAssertEqual(Locale(identifier: "nb").desktopText(key), "Bruken er ubegrenset under betatestingen.")
+        XCTAssertEqual(Locale(identifier: "es").desktopText(key), "El uso es ilimitado durante las pruebas beta.")
+    }
+}

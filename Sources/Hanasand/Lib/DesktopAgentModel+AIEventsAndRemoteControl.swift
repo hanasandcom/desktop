@@ -18,10 +18,6 @@ extension DesktopAgentModel {
             return
         }
 
-        if ["prompt_started", "prompt_complete", "prompt_error", "usage_updated"].contains(event.type) {
-            usageRevision = UUID()
-        }
-
         if event.type.hasPrefix("prompt_"), let id = event.assistantMessageId ?? event.turnId {
             if isActiveAIEvent(event), let active = pendingChatReply, active.id != id,
                aiMessages.contains(where: { $0.role == .assistant && $0.id == id && !$0.isPending }) { return }

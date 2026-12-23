@@ -61,8 +61,6 @@ struct SidebarAccount: View {
             .accessibilityLabel("Settings")
             .accessibilityValue(Text(verbatim: name))
             SidebarUsageButton()
-                .id([user, model.settings.apiBaseURL, String(model.authTokenForRequests.hashValue),
-                     String(model.settings.impersonationToken.hashValue)])
         }
         .foregroundStyle(theme.textSecondary)
         .padding(.horizontal, model.sidebarVisible ? 16 : 0)
