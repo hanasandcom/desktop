@@ -180,7 +180,7 @@ struct NativePublicInfoPanel: View {
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(theme.accent)
                         }
-                        Text(page.title)
+                        Text(LocalizedStringKey(page.title))
                             .font(.system(size: heroTitleSize, weight: .semibold))
                             .foregroundStyle(theme.text)
                             .fixedSize(horizontal: false, vertical: true)
@@ -256,7 +256,7 @@ struct NativePublicInfoPanel: View {
                         ForEach(page.links) { link in
                             Button { open(link.route) } label: {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(link.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text)
+                                    Text(LocalizedStringKey(link.title)).font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text)
                                     if !link.detail.isEmpty {
                                         Text(link.detail).font(.system(size: 10)).foregroundStyle(theme.textTertiary)
                                     }
@@ -293,7 +293,7 @@ struct NativePublicInfoPanel: View {
 
     private var contactIntroduction: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(page.title)
+            Text(LocalizedStringKey(page.title))
                 .font(.system(size: 28, weight: .semibold))
                 .foregroundStyle(theme.text)
                 .fixedSize(horizontal: false, vertical: true)
@@ -334,7 +334,7 @@ struct NativePublicInfoPanel: View {
 
     private var aboutCompanyPanel: some View {
         NativeGroupPanel(title: page.eyebrow, subtitle: "", fillsAvailableWidth: true) {
-            Text(page.title)
+            Text(LocalizedStringKey(page.title))
                 .font(.system(size: 30, weight: .semibold))
                 .foregroundStyle(theme.text)
                 .fixedSize(horizontal: false, vertical: true)
@@ -382,7 +382,7 @@ struct NativePublicInfoPanel: View {
             let isPrimary = index == 0
             Button { open(link.route) } label: {
                 HStack(spacing: 7) {
-                    Text(link.title).font(.system(size: 12, weight: .semibold))
+                    Text(LocalizedStringKey(link.title)).font(.system(size: 12, weight: .semibold))
                     if link.route == "/ti" { Image(systemName: "arrow.right").font(.system(size: 10, weight: .bold)) }
                 }
                 .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
@@ -541,7 +541,7 @@ struct NativePublicInfoPanel: View {
         Button { open(link.route) } label: {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(link.title)
+                    Text(LocalizedStringKey(link.title))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(theme.text)
                     Text(link.detail)
@@ -633,7 +633,7 @@ struct NativePublicInfoPanel: View {
                 ForEach(NativePublicInfoPage.homeSolutions) { link in
                     Button { open(link.route) } label: {
                         HStack {
-                            Text(link.title).font(.system(size: 13, weight: .medium)).foregroundStyle(theme.text)
+                            Text(LocalizedStringKey(link.title)).font(.system(size: 13, weight: .medium)).foregroundStyle(theme.text)
                             Spacer(minLength: 8)
                             Image(systemName: "arrow.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(theme.accent)
                         }
@@ -1057,8 +1057,8 @@ struct NativePublicInfoPanel: View {
         HStack(spacing: 8) {
             Image(systemName: icon).foregroundStyle(present ? theme.accent : theme.textTertiary)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(theme.textSecondary)
-                Text(present ? "Present" : "Not present").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text)
+                Text(LocalizedStringKey(title)).font(.system(size: 10, weight: .medium)).foregroundStyle(theme.textSecondary)
+                Text(LocalizedStringKey(present ? "Present" : "Not present")).font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text)
             }
             Spacer(minLength: 0)
         }
@@ -1129,8 +1129,8 @@ struct NativePublicInfoPanel: View {
 
     private func contactField(_ title: String, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(theme.textSecondary)
-            TextField(title, text: text).textFieldStyle(.roundedBorder)
+            Text(LocalizedStringKey(title)).font(.system(size: 11, weight: .semibold)).foregroundStyle(theme.textSecondary)
+            TextField(LocalizedStringKey(title), text: text).textFieldStyle(.roundedBorder)
         }
     }
 

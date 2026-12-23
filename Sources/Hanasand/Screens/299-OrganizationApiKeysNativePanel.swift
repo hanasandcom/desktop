@@ -170,7 +170,7 @@ struct OrganizationApiKeysNativePanel: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(key.name).font(.system(size: 14, weight: .bold)).foregroundStyle(theme.text)
                 Spacer(minLength: 8)
-                Text(key.enabled ? (isExpired(key) ? "Expired" : "Active") : "Revoked")
+                Text(LocalizedStringKey(key.enabled ? (isExpired(key) ? "Expired" : "Active") : "Revoked"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(key.enabled && !isExpired(key) ? theme.green : theme.textTertiary)
             }

@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct MailReaderView<Content: View, Reactions: View, Attachments: View>: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
     let message: MailOverviewEnvelope.Message
@@ -38,7 +39,7 @@ struct MailReaderView<Content: View, Reactions: View, Attachments: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             toolbar
-            if !notice.isEmpty { Text(notice).foregroundStyle(theme.textSecondary) }
+            if !notice.isEmpty { Text(LocalizedStringKey(notice)).foregroundStyle(theme.textSecondary) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
@@ -96,7 +97,7 @@ struct MailReaderView<Content: View, Reactions: View, Attachments: View>: View {
             Button { action("archive") } label: { Label("Archive", systemImage: "archivebox") }
             Button { action("trash") } label: { Label("Trash", systemImage: "trash") }
             Button { action(message.isRead == true ? "unread" : "read") } label: {
-                Label(message.isRead == true ? "Mark unread" : "Mark read",
+                Label(LocalizedStringKey(message.isRead == true ? "Mark unread" : "Mark read"),
                       systemImage: message.isRead == true ? "envelope.badge" : "envelope.open")
             }
             Menu {
@@ -116,7 +117,7 @@ struct MailReaderView<Content: View, Reactions: View, Attachments: View>: View {
                 Button("Ignore sender…") { confirmation = "ignore" }
                 Divider()
                 Toggle("Light theme", isOn: $light)
-                Button(autoFit ? "Undo auto-fit" : "Auto-fit") { autoFit.toggle() }.disabled(!message.hasHTMLBody)
+                Button(LocalizedStringKey(autoFit ? "Undo auto-fit" : "Auto-fit")) { autoFit.toggle() }.disabled(!message.hasHTMLBody)
                 Button("Print…") { printMail() }
                 if message.isDeleted == true { Button("Restore") { action("restore") } }
                 spam
@@ -127,7 +128,7 @@ struct MailReaderView<Content: View, Reactions: View, Attachments: View>: View {
     }
 
     private var spam: some View {
-        Button(message.isJunk == true ? "Not spam" : "Report spam") { action(message.isJunk == true ? "ham" : "junk") }
+        Button(LocalizedStringKey(message.isJunk == true ? "Not spam" : "Report spam")) { action(message.isJunk == true ? "ham" : "junk") }
     }
 
     private var sender: some View {
@@ -151,17 +152,17 @@ struct MailReaderView<Content: View, Reactions: View, Attachments: View>: View {
             }
             Button { expanded.toggle() } label: {
                 HStack {
-                    Text("To  " + message.to.map(\.displayName).joined(separator: ", ")).lineLimit(1)
+                    Text(locale.desktopText("To  ") + message.to.map(\.displayName).joined(separator: ", ")).lineLimit(1)
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                 }
             }.foregroundStyle(theme.textSecondary)
             if expanded {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("From  " + message.fromLabel)
-                    Text("Reply to  " + ((message.replyTo?.isEmpty == false ? message.replyTo : message.from) ?? []).map(\.displayName).joined(separator: ", "))
-                    Text("To  " + message.to.map(\.displayName).joined(separator: ", "))
-                    if let cc = message.cc, !cc.isEmpty { Text("Cc  " + cc.map(\.displayName).joined(separator: ", ")) }
-                    Text("Date  " + message.dateLabel)
+                    Text(locale.desktopText("From  ") + message.fromLabel)
+                    Text(locale.desktopText("Reply to  ") + ((message.replyTo?.isEmpty == false ? message.replyTo : message.from) ?? []).map(\.displayName).joined(separator: ", "))
+                    Text(locale.desktopText("To  ") + message.to.map(\.displayName).joined(separator: ", "))
+                    if let cc = message.cc, !cc.isEmpty { Text(locale.desktopText("Cc  ") + cc.map(\.displayName).joined(separator: ", ")) }
+                    Text(locale.desktopText("Date  ") + message.dateLabel)
                     Text("Encryption details unavailable")
                     Button("Find out more") { showSecurity = true }.foregroundStyle(theme.accent)
                 }.textSelection(.enabled)

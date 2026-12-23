@@ -12,6 +12,7 @@ import WebKit
 
 struct ActionButton: View {
     @Environment(\.desktopTheme) var theme
+    @Environment(\.locale) private var locale
     let title: String
     let icon: String
     var tone: ActionTone = .normal
@@ -22,7 +23,7 @@ struct ActionButton: View {
         Button(action: action) {
             HStack(spacing: 9) {
                 Image(systemName: icon)
-                Text(title)
+                Text(locale.desktopText(title))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .allowsTightening(true)

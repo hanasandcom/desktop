@@ -12,18 +12,18 @@ import WebKit
 
 extension Hanasand {
     @CommandsBuilder var agentCommands: some Commands {
-        CommandMenu("Agent") {
-        Button("Run Status") {
+        CommandMenu(model.selectedLanguage.locale.desktopText("Agent")) {
+        Button(model.selectedLanguage.locale.desktopText("Run Status")) {
         model.runStatusCommand()
         }
         .keyboardShortcut("r", modifiers: [.command])
 
-        Button("Search or Ask Hanasand AI") {
+        Button(model.selectedLanguage.locale.desktopText("Search or Ask Hanasand AI")) {
             model.routeSearchPresented = true
         }
         .keyboardShortcut("k", modifiers: [.command])
         
-        Button("Focus Chat") { model.focusCommand.toggle() }
+        Button(model.selectedLanguage.locale.desktopText("Focus Chat")) { model.focusCommand.toggle() }
             .keyboardShortcut("k", modifiers: [.command, .shift])
         }
     }

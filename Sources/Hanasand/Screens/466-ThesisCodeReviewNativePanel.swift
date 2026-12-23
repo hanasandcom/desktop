@@ -143,7 +143,7 @@ struct ThesisCodeReviewNativePanel: View {
     private var kindPicker: some View {
         Picker("Source type", selection: $kindFilter) {
             Text("All types").tag("all")
-            ForEach(ThesisCodeKind.allCases) { kind in Text(kind.rawValue.capitalized).tag(kind.rawValue) }
+            ForEach(ThesisCodeKind.allCases) { kind in Text(LocalizedStringKey(kind.rawValue.capitalized)).tag(kind.rawValue) }
         }.pickerStyle(.menu).fixedSize()
     }
 

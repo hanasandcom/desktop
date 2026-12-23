@@ -30,7 +30,7 @@ struct AIReconnectNoticeView: View {
                                 .multilineTextAlignment(.center)
                             ReconnectSweepBar(startedAt: message.reconnectStartedAt ?? message.createdAt, now: timeline.date)
                                 .frame(width: 230, height: 3)
-                            Text(elapsedText(now: timeline.date))
+                            elapsedText(now: timeline.date)
                                 .font(.system(size: 12, weight: .medium, design: .rounded))
                                 .foregroundStyle(theme.textTertiary)
                         }
@@ -56,9 +56,9 @@ struct AIReconnectNoticeView: View {
         .frame(maxWidth: .infinity, minHeight: message.isPending ? 300 : 140, alignment: .center)
     }
 
-    func elapsedText(now: Date) -> String {
+    func elapsedText(now: Date) -> Text {
         let startedAt = message.reconnectStartedAt ?? message.createdAt
-        return "Trying again for \(Self.durationText(now.timeIntervalSince(startedAt)))"
+        return Text("Trying again for \(Self.durationText(now.timeIntervalSince(startedAt)))")
     }
 
     static func durationText(_ interval: TimeInterval) -> String {

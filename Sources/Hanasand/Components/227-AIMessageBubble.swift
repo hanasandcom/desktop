@@ -182,7 +182,7 @@ private struct AIArtifactCard: View {
                                 model.openAIArtifact(artifact, result: item.element)
                             } label: {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(string(values["subject"]) ?? "(No subject)")
+                                    (string(values["subject"]).map { Text(verbatim: $0) } ?? Text("(No subject)"))
                                         .font(.system(size: 13, weight: .semibold))
                                         .foregroundStyle(theme.text)
                                         .lineLimit(1)
@@ -331,6 +331,7 @@ private struct AIArtifactCard: View {
 }
 
 private struct AIHostPowerPreviewCard: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
     let artifact: AIArtifact
@@ -346,16 +347,16 @@ private struct AIHostPowerPreviewCard: View {
             HStack(spacing: 9) {
                 Image(systemName: "server.rack")
                     .foregroundStyle(theme.accent)
-                Text("\(action == "reboot" ? "Restart" : "Shut down") \(hostName)")
+                Text("\(locale.desktopText(action == "reboot" ? "Restart" : "Shut down")) \(hostName)")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(theme.text)
             }
-            Text(detail)
+            detail
                 .font(.system(size: 11))
                 .foregroundStyle(theme.textSecondary)
             HStack {
                 if !status.isEmpty {
-                    Text(status)
+                    Text(locale.desktopText(status))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(theme.textSecondary)
                 }
@@ -387,12 +388,14 @@ private struct AIHostPowerPreviewCard: View {
         .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(theme.divider, lineWidth: 1))
     }
 
-    private var detail: String {
+    private var detail: Text {
         let vmCount = integer(artifact.data?["runningVmCount"]) ?? 0
         let serviceCount = integer(artifact.data?["runningServiceCount"]) ?? 0
         let unknown = integer(artifact.data?["unverifiedVmCount"]) ?? 0
-        let extra = unknown > 0 ? " \(unknown) VM statuses could not be verified." : ""
-        return "\(serviceCount) running services and \(vmCount) running VMs reported. Current impact will be checked before any action.\(extra)"
+        let summary = Text("\(serviceCount) running services and \(vmCount) running VMs reported. Current impact will be checked before any action.")
+        guard unknown > 0 else { return summary }
+        let warning = Text("\(unknown) VM statuses could not be verified.")
+        return Text("\(summary) \(warning)")
     }
 
     private func string(_ value: DesktopAIJSONValue?) -> String? {
@@ -542,13 +545,14 @@ private struct AIResultTargetCard: View {
 }
 
 struct AIWorkingProgressView: View {
+    @Environment(\.locale) private var locale
     @Environment(\.desktopTheme) var theme
     let message: AIChatMessage
 
     var body: some View {
         TimelineView(.periodic(from: message.createdAt, by: 1)) { timeline in
             HStack(spacing: 8) {
-                AIProgressShimmer(text: message.toolProgressLabel ?? (message.content.isEmpty ? "Thinking" : "Working"))
+                AIProgressShimmer(text: message.toolProgressLabel ?? locale.desktopText(message.content.isEmpty ? "Thinking" : "Working"))
                 Text("for \(elapsedText(at: timeline.date))")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(theme.textTertiary)

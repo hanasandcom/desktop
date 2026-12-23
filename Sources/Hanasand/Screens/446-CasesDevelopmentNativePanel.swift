@@ -154,7 +154,7 @@ struct CasesDevelopmentNativePanel: View {
                 if let selectedRepository, !selectedRepository.canManage {
                     NativeNotice(message: "A repository administrator can link commits from this connection.")
                 } else if commits.isEmpty && !isLoading {
-                    Text(search.isEmpty ? "No commits available. Configure a webhook or refresh the repository history." : "No commits match this search.")
+                    Text(LocalizedStringKey(search.isEmpty ? "No commits available. Configure a webhook or refresh the repository history." : "No commits match this search."))
                         .font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textTertiary)
                 }
                 LazyVStack(alignment: .leading, spacing: 6) {
@@ -269,7 +269,7 @@ struct CasesDevelopmentNativePanel: View {
 
     private func labeledReadOnly(_ title: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.textTertiary)
+            Text(LocalizedStringKey(title)).font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.textTertiary)
             Text(value).font(.system(size: 10, weight: .medium, design: .monospaced)).foregroundStyle(theme.text).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(8).background(theme.cardRaised, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         }

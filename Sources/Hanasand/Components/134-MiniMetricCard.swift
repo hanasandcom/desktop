@@ -12,12 +12,13 @@ import WebKit
 
 struct MiniMetricCard: View {
     @Environment(\.desktopTheme) var theme
+    @Environment(\.locale) private var locale
     let label: String
     let value: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label)
+            Text(locale.desktopText(label))
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(theme.textTertiary)
                 .textCase(.uppercase)

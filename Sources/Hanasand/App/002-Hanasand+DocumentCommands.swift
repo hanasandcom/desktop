@@ -12,33 +12,33 @@ import WebKit
 
 extension Hanasand {
     @CommandsBuilder var documentCommands: some Commands {
-        CommandMenu("Documents") {
-        Button("Open Documents") {
+        CommandMenu(model.selectedLanguage.locale.desktopText("Documents")) {
+        Button(model.selectedLanguage.locale.desktopText("Open Documents")) {
         model.selectedSection = .documents
         }
         .keyboardShortcut("d", modifiers: [.command, .option])
         
-        Button("Import Pages...") {
+        Button(model.selectedLanguage.locale.desktopText("Import Pages...")) {
         model.selectedSection = .documents
         model.importDocumentPages()
         }
         .keyboardShortcut("o", modifiers: [.command, .option])
         
-        Button("Export PDF...") {
+        Button(model.selectedLanguage.locale.desktopText("Export PDF...")) {
         model.selectedSection = .documents
         model.exportDocumentPDF()
         }
         .keyboardShortcut("p", modifiers: [.command, .option])
         .disabled(model.documentPages.isEmpty)
         
-        Button("Reveal Last Export") {
+        Button(model.selectedLanguage.locale.desktopText("Reveal Last Export")) {
         model.revealExportedDocument()
         }
         .disabled(model.exportedDocumentPath.isEmpty)
         
         Divider()
         
-        Button("Clear Pages...") {
+        Button(model.selectedLanguage.locale.desktopText("Clear Pages...")) {
         model.requestClearDocumentsApproval()
         }
         .disabled(model.documentPages.isEmpty)

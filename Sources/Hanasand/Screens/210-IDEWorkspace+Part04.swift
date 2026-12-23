@@ -182,7 +182,7 @@ extension IDEWorkspace {
 
     func toolsSection<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.system(size: 10, weight: .black))
                 .foregroundStyle(theme.textTertiary)
                 .textCase(.uppercase)

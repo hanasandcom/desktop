@@ -12,6 +12,7 @@ import WebKit
 
 struct FeatureWorkspace<Content: View>: View {
     @Environment(\.desktopTheme) var theme
+    @Environment(\.locale) private var locale
     let title: String
     let subtitle: String
     var contentMaxWidth: CGFloat = 1040
@@ -29,12 +30,12 @@ struct FeatureWorkspace<Content: View>: View {
                         if !title.isEmpty || !subtitle.isEmpty {
                             VStack(alignment: .leading, spacing: 4) {
                                 if !title.isEmpty {
-                                    Text(title)
+                                    Text(locale.desktopText(title))
                                         .font(.system(size: 24, weight: .semibold))
                                         .foregroundStyle(theme.text)
                                 }
                                 if !subtitle.isEmpty {
-                                    Text(subtitle)
+                                    Text(locale.desktopText(subtitle))
                                         .font(.system(size: 13, weight: .regular))
                                         .foregroundStyle(theme.textSecondary)
                                         .lineLimit(2)

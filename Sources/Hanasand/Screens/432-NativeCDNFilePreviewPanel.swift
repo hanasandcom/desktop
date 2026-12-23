@@ -65,7 +65,7 @@ struct NativeCDNFilePreviewPanel: View {
 
     private func metadata(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 9, weight: .semibold)).foregroundStyle(theme.textTertiary)
+            Text(LocalizedStringKey(title)).font(.system(size: 9, weight: .semibold)).foregroundStyle(theme.textTertiary)
             Text(value).font(.system(size: 10, design: .monospaced)).foregroundStyle(theme.textSecondary)
                 .lineLimit(2).truncationMode(.middle).textSelection(.enabled)
         }

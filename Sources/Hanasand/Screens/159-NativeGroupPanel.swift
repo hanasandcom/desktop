@@ -12,6 +12,7 @@ import WebKit
 
 struct NativeGroupPanel<Content: View>: View {
     @Environment(\.desktopTheme) var theme
+    @Environment(\.locale) private var locale
     let title: String
     let subtitle: String
     var fillsAvailableWidth = false
@@ -39,13 +40,13 @@ struct NativeGroupPanel<Content: View>: View {
             if showsTitle || !subtitle.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     if showsTitle {
-                        Text(title)
+                        Text(locale.desktopText(title))
                             .font(.system(size: 16, weight: .black))
                             .foregroundStyle(theme.text)
                             .textSelection(.enabled)
                     }
                     if !subtitle.isEmpty {
-                        Text(subtitle)
+                        Text(locale.desktopText(subtitle))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(theme.textTertiary)
                             .lineLimit(1)

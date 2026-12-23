@@ -28,37 +28,42 @@ enum DashboardActionCategory: String, CaseIterable, Identifiable {
 }
 
 enum DashboardActionSearch {
-    static func matches(_ query: String, in actions: [DesktopAction]) -> [DesktopAction] {
+    static func matches(_ query: String, in actions: [DesktopAction], locale: Locale? = nil) -> [DesktopAction] {
         let query = normalize(query)
         guard !query.isEmpty else { return actions }
 
         return actions
             .enumerated()
             .filter { _, action in
-                normalize(action.title).contains(query)
-                    || normalize(action.subtitle).contains(query)
+                [action.title, action.subtitle].contains { value in
+                    normalize(value).contains(query) || normalize(locale?.desktopText(value) ?? value).contains(query)
+                }
             }
             .sorted { lhs, rhs in
-                rank(lhs.element, for: query) < rank(rhs.element, for: query)
-                    || (rank(lhs.element, for: query) == rank(rhs.element, for: query) && lhs.offset < rhs.offset)
+                let left = rank(lhs.element, for: query, locale: locale)
+                let right = rank(rhs.element, for: query, locale: locale)
+                return left == right ? lhs.offset < rhs.offset : left < right
             }
             .map(\.element)
     }
 
-    static func completion(for query: String, in actions: [DesktopAction]) -> DesktopAction? {
+    static func completion(for query: String, in actions: [DesktopAction], locale: Locale? = nil) -> DesktopAction? {
         let query = normalize(query)
         guard !query.isEmpty else { return nil }
-        return actions.first { normalize($0.title).hasPrefix(query) }
+        return actions.first { normalize($0.title).hasPrefix(query) || normalize(locale?.desktopText($0.title) ?? $0.title).hasPrefix(query) }
     }
 
-    static func exactMatch(for query: String, in actions: [DesktopAction]) -> DesktopAction? {
+    static func exactMatch(for query: String, in actions: [DesktopAction], locale: Locale? = nil) -> DesktopAction? {
         let query = normalize(query)
         guard !query.isEmpty else { return nil }
-        return actions.first { normalize($0.title) == query }
+        return actions.first { normalize($0.title) == query || normalize(locale?.desktopText($0.title) ?? $0.title) == query }
     }
 
-    private static func rank(_ action: DesktopAction, for query: String) -> Int {
-        let title = normalize(action.title)
+    private static func rank(_ action: DesktopAction, for query: String, locale: Locale?) -> Int {
+        min(rank(normalize(action.title), query), rank(normalize(locale?.desktopText(action.title) ?? action.title), query))
+    }
+
+    private static func rank(_ title: String, _ query: String) -> Int {
         if title == query { return 0 }
         if title.hasPrefix(query) { return 1 }
         if title.contains(query) { return 2 }
@@ -74,6 +79,7 @@ enum DashboardActionSearch {
 struct DashboardWorkspace: View {
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.desktopTheme) var theme
+    @Environment(\.locale) private var locale
     @State private var selectedCategory: DashboardActionCategory = .workspace
     @State private var searchText = ""
     @FocusState private var searchFocused: Bool
@@ -145,7 +151,7 @@ struct DashboardWorkspace: View {
                     selectedCategory = category
                 } label: {
                     HStack(spacing: 7) {
-                        Text(category.rawValue)
+                        Text(LocalizedStringKey(category.rawValue))
                             .lineLimit(1)
                         Text("\(count)")
                             .font(.system(size: 11, weight: .regular, design: .rounded))
@@ -170,7 +176,7 @@ struct DashboardWorkspace: View {
 
     @ViewBuilder
     private var searchResults: some View {
-        let results = DashboardActionSearch.matches(searchText, in: allActions)
+        let results = DashboardActionSearch.matches(searchText, in: allActions, locale: locale)
         if results.isEmpty {
             NativeEmptyState(
                 title: "No matching tools",
@@ -188,22 +194,22 @@ struct DashboardWorkspace: View {
 
     private func completeOrOpenFirstMatch() {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let results = DashboardActionSearch.matches(query, in: allActions)
+        let results = DashboardActionSearch.matches(query, in: allActions, locale: locale)
         guard !results.isEmpty else { return }
 
-        if let exact = DashboardActionSearch.exactMatch(for: query, in: results) {
+        if let exact = DashboardActionSearch.exactMatch(for: query, in: results, locale: locale) {
             exact.perform(with: model)
             return
         }
-        if let completion = DashboardActionSearch.completion(for: query, in: results) {
-            searchText = completion.title
+        if let completion = DashboardActionSearch.completion(for: query, in: results, locale: locale) {
+            searchText = locale.desktopText(completion.title)
             return
         }
         results[0].perform(with: model)
     }
 
     private func openFirstMatch() {
-        guard let action = DashboardActionSearch.matches(searchText, in: allActions).first else { return }
+        guard let action = DashboardActionSearch.matches(searchText, in: allActions, locale: locale).first else { return }
         action.perform(with: model)
     }
 }

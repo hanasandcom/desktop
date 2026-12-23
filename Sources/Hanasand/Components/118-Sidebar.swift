@@ -13,6 +13,7 @@ import WebKit
 struct Sidebar: View {
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.desktopTheme) var theme
+    @Environment(\.locale) private var locale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -79,7 +80,7 @@ struct Sidebar: View {
                                     .foregroundStyle(model.selectedSection == section ? theme.accent : theme.textSecondary)
                                     .frame(width: 18, height: 18)
                                 if model.sidebarVisible {
-                                    Text(section.title)
+                                    Text(locale.desktopText(section.title))
                                         .font(.system(size: 13, weight: model.selectedSection == section ? .semibold : .regular))
                                         .foregroundStyle(model.selectedSection == section ? theme.text : theme.textSecondary)
                                         .lineLimit(1)
@@ -93,44 +94,10 @@ struct Sidebar: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .help(model.sidebarVisible ? "" : section.title)
-                        .accessibilityLabel(section.title)
+                        .help(model.sidebarVisible ? "" : locale.desktopText(section.title))
+                        .accessibilityLabel(locale.desktopText(section.title))
                     }
                     .padding(.horizontal, 8)
-
-                    if model.sidebarVisible {
-                    HStack {
-                        Text("Projects")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(theme.textTertiary)
-                        Spacer()
-                        Button {
-                            model.createProject()
-                        } label: {
-                            Image(systemName: "plus")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(theme.textSecondary)
-                                .frame(width: 28, height: 28)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .help("Create project")
-                        .accessibilityLabel("Create project")
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.top, 22)
-                    .padding(.bottom, 6)
-
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(model.realProjects) { project in
-                            ProjectRow(project: project, isSelected: model.selectedSection == .command && model.selectedProject == project.title) {
-                                model.selectedSection = .command
-                                model.selectedProject = project.title
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 8)
-                    }
                 }
                 .padding(.bottom, 8)
             }
@@ -159,7 +126,7 @@ struct Sidebar: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .help(DesktopSection.settings.title)
+                .help(locale.desktopText(DesktopSection.settings.title))
             }
         }
         .background(theme.sidebar)

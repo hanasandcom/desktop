@@ -38,7 +38,7 @@ struct NativeTIDarkwebIndexNativePanel: View {
                             appliedFilters = filters
                             Task { await search() }
                         } label: {
-                            Label(isLoading ? "Searching…" : "Find", systemImage: "magnifyingglass")
+                            Label(LocalizedStringKey(isLoading ? "Searching…" : "Find"), systemImage: "magnifyingglass")
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(isLoading)
@@ -163,14 +163,14 @@ struct NativeTIDarkwebIndexNativePanel: View {
     private func filterField(_ title: String, placeholder: String, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title.uppercased()).font(.system(size: 9, weight: .semibold)).foregroundStyle(theme.textTertiary)
-            TextField(placeholder, text: text).textFieldStyle(.roundedBorder)
+            TextField(LocalizedStringKey(placeholder), text: text).textFieldStyle(.roundedBorder)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func metric(_ title: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(theme.textSecondary)
+            Text(LocalizedStringKey(title)).font(.system(size: 10, weight: .medium)).foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Text(value).font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text)
@@ -183,7 +183,7 @@ struct NativeTIDarkwebIndexNativePanel: View {
 
     private func productTile(_ title: String, detail: String, icon: String) -> some View {
         NativeGroupPanel(title: title, subtitle: "") {
-            Label(title, systemImage: icon).font(.system(size: 11, weight: .semibold)).foregroundStyle(theme.text)
+            Label(LocalizedStringKey(title), systemImage: icon).font(.system(size: 11, weight: .semibold)).foregroundStyle(theme.text)
             Text(detail).font(.system(size: 11)).foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

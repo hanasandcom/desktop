@@ -50,7 +50,7 @@ struct NativeShareTerminalPanel: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 5) {
                         if session.output.isEmpty {
-                            Text(connectionEnabled ? "Connecting to the browser terminal…" : "Terminal is unavailable in this preview.")
+                            Text(LocalizedStringKey(connectionEnabled ? "Connecting to the browser terminal…" : "Terminal is unavailable in this preview."))
                                 .foregroundStyle(theme.textSecondary)
                                 .id("terminal-empty")
                         }

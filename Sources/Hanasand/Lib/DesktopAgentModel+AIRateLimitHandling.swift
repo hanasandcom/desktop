@@ -92,44 +92,49 @@ extension DesktopAgentModel {
     }
 
     func quotaFooterTitle(now: Date = Date()) -> String {
-        guard let snapshot = aiRateLimit else { return "Working locally" }
+        guard let snapshot = aiRateLimit else { return selectedLanguage.locale.desktopText("Working locally") }
         if let blockedUntil = snapshot.blockedUntil, blockedUntil > now {
             let seconds = Int(blockedUntil.timeIntervalSince(now).rounded(.up))
             if seconds <= 60 * 60 {
-                return "Limit reached, try again in \(max(1, Int(ceil(Double(seconds) / 60)))) minute\(seconds <= 60 ? "" : "s")"
+                let key = seconds <= 60 ? "Limit reached, try again in %lld minute" : "Limit reached, try again in %lld minutes"
+                return String(format: selectedLanguage.locale.desktopText(key), max(1, (seconds + 59) / 60))
             }
-            return "Limit reached, try again at \(Self.quotaTimeFormatter.string(from: blockedUntil))"
+            return String(format: selectedLanguage.locale.desktopText("Limit reached, try again at %@"), Self.quotaTimeFormatter.string(from: blockedUntil))
         }
         if let resetAt = snapshot.nextResetAt, resetAt > now {
-            return "Limited for \(Self.quotaDuration(until: resetAt, now: now))"
+            let duration = Duration.seconds(resetAt.timeIntervalSince(now))
+            let formatted = duration.formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(selectedLanguage.locale))
+            return String(format: selectedLanguage.locale.desktopText("Limited for %@"), formatted)
         }
-        return "Working locally"
+        return selectedLanguage.locale.desktopText("Working locally")
     }
 
     func quotaUsageLabel(_ fraction: Double?) -> String {
-        guard let fraction else { return "No recent pressure" }
+        guard let fraction else { return selectedLanguage.locale.desktopText("No recent pressure") }
         switch fraction {
         case ..<0.25:
-            return "Fresh"
+            return selectedLanguage.locale.desktopText("Fresh")
         case ..<0.5:
-            return "Light use"
+            return selectedLanguage.locale.desktopText("Light use")
         case ..<0.75:
-            return "Steady use"
+            return selectedLanguage.locale.desktopText("Steady use")
         case ..<0.92:
-            return "Mostly used"
+            return selectedLanguage.locale.desktopText("Mostly used")
         default:
-            return "Nearly used"
+            return selectedLanguage.locale.desktopText("Nearly used")
         }
     }
 
     func quotaResetLabel(_ date: Date?, now: Date = Date()) -> String {
-        guard let date, date > now else { return "Ready now" }
+        guard let date, date > now else { return selectedLanguage.locale.desktopText("Ready now") }
         let seconds = Int(date.timeIntervalSince(now).rounded(.up))
         if seconds <= 60 * 60 {
-            return "Resets in \(max(1, Int(ceil(Double(seconds) / 60)))) minute\(seconds <= 60 ? "" : "s")"
+            let key = seconds <= 60 ? "Resets in %lld minute" : "Resets in %lld minutes"
+            return String(format: selectedLanguage.locale.desktopText(key), max(1, (seconds + 59) / 60))
         }
-        return "Resets at \(Self.quotaTimeFormatter.string(from: date))"
+        return String(format: selectedLanguage.locale.desktopText("Resets at %@"), Self.quotaTimeFormatter.string(from: date))
     }
+
 
     static let quotaTimeFormatter: DateFormatter = {
         let formatter = DateFormatter()

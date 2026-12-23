@@ -100,7 +100,7 @@ struct TrafficRecentNativePanel: View {
             page = 1
             Task { await load() }
         } label: {
-            Label(isLoading ? "Loading" : "Refresh", systemImage: "arrow.clockwise")
+            Label(LocalizedStringKey(isLoading ? "Loading" : "Refresh"), systemImage: "arrow.clockwise")
         }
         .buttonStyle(.bordered)
         .disabled(isLoading)
@@ -248,7 +248,7 @@ struct TrafficRecentNativePanel: View {
 
     private func detailLine(_ title: String, _ value: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Text(title).foregroundStyle(theme.textTertiary).frame(width: 80, alignment: .leading)
+            Text(LocalizedStringKey(title)).foregroundStyle(theme.textTertiary).frame(width: 80, alignment: .leading)
             Text(value).foregroundStyle(theme.textSecondary).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.system(size: 11, weight: .medium))

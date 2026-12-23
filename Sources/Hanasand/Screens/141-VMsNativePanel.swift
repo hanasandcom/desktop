@@ -65,7 +65,7 @@ struct VMsNativePanel: View {
         VStack(alignment: .leading, spacing: 14) {
             powerActionReviewPanel
             if !powerReviewStatus.isEmpty {
-                Text(powerReviewStatus)
+                Text(LocalizedStringKey(powerReviewStatus))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -198,7 +198,7 @@ struct VMsNativePanel: View {
         }
 
         if !inventoryError.isEmpty && model.hasHanasandAuth {
-            Text(inventoryError).font(.system(size: 12, weight: .medium)).foregroundStyle(theme.danger).textSelection(.enabled)
+            Text(LocalizedStringKey(inventoryError)).font(.system(size: 12, weight: .medium)).foregroundStyle(theme.danger).textSelection(.enabled)
         }
         if showProvisioning || provisioningResumeName != nil {
             VMProvisioningNativePanel(resumeName: provisioningResumeName) {
@@ -453,7 +453,7 @@ struct VMsNativePanel: View {
             }
             VMDeletionCountdown(vm: vm)
             if !detailStatus.isEmpty {
-                Text(detailStatus)
+                Text(LocalizedStringKey(detailStatus))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(theme.textSecondary)
                     .textSelection(.enabled)
@@ -485,7 +485,7 @@ struct VMsNativePanel: View {
                     .font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textTertiary)
             }
             Picker("Section", selection: $detailTab) {
-                ForEach(DetailTab.allCases, id: \.self) { tab in Text(tab.rawValue).tag(tab) }
+                ForEach(DetailTab.allCases, id: \.self) { tab in Text(LocalizedStringKey(tab.rawValue)).tag(tab) }
             }.labelsHidden().pickerStyle(.segmented)
             switch detailTab {
             case .overview:
@@ -639,7 +639,7 @@ struct VMsNativePanel: View {
                 }
             }
             if !publicServiceStatus.isEmpty {
-                Text(publicServiceStatus)
+                Text(LocalizedStringKey(publicServiceStatus))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(publicServiceStatus.localizedCaseInsensitiveContains("uncertain") || publicServiceStatus.localizedCaseInsensitiveContains("failed") ? theme.danger : theme.textSecondary)
                     .textSelection(.enabled)
@@ -774,7 +774,7 @@ struct VMsNativePanel: View {
 
     private func detailRow(_ title: String, value: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .foregroundStyle(theme.textTertiary)
                 .frame(width: 150, alignment: .leading)
             Text(value)

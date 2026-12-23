@@ -323,7 +323,7 @@ struct UploadNativePanel: View {
             Text(label)
                 .font(.system(size: 11, weight: .black))
                 .foregroundStyle(theme.textTertiary)
-            TextField(placeholder, text: text)
+            TextField(LocalizedStringKey(placeholder), text: text)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(theme.text)

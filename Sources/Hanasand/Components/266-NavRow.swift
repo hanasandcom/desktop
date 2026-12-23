@@ -12,6 +12,7 @@ import WebKit
 
 struct NavRow: View {
     @Environment(\.desktopTheme) var theme
+    @Environment(\.locale) private var locale
     @FocusState private var isFocused: Bool
     let icon: String
     let title: String
@@ -24,7 +25,7 @@ struct NavRow: View {
                 Image(systemName: icon)
                     .foregroundStyle(isSelected ? theme.accent : theme.textSecondary)
                     .frame(width: 18)
-                Text(title)
+                Text(locale.desktopText(title))
                     .foregroundStyle(isSelected ? theme.text : theme.textSecondary)
                 Spacer(minLength: 0)
             }

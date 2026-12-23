@@ -52,7 +52,7 @@ struct VMProvisioningNativePanel: View {
     var body: some View {
         NativeGroupPanel(title: resumeName == nil ? "Create virtual machine" : "Resume setup: \(resumeName!)",
                          subtitle: "Review the host configuration before sending a provisioning request.") {
-            if !status.isEmpty { Text(status).font(.caption).foregroundStyle(theme.textSecondary).textSelection(.enabled) }
+            if !status.isEmpty { Text(LocalizedStringKey(status)).font(.caption).foregroundStyle(theme.textSecondary).textSelection(.enabled) }
             if model.isProfileIdentityImpersonating {
                 Text("Return to your own account before creating or resuming a VM.").font(.caption).foregroundStyle(theme.textSecondary)
             }
@@ -142,7 +142,7 @@ struct VMProvisioningNativePanel: View {
                 }.frame(maxWidth: 300).disabled(!canSubmit)
                 if let addonKey = NativeVMProvisioningPolicy.minecraftAddonKey(minecraftType),
                    let addons = NativeVMProvisioningOptions.minecraftAddonOptions[addonKey] {
-                    Text(["PAPER", "PURPUR"].contains(minecraftType) ? "Popular plugins" : "Popular mods").font(.caption.bold())
+                    Text(LocalizedStringKey(["PAPER", "PURPUR"].contains(minecraftType) ? "Popular plugins" : "Popular mods")).font(.caption.bold())
                     Text("Matched to the latest Minecraft release when the server is installed.")
                         .font(.caption).foregroundStyle(theme.textSecondary)
                     ForEach(addons) { addon in
@@ -227,7 +227,7 @@ struct VMProvisioningNativePanel: View {
             }.disabled(!canSubmit || !isInputReady || resourceError != nil)
         }
         .confirmationDialog(resumeName == nil ? "Create this virtual machine?" : "Resume this VM setup?", isPresented: $pendingConfirmation, titleVisibility: .visible) {
-            Button(resumeName == nil ? "Create VM" : "Resume setup", role: .destructive) { Task { await submit() } }
+            Button(LocalizedStringKey(resumeName == nil ? "Create VM" : "Resume setup"), role: .destructive) { Task { await submit() } }
             Button("Cancel", role: .cancel) { pendingConfirmation = false }
         } message: {
             Text("\(name) · \(os) · \(selectedResources.cpu) CPU / \(selectedResources.memory) RAM / \(selectedResources.disk) disk. \(services.sorted().joined(separator: ", ").isEmpty ? "Base system" : services.sorted().joined(separator: ", ")). The server queues provisioning; acceptance does not mean the VM is running. A timeout can leave provisioning in progress, so refresh inventory before retrying.")

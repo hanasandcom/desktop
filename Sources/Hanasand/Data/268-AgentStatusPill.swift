@@ -12,6 +12,7 @@ import WebKit
 
 struct AgentStatusPill: View {
     @Environment(\.desktopTheme) var theme
+    @Environment(\.locale) private var locale
     let status: AgentStatus
 
     var body: some View {
@@ -19,7 +20,7 @@ struct AgentStatusPill: View {
             Circle()
                 .fill(status.ok ? theme.green : theme.danger)
                 .frame(width: 7, height: 7)
-            Text(status.message)
+            Text(locale.desktopText(status.message))
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
@@ -30,6 +31,6 @@ struct AgentStatusPill: View {
         .background(theme.cardRaised)
         .overlay(Capsule().stroke(theme.divider, lineWidth: 1))
         .clipShape(Capsule())
-        .help(status.message)
+        .help(locale.desktopText(status.message))
     }
 }

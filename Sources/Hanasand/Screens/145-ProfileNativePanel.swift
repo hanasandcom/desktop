@@ -40,7 +40,7 @@ struct ProfileNativePanel: View {
                         Image(systemName: profile.active == false ? "person.crop.circle.badge.xmark" : "person.crop.circle")
                             .foregroundStyle(profile.active == false ? theme.danger : theme.accent)
                         Text(profile.displayName).font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.text)
-                        Text(profile.active == false ? "Inactive" : "Active").font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textTertiary)
+                        Text(LocalizedStringKey(profile.active == false ? "Inactive" : "Active")).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textTertiary)
                     }
                     Text("ID  \(profile.id)  ·  Avatar  \(profile.avatar ?? "none")")
                         .font(.system(size: 10, weight: .regular, design: .monospaced))
@@ -66,7 +66,7 @@ struct ProfileNativePanel: View {
                         Button {
                             Task { await model.updateProfileIdentity() }
                         } label: {
-                            Label(model.isSavingProfileIdentity ? "Saving profile…" : "Save profile", systemImage: "checkmark")
+                            Label(LocalizedStringKey(model.isSavingProfileIdentity ? "Saving profile…" : "Save profile"), systemImage: "checkmark")
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(!model.canSaveProfileIdentity)

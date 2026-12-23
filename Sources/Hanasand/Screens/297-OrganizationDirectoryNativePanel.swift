@@ -268,7 +268,7 @@ struct OrganizationDirectoryNativePanel: View {
                         DisclosureGroup("First shared watchlist term (optional)") {
                             VStack(alignment: .leading, spacing: 8) {
                                 Picker("Term type", selection: $createFirstWatchlistKind) {
-                                    ForEach(OrganizationWatchlistKind.allCases, id: \.self) { kind in Text(kind.rawValue.capitalized).tag(kind) }
+                                    ForEach(OrganizationWatchlistKind.allCases, id: \.self) { kind in Text(LocalizedStringKey(kind.rawValue.capitalized)).tag(kind) }
                                 }
                                 .pickerStyle(.menu)
                                 TextField("company.com, supplier, or actor", text: $createFirstWatchlistValue)
@@ -305,7 +305,7 @@ struct OrganizationDirectoryNativePanel: View {
                         }
                         .font(.system(size: 11, weight: .semibold))
 
-                        Button(model.isLoadingOrganizationDirectory ? "Creating organization…" : "Create organization") {
+                        Button(LocalizedStringKey(model.isLoadingOrganizationDirectory ? "Creating organization…" : "Create organization")) {
                             Task { await createOrganization() }
                         }
                         .buttonStyle(.borderedProminent)

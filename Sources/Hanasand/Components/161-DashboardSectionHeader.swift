@@ -17,7 +17,7 @@ struct DashboardSectionHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(theme.text)
             Text(subtitle)

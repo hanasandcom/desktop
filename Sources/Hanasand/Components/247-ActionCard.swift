@@ -13,6 +13,7 @@ import WebKit
 struct ActionCard: View {
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.desktopTheme) var theme
+    @Environment(\.locale) private var locale
     let action: DesktopAction
 
     var body: some View {
@@ -25,11 +26,11 @@ struct ActionCard: View {
                     .foregroundStyle(theme.textSecondary)
                     .frame(width: 24, height: 24)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(action.title)
+                    Text(locale.desktopText(action.title))
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(theme.text)
                         .lineLimit(1)
-                    Text(action.subtitle)
+                    Text(locale.desktopText(action.subtitle))
                         .font(.system(size: 11, weight: .regular))
                         .foregroundStyle(theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

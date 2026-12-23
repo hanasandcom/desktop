@@ -8,7 +8,7 @@ struct NativeToolsSection: Identifiable {
 }
 
 enum NativeToolsCatalog {
-    static func sections(dashboard: [DesktopAction], administration: [DesktopAction], query: String = "") -> [NativeToolsSection] {
+    static func sections(dashboard: [DesktopAction], administration: [DesktopAction], query: String = "", locale: Locale? = nil) -> [NativeToolsSection] {
         let searchableQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let actions = dashboard + administration
         let categories: [(String, (DesktopAction) -> Bool)] = [
@@ -37,7 +37,10 @@ enum NativeToolsCatalog {
                 guard belongs(action) else { return false }
                 guard !searchableQuery.isEmpty else { return true }
                 let searchTerms = [action.title, action.subtitle, title] + searchAliases(for: action)
-                return searchTerms.contains { $0.localizedCaseInsensitiveContains(searchableQuery) }
+                return searchTerms.contains { term in
+                    term.localizedStandardContains(searchableQuery)
+                        || locale?.desktopText(term).localizedStandardContains(searchableQuery) == true
+                }
             }
             return matching.isEmpty ? nil : NativeToolsSection(title: title, actions: matching)
         }

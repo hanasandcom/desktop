@@ -13,6 +13,7 @@ import WebKit
 struct NativeToolsExplorePanel: View {
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
+    @Environment(\.locale) private var locale
     @State private var searchText = ""
     @State private var collapsedSections: Set<String> = []
 
@@ -20,7 +21,7 @@ struct NativeToolsExplorePanel: View {
         NativeToolsCatalog.sections(
             dashboard: model.dashboardActions,
             administration: model.adminActions,
-            query: searchText
+            query: searchText, locale: locale
         )
     }
 
@@ -44,7 +45,8 @@ struct NativeToolsExplorePanel: View {
     private func sectionPanel(_ section: NativeToolsSection) -> some View {
         let isExpanded = searchText.isEmpty ? !collapsedSections.contains(section.id) : true
 
-        return NativeGroupPanel(title: section.title, subtitle: "\(section.actions.count) tools") {
+        let unit = locale.desktopText(section.actions.count == 1 ? "tool" : "tools")
+        return NativeGroupPanel(title: section.title, subtitle: "\(section.actions.count) \(unit)") {
             Button {
                 if isExpanded {
                     collapsedSections.insert(section.id)
@@ -53,7 +55,7 @@ struct NativeToolsExplorePanel: View {
                 }
             } label: {
                 HStack {
-                    Text(isExpanded ? "Hide tools" : "Show tools")
+                    Text(LocalizedStringKey(isExpanded ? "Hide tools" : "Show tools"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(theme.textSecondary)
                     Spacer()
@@ -63,7 +65,7 @@ struct NativeToolsExplorePanel: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(isExpanded ? "Collapse" : "Expand") \(section.title)")
+            .accessibilityLabel("\(locale.desktopText(isExpanded ? "Collapse" : "Expand")) \(locale.desktopText(section.title))")
 
             if isExpanded {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 10, alignment: .top)], alignment: .leading, spacing: 10) {
@@ -77,12 +79,12 @@ struct NativeToolsExplorePanel: View {
                                     .foregroundStyle(theme.accent)
                                     .frame(width: 22)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(action.title)
+                                    Text(LocalizedStringKey(action.title))
                                         .font(.system(size: 13, weight: .bold))
                                         .foregroundStyle(theme.text)
                                         .lineLimit(2)
                                         .fixedSize(horizontal: false, vertical: true)
-                                    Text(action.subtitle)
+                                    Text(LocalizedStringKey(action.subtitle))
                                         .font(.system(size: 11, weight: .medium))
                                         .foregroundStyle(theme.textSecondary)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -99,7 +101,7 @@ struct NativeToolsExplorePanel: View {
                             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityHint("Opens \(action.title)")
+                        .accessibilityHint("Opens \(locale.desktopText(action.title))")
                     }
                 }
             }

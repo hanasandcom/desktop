@@ -13,12 +13,13 @@ import WebKit
 struct TopBar: View {
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.desktopTheme) var theme
+    @Environment(\.locale) private var locale
     @State var confirmLogout = false
     @State var showOptions = false
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(model.selectedSection == .command ? model.selectedProject : model.selectedSection == .updates ? DesktopCopy.text("updates", language: model.selectedLanguage) : model.selectedSection.title)
+            Text(model.selectedSection == .command ? model.selectedProject : locale.desktopText(model.selectedSection.title))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(theme.text)
             Spacer()
@@ -66,7 +67,7 @@ struct TopBar: View {
                     }
                 } label: {
                     HStack(spacing: 5) {
-                        Text(model.selectedWorkspaceName)
+                        Text(model.selectedOrganizationID.isEmpty ? locale.desktopText("Personal") : model.selectedWorkspaceName)
                             .lineLimit(1)
                         Image(systemName: "chevron.down")
                             .font(.system(size: 9, weight: .semibold))

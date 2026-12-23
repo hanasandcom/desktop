@@ -144,7 +144,7 @@ struct NativeVMTerminalView: View {
                         Button("Send + Enter") { sendDraft(asPaste: false) }.disabled(!isConnected || draft.isEmpty)
                         Button("Send Ctrl") { sendControlDraft() }.disabled(!isConnected || draft.count != 1)
                         Button("Paste text") { sendDraft(asPaste: true) }.disabled(!isConnected || draft.isEmpty)
-                        Button(inputHidden ? "Show input" : "Hide input") { inputHidden.toggle() }
+                        Button(LocalizedStringKey(inputHidden ? "Show input" : "Hide input")) { inputHidden.toggle() }
                         Button("Clear input") { draft = "" }.disabled(draft.isEmpty)
                     }
                 }
@@ -154,7 +154,7 @@ struct NativeVMTerminalView: View {
         }
         .overlay(alignment: .bottomLeading) {
             if !compactChrome && !inputError.isEmpty {
-                Text(inputError).font(.system(size: 11)).foregroundStyle(.red).padding(8)
+                Text(LocalizedStringKey(inputError)).font(.system(size: 11)).foregroundStyle(.red).padding(8)
             }
         }
     }

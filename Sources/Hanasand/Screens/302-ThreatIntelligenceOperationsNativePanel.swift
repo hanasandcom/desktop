@@ -172,7 +172,7 @@ struct ThreatIntelligenceOperationsNativePanel: View {
         }
         .confirmationDialog("Change source status?", isPresented: $showStatusConfirmation, titleVisibility: .visible) {
             if let statusAction = pendingSourceStatus {
-                Button(statusAction.status == "active" ? "Activate source" : "Pause source") {
+                Button(LocalizedStringKey(statusAction.status == "active" ? "Activate source" : "Pause source")) {
                     let action = statusAction
                     pendingSourceStatus = nil
                     Task { await updateSourceStatus(action.source, status: action.status) }
@@ -213,7 +213,7 @@ struct ThreatIntelligenceOperationsNativePanel: View {
     @ViewBuilder private var controls: some View {
         if section == .sources {
             Picker("Source view", selection: $sourceView) {
-                ForEach(ThreatSourceView.allCases) { view in Text(view.rawValue).tag(view) }
+                ForEach(ThreatSourceView.allCases) { view in Text(LocalizedStringKey(view.rawValue)).tag(view) }
             }
             .pickerStyle(.segmented)
             .onChange(of: sourceView) { _, _ in Task { await load(reset: true) } }
@@ -298,8 +298,8 @@ struct ThreatIntelligenceOperationsNativePanel: View {
     }
 
     private func sourcePicker(_ title: String, selection: Binding<String>, options: [String]) -> some View {
-        Picker(title, selection: selection) {
-            Text(title).tag("")
+        Picker(LocalizedStringKey(title), selection: selection) {
+            Text(LocalizedStringKey(title)).tag("")
             ForEach(options, id: \.self) { option in
                 Text(option == "candidate" ? "Inactive candidate" : option.replacingOccurrences(of: "_", with: " ")).tag(option)
             }
@@ -648,7 +648,7 @@ struct ThreatIntelligenceOperationsNativePanel: View {
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(theme.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
-                            Button(selectedProfileID == actor.id ? "Close profile" : "View profile") {
+                            Button(LocalizedStringKey(selectedProfileID == actor.id ? "Close profile" : "View profile")) {
                                 selectedProfileID = selectedProfileID == actor.id ? nil : actor.id
                             }
                             .buttonStyle(.link)
@@ -1276,7 +1276,7 @@ struct ThreatIntelligenceOperationsNativePanel: View {
 
     private func metric(_ title: String, _ value: Int?) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 9, weight: .semibold)).foregroundStyle(theme.textTertiary)
+            Text(LocalizedStringKey(title)).font(.system(size: 9, weight: .semibold)).foregroundStyle(theme.textTertiary)
             Text(value.map(String.init) ?? "—").font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.text)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -23,7 +23,7 @@ struct DocumentWorkspace: View {
                     Text("Documents")
                         .font(.system(size: 24, weight: .semibold))
                         .foregroundStyle(theme.text)
-                    Text(model.documentStatus)
+                    Text(LocalizedStringKey(model.documentStatus))
                         .font(.system(size: 13))
                         .foregroundStyle(theme.textSecondary)
                         .lineLimit(2)

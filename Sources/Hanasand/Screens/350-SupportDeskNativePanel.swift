@@ -290,9 +290,9 @@ struct SupportDeskNativePanel: View {
                 VStack(spacing: 8) { supportDateFilters }
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Picker("Rating", selection: $pendingFilters.stars) { ForEach(SupportDeskStarsFilter.allCases) { Text($0.title).tag($0) } }.disabled(busy)
-            Picker("Feedback", selection: $pendingFilters.feedback) { ForEach(SupportDeskFeedbackFilter.allCases) { Text($0.title).tag($0) } }.disabled(busy)
-            Picker("Status", selection: $pendingFilters.status) { ForEach(SupportDeskStatusFilter.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented).disabled(busy)
+            Picker("Rating", selection: $pendingFilters.stars) { ForEach(SupportDeskStarsFilter.allCases) { Text(LocalizedStringKey($0.title)).tag($0) } }.disabled(busy)
+            Picker("Feedback", selection: $pendingFilters.feedback) { ForEach(SupportDeskFeedbackFilter.allCases) { Text(LocalizedStringKey($0.title)).tag($0) } }.disabled(busy)
+            Picker("Status", selection: $pendingFilters.status) { ForEach(SupportDeskStatusFilter.allCases) { Text(LocalizedStringKey($0.title)).tag($0) } }.pickerStyle(.segmented).disabled(busy)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { applyFilterButton; clearFilterButton }
                 VStack(alignment: .leading, spacing: 8) { applyFilterButton; clearFilterButton }
@@ -331,7 +331,7 @@ struct SupportDeskNativePanel: View {
 
     @ViewBuilder private func selfServiceList(_ snapshot: SupportDeskSnapshot) -> some View {
         NativeGroupPanel(title: "Your conversations · \(visibleTickets.count)", subtitle: "Only tickets owned by your account are shown.") {
-            Picker("Status", selection: $filters.status) { ForEach(SupportDeskStatusFilter.allCases) { Text($0.title).tag($0) } }
+            Picker("Status", selection: $filters.status) { ForEach(SupportDeskStatusFilter.allCases) { Text(LocalizedStringKey($0.title)).tag($0) } }
                 .pickerStyle(.segmented).disabled(busy)
             if visibleTickets.isEmpty {
                 NativeEmptyState(title: "No support conversations", message: "Create a ticket and the Support team will reply here.")

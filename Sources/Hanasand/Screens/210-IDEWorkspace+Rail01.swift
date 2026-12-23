@@ -59,7 +59,7 @@ extension IDEWorkspace {
                                     Image(systemName: command.icon)
                                         .frame(width: 14)
                                     VStack(alignment: .leading, spacing: 1) {
-                                        Text(command.title)
+                                        Text(LocalizedStringKey(command.title))
                                             .font(.system(size: 10, weight: .bold))
                                             .lineLimit(1)
                                         Text(command.command)

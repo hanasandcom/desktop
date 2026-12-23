@@ -245,7 +245,7 @@ struct RepositoryWorkspaceNativePanel: View {
             }
             Spacer(minLength: 4)
             if file.content != nil {
-                Button(selectedFileID == file.id ? "Selected" : "Preview") { selectedFileID = file.id }
+                Button(LocalizedStringKey(selectedFileID == file.id ? "Selected" : "Preview")) { selectedFileID = file.id }
                     .buttonStyle(.plain).font(.system(size: 11, weight: .semibold)).foregroundStyle(theme.accent)
             } else {
                 Button("Open in Shares") {

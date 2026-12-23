@@ -96,7 +96,7 @@ struct AIRightRail: View {
                 .foregroundStyle(theme.textTertiary)
                 .textCase(.uppercase)
             HStack {
-                Text("\(model.aiClients.count) model\(model.aiClients.count == 1 ? "" : "s")")
+                (model.aiClients.count == 1 ? Text("\(model.aiClients.count) model") : Text("\(model.aiClients.count) models"))
                 Spacer()
                 Text(model.aiLastDuration)
             }

@@ -42,7 +42,7 @@ struct MailRemindersView: View {
                 HStack {
                     Button { Task { await open(item) } } label: {
                         VStack(alignment: .leading) {
-                            Text(item.subject.isEmpty ? "No subject" : item.subject).font(.headline)
+                            (item.subject.isEmpty ? Text("No subject") : Text(item.subject)).font(.headline)
                             Text(item.sender).foregroundStyle(theme.textSecondary)
                         }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                     }.buttonStyle(.plain)

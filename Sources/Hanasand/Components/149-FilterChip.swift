@@ -12,6 +12,7 @@ import WebKit
 
 struct FilterChip: View {
     @Environment(\.desktopTheme) var theme
+    @Environment(\.locale) private var locale
     let title: String
     let active: Bool
     var disabled = false
@@ -19,7 +20,7 @@ struct FilterChip: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Text(locale.desktopText(title))
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(active ? theme.background : theme.textSecondary)
                 .padding(.horizontal, 11)

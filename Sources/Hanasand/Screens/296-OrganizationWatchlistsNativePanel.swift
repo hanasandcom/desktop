@@ -113,7 +113,7 @@ struct OrganizationWatchlistsNativePanel: View {
         }
         .onChange(of: model.selectedOrganizationID) { _, _ in Task { await model.loadOrganizationWatchlists() } }
         .confirmationDialog(pending?.action == "archive" ? "Archive watch term?" : "Pause watch term?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), titleVisibility: .visible) {
-            Button(pending?.action == "archive" ? "Archive" : "Pause", role: .destructive) {
+            Button(LocalizedStringKey(pending?.action == "archive" ? "Archive" : "Pause"), role: .destructive) {
                 guard let change = pending else { return }
                 pending = nil
                 Task { await model.changeOrganizationWatchlist(change.item, action: change.action) }
@@ -125,7 +125,7 @@ struct OrganizationWatchlistsNativePanel: View {
     private var editForm: some View {
         NativeGroupPanel(title: model.organizationWatchlistEditingID.isEmpty ? "Add watch term" : "Edit watch term", subtitle: "Saved terms are scoped to the selected organization") {
             Picker("Type", selection: $model.organizationWatchlistDraftKind) {
-                ForEach(OrganizationWatchlistKind.allCases, id: \.self) { kind in Text(kind.rawValue.capitalized).tag(kind) }
+                ForEach(OrganizationWatchlistKind.allCases, id: \.self) { kind in Text(LocalizedStringKey(kind.rawValue.capitalized)).tag(kind) }
             }
             .pickerStyle(.segmented)
             TextField("Term", text: $model.organizationWatchlistDraftValue).textFieldStyle(.roundedBorder)

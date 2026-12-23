@@ -43,7 +43,7 @@ struct CommandDock: View {
                 if !model.aiPromptImages.isEmpty {
                     imageDraftStrip
                 }
-                TextField(promptPlaceholder, text: $model.prompt, axis: .vertical)
+                TextField(LocalizedStringKey(promptPlaceholder), text: $model.prompt, axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(theme.text)
@@ -343,6 +343,6 @@ struct ScheduledPromptRow: View {
                 .frame(width: 20, height: 24)
         }
         .buttonStyle(.plain)
-        .help(help)
+        .help(LocalizedStringKey(help))
     }
 }

@@ -96,7 +96,7 @@ struct IntegrationsNativePanel: View {
         }
         .confirmationDialog(pendingAction?.title ?? "Confirm destination action", isPresented: Binding(get: { pendingAction != nil }, set: { if !$0 { pendingAction = nil } }), titleVisibility: .visible) {
             if let pendingAction {
-                Button(pendingAction.kind == .test ? "Send example message" : "Archive destination", role: pendingAction.kind == .archive ? .destructive : nil) { Task { await perform(pendingAction) } }
+                Button(LocalizedStringKey(pendingAction.kind == .test ? "Send example message" : "Archive destination"), role: pendingAction.kind == .archive ? .destructive : nil) { Task { await perform(pendingAction) } }
             }
             Button("Cancel", role: .cancel) { pendingAction = nil }
         } message: { Text(pendingAction?.message ?? "") }
@@ -147,7 +147,7 @@ struct IntegrationsNativePanel: View {
     private var typeFilterControl: some View {
         Picker("Type", selection: $typeFilter) {
             Text("All types").tag("")
-            ForEach(IntegrationKind.allCases) { kind in Text(kind.title).tag(kind.rawValue) }
+            ForEach(IntegrationKind.allCases) { kind in Text(LocalizedStringKey(kind.title)).tag(kind.rawValue) }
         }.pickerStyle(.segmented)
     }
 
@@ -174,7 +174,7 @@ struct IntegrationsNativePanel: View {
     @ViewBuilder private func editor(_ draft: IntegrationDraft) -> some View {
         NativeGroupPanel(title: draft.id == nil ? "New destination" : "Edit destination", subtitle: "Saved destination URL is hidden; leave it blank to keep the current URL.") {
             TextField("Name", text: Binding(get: { draft.name }, set: { self.draft?.name = $0 })).textFieldStyle(.roundedBorder).disabled(busy || !canManage)
-            Picker("Type", selection: Binding(get: { draft.kind }, set: { self.draft?.kind = $0 })) { ForEach(IntegrationKind.allCases) { Text($0.title).tag($0) } }.disabled(busy || !canManage)
+            Picker("Type", selection: Binding(get: { draft.kind }, set: { self.draft?.kind = $0 })) { ForEach(IntegrationKind.allCases) { Text(LocalizedStringKey($0.title)).tag($0) } }.disabled(busy || !canManage)
             SecureField("Webhook URL", text: Binding(get: { draft.endpointURL }, set: { self.draft?.endpointURL = $0 }))
                 .textFieldStyle(.roundedBorder).disabled(busy || !canManage)
             Text("Discord destinations require an HTTPS Discord webhook URL. URLs are not shown after saving.")
@@ -187,7 +187,7 @@ struct IntegrationsNativePanel: View {
     }
 
     @ViewBuilder private func latestTestDetails(_ test: IntegrationLatestTest) -> some View {
-        if let dryRun = test.dryRun { Label(dryRun ? "Dry run" : "Live test", systemImage: dryRun ? "checkmark.shield" : "paperplane") }
+        if let dryRun = test.dryRun { Label(LocalizedStringKey(dryRun ? "Dry run" : "Live test"), systemImage: dryRun ? "checkmark.shield" : "paperplane") }
         if let responseStatus = test.responseStatus { Text("HTTP \(responseStatus)") }
         if let source = test.source { Text(source.replacingOccurrences(of: "_", with: " ")) }
     }

@@ -17,7 +17,7 @@ struct ControlApprovalPanel: View {
 
     var body: some View {
         NativeGroupPanel(title: approval.title, subtitle: approval.detail) {
-            Text(approval.command.isEmpty ? "No command configured." : approval.command)
+            (approval.command.isEmpty ? Text("No command configured.") : Text(verbatim: approval.command))
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .foregroundStyle(theme.textSecondary)
                 .textSelection(.enabled)

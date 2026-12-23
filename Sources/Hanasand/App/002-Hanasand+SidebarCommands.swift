@@ -13,7 +13,7 @@ import WebKit
 extension Hanasand {
     @CommandsBuilder var sidebarCommands: some Commands {
         CommandGroup(replacing: .sidebar) {
-        Button("Toggle Sidebar") {
+        Button(model.selectedLanguage.locale.desktopText("Toggle Sidebar")) {
         model.sidebarVisible.toggle()
         }
         .keyboardShortcut("s", modifiers: [.command, .option])

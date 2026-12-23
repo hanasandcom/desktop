@@ -148,7 +148,7 @@ struct InfrastructureContainersNativePanel: View {
                     .font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textSecondary).textSelection(.enabled)
                 if !runtimeLogs.unavailableReason.isEmpty { NativeInlineStatus(message: runtimeLogs.unavailableReason, isError: true) }
                 if runtimeLogs.entries.isEmpty {
-                    Text(runtimeLogs.runtimeAvailable || runtimeLogs.nativeAvailable ? "No recent runtime entries returned." : "Runtime log sources are unavailable.")
+                    Text(LocalizedStringKey(runtimeLogs.runtimeAvailable || runtimeLogs.nativeAvailable ? "No recent runtime entries returned." : "Runtime log sources are unavailable."))
                         .font(.system(size: 12)).foregroundStyle(theme.textSecondary)
                 } else {
                     ForEach(Array(runtimeLogs.entries.prefix(24).enumerated()), id: \.offset) { _, entry in
@@ -191,15 +191,15 @@ struct InfrastructureContainersNativePanel: View {
     private func compactFact(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label.uppercased()).font(.system(size: 9, weight: .bold)).foregroundStyle(theme.textSecondary)
-            Text(value.isEmpty ? "Unavailable" : value).font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            (value.isEmpty ? Text("Unavailable") : Text(value)).font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text).lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(7).background(theme.card, in: RoundedRectangle(cornerRadius: 7))
     }
 
     private func detailFact(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textSecondary)
-            Text(value.isEmpty ? "Unavailable" : value).font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text).lineLimit(3).textSelection(.enabled)
+            Text(LocalizedStringKey(label)).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textSecondary)
+            (value.isEmpty ? Text("Unavailable") : Text(value)).font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text).lineLimit(3).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(8).background(theme.card, in: RoundedRectangle(cornerRadius: 8))
@@ -300,7 +300,7 @@ struct InfrastructureBlocklistNativePanel: View {
             NativeGroupPanel(title: "Blocklist", subtitle: "Showing the latest \(entries.count) entries returned by the service (maximum 100).") {
                 if let message = statusMessage, !message.isEmpty { NativeInlineStatus(message: message, isError: !message.hasPrefix("Ready")) }
                 if entries.isEmpty {
-                    Text(clientIsCurrent ? "No blocklist entries returned." : "Load the blocklist using an account with system administrator access.")
+                    Text(LocalizedStringKey(clientIsCurrent ? "No blocklist entries returned." : "Load the blocklist using an account with system administrator access."))
                         .font(.system(size: 13)).foregroundStyle(theme.textSecondary)
                 } else if visibleEntries.isEmpty {
                     Text("No entries match the current search.").font(.system(size: 13)).foregroundStyle(theme.textSecondary)
@@ -357,7 +357,7 @@ struct InfrastructureBlocklistNativePanel: View {
     private var editForm: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(editingEntry == nil ? "Add blocklist rule" : "Edit blocklist rule").font(.system(size: 18, weight: .semibold)).foregroundStyle(theme.text)
+                Text(LocalizedStringKey(editingEntry == nil ? "Add blocklist rule" : "Edit blocklist rule")).font(.system(size: 18, weight: .semibold)).foregroundStyle(theme.text)
                 Spacer()
                 Button("Close") { editingEntry = nil; pendingCreateDraft = false }.buttonStyle(.plain)
             }
@@ -378,7 +378,7 @@ struct InfrastructureBlocklistNativePanel: View {
             HStack {
                 Button("Cancel") { editingEntry = nil; pendingCreateDraft = false }.buttonStyle(.bordered)
                 Spacer()
-                Button(editingEntry == nil ? "Review add" : "Review changes") {
+                Button(LocalizedStringKey(editingEntry == nil ? "Review add" : "Review changes")) {
                     pendingWrite = editingEntry.map(PendingWrite.update) ?? .create
                     editingEntry = nil
                     pendingCreateDraft = false

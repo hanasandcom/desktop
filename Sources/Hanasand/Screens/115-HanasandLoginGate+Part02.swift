@@ -19,7 +19,7 @@ extension HanasandLoginGate {
                     Text("Account recovery")
                         .font(.system(size: 17, weight: .semibold, design: .serif))
                         .foregroundStyle(theme.text)
-                    Text(recoveryDetail)
+                    Text(LocalizedStringKey(recoveryDetail))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(theme.textTertiary)
                 }
@@ -117,7 +117,7 @@ extension HanasandLoginGate {
         field: Field,
         onSubmit: @escaping () -> Void
     ) -> some View {
-        TextField(placeholder, text: text)
+        TextField(LocalizedStringKey(placeholder), text: text)
             .textFieldStyle(.plain)
             .font(.system(size: 14, weight: .medium))
             .foregroundStyle(theme.text)
@@ -140,7 +140,7 @@ extension HanasandLoginGate {
         field: Field,
         onSubmit: @escaping () -> Void
     ) -> some View {
-        SecureField(placeholder, text: text)
+        SecureField(LocalizedStringKey(placeholder), text: text)
             .textFieldStyle(.plain)
             .font(.system(size: 14, weight: .medium))
             .foregroundStyle(theme.text)
@@ -165,7 +165,7 @@ extension HanasandLoginGate {
                         .scaleEffect(0.54)
                         .frame(width: 12, height: 12)
                 }
-                Text(title)
+                Text(LocalizedStringKey(title))
             }
             .font(.system(size: 13, weight: .bold))
             .foregroundStyle(theme.background)

@@ -12,13 +12,14 @@ import WebKit
 
 struct SettingsField: View {
     @Environment(\.desktopTheme) var theme
+    @Environment(\.locale) private var locale
     let label: String
     @Binding var text: String
     var isSecure = false
 
     var body: some View {
         HStack(spacing: 14) {
-            Text(label)
+            Text(locale.desktopText(label))
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(theme.textSecondary)
                 .frame(width: 130, alignment: .leading)
@@ -28,7 +29,7 @@ struct SettingsField: View {
                     .font(.system(size: 13, weight: .semibold, design: .monospaced))
                     .foregroundStyle(theme.text)
             } else {
-                TextField(label, text: $text)
+                TextField(locale.desktopText(label), text: $text)
                     .textFieldStyle(.plain)
                     .font(.system(size: 13, weight: .semibold, design: .monospaced))
                     .foregroundStyle(theme.text)

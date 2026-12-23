@@ -251,7 +251,7 @@ struct TrafficMapNativePanel: View {
         Button {
             refreshGeneration = UUID()
         } label: {
-            Label(isLoading ? "Loading" : "Refresh", systemImage: "arrow.clockwise")
+            Label(LocalizedStringKey(isLoading ? "Loading" : "Refresh"), systemImage: "arrow.clockwise")
         }
         .buttonStyle(.bordered)
         .tint(theme.textSecondary)
@@ -400,7 +400,7 @@ struct TrafficMapNativePanel: View {
 
     private func metricValue(_ title: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textSecondary)
+            Text(LocalizedStringKey(title)).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textSecondary)
             Text(value).font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.text)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -408,7 +408,7 @@ struct TrafficMapNativePanel: View {
 
     private func metricList(_ title: String, values: [TrafficMetricSnapshot.Metric]) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(theme.text)
+            Text(LocalizedStringKey(title)).font(.system(size: 11, weight: .semibold)).foregroundStyle(theme.text)
             if values.isEmpty {
                 Text("No data").font(.system(size: 10, weight: .medium)).foregroundStyle(theme.textSecondary)
             } else {

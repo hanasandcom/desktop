@@ -75,7 +75,7 @@ struct PublicStatusNativePanel: View {
     private var sectionPicker: some View {
         Picker("Status view", selection: $section) {
             ForEach(PublicStatusSection.allCases) { item in
-                Text(item.rawValue).tag(item)
+                Text(LocalizedStringKey(item.rawValue)).tag(item)
             }
         }
         .pickerStyle(.segmented)
@@ -108,7 +108,7 @@ struct PublicStatusNativePanel: View {
                     Text(statusLabel(payload.overall))
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(theme.text)
-                    Text(payload.monitoring == "unavailable" ? "Showing the last received results" : "Public monitoring feed")
+                    Text(LocalizedStringKey(payload.monitoring == "unavailable" ? "Showing the last received results" : "Public monitoring feed"))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(theme.textSecondary)
                 }

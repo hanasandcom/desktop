@@ -101,7 +101,7 @@ struct ServiceAccountsNativePanel: View {
                         }
                     }
                     if visibleAccounts.isEmpty {
-                        Text(includeRevoked ? "No service accounts match this view." : "No active service accounts match this view. Include revoked history to inspect past accounts.")
+                        Text(LocalizedStringKey(includeRevoked ? "No service accounts match this view." : "No active service accounts match this view. Include revoked history to inspect past accounts."))
                             .font(.system(size: 12)).foregroundStyle(theme.textSecondary)
                     } else {
                         ForEach(visibleAccounts) { account in

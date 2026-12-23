@@ -297,7 +297,7 @@ extension RecentTestsNativePanel {
     func testField(_ label: String, text: Binding<String>, placeholder: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.system(size: 10, weight: .black)).foregroundStyle(theme.textTertiary).textCase(.uppercase)
-            TextField(placeholder, text: text)
+            TextField(LocalizedStringKey(placeholder), text: text)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(theme.text)

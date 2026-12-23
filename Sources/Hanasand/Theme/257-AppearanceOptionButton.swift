@@ -12,6 +12,7 @@ import WebKit
 
 struct AppearanceOptionButton: View {
     @Environment(\.desktopTheme) var theme
+    @Environment(\.locale) private var locale
     let option: AppearancePreference
     let isSelected: Bool
     let action: () -> Void
@@ -21,7 +22,7 @@ struct AppearanceOptionButton: View {
             HStack(spacing: 7) {
                 Image(systemName: option.icon)
                     .font(.system(size: 14, weight: .semibold))
-                Text(option.title)
+                Text(locale.desktopText(option.title))
                     .font(.system(size: 13, weight: .bold))
             }
             .foregroundStyle(isSelected ? theme.text : theme.textSecondary)

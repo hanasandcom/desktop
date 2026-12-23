@@ -186,7 +186,7 @@ extension MailNativePanel {
                 Button {
                     model.mailAutoRefreshEnabled.toggle()
                 } label: {
-                    Label(model.mailAutoRefreshEnabled ? "Live" : "Paused", systemImage: model.mailAutoRefreshEnabled ? "arrow.triangle.2.circlepath" : "pause.circle")
+                    Label(LocalizedStringKey(model.mailAutoRefreshEnabled ? "Live" : "Paused"), systemImage: model.mailAutoRefreshEnabled ? "arrow.triangle.2.circlepath" : "pause.circle")
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(model.mailAutoRefreshEnabled ? theme.green : theme.textSecondary)
                         .padding(.horizontal, 12)
@@ -216,7 +216,7 @@ extension MailNativePanel {
                     HStack(spacing: 10) {
                         Image(systemName: model.mailBackgroundIssue.isEmpty ? "clock.badge.exclamationmark" : "exclamationmark.triangle")
                             .foregroundStyle(model.mailBackgroundIssue.isEmpty ? theme.accent : theme.danger)
-                        Text(model.mailBackgroundIssue.isEmpty ? "Last refreshed \(relativeAge(age)) ago." : "Background sync issue: \(model.mailBackgroundIssue)")
+                        (model.mailBackgroundIssue.isEmpty ? Text("Last refreshed \(relativeAge(age)) ago.") : Text("Background sync issue: \(model.mailBackgroundIssue)"))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(theme.textSecondary)
                         Spacer()
@@ -249,7 +249,7 @@ extension MailNativePanel {
     }
 
     func mailToolbarActionLabel(title: String, icon: String, tone: ActionTone = .normal) -> some View {
-        Label(title, systemImage: icon)
+        Label(LocalizedStringKey(title), systemImage: icon)
             .font(.system(size: 12, weight: .bold))
             .lineLimit(1)
             .minimumScaleFactor(0.86)

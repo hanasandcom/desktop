@@ -113,7 +113,7 @@ struct NativeDomainMonitorPanel: View {
 
     private var sortPicker: some View {
         Picker("Sort", selection: $sort) {
-            ForEach(MonitorSort.allCases) { option in Text(option.title).tag(option) }
+            ForEach(MonitorSort.allCases) { option in Text(LocalizedStringKey(option.title)).tag(option) }
         }
         .pickerStyle(.menu)
         .frame(minWidth: 140, maxWidth: 190)

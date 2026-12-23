@@ -24,7 +24,7 @@ extension MailNativePanel {
                     .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 Picker("Match in", selection: $model.mailFilterField) {
                     ForEach(MailFilterPayload.CriteriaField.allCases) { field in
-                        Text(field.title).tag(field)
+                        Text(LocalizedStringKey(field.title)).tag(field)
                     }
                 }
                 .pickerStyle(.menu)

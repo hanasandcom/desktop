@@ -136,7 +136,7 @@ struct OrganizationMembersNativePanel: View {
         }
         .confirmationDialog(memberChangeTitle, isPresented: Binding(get: { pendingMemberChange != nil }, set: { if !$0 { pendingMemberChange = nil } }), titleVisibility: .visible) {
             if let change = pendingMemberChange {
-                Button(change.action == "remove" ? "Remove member" : "Change role", role: .destructive) {
+                Button(LocalizedStringKey(change.action == "remove" ? "Remove member" : "Change role"), role: .destructive) {
                     pendingMemberChange = nil
                     if change.action == "remove" { Task { await model.removeOrganizationMember(change.member) } }
                     else if let role = change.role { Task { await model.updateOrganizationMemberRole(change.member, role: role) } }
@@ -196,7 +196,7 @@ struct OrganizationMembersNativePanel: View {
 
     private func filterRow(title: String, values: [String], counts: [String: Int], selection: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.textSecondary)
+            Text(LocalizedStringKey(title)).font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.textSecondary)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), alignment: .leading)], alignment: .leading, spacing: 6) {
                 FilterChip(title: "All (\(loadedMembers.count))", active: selection.wrappedValue == "all") { selection.wrappedValue = "all" }
                 ForEach(values, id: \.self) { value in

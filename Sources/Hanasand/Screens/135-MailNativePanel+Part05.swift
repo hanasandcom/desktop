@@ -99,7 +99,7 @@ extension MailNativePanel {
 
     func mailField(_ label: String, text: Binding<String>, placeholder: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 11, weight: .black))
                 .foregroundStyle(theme.textTertiary)
             TextField(placeholder, text: text)

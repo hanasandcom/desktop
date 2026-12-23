@@ -12,6 +12,7 @@ import WebKit
 
 struct TopBarIconButton: View {
     @Environment(\.desktopTheme) var theme
+    @Environment(\.locale) private var locale
     let icon: String
     let label: String
     let active: Bool
@@ -27,7 +28,7 @@ struct TopBarIconButton: View {
                 }
                 Image(systemName: icon)
                     .font(.system(size: 13, weight: .regular))
-                Text(label)
+                Text(locale.desktopText(label))
                     .font(.system(size: 12, weight: .regular))
                     .lineLimit(1)
             }
@@ -36,7 +37,7 @@ struct TopBarIconButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(label)
-        .accessibilityLabel(label)
+        .help(locale.desktopText(label))
+        .accessibilityLabel(locale.desktopText(label))
     }
 }

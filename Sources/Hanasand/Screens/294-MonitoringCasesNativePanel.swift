@@ -266,7 +266,7 @@ struct MonitoringCasesNativePanel: View {
             return matchesActor && matchesQuery
         }
         if filtered.isEmpty {
-            Text(item.comments.isEmpty ? "No comments yet." : "No comments match these filters.")
+            Text(LocalizedStringKey(item.comments.isEmpty ? "No comments yet." : "No comments match these filters."))
                 .font(.system(size: 12, weight: .medium)).foregroundStyle(theme.textTertiary)
         } else {
             ForEach(Array(filtered.prefix(commentLimit).enumerated()), id: \.offset) { _, value in

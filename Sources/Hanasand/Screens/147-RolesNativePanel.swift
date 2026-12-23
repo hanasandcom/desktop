@@ -81,7 +81,7 @@ struct RolesNativePanel: View {
                     .background(theme.field)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 HStack {
-                    Text(model.roleDraftName.isEmpty ? "Name creates the slug when id is empty." : model.roleDraftName.slugifiedPath)
+                    (model.roleDraftName.isEmpty ? Text("Name creates the slug when id is empty.") : Text(model.roleDraftName.slugifiedPath))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(theme.textTertiary)
                     Spacer()
@@ -109,7 +109,7 @@ struct RolesNativePanel: View {
                     .background(theme.field)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 HStack {
-                    Text(model.selectedRoleID.isEmpty ? "No role selected." : "Priority stays managed by the API.")
+                    Text(LocalizedStringKey(model.selectedRoleID.isEmpty ? "No role selected." : "Priority stays managed by the API."))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(theme.textTertiary)
                     Spacer()

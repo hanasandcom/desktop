@@ -37,7 +37,7 @@ struct VMPlatformAdministrationControls: View {
                 }.disabled(isLoading || isMutating)
             }
             if !status.isEmpty, authorization?.access.canEdit == true {
-                Text(status).font(.caption).foregroundStyle(theme.textSecondary).textSelection(.enabled)
+                Text(LocalizedStringKey(status)).font(.caption).foregroundStyle(theme.textSecondary).textSelection(.enabled)
             }
         }
         .confirmationDialog("Stop all virtual machines?", isPresented: $pendingStopAll, titleVisibility: .visible) {
@@ -210,7 +210,7 @@ struct VMAdministrationControls: View {
                     }
                 }
                 if !status.isEmpty {
-                    Text(status).font(.caption).foregroundStyle(theme.textSecondary).textSelection(.enabled)
+                    Text(LocalizedStringKey(status)).font(.caption).foregroundStyle(theme.textSecondary).textSelection(.enabled)
                 }
                 if isMutating { ProgressView("Updating virtual machines…") }
             }
@@ -224,7 +224,7 @@ struct VMAdministrationControls: View {
             titleVisibility: .visible
         ) {
             if let pendingConfirmation {
-                Button(pendingConfirmation.buttonTitle, role: pendingConfirmation == .delete || pendingConfirmation == .stopAll ? .destructive : nil) {
+                Button(LocalizedStringKey(pendingConfirmation.buttonTitle), role: pendingConfirmation == .delete || pendingConfirmation == .stopAll ? .destructive : nil) {
                     Task { await perform(pendingConfirmation) }
                 }
             }

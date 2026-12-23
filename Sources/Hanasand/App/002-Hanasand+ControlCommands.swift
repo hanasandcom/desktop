@@ -12,26 +12,26 @@ import WebKit
 
 extension Hanasand {
     @CommandsBuilder var controlCommands: some Commands {
-        CommandMenu("Control") {
-        Button("Open Control") {
+        CommandMenu(model.selectedLanguage.locale.desktopText("Control")) {
+        Button(model.selectedLanguage.locale.desktopText("Open Control")) {
         model.selectedSection = .control
         model.focusCommand.toggle()
         }
         .keyboardShortcut("0", modifiers: [.command, .shift])
         
-        Button("Run Prompt") {
+        Button(model.selectedLanguage.locale.desktopText("Run Prompt")) {
         model.submitPrompt()
         }
         .keyboardShortcut(.return, modifiers: [.command])
         .disabled(model.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.isRunning)
         
-        Button("Approve Pending Action") {
+        Button(model.selectedLanguage.locale.desktopText("Approve Pending Action")) {
         model.approvePendingAction()
         }
         .keyboardShortcut(.return, modifiers: [.command, .shift])
         .disabled(model.pendingApproval == nil || model.pendingApproval?.kind == .blocked)
         
-        Button("Cancel Pending Action") {
+        Button(model.selectedLanguage.locale.desktopText("Cancel Pending Action")) {
         model.cancelPendingApproval()
         }
         .keyboardShortcut(.escape, modifiers: [.command])
@@ -39,37 +39,37 @@ extension Hanasand {
         
         Divider()
         
-        Button("Refresh This Mac") {
+        Button(model.selectedLanguage.locale.desktopText("Refresh This Mac")) {
         Task { await model.refreshLocalStatus() }
         }
         .keyboardShortcut("m", modifiers: [.command, .shift])
         
-        Button("Server Logs") {
+        Button(model.selectedLanguage.locale.desktopText("Server Logs")) {
         Task { await model.checkServerLogs() }
         }
         .keyboardShortcut("l", modifiers: [.command, .shift])
         
-        Button("Health Check") {
+        Button(model.selectedLanguage.locale.desktopText("Health Check")) {
         Task { await model.checkServerReachability() }
         }
         .keyboardShortcut("h", modifiers: [.command, .shift])
         
-        Button("Copy Server Diagnostics") {
+        Button(model.selectedLanguage.locale.desktopText("Copy Server Diagnostics")) {
         model.copyServerDiagnostics()
         }
         .keyboardShortcut("d", modifiers: [.command, .shift])
         
-        Button("Start Server") {
+        Button(model.selectedLanguage.locale.desktopText("Start Server")) {
         Task { await model.runServerAction(model.settings.serverStartPath) }
         }
         
-        Button("Stop Server...") {
+        Button(model.selectedLanguage.locale.desktopText("Stop Server...")) {
         model.requestStopServerApproval()
         }
         
         Divider()
         
-        Button("VPN") {
+        Button(model.selectedLanguage.locale.desktopText("VPN")) {
         model.openVPN()
         }
         }

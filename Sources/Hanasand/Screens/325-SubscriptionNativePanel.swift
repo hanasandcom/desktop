@@ -245,7 +245,7 @@ struct SubscriptionNativePanel: View {
 
     private func detail(_ title: String, value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).foregroundStyle(theme.textSecondary)
+            Text(LocalizedStringKey(title)).foregroundStyle(theme.textSecondary)
             Spacer()
             Text(value).foregroundStyle(theme.text).multilineTextAlignment(.trailing)
         }

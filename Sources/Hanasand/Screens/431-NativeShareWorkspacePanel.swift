@@ -607,7 +607,7 @@ struct NativeShareWorkspacePanel: View {
     }
 
     private func searchToggle(_ title: String, isOn: Binding<Bool>) -> some View {
-        Toggle(title, isOn: isOn)
+        Toggle(LocalizedStringKey(title), isOn: isOn)
             .toggleStyle(.checkbox)
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(theme.textSecondary)

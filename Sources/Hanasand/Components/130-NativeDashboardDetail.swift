@@ -128,7 +128,7 @@ struct NativeDashboardDetail: View {
 
     private func detailToolbarButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon)
+            Label(LocalizedStringKey(title), systemImage: icon)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(theme.textSecondary)
                 .padding(.horizontal, 10)

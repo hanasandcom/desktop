@@ -27,10 +27,10 @@ struct AIRailButton: View {
                     .background(theme.accentSoft.opacity(0.72))
                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
+                    Text(LocalizedStringKey(title))
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(theme.text)
-                    Text(subtitle)
+                    Text(LocalizedStringKey(subtitle))
                         .font(.system(size: 11, weight: .regular))
                         .foregroundStyle(theme.textTertiary)
                 }

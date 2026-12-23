@@ -104,7 +104,7 @@ extension BrowserWorkspace {
                                 Image(systemName: group.icon)
                                     .frame(width: 18)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(group.title)
+                                    Text(LocalizedStringKey(group.title))
                                         .font(.system(size: 14, weight: .bold))
                                     Text("\(group.tabs.count) tabs")
                                         .font(.system(size: 11, weight: .semibold))
@@ -139,9 +139,9 @@ extension BrowserWorkspace {
                         HStack(spacing: 8) {
                             Image(systemName: destination.icon)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(destination.title)
+                                Text(LocalizedStringKey(destination.title))
                                     .font(.system(size: 12, weight: .bold))
-                                Text(destination.subtitle)
+                                Text(LocalizedStringKey(destination.subtitle))
                                     .font(.system(size: 10, weight: .semibold))
                                     .foregroundStyle(theme.textTertiary)
                             }

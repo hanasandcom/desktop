@@ -254,7 +254,7 @@ struct RestoreNativePanel: View {
     }
 
     private func fact(_ title: String, _ value: String) -> some View {
-        HStack(alignment: .top) { Text(title).foregroundStyle(.secondary); Spacer(); Text(value).multilineTextAlignment(.trailing).textSelection(.enabled) }
+        HStack(alignment: .top) { Text(LocalizedStringKey(title)).foregroundStyle(.secondary); Spacer(); Text(value).multilineTextAlignment(.trailing).textSelection(.enabled) }
             .font(.system(size: 12))
     }
 

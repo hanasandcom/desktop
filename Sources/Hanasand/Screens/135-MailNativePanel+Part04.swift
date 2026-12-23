@@ -204,7 +204,7 @@ extension MailNativePanel {
                 .frame(height: 340)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         } else {
-            Text(message.bodyText.isEmpty ? "No plain text body returned." : message.bodyText)
+            (message.bodyText.isEmpty ? Text("No plain text body returned.") : Text(message.bodyText))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(light ? Color.black : theme.textSecondary)
                 .textSelection(.enabled)
@@ -252,12 +252,12 @@ extension MailNativePanel {
                 }
             }
             if !mailReactionError.isEmpty {
-                Text(mailReactionError)
+                Text(LocalizedStringKey(mailReactionError))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(theme.danger)
                     .accessibilityAddTraits(.updatesFrequently)
             } else if !mailReactionNotice.isEmpty {
-                Text(mailReactionNotice)
+                Text(LocalizedStringKey(mailReactionNotice))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(theme.textSecondary)
                     .accessibilityAddTraits(.updatesFrequently)

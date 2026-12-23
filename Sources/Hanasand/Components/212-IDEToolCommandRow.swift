@@ -22,7 +22,7 @@ struct IDEToolCommandRow: View {
                     .font(.system(size: 11, weight: .bold))
                     .frame(width: 16)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(command.title)
+                    Text(LocalizedStringKey(command.title))
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(theme.text)
                         .lineLimit(1)

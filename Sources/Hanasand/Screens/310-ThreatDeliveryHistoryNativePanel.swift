@@ -146,7 +146,7 @@ struct ThreatDeliveryHistoryNativePanel: View {
                 }
             }
         }
-        if attempts.isEmpty { Text(selectedFinding == nil ? "No delivery attempts available." : "No delivery attempt yet for this finding.").font(.system(size: 11)).foregroundStyle(theme.textTertiary) }
+        if attempts.isEmpty { Text(LocalizedStringKey(selectedFinding == nil ? "No delivery attempts available." : "No delivery attempt yet for this finding.")).font(.system(size: 11)).foregroundStyle(theme.textTertiary) }
         if !attempts.isEmpty {
             ForEach(Array(attempts.dropFirst(historyPage * 10).prefix(10))) { attempt in attemptCard(attempt, page: page) }
             HStack(spacing: 8) {

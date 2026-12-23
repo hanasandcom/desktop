@@ -207,7 +207,7 @@ struct NativeAccountRoutePanel: View {
                 NativeGroupPanel(title: title, subtitle: subtitle) {
                     routeContent
                     if !message.isEmpty {
-                        Text(message)
+                        Text(LocalizedStringKey(message))
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(message.lowercased().contains("could not") || message.lowercased().contains("unable") ? theme.danger : theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -305,7 +305,7 @@ struct NativeAccountRoutePanel: View {
                 }
                 .disabled(model.isLoggingIn)
                 if !model.loginStatus.isEmpty {
-                    Text(model.loginStatus).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.danger).fixedSize(horizontal: false, vertical: true)
+                    Text(LocalizedStringKey(model.loginStatus)).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.danger).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -321,7 +321,7 @@ struct NativeAccountRoutePanel: View {
             TextField("Six-digit code", text: Binding(get: { model.passwordResetCode }, set: { model.updatePasswordResetCode($0) }))
                 .textFieldStyle(.roundedBorder)
             if !model.passwordResetStatus.isEmpty {
-                Text(model.passwordResetStatus).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                Text(LocalizedStringKey(model.passwordResetStatus)).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textSecondary).fixedSize(horizontal: false, vertical: true)
             }
             ActionButton(title: "Back to sign in", icon: "arrow.left", expands: true) { model.cancelPasswordReset() }
         }
@@ -360,7 +360,7 @@ struct NativeAccountRoutePanel: View {
 
     private var logoutContent: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(model.hasHanasandAuth ? "Sign out @\(model.userIDForRequests) from this Desktop session and revoke its Hanasand sessions?" : "This Desktop session is already signed out.")
+            (model.hasHanasandAuth ? Text("Sign out @\(model.userIDForRequests) from this Desktop session and revoke its Hanasand sessions?") : Text("This Desktop session is already signed out."))
                 .font(.system(size: 12, weight: .medium)).foregroundStyle(theme.textSecondary)
             if !routePrepared {
                 ActionButton(title: isBusy ? "Signing out…" : "Sign out", icon: "rectangle.portrait.and.arrow.right") { Task { await signOut() } }
@@ -373,9 +373,9 @@ struct NativeAccountRoutePanel: View {
 
     private var secureAccountContent: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(locked
+            Text(LocalizedStringKey(locked
                  ? "Your account has been locked. Reset your password before signing in again."
-                 : "This will sign out all devices and block sign-ins until you reset your password.")
+                 : "This will sign out all devices and block sign-ins until you reset your password."))
                 .font(.system(size: 12, weight: .medium)).foregroundStyle(theme.textSecondary).fixedSize(horizontal: false, vertical: true)
             if locked {
                 ActionButton(title: "Go to sign in", icon: "arrow.right") { openRoute("/login", label: "Sign in") }
@@ -395,7 +395,7 @@ struct NativeAccountRoutePanel: View {
                 loginContent
                 ActionButton(title: "Back to switch accounts", icon: "arrow.left") { addingProfile = false }
             } else {
-                Text(model.hasHanasandAuth ? "Currently signed in: @\(model.userIDForRequests)" : "No account is currently signed in.")
+                (model.hasHanasandAuth ? Text("Currently signed in: @\(model.userIDForRequests)") : Text("No account is currently signed in."))
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text)
                 if !profilesError.isEmpty { NativeNotice(message: profilesError) }
                 if savedProfiles.isEmpty {
@@ -406,7 +406,7 @@ struct NativeAccountRoutePanel: View {
                             HStack(spacing: 9) {
                                 Image(systemName: profile.id == model.userIDForRequests ? "person.crop.circle.fill" : "person.crop.circle")
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(profile.id == model.userIDForRequests ? "@\(profile.id) · Current account" : "@\(profile.id)")
+                                    (profile.id == model.userIDForRequests ? Text("@\(profile.id) · Current account") : Text("@\(profile.id)"))
                                         .font(.system(size: 12, weight: .semibold))
                                     Text(profile.lastUsedAt.formatted(date: .abbreviated, time: .shortened))
                                         .font(.system(size: 10)).foregroundStyle(theme.textTertiary)
@@ -433,7 +433,7 @@ struct NativeAccountRoutePanel: View {
     private var resetPasswordContent: some View {
         VStack(alignment: .leading, spacing: 10) {
             if resetCompleted {
-                Text(message.isEmpty ? "Password updated. Sign in with your new password." : message)
+                Text(LocalizedStringKey(message.isEmpty ? "Password updated. Sign in with your new password." : message))
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(theme.textSecondary)
                 ActionButton(title: "Go to sign in", icon: "arrow.right") { openRoute("/login", label: "Sign in") }
             } else if model.passwordResetStep == .newPassword, !model.passwordResetToken.isEmpty {

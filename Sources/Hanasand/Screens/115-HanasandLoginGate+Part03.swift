@@ -20,7 +20,7 @@ extension HanasandLoginGate {
                         .scaleEffect(0.54)
                         .frame(width: 12, height: 12)
                 }
-                Text(title)
+                Text(LocalizedStringKey(title))
             }
             .font(.system(size: 12, weight: .bold))
             .foregroundStyle(theme.text)
@@ -38,7 +38,7 @@ extension HanasandLoginGate {
     }
 
     func statusText(_ value: String, isSuccess: Bool) -> some View {
-        Text(value)
+        Text(LocalizedStringKey(value))
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(isSuccess ? theme.green : theme.danger)
     }

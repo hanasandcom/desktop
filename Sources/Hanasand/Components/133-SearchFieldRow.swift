@@ -12,6 +12,7 @@ import WebKit
 
 struct SearchFieldRow: View {
     @Environment(\.desktopTheme) var theme
+    @Environment(\.locale) private var locale
     let placeholder: String
     @Binding var text: String
 
@@ -20,7 +21,7 @@ struct SearchFieldRow: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(theme.textTertiary)
-            TextField(placeholder, text: $text)
+            TextField(locale.desktopText(placeholder), text: $text)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(theme.text)

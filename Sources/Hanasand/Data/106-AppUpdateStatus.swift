@@ -80,7 +80,7 @@ enum AppUpdateStatus {
         case .ready: return DesktopCopy.text("updateStaged", language: language)
         case .upToDate: return DesktopCopy.text("upToDate", language: language)
         case .unavailable: return DesktopCopy.text("noPackage", language: language)
-        case .failed(let message): return message == "Server unavailable" ? message : "Update failed"
+        case .failed(let message): return language.locale.desktopText(message == "Server unavailable" ? message : "Update failed")
         }
     }
 
@@ -112,7 +112,7 @@ enum AppUpdateStatus {
             }
             return DesktopCopy.text("noPackage", language: language)
         case .failed(let value):
-            return value == "Server unavailable" ? value : "Update failed"
+            return language.locale.desktopText(value == "Server unavailable" ? value : "Update failed")
         }
     }
 }

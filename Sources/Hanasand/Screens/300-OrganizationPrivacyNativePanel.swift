@@ -64,7 +64,7 @@ struct OrganizationPrivacyNativePanel: View {
                 NativeEmptyState(title: "Loading privacy history", message: "Checking the selected organization and loading its current retention state.")
             } else if let snapshot {
                 Picker("Privacy view", selection: $selectedTab) {
-                    ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(Tab.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 switch selectedTab {
@@ -197,7 +197,7 @@ struct OrganizationPrivacyNativePanel: View {
     private func countButton(_ title: String, count: Int, tab: Tab) -> some View {
         Button { selectedTab = tab } label: {
             VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textSecondary)
+                Text(LocalizedStringKey(title)).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textSecondary)
                 Text(count.formatted()).font(.system(size: 20, weight: .semibold, design: .rounded)).foregroundStyle(theme.text)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

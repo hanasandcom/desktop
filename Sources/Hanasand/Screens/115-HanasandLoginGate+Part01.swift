@@ -267,7 +267,7 @@ private struct AccountSignupForm: View {
                 } label: {
                     HStack(spacing: 7) {
                         if model.isLoggingIn { ProgressView().controlSize(.small) }
-                        Text(waitingForCode ? "Verify email and create account" : "Create account")
+                        Text(LocalizedStringKey(waitingForCode ? "Verify email and create account" : "Create account"))
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -294,7 +294,7 @@ private struct AccountSignupForm: View {
         Button {
             Task { await submit(resendingVerification: true) }
         } label: {
-            Text(model.isLoggingIn ? "Sending…" : "Resend code")
+            Text(LocalizedStringKey(model.isLoggingIn ? "Sending…" : "Resend code"))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(.plain)

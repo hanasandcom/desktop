@@ -27,7 +27,7 @@ struct NativeVMConsolePanel: View {
             if provisioningFlow {
                 NativeGroupPanel(title: "VM boot output", subtitle: session.bootLog.status) {
                     ScrollView {
-                        Text(session.bootLog.text.isEmpty ? "Boot output will appear here while the VM starts." : session.bootLog.text)
+                        (session.bootLog.text.isEmpty ? Text("Boot output will appear here while the VM starts.") : Text(session.bootLog.text))
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(theme.text)
                             .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
@@ -38,7 +38,7 @@ struct NativeVMConsolePanel: View {
             }
             NativeGroupPanel(title: "VM console", subtitle: "Interactive console session · \(vmName)") {
                 HStack(spacing: 8) {
-                    Text(session.status).font(.system(size: 12, weight: .medium)).foregroundStyle(session.isConnected ? theme.green : theme.textSecondary)
+                    Text(LocalizedStringKey(session.status)).font(.system(size: 12, weight: .medium)).foregroundStyle(session.isConnected ? theme.green : theme.textSecondary)
                     Spacer()
                     NativeVMSudoPasswordButton(vmName: vmName)
                     ActionButton(title: session.isConnected ? "Connected" : session.isPreparing ? "Preparing…" : "Reconnect", icon: session.isConnected ? "checkmark.circle" : "terminal") { reviewConsole = true }.disabled(session.isConnected || session.isPreparing)

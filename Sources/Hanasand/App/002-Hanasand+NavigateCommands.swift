@@ -12,9 +12,9 @@ import WebKit
 
 extension Hanasand {
     @CommandsBuilder var navigateCommands: some Commands {
-        CommandMenu("Navigate") {
+        CommandMenu(model.selectedLanguage.locale.desktopText("Navigate")) {
         ForEach(DesktopSection.allCases) { section in
-        Button(section.title) {
+        Button(model.selectedLanguage.locale.desktopText(section.title)) {
         model.selectedSection = section
         }
         .keyboardShortcut(section.shortcutKey, modifiers: [.command, .option])

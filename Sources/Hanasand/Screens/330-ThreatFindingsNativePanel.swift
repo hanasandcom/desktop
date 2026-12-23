@@ -146,7 +146,7 @@ struct ThreatFindingsNativePanel: View {
                     model.openNativeDashboard(path: "/cases", label: "Case", detailID: destination.caseID, query: destination.query)
                 }
             } else {
-                Text(item.caseID.isEmpty ? "No case yet" : "The linked case is not available for this workspace.")
+                Text(LocalizedStringKey(item.caseID.isEmpty ? "No case yet" : "The linked case is not available for this workspace."))
                     .font(.system(size: 10, weight: .medium)).foregroundStyle(theme.textTertiary).textSelection(.enabled)
             }
             Text("Findings are source reports for analyst review. Severity and review labels describe recorded workflow state; they do not confirm attribution.")

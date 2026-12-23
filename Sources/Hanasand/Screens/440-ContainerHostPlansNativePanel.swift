@@ -75,7 +75,7 @@ struct NativeContainerHostPlansPanel: View {
             }
 
             if !status.isEmpty, snapshot != nil {
-                Text(status).font(.system(size: 11))
+                Text(LocalizedStringKey(status)).font(.system(size: 11))
                     .foregroundStyle(status.localizedCaseInsensitiveContains("could not") || status.localizedCaseInsensitiveContains("failed") ? theme.danger : theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

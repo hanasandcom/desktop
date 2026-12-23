@@ -25,6 +25,7 @@ struct AIVisualizationCard: View {
 }
 
 private struct VisualizationSection: View {
+    @Environment(\.locale) private var locale
     @Environment(\.desktopTheme) private var theme
     let section: AIVisualization.Section
     @State private var selection: Int?
@@ -40,7 +41,7 @@ private struct VisualizationSection: View {
 
     private func amount(_ item: AIVisualization.Item) -> String {
         guard let value = item.value else { return "" }
-        return value.formatted(.number.precision(.significantDigits(1...12))) + (section.unit.map { " " + $0 } ?? "")
+        return value.formatted(.number.locale(locale).precision(.significantDigits(1...12))) + (section.unit.map { " " + $0 } ?? "")
     }
 
     var body: some View {
@@ -107,8 +108,8 @@ private struct VisualizationSection: View {
         VStack(alignment: .leading, spacing: 6) {
             Chart(section.items.indices, id: \.self) { index in
                 let item = section.items[index]
-                let x = PlottableValue.value("Item", index)
-                let y = PlottableValue.value(section.unit ?? "Value", item.value ?? 0)
+                let x = PlottableValue.value(locale.desktopText("Item"), index)
+                let y = PlottableValue.value(section.unit ?? locale.desktopText("Value"), item.value ?? 0)
                 if section.kind == .bars {
                     BarMark(x: x, y: y, width: .fixed(min(42, 190 / CGFloat(section.items.count)))).foregroundStyle(color(item)).cornerRadius(4)
                         .opacity(selection == nil || selection == index ? 1 : 0.5)

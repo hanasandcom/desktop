@@ -28,6 +28,7 @@ private struct DesktopRouteSearchItem: Identifiable {
 }
 
 struct DesktopRouteSearchPalette: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
     @Binding var isPresented: Bool
@@ -47,11 +48,11 @@ struct DesktopRouteSearchPalette: View {
         let sectionItems = sections.map { section in
             DesktopRouteSearchItem(
                 id: "section:\(section.rawValue)",
-                title: section.title,
-                detail: "Open \(section.title)",
+                title: locale.desktopText(section.title),
+                detail: "\(locale.desktopText("Open")) \(locale.desktopText(section.title))",
                 icon: section.icon,
                 destination: .section(section),
-                aliases: DesktopRouteSearchMatcher.aliases(title: section.title, path: section.rawValue),
+                aliases: DesktopRouteSearchMatcher.aliases(title: section.title, path: section.rawValue) + [section.title],
                 canonicalPath: Self.path(for: section)
             )
         }
@@ -74,11 +75,11 @@ struct DesktopRouteSearchPalette: View {
                 ?? BrowserNativeRoute(path: path, label: title, detailID: nil, caseContext: nil, section: nil, query: [:])
             return DesktopRouteSearchItem(
                 id: "route:\(path)",
-                title: title,
-                detail: "Page · \(path)",
+                title: locale.desktopText(title),
+                detail: "\(locale.desktopText("Page")) · \(path)",
                 icon: icon,
                 destination: .route(route),
-                aliases: DesktopRouteSearchMatcher.aliases(title: title, path: path),
+                aliases: DesktopRouteSearchMatcher.aliases(title: title, path: path) + [title],
                 canonicalPath: route.path
             )
         }
@@ -184,7 +185,7 @@ struct DesktopRouteSearchPalette: View {
                                 askAIButton(index: 0)
                             }
 
-                            Text(query.isEmpty ? "QUICK ACCESS" : "ROUTES")
+                            Text(locale.desktopText(query.isEmpty ? "QUICK ACCESS" : "ROUTES"))
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundStyle(theme.textTertiary)
                                 .padding(.horizontal, 12)

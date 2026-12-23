@@ -45,6 +45,14 @@ BUILD_DIR="$(swift build --package-path "$ROOT_DIR" -c "$BUILD_CONFIGURATION" --
 cp "$BUILD_DIR/Hanasand" "$APP_DIR/Contents/MacOS/Hanasand"
 chmod +x "$APP_DIR/Contents/MacOS/Hanasand"
 cp -R "$BUILD_DIR/Hanasand_Hanasand.bundle" "$APP_DIR/Contents/Resources/"
+# SwiftUI resolves literal control labels against the application bundle.
+catalog_root="$BUILD_DIR/Hanasand_Hanasand.bundle"
+if [[ -d "$catalog_root/Contents/Resources" ]]; then
+  catalog_root="$catalog_root/Contents/Resources"
+fi
+for language in en nb es; do
+  cp -R "$catalog_root/$language.lproj" "$APP_DIR/Contents/Resources/"
+done
 if [[ -f "$ICON_FILE" ]]; then
   cp "$ICON_FILE" "$APP_DIR/Contents/Resources/Hanasand.icns"
 fi
@@ -54,6 +62,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
   <key>CFBundleExecutable</key>
   <string>Hanasand</string>
   <key>CFBundleInfoDictionaryVersion</key>

@@ -245,7 +245,7 @@ struct NotesNativePanel: View {
             VStack(alignment: .leading, spacing: 12) {
                 if model.noteSaveConflict {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(model.noteConflictServerNote == nil ? "This note was deleted on the website." : "This note has a newer website version.")
+                        Text(LocalizedStringKey(model.noteConflictServerNote == nil ? "This note was deleted on the website." : "This note has a newer website version."))
                             .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(theme.danger)
                         Text("Your local draft is preserved. Review the website version or save your draft as a separate note.")
@@ -309,7 +309,7 @@ struct NotesNativePanel: View {
 
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(model.selectedNoteID.isEmpty ? "New note" : "Editing note")
+                        Text(LocalizedStringKey(model.selectedNoteID.isEmpty ? "New note" : "Editing note"))
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(theme.textTertiary)
                         if hasSavedLocalDraft {

@@ -157,7 +157,7 @@ struct DashboardOverviewNativePanel: View {
                             .foregroundStyle(theme.textSecondary)
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Label(snapshot.isReady ? "Collection is active" : "Collection needs setup", systemImage: snapshot.isReady ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        Label(LocalizedStringKey(snapshot.isReady ? "Collection is active" : "Collection needs setup"), systemImage: snapshot.isReady ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(snapshot.isReady ? theme.green : theme.accent)
                         Spacer(minLength: 4)
@@ -183,7 +183,7 @@ struct DashboardOverviewNativePanel: View {
     private func monitoringMetric(title: String, value: String, detail: String, icon: String) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 8) {
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(theme.textTertiary)
                     .textCase(.uppercase)

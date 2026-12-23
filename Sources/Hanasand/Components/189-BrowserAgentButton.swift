@@ -21,7 +21,7 @@ struct BrowserAgentButton: View {
             HStack(spacing: 5) {
                 Image(systemName: icon)
                     .font(.system(size: 10, weight: .bold))
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(size: 11, weight: .bold))
             }
             .foregroundStyle(theme.text)

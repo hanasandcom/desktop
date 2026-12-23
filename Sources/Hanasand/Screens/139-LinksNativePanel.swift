@@ -59,7 +59,7 @@ struct LinksNativePanel: View {
     }
 
     func linkField(_ placeholder: String, text: Binding<String>) -> some View {
-        TextField(placeholder, text: text)
+        TextField(LocalizedStringKey(placeholder), text: text)
             .textFieldStyle(.plain)
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(theme.text)

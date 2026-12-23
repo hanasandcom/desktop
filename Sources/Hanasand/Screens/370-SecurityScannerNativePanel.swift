@@ -117,7 +117,7 @@ struct SecurityScannerNativePanel: View {
                 HStack(spacing: 8) {
                     ForEach(SecurityScannerPanelSection.allCases) { item in
                         Button { section = item } label: {
-                            Text(item.rawValue).font(.subheadline.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 7)
+                            Text(LocalizedStringKey(item.rawValue)).font(.subheadline.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 7)
                                 .background(section == item ? Color.accentColor.opacity(0.2) : Color.secondary.opacity(0.08), in: Capsule())
                         }.buttonStyle(.plain)
                     }
@@ -217,7 +217,7 @@ struct SecurityScannerNativePanel: View {
 
     private func nmapProfilePicker(_ asset: SecurityScannerAsset) -> some View {
         Picker("Nmap profile", selection: Binding(get: { nmapProfiles[asset.id] ?? .top1000 }, set: { nmapProfiles[asset.id] = $0 })) {
-            ForEach(SecurityScannerNmapProfile.allCases) { Text($0.title).tag($0) }
+            ForEach(SecurityScannerNmapProfile.allCases) { Text(LocalizedStringKey($0.title)).tag($0) }
         }.frame(maxWidth: 250).disabled(writeDisabled)
     }
 
@@ -277,7 +277,7 @@ struct SecurityScannerNativePanel: View {
                     }
                 }
                 if let profile = nmapProfiles[asset.id], profile == .allTCP || profile == .udpTop100 {
-                    Text(profile == .allTCP ? "Full TCP sweep · may take up to 20 minutes per address." : "UDP results can include ambiguous open|filtered ports.")
+                    Text(LocalizedStringKey(profile == .allTCP ? "Full TCP sweep · may take up to 20 minutes per address." : "UDP results can include ambiguous open|filtered ports."))
                         .font(.caption).foregroundStyle(.orange)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), alignment: .leading)], alignment: .leading, spacing: 8) {
@@ -330,7 +330,7 @@ struct SecurityScannerNativePanel: View {
                 }
                 if chosenEngines.contains("nmap") {
                     Picker("Scheduled Nmap profile", selection: Binding(get: { nmapProfiles["schedule:\(asset.id)"] ?? .top1000 }, set: { nmapProfiles["schedule:\(asset.id)"] = $0 })) {
-                        ForEach(SecurityScannerNmapProfile.allCases) { Text($0.title).tag($0) }
+                        ForEach(SecurityScannerNmapProfile.allCases) { Text(LocalizedStringKey($0.title)).tag($0) }
                     }.frame(maxWidth: 320).disabled(writeDisabled)
                 }
                 if chosenEngines.contains("tenable-vm") {
@@ -359,7 +359,7 @@ struct SecurityScannerNativePanel: View {
                     })).toggleStyle(.checkbox).disabled(writeDisabled || !engineAvailable(engine))
                 }
                 if selectedEngines.contains(SecurityScannerEngineID.nmap.rawValue) {
-                    Picker("Nmap coverage", selection: $assessmentNmapProfile) { ForEach(SecurityScannerNmapProfile.allCases) { Text($0.title).tag($0) } }.frame(maxWidth: 330).disabled(writeDisabled)
+                    Picker("Nmap coverage", selection: $assessmentNmapProfile) { ForEach(SecurityScannerNmapProfile.allCases) { Text(LocalizedStringKey($0.title)).tag($0) } }.frame(maxWidth: 330).disabled(writeDisabled)
                 }
                 if selectedEngines.contains(SecurityScannerEngineID.tenableVM.rawValue) {
                     Picker("Tenable scan configuration", selection: $assessmentScanID) {
@@ -570,7 +570,7 @@ struct SecurityScannerNativePanel: View {
     private var runEnginePicker: some View {
         Picker("Engine", selection: Binding(get: { runEngine }, set: { runEngine = $0; runPage = 0 })) {
             Text("All engines").tag("all")
-            ForEach(SecurityScannerEngineID.allCases) { Text($0.title).tag($0.rawValue) }
+            ForEach(SecurityScannerEngineID.allCases) { Text(LocalizedStringKey($0.title)).tag($0.rawValue) }
         }
         .frame(maxWidth: 180, alignment: .leading)
     }
@@ -588,7 +588,7 @@ struct SecurityScannerNativePanel: View {
     private var findingEnginePicker: some View {
         Picker("Engine", selection: $findingEngine) {
             Text("All engines").tag("all")
-            ForEach(SecurityScannerEngineID.allCases) { Text($0.title).tag($0.rawValue) }
+            ForEach(SecurityScannerEngineID.allCases) { Text(LocalizedStringKey($0.title)).tag($0.rawValue) }
         }
         .frame(maxWidth: 180, alignment: .leading)
     }

@@ -62,12 +62,12 @@ struct HostInfrastructureDetail: View {
             }
             HStack {
                 Picker("Host section", selection: $tab) {
-                    ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(Tab.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
                 }.labelsHidden().pickerStyle(.segmented)
                 ActionButton(title: "Console", icon: "terminal", action: onConsole)
                     .disabled(!model.hasHanasandAuth || model.isProfileIdentityImpersonating)
             }
-            if !notice.isEmpty { Text(notice).foregroundStyle(theme.textSecondary) }
+            if !notice.isEmpty { Text(LocalizedStringKey(notice)).foregroundStyle(theme.textSecondary) }
             switch tab {
             case .overview:
                 NativeGroupPanel(title: "Workloads", subtitle: host.hostname ?? host.name) {

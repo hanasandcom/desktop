@@ -128,7 +128,7 @@ extension UsersNativePanel {
                 .foregroundStyle(theme.accent)
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title.uppercased())
+                Text(LocalizedStringKey(title)).textCase(.uppercase)
                     .font(.system(size: 9, weight: .black))
                     .foregroundStyle(theme.textTertiary)
                 Text(value)

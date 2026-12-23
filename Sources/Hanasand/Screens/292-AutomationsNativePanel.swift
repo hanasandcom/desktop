@@ -236,7 +236,7 @@ struct AutomationsNativePanel: View {
 
     private func summaryMetric(_ title: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(theme.textTertiary)
+            Text(LocalizedStringKey(title)).font(.system(size: 10, weight: .medium)).foregroundStyle(theme.textTertiary)
             Text(value).font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.text).lineLimit(1).minimumScaleFactor(0.8)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(9).background(theme.cardRaised).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
@@ -538,8 +538,8 @@ struct AutomationsNativePanel: View {
 
     private func field(_ title: String, text: Binding<String>, placeholder: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.textTertiary)
-            TextField(placeholder, text: text).textFieldStyle(.plain).font(.system(size: 12, weight: .medium))
+            Text(LocalizedStringKey(title)).font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.textTertiary)
+            TextField(LocalizedStringKey(placeholder), text: text).textFieldStyle(.plain).font(.system(size: 12, weight: .medium))
                 .padding(10).background(theme.field).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
     }
@@ -568,7 +568,7 @@ struct AutomationsNativePanel: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon)
+            Label(LocalizedStringKey(title), systemImage: icon)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(theme.textSecondary)
                 .padding(.horizontal, 9)

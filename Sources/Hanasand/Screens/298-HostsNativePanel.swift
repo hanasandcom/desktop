@@ -112,7 +112,7 @@ struct HostsNativePanel: View {
                 Text("Servers").font(.system(size: 19, weight: .semibold)).foregroundStyle(theme.text)
                 if model.hostOverview != nil {
                     if matchingHosts.isEmpty {
-                        Text(searchText.isEmpty ? "No servers available." : "No servers match your search.")
+                        Text(LocalizedStringKey(searchText.isEmpty ? "No servers available." : "No servers match your search."))
                             .font(.system(size: 13)).foregroundStyle(theme.textSecondary)
                     } else {
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
@@ -293,13 +293,13 @@ struct HostsNativePanel: View {
             .frame(width: 40, height: 40)
             .background(theme.cardRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .help(label)
+            .help(LocalizedStringKey(label))
             .accessibilityLabel(label)
     }
 
     private func vmDetail(label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.system(size: 13)).foregroundStyle(theme.textSecondary)
+            Text(LocalizedStringKey(label)).font(.system(size: 13)).foregroundStyle(theme.textSecondary)
             Text(verbatim: value).font(.system(size: 15, weight: .medium)).foregroundStyle(theme.text)
                 .truncationMode(.middle).help(value).textSelection(.enabled)
         }
@@ -309,7 +309,7 @@ struct HostsNativePanel: View {
 
     private func hostDetail(label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.system(size: 13)).foregroundStyle(theme.textSecondary)
+            Text(LocalizedStringKey(label)).font(.system(size: 13)).foregroundStyle(theme.textSecondary)
             Text(value).font(.system(size: 15, weight: .medium)).foregroundStyle(theme.text).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -317,7 +317,7 @@ struct HostsNativePanel: View {
 
     private func metadata(label: String, value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(label).foregroundStyle(theme.textSecondary)
+            Text(LocalizedStringKey(label)).foregroundStyle(theme.textSecondary)
             Spacer()
             Text(value).foregroundStyle(theme.text)
                 .multilineTextAlignment(.trailing)
@@ -438,7 +438,7 @@ struct HostUpdatesNativePanel: View {
                 let items = model.filteredHostInstalledPackages
                 if items.isEmpty { emptyResult(label: "installed packages") }
                 ForEach(items.prefix(model.visibleHostUpdateLimit)) { item in
-                    HStack { Text(item.name).fontWeight(.semibold); Spacer(); Text(item.version.isEmpty ? "Version not reported" : item.version).foregroundStyle(theme.textSecondary) }
+                    HStack { Text(item.name).fontWeight(.semibold); Spacer(); (item.version.isEmpty ? Text("Version not reported") : Text(item.version)).foregroundStyle(theme.textSecondary) }
                         .font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
                 }
                 if items.count > model.visibleHostUpdateLimit { showMore }
@@ -455,8 +455,8 @@ struct HostUpdatesNativePanel: View {
         let age = hostUpdateAgeHours(firstSeen: item.reportedAt, delayHours: delay)
         let timing = item.security ? "Security · immediate policy" : age.map { $0 >= (delay ?? 0) ? "Ready under reported policy" : "\($0) of \(delay ?? 0) hours elapsed" } ?? "Waiting for reported timing"
         return VStack(alignment: .leading, spacing: 4) {
-            HStack { Text(item.name).fontWeight(.semibold); Spacer(); Text(item.security ? "Security" : "Regular").foregroundStyle(item.security ? theme.danger : theme.textSecondary) }
-            Text(item.version.isEmpty ? "Version not reported" : item.version).foregroundStyle(theme.textSecondary)
+            HStack { Text(item.name).fontWeight(.semibold); Spacer(); Text(LocalizedStringKey(item.security ? "Security" : "Regular")).foregroundStyle(item.security ? theme.danger : theme.textSecondary) }
+            (item.version.isEmpty ? Text("Version not reported") : Text(item.version)).foregroundStyle(theme.textSecondary)
             Text(timing).foregroundStyle(theme.textSecondary)
             if !item.repository.isEmpty || !item.origin.isEmpty { Text([item.repository, item.origin].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(theme.textSecondary) }
         }
@@ -467,8 +467,8 @@ struct HostUpdatesNativePanel: View {
     private func historyRow(_ item: HostUpdateEnvelope.HistoryEntry) -> some View {
         let text = item.error?.isEmpty == false ? (item.error ?? "Update failed") : item.status.capitalized
         return VStack(alignment: .leading, spacing: 4) {
-            HStack { Text(item.isToday ? "Today" : formatDate(item.occurredAt)).foregroundStyle(theme.textSecondary); Spacer(); Text(text).fontWeight(.semibold).foregroundStyle(item.status == "failed" || item.error?.isEmpty == false ? theme.danger : theme.text) }
-            Text(item.packages.isEmpty ? (item.isToday ? "Nothing installed yet." : "No packages installed.") : item.packages.joined(separator: ", "))
+            HStack { (item.isToday ? Text("Today") : Text(formatDate(item.occurredAt))).foregroundStyle(theme.textSecondary); Spacer(); Text(text).fontWeight(.semibold).foregroundStyle(item.status == "failed" || item.error?.isEmpty == false ? theme.danger : theme.text) }
+            (item.packages.isEmpty ? Text(LocalizedStringKey(item.isToday ? "Nothing installed yet." : "No packages installed.")) : Text(item.packages.joined(separator: ", ")))
                 .font(.system(size: 12)).foregroundStyle(theme.textSecondary).textSelection(.enabled)
         }
     }
@@ -487,7 +487,7 @@ struct HostUpdatesNativePanel: View {
 
     private func metadata(label: String, value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(label).foregroundStyle(theme.textSecondary)
+            Text(LocalizedStringKey(label)).foregroundStyle(theme.textSecondary)
             Spacer()
             Text(value).foregroundStyle(theme.text).multilineTextAlignment(.trailing).textSelection(.enabled)
         }

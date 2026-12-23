@@ -54,7 +54,7 @@ private struct HostConsoleHostView: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("\(host.name) console").font(.system(size: 20, weight: .semibold)).foregroundStyle(theme.text)
-                    Text(session.status).font(.system(size: 13)).foregroundStyle(session.isConnected ? theme.textSecondary : theme.danger)
+                    Text(LocalizedStringKey(session.status)).font(.system(size: 13)).foregroundStyle(session.isConnected ? theme.textSecondary : theme.danger)
                         .lineLimit(1).textSelection(.enabled)
                 }
                 Spacer(minLength: 12)

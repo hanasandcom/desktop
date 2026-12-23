@@ -11,6 +11,7 @@ import UniformTypeIdentifiers
 import WebKit
 
 struct AIWorkspace: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.desktopTheme) var theme
     @State var showImportHint = true
@@ -60,10 +61,10 @@ struct AIWorkspace: View {
     var aiHeader: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(model.selectedAIWorkspaceConversationTitle ?? (model.aiMessages.isEmpty ? "New chat" : "Chat"))
+                Text(model.selectedAIWorkspaceConversationTitle ?? locale.desktopText(model.aiMessages.isEmpty ? "New chat" : "Chat"))
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(theme.text)
-                Text("\(model.aiClients.count) model\(model.aiClients.count == 1 ? "" : "s") connected")
+                (model.aiClients.count == 1 ? Text("\(model.aiClients.count) model connected") : Text("\(model.aiClients.count) models connected"))
                     .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(theme.textTertiary)
                     .lineLimit(1)
@@ -138,7 +139,7 @@ struct AIWorkspace: View {
                     ProgressView("Loading chats…")
                 } else {
                     Text(model.aiWorkspaceConversationsError.isEmpty
-                         ? (showingArchivedChats ? "No archived chats." : "Your previous chats will appear here.")
+                         ? locale.desktopText(showingArchivedChats ? "No archived chats." : "Your previous chats will appear here.")
                          : model.aiWorkspaceConversationsError)
                         .font(.system(size: 12)).foregroundStyle(theme.textTertiary)
                         .fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)

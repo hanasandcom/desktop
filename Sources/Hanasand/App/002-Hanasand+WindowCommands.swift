@@ -13,30 +13,30 @@ import WebKit
 extension Hanasand {
     @CommandsBuilder var windowCommands: some Commands {
         CommandGroup(after: .toolbar) {
-        Button("Focus Control") {
+        Button(model.selectedLanguage.locale.desktopText("Focus Control")) {
         model.selectedSection = .control
         model.focusCommand.toggle()
         }
         .keyboardShortcut("k", modifiers: [.command, .option])
         
-        Button("Zoom Window") {
+        Button(model.selectedLanguage.locale.desktopText("Zoom Window")) {
         model.zoomWindow()
         }
         .keyboardShortcut("=", modifiers: [.command, .option])
         
-        Button("Minimize Window") {
+        Button(model.selectedLanguage.locale.desktopText("Minimize Window")) {
         model.minimizeWindow()
         }
         .keyboardShortcut("m", modifiers: [.command])
         
-        Button("Toggle Full Screen") {
+        Button(model.selectedLanguage.locale.desktopText("Toggle Full Screen")) {
         model.toggleFullScreen()
         }
         .keyboardShortcut("f", modifiers: [.command, .control])
         
         Divider()
         
-        Button("Reset Native Layout") {
+        Button(model.selectedLanguage.locale.desktopText("Reset Native Layout")) {
         model.resetNativeLayout()
         }
         .keyboardShortcut("0", modifiers: [.command, .option])

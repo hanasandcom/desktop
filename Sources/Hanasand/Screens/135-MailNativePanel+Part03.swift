@@ -22,7 +22,7 @@ extension MailNativePanel {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: filter.symbol)
-                            Text(filter.title)
+                            Text(LocalizedStringKey(filter.title))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                             Text("\(quickFilterCounts[filter, default: 0])")
@@ -203,16 +203,16 @@ extension MailNativePanel {
             .accessibilityLabel("Open \(message.subjectLabel) from \(message.fromLabel)")
         }
         .contextMenu {
-            Button(message.isRead == true ? "Mark unread" : "Mark read") {
+            Button(LocalizedStringKey(message.isRead == true ? "Mark unread" : "Mark read")) {
                 Task { await model.runMailAction(message.isRead == true ? "unread" : "read", message: message) }
             }
-            Button(message.isFlagged == true ? "Unflag" : "Flag") {
+            Button(LocalizedStringKey(message.isFlagged == true ? "Unflag" : "Flag")) {
                 Task { await model.runMailAction(message.isFlagged == true ? "unflag" : "flag", message: message) }
             }
             Button("Archive") {
                 Task { await model.runMailAction("archive", message: message) }
             }
-            Button(message.isJunk == true ? "Not spam" : "Spam") {
+            Button(LocalizedStringKey(message.isJunk == true ? "Not spam" : "Spam")) {
                 Task { await model.runMailAction(message.isJunk == true ? "ham" : "junk", message: message) }
             }
             if message.isDeleted == true {

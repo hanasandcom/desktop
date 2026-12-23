@@ -22,11 +22,11 @@ struct ControlStateChip: View {
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(theme.accent)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(size: 10, weight: .black))
                     .foregroundStyle(theme.textTertiary)
                     .textCase(.uppercase)
-                Text(value)
+                Text(LocalizedStringKey(value))
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(theme.text)
                     .lineLimit(1)

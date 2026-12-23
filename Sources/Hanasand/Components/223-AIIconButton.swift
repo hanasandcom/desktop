@@ -26,6 +26,6 @@ struct AIIconButton: View {
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .buttonStyle(.plain)
-        .help(title)
+        .help(LocalizedStringKey(title))
     }
 }

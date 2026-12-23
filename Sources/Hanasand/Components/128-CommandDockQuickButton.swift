@@ -21,7 +21,7 @@ struct CommandDockQuickButton: View {
             HStack(spacing: 6) {
                 Image(systemName: icon)
                     .font(.system(size: 10, weight: .semibold))
-                Text(title)
+                Text(LocalizedStringKey(title))
             }
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(theme.textSecondary)
@@ -35,6 +35,6 @@ struct CommandDockQuickButton: View {
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
-        .help(title)
+        .help(LocalizedStringKey(title))
     }
 }

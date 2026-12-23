@@ -92,7 +92,7 @@ extension UsersNativePanel {
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                Text(user.active == false ? "Inactive" : "Active")
+                                Text(LocalizedStringKey(user.active == false ? "Inactive" : "Active"))
                                     .font(.system(size: 10, weight: .bold))
                                     .foregroundStyle(user.active == false ? theme.danger : theme.green)
                                     .fixedSize()
@@ -118,7 +118,7 @@ extension UsersNativePanel {
                                     }
                                 }
                                 Divider()
-                                Button(user.active == false ? "Activate" : "Deactivate",
+                                Button(LocalizedStringKey(user.active == false ? "Activate" : "Deactivate"),
                                        systemImage: user.active == false ? "checkmark.circle" : "person.crop.circle.badge.xmark") {
                                     pendingStatusUser = user
                                 }
@@ -166,14 +166,14 @@ extension UsersNativePanel {
             Button("Cancel", role: .cancel) {
                 pendingStatusUser = nil
             }
-            Button(statusActionTitle, role: pendingStatusUser?.active == false ? nil : .destructive) {
+            Button(LocalizedStringKey(statusActionTitle), role: pendingStatusUser?.active == false ? nil : .destructive) {
                 if let pendingStatusUser {
                     Task { await model.setDashboardUser(pendingStatusUser, active: pendingStatusUser.active == false) }
                 }
                 pendingStatusUser = nil
             }
         } message: {
-            Text(pendingStatusUser?.active == false ? "This will reactivate the selected account." : "This will deactivate the account and revoke its active sessions.")
+            Text(LocalizedStringKey(pendingStatusUser?.active == false ? "This will reactivate the selected account." : "This will deactivate the account and revoke its active sessions."))
         }
         .alert("Schedule user deletion?", isPresented: Binding(
             get: { pendingDeleteUser != nil },
@@ -200,10 +200,10 @@ extension UsersNativePanel {
     }
 
     func userDirectoryMetadata(_ user: DashboardUser) -> some View {
-        let created = "Created \(formatDateText(user.createdAt, fallback: "Not recorded"))"
-        let lastLogin = "Last login \(formatDateText(user.lastLoginAt, fallback: "Not recorded"))"
+        let created: LocalizedStringKey = "Created \(formatDateText(user.createdAt, fallback: "Not recorded"))"
+        let lastLogin: LocalizedStringKey = "Last login \(formatDateText(user.lastLoginAt, fallback: "Not recorded"))"
         return VStack(alignment: .leading, spacing: 5) {
-            Text(user.email?.isEmpty == false ? user.email! : "Email not available")
+            (user.email?.isEmpty == false ? Text(user.email!) : Text("Email not available"))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(theme.textSecondary)
                 .lineLimit(2)

@@ -39,7 +39,7 @@ struct ActorEnrichmentNativePanel: View {
                             .onSubmit { activityPage = 1; Task { await load() } }
                         Button("Search") { activityPage = 1; Task { await load() } }
                     }
-                    Button(isLoading ? "Refreshing…" : "Refresh") { Task { await load() } }
+                    Button(LocalizedStringKey(isLoading ? "Refreshing…" : "Refresh")) { Task { await load() } }
                         .disabled(isLoading || isQueuing)
                     if section == .enrichment {
                         Button("Run enrichment…") { showQueueConfirmation = true }
@@ -144,7 +144,7 @@ struct ActorEnrichmentNativePanel: View {
                         .disabled(isLoading)
                 }
                 if let nextProfilePage, failedProfilePage == nil {
-                    Button(isLoading ? "Loading profiles…" : "Load next 50 profiles") {
+                    Button(LocalizedStringKey(isLoading ? "Loading profiles…" : "Load next 50 profiles")) {
                         Task { await loadProfilePage(nextProfilePage, appending: true) }
                     }.disabled(isLoading)
                 }
@@ -278,7 +278,7 @@ struct ActorEnrichmentNativePanel: View {
                         Text("\(event.sourceName ?? event.sourceID ?? "retained evidence") · \(event.captureIDs.count) captures")
                             .font(.system(size: 10)).foregroundStyle(theme.textTertiary)
                         if let profile = profiles.first(where: { $0.id == event.actorID }) {
-                            Button(selectedProfileID == profile.id ? "Close actor profile" : "View actor profile") {
+                            Button(LocalizedStringKey(selectedProfileID == profile.id ? "Close actor profile" : "View actor profile")) {
                                 selectedProfileID = selectedProfileID == profile.id ? nil : profile.id
                             }.buttonStyle(.link)
                             if selectedProfileID == profile.id { profileDetails(profile) }

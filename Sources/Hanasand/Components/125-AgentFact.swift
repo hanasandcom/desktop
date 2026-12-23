@@ -17,7 +17,7 @@ struct AgentFact: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(theme.textTertiary)
             Text(value)

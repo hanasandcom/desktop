@@ -36,7 +36,7 @@ struct NativeVMAccessPanel: View {
                             ActionButton(title: "SSH keys", icon: "key.horizontal") { model.openNativeDashboard(path: "/profile", label: "Profile") }
                         }
                         if connectionStatus == "SSH command copied." {
-                            Text(connectionStatus).font(.system(size: 11)).foregroundStyle(theme.textSecondary)
+                            Text(LocalizedStringKey(connectionStatus)).font(.system(size: 11)).foregroundStyle(theme.textSecondary)
                         }
                     } else {
                         Text(connection.certificateCount == 0
@@ -47,7 +47,7 @@ struct NativeVMAccessPanel: View {
                     }
                     NativeVMSudoPasswordButton(vmName: vm.name)
                 } else {
-                    Text(connectionStatus).font(.system(size: 12)).foregroundStyle(theme.textSecondary).textSelection(.enabled)
+                    Text(LocalizedStringKey(connectionStatus)).font(.system(size: 12)).foregroundStyle(theme.textSecondary).textSelection(.enabled)
                     ActionButton(title: isLoadingConnection ? "Loading…" : "Refresh access", icon: "arrow.clockwise") {
                         Task { await loadConnection() }
                     }.disabled(isLoadingConnection || !model.hasHanasandAuth)
@@ -61,7 +61,7 @@ struct NativeVMAccessPanel: View {
 
     private func fact(_ title: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).foregroundStyle(theme.textSecondary)
+            Text(LocalizedStringKey(title)).foregroundStyle(theme.textSecondary)
             Spacer(minLength: 8)
             Text(value).foregroundStyle(theme.text).textSelection(.enabled)
         }
@@ -158,12 +158,12 @@ private struct NativeVMHostOptionsPanel: View {
                     .font(.system(size: 11)).foregroundStyle(theme.textTertiary)
             }
             if !status.isEmpty {
-                Text(status).font(.system(size: 12)).foregroundStyle(status.contains("could not") || status.contains("uncertain") ? theme.danger : theme.textSecondary).textSelection(.enabled)
+                Text(LocalizedStringKey(status)).font(.system(size: 12)).foregroundStyle(status.contains("could not") || status.contains("uncertain") ? theme.danger : theme.textSecondary).textSelection(.enabled)
             }
         }
         .confirmationDialog(actionTitle, isPresented: Binding(get: { pendingAction != nil }, set: { if !$0 { pendingAction = nil } }), titleVisibility: .visible) {
             if let pendingAction {
-                Button(confirmTitle(pendingAction), role: pendingAction == .disable || pendingAction == .failover ? .destructive : nil) {
+                Button(LocalizedStringKey(confirmTitle(pendingAction)), role: pendingAction == .disable || pendingAction == .failover ? .destructive : nil) {
                     Task { await perform(pendingAction) }
                 }
             }
@@ -318,7 +318,7 @@ struct NativeVMSudoPasswordButton: View {
                         .padding(9).frame(maxWidth: .infinity, alignment: .leading)
                         .background(theme.cardRaised, in: RoundedRectangle(cornerRadius: 8))
                     HStack {
-                        Button(copied ? "Copied" : "Copy password") {
+                        Button(LocalizedStringKey(copied ? "Copied" : "Copy password")) {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(revealedPassword, forType: .string)
                             copied = true
@@ -345,7 +345,7 @@ struct NativeVMSudoPasswordButton: View {
                         }
                     }
                     HStack {
-                        Button(isLoading ? "Verifying…" : "Verify and show") { Task { await reveal() } }
+                        Button(LocalizedStringKey(isLoading ? "Verifying…" : "Verify and show")) { Task { await reveal() } }
                             .disabled(isLoading || currentPassword.isEmpty || !mayReveal)
                         Button("Cancel", role: .cancel) { isPresented = false }
                     }

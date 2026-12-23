@@ -147,7 +147,7 @@ struct GalleryLibraryNativePanel: View {
                             .buttonStyle(.plain)
                             .padding(.top, 4)
                             if !albumError.isEmpty {
-                                Text(albumError).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.danger)
+                                Text(LocalizedStringKey(albumError)).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.danger)
                                     .fixedSize(horizontal: false, vertical: true)
                                 ActionButton(title: "Retry albums", icon: "arrow.clockwise") { Task { await loadAlbums() } }
                             }
@@ -221,7 +221,7 @@ struct GalleryLibraryNativePanel: View {
                                                             HStack {
                                                                 Text(file.name ?? "Deleted file").font(.system(size: 11)).lineLimit(1)
                                                                 Spacer(minLength: 4)
-                                                                Button(restoring.contains(file.id) ? "Restoring…" : "Restore") {
+                                                                Button(LocalizedStringKey(restoring.contains(file.id) ? "Restoring…" : "Restore")) {
                                                                     Task { await restore(file) }
                                                                 }
                                                                 .buttonStyle(.bordered)
@@ -301,7 +301,7 @@ struct GalleryLibraryNativePanel: View {
             set: { if !$0 { renameAlbumTarget = nil; createAlbumRequested = false } }
         )) {
             TextField("Album name", text: $renameAlbumDraft)
-            Button(renameAlbumTarget == nil ? "Create" : "Save") {
+            Button(LocalizedStringKey(renameAlbumTarget == nil ? "Create" : "Save")) {
                 if let target = renameAlbumTarget { Task { await renameAlbum(target) } }
                 else { Task { await createAlbum() } }
             }
@@ -380,7 +380,7 @@ struct GalleryLibraryNativePanel: View {
                 .overlay(Circle().stroke(theme.divider, lineWidth: 1))
         }
         .buttonStyle(.plain)
-        .help(label)
+        .help(LocalizedStringKey(label))
         .accessibilityLabel(label)
     }
 
@@ -388,7 +388,7 @@ struct GalleryLibraryNativePanel: View {
         Button {
             collection = value
         } label: {
-            Label(title, systemImage: icon)
+            Label(LocalizedStringKey(title), systemImage: icon)
                 .font(.system(size: 12, weight: collection == value ? .medium : .regular))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 9)
@@ -452,7 +452,7 @@ struct GalleryLibraryNativePanel: View {
         Button("Open album", systemImage: "rectangle.stack") {
             collection = "album:\(album.id)"
         }
-        Button(pinnedAlbumIDs.contains(album.id) ? "Unpin album" : "Pin album",
+        Button(LocalizedStringKey(pinnedAlbumIDs.contains(album.id) ? "Unpin album" : "Pin album"),
               systemImage: pinnedAlbumIDs.contains(album.id) ? "pin.slash" : "pin") {
             togglePinned(album)
         }
@@ -461,7 +461,7 @@ struct GalleryLibraryNativePanel: View {
                 renameAlbumTarget = album
                 renameAlbumDraft = album.name
             }
-            Button(album.isPublic ? "Copy public link" : "Share…", systemImage: "square.and.arrow.up") {
+            Button(LocalizedStringKey(album.isPublic ? "Copy public link" : "Share…"), systemImage: "square.and.arrow.up") {
                 if album.isPublic { Task { await copyPublicLink(album) } }
                 else { shareAlbumTarget = album }
             }
@@ -566,7 +566,7 @@ struct GalleryLibraryNativePanel: View {
     }
 
     private func sectionLabel(_ title: String) -> some View {
-        Text(title)
+        Text(LocalizedStringKey(title))
             .font(.system(size: 10, weight: .semibold))
             .tracking(0.8)
             .foregroundStyle(theme.textTertiary)
@@ -850,13 +850,13 @@ private struct GalleryLibraryPreview: View {
                 Button {
                     Task { favoriteError = await onToggleFavorite() ?? "" }
                 } label: {
-                    Label(isFavorite ? "Favorited" : "Favorite", systemImage: isFavorite ? "heart.fill" : "heart")
+                    Label(LocalizedStringKey(isFavorite ? "Favorited" : "Favorite"), systemImage: isFavorite ? "heart.fill" : "heart")
                 }
                 .disabled(isSavingFavorite)
                 Button("Close") { onClose() }.keyboardShortcut(.escape)
             }
             if !favoriteError.isEmpty {
-                Text(favoriteError).font(.system(size: 12, weight: .medium)).foregroundStyle(theme.danger)
+                Text(LocalizedStringKey(favoriteError)).font(.system(size: 12, weight: .medium)).foregroundStyle(theme.danger)
             }
             Group {
                 if file.type.hasPrefix("video/"), let video {

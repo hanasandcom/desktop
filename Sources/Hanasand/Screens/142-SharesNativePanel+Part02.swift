@@ -128,7 +128,7 @@ extension SharesNativePanel {
                 FeatureCard(title: "CDN", value: "Native", icon: "network")
             }
             HStack {
-                Text(model.shares.isEmpty ? "Load or create shares from the CDN-backed workspace." : "Recent shares")
+                Text(LocalizedStringKey(model.shares.isEmpty ? "Load or create shares from the CDN-backed workspace." : "Recent shares"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(theme.textTertiary)
                 Spacer()
@@ -180,7 +180,7 @@ extension SharesNativePanel {
                                     Button("Edit") {
                                         model.loadShareIntoEditor(share)
                                     }
-                                    Button(share.locked == true ? "Unlock" : "Lock") {
+                                    Button(LocalizedStringKey(share.locked == true ? "Unlock" : "Lock")) {
                                         Task { await model.toggleNativeShareLock(share) }
                                     }
                                     Button("Load tree") {

@@ -55,5 +55,6 @@ struct DesktopShell: View {
                     .zIndex(100)
             }
         }
+        .environment(\.locale, model.selectedLanguage.locale)
     }
 }

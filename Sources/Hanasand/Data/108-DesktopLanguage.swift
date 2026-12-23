@@ -80,6 +80,10 @@ enum DesktopCopy {
     static func releaseNotes(version: String, original: String, language: DesktopLanguage) -> String {
         guard language != .english else { return original }
         let notes: [String: [DesktopLanguage: String]] = [
+            "0.1.169": [.norwegian: "Språkvalget gjelder nå i hele skrivebordsappen.",
+                        .spanish: "El idioma elegido se aplica ahora a toda la aplicación de escritorio."],
+            "0.1.168": [.norwegian: "Kombiner frihåndstegninger, piler, diagrammer og roterbare 3D-modeller i chat og ⌘K.",
+                        .spanish: "Combina dibujos, flechas, gráficos y modelos 3D que puedes girar en el chat y ⌘K."],
             "0.1.167": [.norwegian: "Viser interaktive diagrammer, nøkkeltall, trinn og tabeller i chat og ⌘K, også i lagrede samtaler.",
                         .spanish: "Añade gráficos interactivos, métricas, pasos y tablas al chat y a ⌘K, también en conversaciones guardadas."],
             "0.1.166": [.norwegian: "Viser de nyeste bildene først og målt ressursbruk på like store VM-kort. Legger til chatmeny og navneendring i sanntid, forenkler skrivefeltet og fjerner logobakgrunnen.",
@@ -163,5 +167,25 @@ struct DesktopLanguageButton: View {
         .help(language.name)
         .accessibilityLabel(language.name)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+extension Locale {
+    // Fixed interface labels passed as String bypass SwiftUI's LocalizedStringKey overload.
+    // Use the same catalog as literal labels, with an explicit locale for live switching.
+    private static let desktopCatalogs: [String: Bundle] = {
+        var result: [String: Bundle] = [:]
+        for language in DesktopLanguage.allCases {
+            if let path = Bundle.module.path(forResource: language.rawValue, ofType: "lproj") {
+                result[language.rawValue] = Bundle(path: path)
+            }
+        }
+        return result
+    }()
+
+    func desktopText(_ source: String) -> String {
+        guard !source.isEmpty, let code = language.languageCode?.identifier,
+              code != "en", let catalog = Self.desktopCatalogs[code] else { return source }
+        return catalog.localizedString(forKey: source, value: source, table: nil)
     }
 }

@@ -36,7 +36,7 @@ struct NativeAuthenticatorPanel: View {
                             .textFieldStyle(.roundedBorder)
                             .lineLimit(1...3)
                         HStack {
-                            Button(camera.isRunning ? "Stop camera" : "Scan with camera") {
+                            Button(LocalizedStringKey(camera.isRunning ? "Stop camera" : "Scan with camera")) {
                                 if camera.isRunning { camera.stop() } else { camera.start() }
                             }
                             .disabled(camera.isStarting)

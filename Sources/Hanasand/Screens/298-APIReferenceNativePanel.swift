@@ -204,7 +204,7 @@ struct APIReferenceNativePanel: View {
 
     private func jsonSection(_ title: String, _ value: APIReferenceJSONValue) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(theme.text)
+            Text(LocalizedStringKey(title)).font(.system(size: 11, weight: .semibold)).foregroundStyle(theme.text)
             jsonView(value.prettyJSON)
         }
     }

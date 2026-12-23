@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DesktopAIWorkspaceNativePanel: View {
+    @Environment(\.locale) private var locale
     let conversationID: String?
     let shareID: String?
     let shareFileID: String?
@@ -97,7 +98,7 @@ struct DesktopAIWorkspaceNativePanel: View {
             Button("Approve and run once") { Task { await workspace.confirmPendingToolAction() } }
             Button("Cancel", role: .cancel) { Task { await workspace.rejectPendingToolAction() } }
         } message: {
-            Text(workspace.pendingToolAction?.call.confirmationSummary ?? "Review the requested action before it runs.")
+            Text(workspace.pendingToolAction?.call.confirmationSummary ?? locale.desktopText("Review the requested action before it runs."))
         }
         .confirmationDialog("Remove this collaborator?", isPresented: $showingRemoveCollaboratorConfirmation, titleVisibility: .visible) {
             Button("Remove access", role: .destructive) {
@@ -116,7 +117,7 @@ struct DesktopAIWorkspaceNativePanel: View {
                     Button("Done") { showingSupportBundle = false }
                 }
                 ScrollView {
-                    Text(workspace.supportBundleText ?? "Loading support bundle…")
+                    Text(workspace.supportBundleText ?? locale.desktopText("Loading support bundle…"))
                         .font(.system(.body, design: .monospaced)).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(10)
                 }.background(theme.card, in: RoundedRectangle(cornerRadius: 8))
@@ -174,7 +175,7 @@ struct DesktopAIWorkspaceNativePanel: View {
                 }
             }
             if !workspace.repositories.isEmpty {
-                NativeGroupPanel(title: "Attached repositories", subtitle: "\(workspace.repositories.count) repositories in this account") {
+                NativeGroupPanel(title: "Attached repositories", subtitle: String(format: locale.desktopText("%lld repositories in this account"), workspace.repositories.count)) {
                     ForEach(workspace.repositories) { repository in
                         HStack {
                             Image(systemName: "chevron.left.forwardslash.chevron.right")
@@ -274,7 +275,7 @@ struct DesktopAIWorkspaceNativePanel: View {
                     if !workspace.shares.isEmpty {
                         Section("Shares") {
                             ForEach(workspace.shares) { share in
-                                Button(share.locked == true ? "\(share.displayName) · Read-only" : share.displayName) {
+                                Button(share.locked == true ? "\(share.displayName) · \(locale.desktopText("Read-only"))" : share.displayName) {
                                     Task { await workspace.attachShare(share) }
                                 }
                             }
@@ -605,19 +606,20 @@ struct DesktopAIWorkspaceNativePanel: View {
         guard workspace.chatGPTActivityConversationID == conversation.id else { return conversation.messages }
         let portal = workspace.chatGPTItems.flatMap { item -> [DesktopAIMessage] in
             let pending = item.status == "queued" || item.status == "running"
-            let label: String
+            let statusLabel: String
             switch item.status {
-            case "queued": label = item.priority == "now" ? "Up next" : "In the queue"
-            case "running": label = "ChatGPT is working"
-            case "error": label = "Could not complete"
-            default: label = "Finished"
+            case "queued": statusLabel = item.priority == "now" ? "Up next" : "In the queue"
+            case "running": statusLabel = "ChatGPT is working"
+            case "error": statusLabel = "Could not complete"
+            default: statusLabel = "Finished"
             }
+            let label = locale.desktopText(statusLabel)
             let metadata: [String: DesktopAIJSONValue] = [
                 "promptPortalId": .string(item.id), "promptPortalStatus": .string(item.status),
                 "statusText": .string(label),
                 "files": .array(item.files.map { .object(["id": .string($0.id), "name": $0.name.map(DesktopAIJSONValue.string) ?? .null]) }),
             ]
-            let reply = pending ? "\(label)…" : (item.result?.isEmpty == false ? item.result! : item.status == "error" ? "The request could not be completed." : "Completed without a text response.")
+            let reply = pending ? "\(label)…" : (item.result?.isEmpty == false ? item.result! : locale.desktopText(item.status == "error" ? "The request could not be completed." : "Completed without a text response."))
             return [
                 DesktopAIMessage(id: "\(item.id)-request", role: "user", content: item.prompt, modelName: "ChatGPT", metadata: metadata, createdAt: item.createdAt),
                 DesktopAIMessage(id: "\(item.id)-response", role: "assistant", content: reply, pending: pending, error: item.status == "error", modelName: "ChatGPT", metadata: metadata, createdAt: item.completedAt ?? item.startedAt ?? item.createdAt),
@@ -627,7 +629,7 @@ struct DesktopAIWorkspaceNativePanel: View {
     }
 
     private func date(_ value: String) -> String {
-        guard !value.isEmpty else { return "unknown date" }
+        guard !value.isEmpty else { return locale.desktopText("unknown date") }
         return formatDateText(value, fallback: value)
     }
 }

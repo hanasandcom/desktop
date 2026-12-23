@@ -327,7 +327,7 @@ struct SystemCronNativePanel: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon)
+            Label(LocalizedStringKey(title), systemImage: icon)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(theme.textSecondary)
                 .padding(.horizontal, 9)

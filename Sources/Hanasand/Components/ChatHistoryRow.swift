@@ -28,7 +28,7 @@ struct ChatHistoryRow: View {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 4) {
                             if chat.isSidebarPinned { Image(systemName: "pin.fill").font(.caption2) }
-                            Text(verbatim: chat.title.isEmpty ? "New chat" : chat.title)
+                            (chat.title.isEmpty ? Text("New chat") : Text(verbatim: chat.title))
                                 .font(.system(size: 13, weight: .semibold)).lineLimit(1)
                         }.foregroundStyle(theme.text)
                         if let preview = chat.messages.last(where: { !$0.content.isEmpty })?.content {

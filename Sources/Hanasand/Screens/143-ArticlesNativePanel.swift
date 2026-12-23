@@ -193,7 +193,7 @@ struct ArticlesNativePanel: View {
                         .foregroundStyle(theme.text)
                     if review.serverArticleExists, let serverContent = review.serverContent {
                         if intent.content != nil, let matches = review.matches(intent) {
-                            Label(matches ? "Server content matches submitted text" : "Server content differs from submitted text",
+                            Label(LocalizedStringKey(matches ? "Server content matches submitted text" : "Server content differs from submitted text"),
                                   systemImage: matches ? "checkmark.circle" : "exclamationmark.triangle")
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(matches ? .green : .orange)

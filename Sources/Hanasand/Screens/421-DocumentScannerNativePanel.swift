@@ -128,7 +128,11 @@ struct DocumentScannerNativePanel: View {
             Button("Cancel", role: .cancel) { pagePendingDeletion = nil }
         } message: {
             let pageNumber = scans.pages.firstIndex { $0.id == pagePendingDeletion }.map { $0 + 1 }
-            Text(pageNumber.map { "Page \($0) will be removed from this scan." } ?? "This page will be removed from this scan.")
+            if let pageNumber {
+                Text("Page \(pageNumber) will be removed from this scan.")
+            } else {
+                Text("This page will be removed from this scan.")
+            }
         }
     }
 

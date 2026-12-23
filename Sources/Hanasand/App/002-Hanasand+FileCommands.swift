@@ -13,25 +13,25 @@ import WebKit
 extension Hanasand {
     @CommandsBuilder var fileCommands: some Commands {
         CommandGroup(after: .newItem) {
-        Button("Import Document Pages...") {
+        Button(model.selectedLanguage.locale.desktopText("Import Document Pages...")) {
         model.selectedSection = .documents
         model.importDocumentPages()
         }
         .keyboardShortcut("o", modifiers: [.command])
         
-        Button("Import Images...") {
+        Button(model.selectedLanguage.locale.desktopText("Import Images...")) {
         model.selectedSection = .images
         model.importImagesForReview()
         }
         .keyboardShortcut("i", modifiers: [.command, .shift])
         
-        Button("Choose Upload File...") {
+        Button(model.selectedLanguage.locale.desktopText("Choose Upload File...")) {
         model.openNativeDashboard(path: "/dashboard/files", label: "Files")
         model.chooseUploadFile()
         }
         .keyboardShortcut("u", modifiers: [.command, .option])
         
-        Button("Export Document PDF...") {
+        Button(model.selectedLanguage.locale.desktopText("Export Document PDF...")) {
         model.selectedSection = .documents
         model.exportDocumentPDF()
         }

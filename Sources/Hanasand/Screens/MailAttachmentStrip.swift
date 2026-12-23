@@ -38,15 +38,15 @@ struct MailAttachmentStrip: View {
                     Label("Attachments (\(files.count))", systemImage: collapsed ? "chevron.right" : "chevron.down")
                 }
                 Spacer()
-                Button(selecting ? "Cancel" : "Select") {
+                Button(LocalizedStringKey(selecting ? "Cancel" : "Select")) {
                     selected.removeAll()
                     selecting.toggle()
                     collapsed = false
                 }
-                Button(selecting ? "Save selected" : "Save all") { save(savable) }
+                Button(LocalizedStringKey(selecting ? "Save selected" : "Save all")) { save(savable) }
                     .disabled(saving || savable.isEmpty)
             }
-            if !notice.isEmpty { Text(notice).font(.caption) }
+            if !notice.isEmpty { Text(LocalizedStringKey(notice)).font(.caption) }
             if !collapsed {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 10) {
@@ -110,7 +110,7 @@ struct MailAttachmentStrip: View {
                     }
                 })
             Text(safetyLabel(status(file))).font(.caption)
-            if !notice.isEmpty { Text(notice) }
+            if !notice.isEmpty { Text(LocalizedStringKey(notice)) }
             HStack {
                 Button { index -= 1 } label: { Image(systemName: "chevron.left") }
                     .keyboardShortcut(.leftArrow, modifiers: []).disabled(index == 0)

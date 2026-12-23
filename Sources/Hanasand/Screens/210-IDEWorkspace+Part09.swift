@@ -40,7 +40,7 @@ extension IDEWorkspace {
                             Button {
                                 model.terminal.run(quickCommand.command)
                             } label: {
-                                Label(quickCommand.title, systemImage: quickCommand.icon)
+                                Label(LocalizedStringKey(quickCommand.title), systemImage: quickCommand.icon)
                             }
                         }
                     }

@@ -34,11 +34,11 @@ final class DesktopAgentModel: ObservableObject {
     }
 
     @Published var selectedSection: DesktopSection = .control {
-        didSet { UserDefaults.standard.set(selectedSection.rawValue, forKey: Self.selectedSectionKey) }
+        didSet { if !isVisualFixture { UserDefaults.standard.set(selectedSection.rawValue, forKey: Self.selectedSectionKey) } }
     }
 
     @Published var settings: HanasandDesktopSettings {
-        didSet { saveSettings() }
+        didSet { if !isVisualFixture { saveSettings() } }
     }
 
     var selectedLanguage: DesktopLanguage {

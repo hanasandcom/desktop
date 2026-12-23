@@ -91,9 +91,9 @@ struct ThreatRulesNativePanel: View {
         .task(id: "\(organizationID):\(category):\(initialRuleID ?? ""):\(model.userIDForRequests)") { await load() }
         .task(id: "\(organizationID):\(selected?.id ?? "")") { await refreshSelectedRuleMetrics() }
         .confirmationDialog("Save rule changes?", isPresented: $confirmSave, titleVisibility: .visible) {
-            Button(selected == nil ? "Create rule" : "Save changes", role: draftAction == "drop" ? .destructive : nil) { Task { await save() } }
+            Button(LocalizedStringKey(selected == nil ? "Create rule" : "Save changes"), role: draftAction == "drop" ? .destructive : nil) { Task { await save() } }
             Button("Cancel", role: .cancel) { }
-        } message: { Text(draftAction == "drop" ? "This Analyze rule can drop eligible future events. Existing events will not be reprocessed." : "This rule applies to new events. Existing events will not be reprocessed.") }
+        } message: { Text(LocalizedStringKey(draftAction == "drop" ? "This Analyze rule can drop eligible future events. Existing events will not be reprocessed." : "This rule applies to new events. Existing events will not be reprocessed.")) }
     }
 
     private var title: String {

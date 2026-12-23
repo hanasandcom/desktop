@@ -81,7 +81,7 @@ struct OrganizationWorkspaceNativePanel: View {
                             Button {
                                 section = item
                             } label: {
-                                Text(item.rawValue)
+                                Text(LocalizedStringKey(item.rawValue))
                                     .font(.system(size: 12, weight: section == item ? .semibold : .medium))
                                     .foregroundStyle(section == item ? theme.accent : theme.text)
                                     .frame(maxWidth: .infinity, minHeight: 34)
@@ -195,7 +195,7 @@ struct OrganizationWorkspaceNativePanel: View {
         HStack(spacing: 9) {
             Image(systemName: symbol).foregroundStyle(theme.accent)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.textTertiary)
+                Text(LocalizedStringKey(title)).font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.textTertiary)
                 Text(value.formatted()).font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(theme.text)
             }
             Spacer(minLength: 0)
@@ -208,7 +208,7 @@ struct OrganizationWorkspaceNativePanel: View {
 
     private func overviewSummaryMetric(_ title: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.textTertiary)
+            Text(LocalizedStringKey(title)).font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.textTertiary)
             Text(value).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(theme.text)
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
@@ -251,7 +251,7 @@ struct OrganizationWorkspaceNativePanel: View {
                             .disabled(isSaving || draft == page.settings)
                     }
                 } else {
-                    Text(impersonating ? "Return to your own account to edit organization settings." : "Only an organization owner or admin can edit settings.")
+                    Text(LocalizedStringKey(impersonating ? "Return to your own account to edit organization settings." : "Only an organization owner or admin can edit settings."))
                         .font(.system(size: 11, weight: .medium)).foregroundStyle(theme.textTertiary)
                 }
                 if !status.isEmpty { Text(status).font(.system(size: 11)).foregroundStyle(theme.textSecondary) }
@@ -302,7 +302,7 @@ struct OrganizationWorkspaceNativePanel: View {
 
     private func scopeCount(_ title: String, value: Int?) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.textTertiary)
+            Text(LocalizedStringKey(title)).font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.textTertiary)
             Text(value.map { $0.formatted() } ?? "Unavailable").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(theme.text)
         }
         .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
@@ -361,7 +361,7 @@ struct OrganizationWorkspaceNativePanel: View {
             SearchFieldRow(placeholder: "Search organization activity", text: $activitySearch)
             Picker("Activity type", selection: $activityFilter) {
                 Text("All activity").tag("All")
-                ForEach(OrganizationWorkspaceActivityKind.allCases) { kind in Text(kind.rawValue).tag(kind.rawValue) }
+                ForEach(OrganizationWorkspaceActivityKind.allCases) { kind in Text(LocalizedStringKey(kind.rawValue)).tag(kind.rawValue) }
             }.pickerStyle(.menu)
             if activityEntries.isEmpty && !isLoading {
                 NativeEmptyState(title: error.isEmpty ? "No matching activity" : "Activity is incomplete",
@@ -441,12 +441,12 @@ struct OrganizationWorkspaceNativePanel: View {
 
     private func workspaceField(_ title: String, value: Binding<String>, editable: Bool, choices: [String]? = nil) -> some View {
         HStack(alignment: .center, spacing: 10) {
-            Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.textSecondary).frame(width: 130, alignment: .leading)
+            Text(LocalizedStringKey(title)).font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.textSecondary).frame(width: 130, alignment: .leading)
             if let choices {
-                Picker(title, selection: value) { ForEach(choices, id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ").capitalized).tag($0) } }
+                Picker(LocalizedStringKey(title), selection: value) { ForEach(choices, id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ").capitalized).tag($0) } }
                     .labelsHidden().disabled(!editable).frame(maxWidth: 280)
             } else {
-                TextField(title, text: value).textFieldStyle(.roundedBorder).disabled(!editable).frame(maxWidth: 420)
+                TextField(LocalizedStringKey(title), text: value).textFieldStyle(.roundedBorder).disabled(!editable).frame(maxWidth: 420)
             }
             Spacer(minLength: 0)
         }.frame(maxWidth: .infinity, alignment: .leading)

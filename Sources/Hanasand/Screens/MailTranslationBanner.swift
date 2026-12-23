@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MailTranslationBanner: View {
     private struct Translation: Decodable { let translated: String }
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
     let messageID: String
@@ -20,7 +21,7 @@ struct MailTranslationBanner: View {
                 HStack {
                     Spacer()
                     if translating { ProgressView().controlSize(.small) }
-                    Button("Translate to " + (target ?? model.selectedLanguage).name) { translate() }
+                    Button(locale.desktopText("Translate to ") + (target ?? model.selectedLanguage).name) { translate() }
                     Menu {
                         ForEach(DesktopLanguage.settingsOrder) { language in
                             Button(language.name) { target = language; translate(to: language) }
