@@ -20,14 +20,10 @@ struct VMResourceSummary: View {
             HStack {
                 Circle().fill(statusColor).frame(width: 8, height: 8)
                 Text(vm.statusLabel).foregroundStyle(theme.textSecondary)
-                if showsUsage {
+                if showsUsage, let stamp = usage?.timestamp, !stamp.isEmpty {
                     Spacer(minLength: 4)
-                    if let stamp = usage?.timestamp {
-                        Text("Sample · " + formatDateText(stamp, fallback: stamp))
-                            .help(stamp).foregroundStyle(theme.textTertiary).font(.caption)
-                    } else {
-                        Text("No sample").foregroundStyle(theme.textTertiary).font(.caption)
-                    }
+                    Text("Sample · " + formatDateText(stamp, fallback: stamp))
+                        .help(stamp).foregroundStyle(theme.textTertiary).font(.caption)
                 }
             }
             HStack(spacing: 6) {

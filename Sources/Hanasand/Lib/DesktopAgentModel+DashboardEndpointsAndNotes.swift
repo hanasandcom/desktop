@@ -166,7 +166,8 @@ extension DesktopAgentModel {
         case "system/rates":
             return NativeEndpoint(label: "rate limits", baseURL: api, path: "rate-limit/settings", authenticated: true, userAgent: nil)
         case "vms":
-            let userPath = effectiveUserIDForRequests.isEmpty ? "vms" : "vms/access/\(effectiveUserIDForRequests)"
+            // The access-only list omits vm_details. Use the workspace-scoped inventory for cards.
+            let userPath = effectiveUserIDForRequests.isEmpty ? "vms" : "vms/\(effectiveUserIDForRequests)"
             return NativeEndpoint(label: "virtual machines", baseURL: api, path: userPath, authenticated: auth, userAgent: nil)
         case "dashboard/tests":
             return NativeEndpoint(label: "recent tests", baseURL: api, path: "tests/recent", authenticated: auth, userAgent: nil)

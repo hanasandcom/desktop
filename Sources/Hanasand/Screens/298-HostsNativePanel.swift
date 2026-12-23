@@ -193,9 +193,11 @@ struct HostsNativePanel: View {
             let samples: [VMUsage]? = try? await model.requestJSON(url, authenticated: true)
             guard !Task.isCancelled, scope == model.infrastructureIdentity else { return }
             let names = Set((model.infrastructureVMInventory ?? []).map(\.name))
-            usage = Dictionary((samples ?? []).filter { names.contains($0.name) }.map { ($0.name, $0) },
-                               uniquingKeysWith: { first, _ in first })
-            usageScope = scope
+            if let samples {
+                usage = Dictionary(samples.filter { names.contains($0.name) }.map { ($0.name, $0) },
+                                   uniquingKeysWith: { first, _ in first })
+                usageScope = scope
+            }
             do { try await Task.sleep(for: .seconds(60)) } catch { return }
         }
     }

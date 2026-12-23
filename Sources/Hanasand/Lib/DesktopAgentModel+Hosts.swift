@@ -135,8 +135,10 @@ extension DesktopAgentModel {
         defer { if infrastructureVMInventoryLoadID == loadID { isLoadingInfrastructureVMInventory = false } }
         do {
             let account = userIDForRequests.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")) ?? ""
-            guard !account.isEmpty else { throw NativeVMWorkspaceClientError.invalidEndpoint }
-            let url = settings.apiBaseURL.normalizedBaseURL.appendingAPIPath("vms/access/\(account)")
+            guard !account.isEmpty, let endpoint = nativeEndpoint(for: "/vms"), endpoint.authenticated else {
+                throw NativeVMWorkspaceClientError.invalidEndpoint
+            }
+            let url = endpoint.baseURL.appendingAPIPath(endpoint.path)
             let snapshot: DashboardVMEnvelope = try await requestJSON(url, authenticated: true)
             guard !Task.isCancelled, infrastructureVMInventoryLoadID == loadID, identity == infrastructureIdentity else { return }
             infrastructureVMInventory = snapshot.resolvedVMs
