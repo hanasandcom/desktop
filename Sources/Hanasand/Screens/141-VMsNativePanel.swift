@@ -123,6 +123,7 @@ struct VMsNativePanel: View {
         } message: {
             Text("This removes the current public route. The service running inside the VM is not changed.")
         }
+        .modifier(VMUsageFeed(names: inventorySnapshot?.items.map(\.name) ?? []))
         .task(id: "\(inventoryScope):\(inventoryRefreshToken)") {
             await loadWorkspaceInventory()
         }
