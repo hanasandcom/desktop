@@ -111,19 +111,21 @@ struct ChatGPTPromptPortalClient {
         }
     }
 
-    private let siteBaseURL: URL
+    private let proofSigner: (any DesktopDeviceProofSigning)?
+    private let promptBaseURL: URL
     private let apiBaseURL: URL
     private let userID: String
     private let token: String
     private let send: Sender
 
-    init(settings: HanasandDesktopSettings, send: Sender? = nil) throws {
+    init(settings: HanasandDesktopSettings, proofSigner: (any DesktopDeviceProofSigning)? = nil, send: Sender? = nil) throws {
         guard settings.impersonationToken.isEmpty, settings.impersonatingUserID.isEmpty else { throw ClientError.impersonationUnsupported }
         let userID = settings.userID.trimmingCharacters(in: .whitespacesAndNewlines)
         let token = settings.authToken.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !userID.isEmpty, !token.isEmpty else { throw ClientError.signInRequired }
-        guard let site = Self.httpsBase(settings.websiteBaseURL), let api = Self.organizationAPIBase(settings.apiBaseURL) else { throw ClientError.invalidURL }
-        self.siteBaseURL = site
+        guard let site = Self.httpsBase(settings.apiBaseURL), let api = Self.organizationAPIBase(settings.apiBaseURL) else { throw ClientError.invalidURL }
+        self.proofSigner = proofSigner
+        self.promptBaseURL = site
         self.apiBaseURL = api
         self.userID = userID
         self.token = token
@@ -142,7 +144,7 @@ struct ChatGPTPromptPortalClient {
 
     func loadActivity(conversationID: String) async throws -> [ChatGPTPromptPortalItem] {
         let threadID = Self.threadID(conversationID)
-        guard var components = URLComponents(url: siteBaseURL.appendingPathComponent("api/prompt"), resolvingAgainstBaseURL: false) else { throw ClientError.invalidURL }
+        guard var components = URLComponents(url: promptBaseURL.appendingPathComponent("prompt"), resolvingAgainstBaseURL: false) else { throw ClientError.invalidURL }
         components.queryItems = [URLQueryItem(name: "conversationId", value: conversationID), URLQueryItem(name: "threadId", value: threadID)]
         guard let url = components.url else { throw ClientError.invalidURL }
         let envelope: ChatGPTPromptPortalEnvelope = try await get(url)
@@ -160,7 +162,7 @@ struct ChatGPTPromptPortalClient {
     }
 
     func submit(prompt: String, conversationID: String, context: [ChatGPTPromptContextMessage]) async throws -> [ChatGPTPromptPortalItem] {
-        let url = siteBaseURL.appendingPathComponent("api/prompt")
+        let url = promptBaseURL.appendingPathComponent("prompt")
         let boundary = "Hanasand-\(UUID().uuidString)"
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -174,7 +176,7 @@ struct ChatGPTPromptPortalClient {
             ("priority", "next"),
             ("context", String(data: try JSONEncoder().encode(context), encoding: .utf8) ?? "[]"),
         ], boundary: boundary)
-        let (data, response) = try await send(request)
+        let (data, response) = try await send(signed(request))
         guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else {
             let envelope = try? JSONDecoder().decode(ChatGPTPromptPortalEnvelope.self, from: data)
@@ -199,13 +201,20 @@ struct ChatGPTPromptPortalClient {
         request.httpMethod = "GET"
         request.timeoutInterval = 20
         applyAuth(to: &request)
-        let (data, response) = try await send(request)
+        let (data, response) = try await send(signed(request))
         guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else {
             let envelope = try? JSONDecoder().decode(ChatGPTPromptPortalEnvelope.self, from: data)
             throw envelope?.error.map(ClientError.responseError) ?? ClientError.httpStatus(http.statusCode)
         }
         return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private func signed(_ request: URLRequest) throws -> URLRequest {
+        try DesktopAuthenticatedRequestProof.enrichIfAuthenticated(
+            request, authenticated: true, sessionToken: token,
+            configuredAPIBaseURL: promptBaseURL.absoluteString, signer: proofSigner
+        )
     }
 
     private func applyAuth(to request: inout URLRequest) {

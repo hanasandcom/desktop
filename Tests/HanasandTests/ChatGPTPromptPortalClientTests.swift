@@ -18,12 +18,12 @@ private actor ChatGPTPromptTransport {
 }
 
 final class ChatGPTPromptPortalClientTests: XCTestCase {
-    func testMembershipReadAndActivityUseAuthenticatedWebsiteContracts() async throws {
+    func testMembershipReadAndActivityUseAuthenticatedAPIContracts() async throws {
         let transport = ChatGPTPromptTransport([
             (Data(#"{"organizations":[{"slug":"Hanasand","lifecycle_status":"active"}]}"#.utf8), 200),
             (Data(#"{"items":[{"id":"b","conversationId":"chat 1","threadId":"chatgpt-chat 1","prompt":"later","status":"queued","priority":"next","createdAt":"2026-10-24T10:01:00Z"},{"id":"other","conversationId":"other","threadId":"chatgpt-other","prompt":"ignore","status":"done","createdAt":"2026-10-24T10:00:00Z"},{"id":"a","conversationId":"chat 1","threadId":"chatgpt-chat 1","prompt":"first","status":"done","createdAt":"2026-10-24T10:00:00Z","result":"answer"}]}"#.utf8), 200),
         ])
-        let client = try ChatGPTPromptPortalClient(settings: settings(), send: { request in try await transport.send(request) })
+        let client = try ChatGPTPromptPortalClient(settings: settings(), proofSigner: EphemeralCryptoKitSigner(), send: { request in try await transport.send(request) })
 
         let isMember = try await client.hasActiveHanasandMembership()
         XCTAssertTrue(isMember)
@@ -31,12 +31,13 @@ final class ChatGPTPromptPortalClientTests: XCTestCase {
         XCTAssertEqual(items.map(\.id), ["a", "b"])
 
         let requests = await transport.requests()
-        XCTAssertEqual(requests.map { $0.url?.host }, ["identity.hanasand.com", "hanasand.com"])
+        XCTAssertEqual(requests.map { $0.url?.host }, ["identity.hanasand.com", "api.hanasand.com"])
         XCTAssertEqual(requests.map { $0.url?.path }, ["/api/organizations", "/api/prompt"])
         XCTAssertEqual(requests[1].url?.query, "conversationId=chat%201&threadId=chatgpt-chat%201")
         for request in requests {
             XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer test-token")
             XCTAssertEqual(request.value(forHTTPHeaderField: "id"), "user-1")
+            XCTAssertNotNil(request.value(forHTTPHeaderField: "DPoP"))
             XCTAssertFalse(request.httpShouldHandleCookies)
         }
     }
@@ -44,7 +45,7 @@ final class ChatGPTPromptPortalClientTests: XCTestCase {
     func testSubmitEncodesPromptThreadPriorityAndContextAsMultipartFields() async throws {
         let accepted = Data(#"{"items":[{"id":"job-1","conversationId":"chat-1","threadId":"chatgpt-chat-1","prompt":"Question","status":"queued","priority":"next","createdAt":"2026-10-24T10:00:00Z"}]}"#.utf8)
         let transport = ChatGPTPromptTransport([(accepted, 202)])
-        let client = try ChatGPTPromptPortalClient(settings: settings(), send: { request in try await transport.send(request) })
+        let client = try ChatGPTPromptPortalClient(settings: settings(), proofSigner: EphemeralCryptoKitSigner(), send: { request in try await transport.send(request) })
         let context = [ChatGPTPromptContextMessage(role: "user", content: "Earlier question"),
                        ChatGPTPromptContextMessage(role: "assistant", content: "Earlier answer", modelName: "Hanasand GPT",
                            files: [.init(itemId: "prior-job", fileId: "file-1")])]
@@ -55,7 +56,7 @@ final class ChatGPTPromptPortalClientTests: XCTestCase {
         let requests = await transport.requests()
         let request = try XCTUnwrap(requests.first)
         XCTAssertEqual(request.httpMethod, "POST")
-        XCTAssertEqual(request.url?.absoluteString, "https://hanasand.com/api/prompt")
+        XCTAssertEqual(request.url?.absoluteString, "https://api.hanasand.com/api/prompt")
         XCTAssertTrue(request.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("multipart/form-data; boundary=") == true)
         let body = String(decoding: try XCTUnwrap(request.httpBody), as: UTF8.self)
         XCTAssertTrue(body.contains("name=\"prompt\"\r\n\r\nQuestion"))
@@ -72,13 +73,13 @@ final class ChatGPTPromptPortalClientTests: XCTestCase {
 
     func testMembershipMustBeActiveAndUnsupportedQueueStatusesAreRejected() async throws {
         let inactive = ChatGPTPromptTransport([(Data(#"{"organizations":[{"slug":"hanasand","lifecycleStatus":"deleted"}]}"#.utf8), 200)])
-        let client = try ChatGPTPromptPortalClient(settings: settings(), send: { request in try await inactive.send(request) })
+        let client = try ChatGPTPromptPortalClient(settings: settings(), proofSigner: EphemeralCryptoKitSigner(), send: { request in try await inactive.send(request) })
         let isMember = try await client.hasActiveHanasandMembership()
         XCTAssertFalse(isMember)
 
         let invalid = Data(#"{"items":[{"id":"job","status":"pending","prompt":"Question"}]}"#.utf8)
         let malformed = ChatGPTPromptTransport([(invalid, 200)])
-        let invalidClient = try ChatGPTPromptPortalClient(settings: settings(), send: { request in try await malformed.send(request) })
+        let invalidClient = try ChatGPTPromptPortalClient(settings: settings(), proofSigner: EphemeralCryptoKitSigner(), send: { request in try await malformed.send(request) })
         do {
             _ = try await invalidClient.loadActivity(conversationID: "chat-1")
             XCTFail("Expected unknown queue status to be rejected")
