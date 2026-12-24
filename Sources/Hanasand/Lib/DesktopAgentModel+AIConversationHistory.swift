@@ -71,7 +71,7 @@ extension DesktopAgentModel {
         isRunning = pendingChatReply != nil
         aiActiveConversationID = isRunning ? conversation.id : nil
         if let reply = pendingChatReply, Date().timeIntervalSince(reply.createdAt) >= 720 {
-            reconcileChatReply(nil)
+            reconcileChatReply(conversation)
         }
         aiTrace = []
         pendingIDEEdit = nil
@@ -125,10 +125,13 @@ extension DesktopAgentModel {
     func persistAIWorkspaceMessage(_ message: AIChatMessage, conversationID: String) async {
         do {
             let client = try DesktopAIWorkspaceClient(settings: settings)
-            try await client.saveMessage(Self.workspaceMessage(message), conversationID: conversationID)
+            var saved = Self.workspaceMessage(message)
+            if message.isPending, let progress = lastChatActivity[message.id] {
+                saved.metadata["lastProgressAt"] = .number(progress.timeIntervalSince1970 * 1000)
+            }
+            try await client.saveMessage(saved, conversationID: conversationID)
             guard let index = aiWorkspaceConversations.firstIndex(where: { $0.id == conversationID }) else { return }
             var conversation = aiWorkspaceConversations[index]
-            let saved = Self.workspaceMessage(message)
             if let messageIndex = conversation.messages.firstIndex(where: { $0.id == message.id }) {
                 conversation.messages[messageIndex] = saved
             } else {

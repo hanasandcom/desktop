@@ -25,6 +25,25 @@ import XCTest
         XCTAssertEqual(model.aiMessages.last?.content, "Partial")
     }
 
+    func testRepeatedHeartbeatExtendsAnOldLocalJobUntilItGoesQuiet() async {
+        let model = DesktopAgentModel(visualFixture: ())
+        var chat = conversation(age: 1800)
+        chat.messages[0].metadata["lastProgressAt"] = .number(Date().addingTimeInterval(-600).timeIntervalSince1970 * 1000)
+        model.selectAIWorkspaceConversation(chat)
+        XCTAssertTrue(model.isRunning)
+        let job = Task<Void, Never> { try? await Task.sleep(for: .seconds(20)) }
+        defer { job.cancel() }
+        model.chatJobs["a"] = job
+        let event = #"{"type":"prompt_tool","conversationId":"chat","assistantMessageId":"a","toolId":"task","toolState":"running","toolProgressLabel":"Working"}"#
+        await model.handleAISocketText(event)
+        model.lastChatActivity["a"] = Date().addingTimeInterval(-600)
+        await model.handleAISocketText(event)
+        model.reconcileChatReply(chat, now: Date().addingTimeInterval(300))
+        XCTAssertFalse(job.isCancelled)
+        model.reconcileChatReply(chat, now: Date().addingTimeInterval(721))
+        XCTAssertTrue(job.isCancelled)
+    }
+
     func testExpiredHistoryAndRecentProgress() {
         let model = DesktopAgentModel(visualFixture: ())
         let chat = conversation(age: 54150)

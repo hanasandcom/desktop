@@ -77,8 +77,16 @@ extension DesktopAgentModel {
     func reconcileChatReply(_ conversation: DesktopAIConversation?, now: Date = Date()) {
         guard let reply = pendingChatReply,
               conversation == nil || conversation?.id == selectedAIWorkspaceConversationID else { return }
+        let saved = conversation?.messages.first { $0.id == reply.id && $0.pending }
+        if case .number(let milliseconds)? = saved?.metadata["lastProgressAt"] {
+            let progress = Date(timeIntervalSince1970: milliseconds / 1000)
+            if progress <= now && progress > (lastChatActivity[reply.id] ?? reply.createdAt) {
+                lastChatActivity[reply.id] = progress
+            }
+        }
+        let quiet = now.timeIntervalSince(lastChatActivity[reply.id] ?? reply.createdAt)
         if chatJobs[reply.id] != nil {
-            if now.timeIntervalSince(reply.createdAt) >= 720 { interruptChatReply(reply, manual: false) }
+            if quiet >= 720 { interruptChatReply(reply, manual: false) }
             return
         }
         if let conversation, conversation.messages.contains(where: {
@@ -89,14 +97,11 @@ extension DesktopAgentModel {
             selectAIWorkspaceConversation(conversation)
             return
         }
-        let quiet = now.timeIntervalSince(lastChatActivity[reply.id] ?? reply.createdAt)
-        // The broker expires websocket requests after 12 minutes. For younger turns
-        // require a fresh saved pending row and sustained inactivity from all workers.
+        // A repeated progress label still signals that the worker is active.
         let idle = aiSocketConnected && !aiClients.isEmpty && aiClients.allSatisfy {
             $0.model?.status == "idle" || $0.model?.status == "error"
         }
-        let pending = conversation?.messages.contains { $0.id == reply.id && $0.pending } == true
-        if quiet >= 720 || (quiet >= 90 && pending && idle) {
+        if quiet >= 720 || (quiet >= 90 && saved != nil && idle) {
             interruptChatReply(reply, manual: false)
         }
     }
