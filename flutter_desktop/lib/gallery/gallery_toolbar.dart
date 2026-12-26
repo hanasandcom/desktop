@@ -35,7 +35,15 @@ extension _GalleryToolbar on _LibraryViewState {
                     a.pinned
                         ? _tr('Unpin', 'Løsne', 'Desfijar')
                         : _tr('Pin album', 'Fest album', 'Fijar álbum')),
+                if (a.role != 'owner')
+                  item('leave', Icons.logout,
+                      _tr('Leave album', 'Forlat album', 'Salir del álbum')),
                 if (a.role == 'owner') ...[
+                  item(
+                      'share',
+                      Icons.people_outline,
+                      _tr('Manage access', 'Administrer tilgang',
+                          'Gestionar acceso')),
                   item(
                       'rename',
                       Icons.edit_outlined,
@@ -127,6 +135,26 @@ extension _GalleryToolbar on _LibraryViewState {
 
     try {
       switch (key) {
+        case 'share':
+          await showDialog<void>(
+              context: context,
+              builder: (ctx) => AlbumDialog(
+                  album: album!,
+                  actions: GalleryActions(
+                      widget.session, () => current() && ctx.mounted)));
+          break;
+        case 'leave':
+          if (await _ask(_tr('Leave album', 'Forlat album', 'Salir del álbum'),
+                      album!.name,
+                      warning: _tr(
+                          'Leave ${album.name}?',
+                          'Forlate ${album.name}?',
+                          '¿Salir de ${album.name}?')) ==
+                  null ||
+              !current()) return;
+          await actions.changeMember(album, null, widget.session.userId, null);
+          if (current()) _open();
+          break;
         case 'select':
           _updateToolbar(() => _selecting = true);
           return;

@@ -502,7 +502,7 @@ String desktopApiHost(String path, {required bool cdn}) {
 bool needsCdnCookie(Uri uri) =>
     uri.origin == 'https://cdn.hanasand.com' &&
     uri.userInfo.isEmpty &&
-    RegExp(r'^/api/(auth/session|albums(/[a-zA-Z0-9_-]+)*|files/[a-zA-Z0-9_-]+/favorite)$')
+    RegExp(r'^/api/(auth/session|albums(/[a-zA-Z0-9_-]+)*|albums/[a-zA-Z0-9_-]+/members/[a-zA-Z0-9._-]+|files/[a-zA-Z0-9_-]+/favorite)$')
         .hasMatch(uri.path);
 
 Uri consoleTicketUri(String vm) {

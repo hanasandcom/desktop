@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:file_selector/file_selector.dart';
 import 'gallery_actions.dart';
+import 'album_access.dart';
+import 'album_dialog.dart';
 import '../session.dart';
 import 'gallery_image.dart';
 import 'gallery_library.dart';
