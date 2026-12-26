@@ -51,3 +51,37 @@ class DesktopStyle {
           RoundedRectangleBorder(borderRadius: radius)),
       textStyle: WidgetStatePropertyAll(label.copyWith(fontFamily: family)));
 }
+
+Widget desktopGroup(BuildContext context, String title, Widget body) {
+  final t = DesktopTheme.of(context);
+  return Container(
+      width: double.infinity,
+      decoration: ShapeDecoration(
+          shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(18)),
+          gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [t.divider, t.divider.withValues(alpha: .45)])),
+      padding: const EdgeInsets.all(1),
+      child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: ShapeDecoration(
+              color: t.card,
+              shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(17))),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title,
+                style: TextStyle(
+                    fontFamily:
+                        Theme.of(context).textTheme.bodyMedium?.fontFamily,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    color: t.text,
+                    letterSpacing: 0,
+                    height: 1.22)),
+            const SizedBox(height: 12),
+            body
+          ])));
+}

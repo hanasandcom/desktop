@@ -18,29 +18,8 @@ class _SignedInSettings extends StatelessWidget {
         color: color ?? t.text,
         letterSpacing: 0,
         height: 1.22);
-    Widget panel(String title, Widget body) => Container(
-        width: double.infinity,
-        decoration: ShapeDecoration(
-            shape: RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.circular(18)),
-            gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [t.divider, t.divider.withValues(alpha: .45)])),
-        padding: const EdgeInsets.all(1),
-        child: Container(
-            padding: const EdgeInsets.all(13),
-            decoration: ShapeDecoration(
-                color: t.card,
-                shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(17))),
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: font(16, FontWeight.w900)),
-                  const SizedBox(height: 12),
-                  body
-                ])));
+    Widget panel(String title, Widget body) =>
+        desktopGroup(context, title, body);
     Widget choice(String label, Widget leading, bool selected, VoidCallback tap,
         {bool language = false}) {
       final radius = BorderRadius.circular(language ? 7 : 20);

@@ -47,6 +47,9 @@ enum Destination {
       'Equipo de la organización',
       aliases: ['organizations/team', 'team', 'members'],
       requiresSession: true),
+  orgSettings(Icons.tune, 'Organization Settings', 'Organisasjonsinnstillinger',
+      'Ajustes de la organización',
+      aliases: ['organizations/settings'], requiresSession: true),
   repositories(
       Icons.source_outlined, 'Repositories', 'Kodelagre', 'Repositorios',
       aliases: ['repos', 'repositories'], requiresSession: true),
@@ -101,6 +104,7 @@ enum Destination {
         Destination.gallery => 'images',
         Destination.infra => 'infrastructure',
         Destination.team ||
+        Destination.orgSettings ||
         Destination.control ||
         Destination.explore ||
         Destination.logs ||

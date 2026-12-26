@@ -12,7 +12,7 @@ const _groups = {
     Destination.sharedAlbum,
     Destination.cdnFile
   ],
-  'organization': [Destination.team],
+  'organization': [Destination.team, Destination.orgSettings],
   'account': [Destination.apiReference],
   'admin': [Destination.logs],
   'shortcuts': [Destination.activity, Destination.articles, Destination.help],

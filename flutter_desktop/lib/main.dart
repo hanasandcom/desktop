@@ -4,6 +4,7 @@ import 'public/support_pane.dart';
 import 'public/guest_support_pane.dart';
 import 'desktop_sidebar.dart';
 import 'organization_team.dart';
+import 'organization_settings.dart';
 import 'control.dart';
 import 'desktop_style.dart';
 import 'desktop_theme.dart';
@@ -158,7 +159,7 @@ class _DesktopShellState extends State<DesktopShell> {
   final visited = {Destination.settings};
   bool available(Destination page) =>
       (!page.requiresSession || session != null) &&
-      (page != Destination.team ||
+      ((page != Destination.team && page != Destination.orgSettings) ||
           (session!.organization.isNotEmpty &&
               session!.organization != 'personal')) &&
       (page != Destination.logs || session?.organization == logsOrganization);
@@ -625,6 +626,10 @@ class _DesktopShellState extends State<DesktopShell> {
                                 child: !visited.contains(page)
                                     ? const SizedBox.shrink()
                                     : switch (page) {
+                                        Destination.orgSettings =>
+                                          OrganizationSettings(
+                                              key: ValueKey(scope),
+                                              session: s!),
                                         Destination.team => OrganizationTeam(
                                             key: ValueKey(scope), session: s!),
                                         Destination.control => ControlPane(
