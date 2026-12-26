@@ -1,3 +1,5 @@
+import 'package:hanasand_desktop/desktop_icon.dart';
+import 'package:hanasand_desktop/desktop_theme.dart';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -87,13 +89,13 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Repositories'), findsNothing);
     expect(find.text('Search repositories'), findsOneWidget);
-    expect(find.widgetWithText(ListTile, 'coast'), findsOneWidget);
+    expect(find.widgetWithText(InkWell, 'coast'), findsOneWidget);
     await t.enterText(find.byType(TextField), 'mountain');
     await t.pumpAndSettle();
     expect(find.text('No results'), findsOneWidget);
     await t.enterText(find.byType(TextField), 'coast');
     await t.pumpAndSettle();
-    expect(find.widgetWithText(ListTile, 'coast'), findsOneWidget);
+    expect(find.widgetWithText(InkWell, 'coast'), findsOneWidget);
   });
 
   test('rejects malformed routes, switched scopes and stale trees', () async {
@@ -137,7 +139,16 @@ void main() {
       }
 
       expect(find.textContaining('2 items'), findsOneWidget);
+      DesktopIcon symbol(String name) => t
+          .widgetList<DesktopIcon>(find.byType(DesktopIcon))
+          .firstWhere((icon) => DesktopIcon.symbols[icon.icon] == name);
+      final palette = DesktopTheme.of(t.element(find.text('coast')));
+      expect(symbol('folder.fill').color, palette.accent);
+      expect(t.widget<Text>(find.text('coast')).style?.fontWeight,
+          FontWeight.w600);
       await tap(find.text('coast'));
+      expect(symbol('doc').color, palette.textTertiary);
+      expect(t.widget<Text>(find.text('README.md').first).style?.fontSize, 11);
       await tap(find.text('README.md'));
       expect(find.text('A coastal project'), findsOneWidget);
       expect(find.textContaining('21.12.26'), findsOneWidget);

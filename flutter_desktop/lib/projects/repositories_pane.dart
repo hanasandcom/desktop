@@ -1,3 +1,4 @@
+import '../desktop_theme.dart';
 import '../desktop_icon.dart';
 import '../desktop_style.dart';
 import 'dart:io';
@@ -145,6 +146,7 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
               : tr('Filter', 'Filtrer', 'Filtrar'))));
 
   Widget explorer() {
+    final palette = DesktopTheme.of(context);
     final q = filter.text.toLowerCase();
     final roots = projects
         .where((p) => '${p.alias} ${p.owner}'.toLowerCase().contains(q))
@@ -164,35 +166,90 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
                   itemBuilder: (_, i) {
                     if (entries == null) {
                       final r = roots[i];
-                      return ListTile(
-                          leading: const DesktopIcon(Icons.source_outlined,
-                              size: 16),
-                          title: Text(r.alias,
-                              maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(
-                              '${r.owner}  ·  ${r.files} ${tr("items", "elementer", "elementos")}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis),
-                          trailing:
-                              const DesktopIcon(Icons.chevron_right, size: 16),
-                          onTap: () => select(r));
+                      // 302-RepositoryWorkspaceNativePanel.projectRowContent
+                      return InkWell(
+                          onTap: () => select(r),
+                          child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: Row(spacing: 10, children: [
+                                Container(
+                                    width: 28,
+                                    height: 28,
+                                    decoration: ShapeDecoration(
+                                        color: palette.cardRaised,
+                                        shape: const ContinuousRectangleBorder(
+                                            borderRadius: BorderRadius.all(
+                                                Radius.circular(8)))),
+                                    child: DesktopIcon(Icons.folder,
+                                        size: 13, color: palette.accent)),
+                                Expanded(
+                                    child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        spacing: 4,
+                                        children: [
+                                      Text(r.alias,
+                                          style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: palette.text),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis),
+                                      Text(
+                                          '${r.owner}  ·  ${r.files} ${tr("items", "elementer", "elementos")}',
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w500,
+                                              color: palette.textSecondary),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis),
+                                    ])),
+                                DesktopIcon(Icons.arrow_outward,
+                                    size: 13, color: palette.textSecondary),
+                              ])));
                     }
                     final e = entries[i];
-                    return ListTile(
-                        dense: true,
-                        selected: e.id == file?.id,
-                        contentPadding: EdgeInsets.only(
-                            left: 12 + 12.0 * e.depth.clamp(0, 5), right: 10),
-                        leading: DesktopIcon(
-                            e.folder
-                                ? Icons.folder_outlined
-                                : Icons.description_outlined,
-                            size: 16),
-                        title: Tooltip(
-                            message: e.name,
-                            child: Text(e.name,
-                                maxLines: 1, overflow: TextOverflow.ellipsis)),
-                        onTap: e.folder ? null : () => read(e));
+                    // 302-RepositoryWorkspaceNativePanel.treeRow
+                    return LayoutBuilder(builder: (_, box) {
+                      final indent = (14.0 * e.depth.clamp(0, 32))
+                          .clamp(0.0, box.maxWidth * .55);
+                      return Material(
+                          color: e.id == file?.id
+                              ? palette.accentSoft
+                              : Colors.transparent,
+                          child: InkWell(
+                              onTap: e.folder ? null : () => read(e),
+                              child: Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                      10 + indent, 6, 10, 6),
+                                  child: Row(spacing: 6, children: [
+                                    DesktopIcon(
+                                        e.folder
+                                            ? Icons.folder_outlined
+                                            : Icons.insert_drive_file_outlined,
+                                        size: 11,
+                                        color: e.folder
+                                            ? palette.accent
+                                            : palette.textTertiary),
+                                    Expanded(
+                                        child: Tooltip(
+                                            message: e.name,
+                                            child: Text(e.name,
+                                                style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w500,
+                                                    color:
+                                                        palette.textSecondary,
+                                                    fontFamily: Platform.isMacOS
+                                                        ? 'Menlo'
+                                                        : Platform.isWindows
+                                                            ? 'Consolas'
+                                                            : 'monospace'),
+                                                maxLines: 1,
+                                                overflow:
+                                                    TextOverflow.ellipsis))),
+                                  ]))));
+                    });
                   }))
     ]);
   }
@@ -254,6 +311,7 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
                 icon: const DesktopIcon(Icons.refresh, size: 16)),
             if (tree != null)
               PopupMenuButton<String>(
+                  icon: const DesktopIcon(Icons.more_horiz, size: 13),
                   enabled: !busy,
                   tooltip: tr('Repository actions', 'Handlinger for kodelager',
                       'Acciones del repositorio'),

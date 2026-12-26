@@ -546,7 +546,7 @@ class _ProjectsPaneState extends State<ProjectsPane> {
           tr('Open folder', 'Åpne mappe', 'Abrir carpeta'), () => folder()),
       button(Icons.file_open_outlined,
           tr('Open file', 'Åpne fil', 'Abrir archivo'), () => open()),
-      button(Icons.note_add_outlined, tr('New file', 'Ny fil', 'Nuevo archivo'),
+      button(Icons.add, tr('New file', 'Ny fil', 'Nuevo archivo'),
           () => add(ProjectFile(null, '', false, false))),
       if (index != null)
         button(
