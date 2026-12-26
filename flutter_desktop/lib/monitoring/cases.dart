@@ -246,6 +246,38 @@ class _CasesState extends State<MonitoringCases> with WidgetsBindingObserver {
                   DropdownMenuItem(value: opt, child: Text(words[opt]!))
               ],
               onChanged: (v) => setState(() => update(v!))));
+  Widget tags(_Row item, String extra) {
+    final colors = Theme.of(context).colorScheme;
+    Widget badge(String value) {
+      final urgent = ['high', 'critical'].contains(value);
+      return DecoratedBox(
+          decoration: BoxDecoration(
+              color: urgent
+                  ? colors.errorContainer
+                  : colors.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(10)),
+          child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              child: Text(words[value] ?? value,
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: urgent
+                          ? colors.onErrorContainer
+                          : colors.onSurface))));
+    }
+
+    return Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          badge(item['status']),
+          badge(item['severity']),
+          Text(extra, maxLines: 1, overflow: TextOverflow.ellipsis)
+        ]);
+  }
+
   Widget list() {
     final query = search.text.trim().toLowerCase();
     final rows = cases
@@ -264,7 +296,7 @@ class _CasesState extends State<MonitoringCases> with WidgetsBindingObserver {
               'status'
             ].any((k) => (r[k] ?? '').toString().toLowerCase().contains(query)))
         .toList();
-    return Column(children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Wrap(
           spacing: 12,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -312,14 +344,7 @@ class _CasesState extends State<MonitoringCases> with WidgetsBindingObserver {
                     return ListTile(
                         title: Text(r['title'],
                             maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text(
-                            [
-                              words[r['status']] ?? r['status'],
-                              words[r['severity']] ?? r['severity'],
-                              if (r['summary'] != null) r['summary']
-                            ].join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
+                        subtitle: tags(r, r['summary'] ?? ''),
                         trailing: Text(stamp(r['updatedAt'])),
                         onTap: busy ? null : () => inspect(r['id']));
                   }))

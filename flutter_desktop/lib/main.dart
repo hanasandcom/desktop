@@ -318,7 +318,9 @@ class _DesktopShellState extends State<DesktopShell> {
                                         Destination.updates =>
                                           const Updates(version: version),
                                         Destination.repositories =>
-                                          RepositoriesPane(key: ValueKey(scope), session: s!),
+                                          RepositoriesPane(
+                                              key: ValueKey(scope),
+                                              session: s!),
                                         Destination.projects =>
                                           const ProjectsPane(),
                                         Destination.documents =>

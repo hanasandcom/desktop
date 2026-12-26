@@ -34,10 +34,14 @@ extension _Detail on _CasesState {
   Widget edit(_Row item) {
     final action = chosen!;
     final resolution = ['status:resolved', 'status:closed'].contains(action);
+    final verb = action == 'status:resolved'
+        ? tr('Resolve', 'Løs', 'Resolver')
+        : tr('Close', 'Lukk', 'Cerrar');
+    final caseId = item['id'];
     final needsComment = resolution || action == 'comment';
     final text = note.text.trim();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('${options(item)[action]}?',
+      Text(resolution ? '$verb $caseId?' : '${options(item)[action]}?',
           style: Theme.of(context).textTheme.titleMedium),
       if (needsComment)
         TextField(
@@ -48,7 +52,8 @@ extension _Detail on _CasesState {
             maxLines: 5,
             onChanged: (_) => change(() {}),
             decoration: InputDecoration(
-                labelText: tr('Comment', 'Kommentar', 'Comentario'))),
+                labelText: tr('Comment (required)', 'Kommentar (påkrevd)',
+                    'Comentario (obligatorio)'))),
       if (resolution)
         CheckboxListTile(
             dense: true,
@@ -77,7 +82,8 @@ extension _Detail on _CasesState {
                       if (needsComment) 'comment': text,
                       if (resolution && ai) 'resolutionMethod': 'ai'
                     }),
-            child: Text(tr('Confirm', 'Bekreft', 'Confirmar')))
+            child:
+                Text(resolution ? verb : tr('Confirm', 'Bekreft', 'Confirmar')))
       ])
     ]);
   }
@@ -129,12 +135,12 @@ extension _Detail on _CasesState {
               key: ValueKey(item['id']),
               padding: const EdgeInsets.all(12),
               children: [
-            Text([
-              words[item['status']] ?? item['status'],
-              words[item['severity']] ?? item['severity'],
-              item['assignedOwner'],
-              stamp(item['updatedAt'])
-            ].whereType<String>().where((s) => s.isNotEmpty).join(' · ')),
+            tags(
+                item,
+                [item['assignedOwner'], stamp(item['updatedAt'])]
+                    .whereType<String>()
+                    .where((s) => s.isNotEmpty)
+                    .join(' · ')),
             const SizedBox(height: 8),
             if (item['summary'] is String) SelectableText(item['summary']),
             if (resolution is Map && resolution['note'] is String)

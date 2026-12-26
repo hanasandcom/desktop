@@ -136,7 +136,7 @@ void main() {
       expect(f.writes, isEmpty);
       f.allowed = mode != 'revoked';
       f.timeout = mode == 'timeout';
-      await selectCase(t, find.text('Confirm'));
+      await selectCase(t, find.text('Resolve'));
       if (mode == 'revoked') {
         expect(f.writes, isEmpty);
         return;
