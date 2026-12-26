@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'vm_console.dart';
+import 'vm_management.dart';
 import 'vm_password.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -72,18 +73,19 @@ class VmDetails extends StatefulWidget {
       this.services,
       this.console,
       this.post,
+      this.put,
       required this.machine,
       required this.read});
   final ServiceControls? services;
   final ConsoleTransport? console;
   final Machine machine;
   final HostRead read;
-  final HostWrite? post;
+  final HostWrite? post, put;
   @override
   State<VmDetails> createState() => _VmDetailsState();
 }
 
-enum _Page { details, history, services, access }
+enum _Page { details, history, services, access, management }
 
 class _VmDetailsState extends State<VmDetails> {
   _Page page = _Page.details;
@@ -109,6 +111,7 @@ class _VmDetailsState extends State<VmDetails> {
   Future<List<Widget>> load(_Page requested) async {
     final m = widget.machine;
     final path = switch (requested) {
+      _Page.management => 'vms',
       _Page.details => 'vm/details/${m.id}',
       _Page.history => 'vm/metrics/${m.id}',
       _Page.access => 'vm/${m.id}/connection',
@@ -133,6 +136,21 @@ class _VmDetailsState extends State<VmDetails> {
                   style: Theme.of(context).textTheme.bodySmall))
         ]));
     switch (requested) {
+      case _Page.management:
+        final current =
+            Machine.parse(raw).singleWhere((item) => item.id == m.id);
+        if (!current.canAccess ||
+            current.organizationId != m.organizationId ||
+            current.name != m.name ||
+            !(current.alwaysPremium || current.failoverPremium))
+          throw const FormatException();
+        return [
+          VmManagement(
+              machine: current,
+              read: widget.read,
+              put: widget.put!,
+              post: widget.post!)
+        ];
       case _Page.details:
         final row =
             raw is List ? (raw.isEmpty ? {'name': m.id} : raw.single) : raw;
@@ -357,7 +375,12 @@ class _VmDetailsState extends State<VmDetails> {
       _Page.services: context.tr(
           'Public services', 'Offentlige tjenester', 'Servicios públicos'),
       if (widget.machine.canAccess)
-        _Page.access: context.tr('Access', 'Tilgang', 'Acceso')
+        _Page.access: context.tr('Access', 'Tilgang', 'Acceso'),
+      if (widget.machine.canAccess &&
+          (widget.machine.failoverPremium || widget.machine.alwaysPremium) &&
+          widget.post != null &&
+          widget.put != null)
+        _Page.management: context.tr('Management', 'Administrasjon', 'Gestión')
     };
     return Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -402,6 +425,7 @@ class _VmDetailsState extends State<VmDetails> {
                 if (items.isEmpty)
                   return Text(switch (page) {
                     _Page.access => 'SSH',
+                    _Page.management => 'Failover',
                     _Page.details => context.tr(
                         'No details', 'Ingen detaljer', 'Sin detalles'),
                     _Page.history => context.tr(

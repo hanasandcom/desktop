@@ -14,7 +14,24 @@ class Machine {
       this.system,
       this.reason,
       this.actions,
-      this.canAccess);
+      this.canAccess,
+      this.organizationId,
+      this.standby,
+      this.failoverPremium,
+      this.failoverEnabled,
+      this.alwaysPremium,
+      this.alwaysEnabled);
+  final String? organizationId;
+  final String standby;
+  final bool failoverPremium, failoverEnabled, alwaysPremium, alwaysEnabled;
+  bool get canSwitch =>
+      canAccess &&
+      failoverPremium &&
+      failoverEnabled &&
+      host.isNotEmpty &&
+      standby != host &&
+      RegExp(r'^[a-z0-9][a-z0-9_-]{0,62}$').hasMatch(standby);
+
   final bool canAccess;
   final List<String> actions;
 
@@ -105,7 +122,13 @@ class Machine {
               ]
             ]
           ],
-          row['can_manage'] == true && available));
+          row['can_manage'] == true && available,
+          row['organization_id'] as String?,
+          field('failover_host'),
+          row['failover_premium'] == true,
+          row['failover_enabled'] == true,
+          row['always_running_premium'] == true,
+          row['always_running_enabled'] == true));
     }
     return result
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));

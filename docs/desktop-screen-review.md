@@ -34,6 +34,8 @@ The following decisions are from the Hanasand App reviewer. Pass names refer to 
 | Flutter VM Access, console confirmation, interactive console and read-only boot log (simulated) | 860, 1340 | results-machines (before33, pass33, pass33b) |
 | Flutter VM Access, account reauthentication and time-limited sudo display (synthetic data only) | 860, 1340 | results-machines (pass33, pass34) |
 | Flutter Infrastructure, VM creation, plan, manual services, Website and Review (fixtures) | 860, 1340 | results-machines (before35, fix35) |
+| Flutter VM custom resources, packages and game settings (no EULA accepted) | 860, 1340 | results-machines (extras35, games35) |
+| Flutter VM management, host switch and disable failover (simulated) | 860, 1340 | results-machines (before36, fix36) |
 | Flutter transcript Markdown, table and list fixtures | 860, 1340 | chatmd-after |
 | Flutter Settings, signed out in Obsidian (widget fixtures only) | 860, 1340 | signin-after |
 | Documents, empty and one page | 860, 1340 | pass5 |

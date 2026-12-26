@@ -380,11 +380,14 @@ class DesktopSession {
         req.headers.contentType = ContentType.json;
         req.add(utf8.encode(jsonEncode(body)));
       }
+      final hostSwitch = method == 'POST' &&
+          RegExp(r'^/api/vm/[^/]+/failover$').hasMatch(uri.path);
       final hostPower = method == 'POST' &&
           RegExp(r'^/api/host-overview/[^/]+/power$').hasMatch(uri.path);
       final createVm = method == 'POST' && uri.path == '/api/vm';
       final planVm = method == 'POST' && uri.path == '/api/vm/setup-plan';
       final power = hostPower ||
+          hostSwitch ||
           createVm ||
           (method == 'DELETE' && uri.path.startsWith('/api/vm/')) ||
           method == 'POST' &&
@@ -404,7 +407,7 @@ class DesktopSession {
                           : 20));
       if ((createVm && response.statusCode != 201) ||
           (planVm && response.statusCode != 200) ||
-          (hostPower && response.statusCode != 202) ||
+          ((hostPower || hostSwitch) && response.statusCode != 202) ||
           response.statusCode < 200 ||
           response.statusCode >= 300) throw SessionFailure(response.statusCode);
       if (binary) {
