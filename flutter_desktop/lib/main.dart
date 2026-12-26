@@ -384,9 +384,10 @@ class _DesktopShellState extends State<DesktopShell> {
                 select(item.key);
               },
           if (supportsCapture)
-            const SingleActivator(LogicalKeyboardKey.keyS,
-                meta: true,
-                shift: true): () => launchCapture(context, () => session),
+            SingleActivator(LogicalKeyboardKey.keyS,
+                meta: mac,
+                shift: true,
+                control: !mac): () => launchCapture(context, () => session),
           const SingleActivator(LogicalKeyboardKey.keyK, meta: true): shortcut,
           const SingleActivator(LogicalKeyboardKey.keyK, control: true):
               shortcut,
@@ -426,7 +427,9 @@ class _DesktopShellState extends State<DesktopShell> {
                                             letterSpacing: 0))),
                                 if (supportsCapture)
                                   IconButton(
-                                    tooltip: 'Capture screenshot (⇧⌘S)',
+                                    tooltip: mac
+                                        ? 'Capture screenshot (⇧⌘S)'
+                                        : 'Capture screenshot (Ctrl+Shift+S)',
                                     icon: const DesktopIcon(
                                         Icons.screenshot_monitor,
                                         size: 16),

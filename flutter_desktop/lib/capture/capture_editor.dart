@@ -16,11 +16,12 @@ class CaptureEditor extends StatefulWidget {
     required this.copy,
     required this.save,
     required this.share,
-    required this.printImage,
+    this.printImage,
   });
 
   final ui.Image image;
-  final Future<void> Function(Uint8List) copy, save, share, printImage;
+  final Future<void> Function(Uint8List) copy, save, share;
+  final Future<void> Function(Uint8List)? printImage;
 
   @override
   State<CaptureEditor> createState() => _CaptureEditorState();
@@ -35,6 +36,7 @@ class _CaptureEditorState extends State<CaptureEditor> {
   Color color = Colors.red;
   int revision = 0;
   bool actionInProgress = false;
+  bool dragging = false;
   Future<void> clipboard = Future.value();
 
   Future<Uint8List> _render(Rect region) async {
@@ -144,133 +146,146 @@ class _CaptureEditorState extends State<CaptureEditor> {
         autofocus: true,
         child: Scaffold(
           backgroundColor: Colors.black,
-          body: Column(children: [
-            Wrap(
-              children: [
-                for (final option in CaptureTool.values)
-                  IconButton(
-                    tooltip: option.name,
-                    isSelected: tool == option,
-                    onPressed: enabled || option == CaptureTool.select
-                        ? () => setState(() => tool = option)
-                        : null,
-                    icon: Icon(switch (option) {
-                      CaptureTool.select => Icons.crop_free,
-                      CaptureTool.pen => Icons.edit,
-                      CaptureTool.line => Icons.horizontal_rule,
-                      CaptureTool.arrow => Icons.north_east,
-                      CaptureTool.rectangle => Icons.crop_square,
-                      CaptureTool.highlight => Icons.format_color_fill,
-                      CaptureTool.text => Icons.title,
-                    }),
-                  ),
-                PopupMenuButton<Color>(
-                  tooltip: 'Annotation color',
-                  icon: Icon(Icons.circle, color: color),
-                  onSelected: (value) => setState(() => color = value),
-                  itemBuilder: (_) => [
-                    for (final entry in {
-                      'Red': Colors.red,
-                      'Yellow': Colors.yellow,
-                      'Green': Colors.green,
-                      'Blue': Colors.blue,
-                      'White': Colors.white,
-                      'Black': Colors.black,
-                    }.entries)
-                      PopupMenuItem(
-                        value: entry.value,
-                        child: Text(entry.key),
-                      )
-                  ],
-                ),
-                IconButton(
-                    tooltip: 'Undo',
-                    onPressed: marks.isEmpty ? null : _undo,
-                    icon: const Icon(Icons.undo)),
-                for (final (label, icon, action) in [
-                  ('Copy', Icons.copy, widget.copy),
-                  ('Save', Icons.save_alt, widget.save),
-                  ('Share via Hanasand CDN', Icons.share, widget.share),
-                  ('Print', Icons.print, widget.printImage),
-                ])
-                  IconButton(
-                    tooltip: label,
-                    onPressed: enabled && !actionInProgress
-                        ? () => _action(action)
-                        : null,
-                    icon: Icon(icon),
-                  ),
-                IconButton(
-                    tooltip: 'Close (Esc)',
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.maybePop(context)),
-              ],
-            ),
-            Expanded(
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: widget.image.width / widget.image.height,
-                  child: LayoutBuilder(builder: (context, size) {
-                    final scale = size.maxWidth / widget.image.width;
-                    Offset imagePoint(Offset point) => point / scale;
-                    return MouseRegion(
-                      cursor: SystemMouseCursors.precise,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapUp: (event) {
-                          final point = imagePoint(event.localPosition);
-                          if (tool == CaptureTool.text &&
-                              (selection.region?.contains(point) ?? false)) {
-                            unawaited(_insertText(point));
-                          }
-                        },
-                        dragStartBehavior: DragStartBehavior.down,
-                        onPanStart: (event) {
-                          final point = imagePoint(event.localPosition);
-                          if (tool == CaptureTool.select) {
-                            revision++;
-                            selection.begin(point, handleRadius: 7 / scale);
-                            setState(() {});
-                          } else if (tool != CaptureTool.text &&
-                              (selection.region?.contains(point) ?? false)) {
-                            stroke = _Mark(tool, color, [point]);
-                          }
-                        },
-                        onPanUpdate: (event) {
-                          final point = imagePoint(event.localPosition);
-                          setState(() {
-                            if (tool == CaptureTool.select)
-                              selection.update(point);
-                            stroke?.points.add(point);
-                          });
-                        },
-                        onPanEnd: (_) {
-                          setState(() {
-                            if (tool == CaptureTool.select) selection.finish();
-                            if (stroke case final mark?) marks.add(mark);
-                            stroke = null;
-                          });
-                          _copy();
-                        },
-                        onPanCancel: () {
-                          setState(() {
-                            selection.finish();
-                            stroke = null;
-                          });
-                        },
-                        child: CustomPaint(
-                          painter: _CapturePainter(
-                              widget.image,
-                              selection.region,
-                              [...marks, if (stroke case final mark?) mark],
-                              scale),
-                        ),
+          body: Stack(fit: StackFit.expand, children: [
+            Center(
+              child: AspectRatio(
+                aspectRatio: widget.image.width / widget.image.height,
+                child: LayoutBuilder(builder: (context, size) {
+                  final scale = size.maxWidth / widget.image.width;
+                  Offset imagePoint(Offset point) => point / scale;
+                  return MouseRegion(
+                    cursor: SystemMouseCursors.precise,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapUp: (event) {
+                        final point = imagePoint(event.localPosition);
+                        if (tool == CaptureTool.text &&
+                            (selection.region?.contains(point) ?? false)) {
+                          unawaited(_insertText(point));
+                        }
+                      },
+                      dragStartBehavior: DragStartBehavior.down,
+                      onPanStart: (event) {
+                        final point = imagePoint(event.localPosition);
+                        if (tool == CaptureTool.select) {
+                          revision++;
+                          selection.begin(point, handleRadius: 7 / scale);
+                          setState(() => dragging = true);
+                        } else if (tool != CaptureTool.text &&
+                            (selection.region?.contains(point) ?? false)) {
+                          stroke = _Mark(tool, color, [point]);
+                        }
+                      },
+                      onPanUpdate: (event) {
+                        final point = imagePoint(event.localPosition);
+                        setState(() {
+                          if (tool == CaptureTool.select)
+                            selection.update(point);
+                          stroke?.points.add(point);
+                        });
+                      },
+                      onPanEnd: (_) {
+                        setState(() {
+                          dragging = false;
+                          if (tool == CaptureTool.select) selection.finish();
+                          if (stroke case final mark?) marks.add(mark);
+                          stroke = null;
+                        });
+                        _copy();
+                      },
+                      onPanCancel: () {
+                        setState(() {
+                          dragging = false;
+                          selection.finish();
+                          stroke = null;
+                        });
+                      },
+                      child: CustomPaint(
+                        painter: _CapturePainter(
+                            widget.image,
+                            selection.region,
+                            [...marks, if (stroke case final mark?) mark],
+                            scale),
                       ),
-                    );
-                  }),
-                ),
+                    ),
+                  );
+                }),
               ),
             ),
+            if (enabled && !dragging)
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 14,
+                child: Center(
+                  child: Material(
+                    borderRadius: BorderRadius.circular(12),
+                    elevation: 6,
+                    child: Wrap(
+                      children: [
+                        for (final option in CaptureTool.values)
+                          IconButton(
+                            tooltip: option.name,
+                            isSelected: tool == option,
+                            onPressed: enabled || option == CaptureTool.select
+                                ? () => setState(() => tool = option)
+                                : null,
+                            icon: Icon(switch (option) {
+                              CaptureTool.select => Icons.crop_free,
+                              CaptureTool.pen => Icons.edit,
+                              CaptureTool.line => Icons.horizontal_rule,
+                              CaptureTool.arrow => Icons.north_east,
+                              CaptureTool.rectangle => Icons.crop_square,
+                              CaptureTool.highlight => Icons.format_color_fill,
+                              CaptureTool.text => Icons.title,
+                            }),
+                          ),
+                        PopupMenuButton<Color>(
+                          tooltip: 'Annotation color',
+                          icon: Icon(Icons.circle, color: color),
+                          onSelected: (value) => setState(() => color = value),
+                          itemBuilder: (_) => [
+                            for (final entry in {
+                              'Red': Colors.red,
+                              'Yellow': Colors.yellow,
+                              'Green': Colors.green,
+                              'Blue': Colors.blue,
+                              'White': Colors.white,
+                              'Black': Colors.black,
+                            }.entries)
+                              PopupMenuItem(
+                                value: entry.value,
+                                child: Text(entry.key),
+                              )
+                          ],
+                        ),
+                        IconButton(
+                            tooltip: 'Undo',
+                            onPressed: marks.isEmpty ? null : _undo,
+                            icon: const Icon(Icons.undo)),
+                        for (final (label, icon, action) in [
+                          ('Copy', Icons.copy, widget.copy),
+                          ('Save', Icons.save_alt, widget.save),
+                          ('Share via Hanasand CDN', Icons.share, widget.share),
+                          if (widget.printImage case final printImage?)
+                            ('Print', Icons.print, printImage),
+                        ])
+                          IconButton(
+                            tooltip: label,
+                            onPressed: enabled && !actionInProgress
+                                ? () => _action(action)
+                                : null,
+                            icon: Icon(icon),
+                          ),
+                        IconButton(
+                            tooltip: 'Close (Esc)',
+                            icon: const Icon(Icons.close),
+                            onPressed: () => Navigator.maybePop(context)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
           ]),
         ),
       ),

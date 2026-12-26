@@ -1,10 +1,12 @@
 #include "flutter_window.h"
+#include "screen_capture.h"
 
 #include <flutter/standard_method_codec.h>
 #include <shobjidl.h>
 #include <wrl/client.h>
 
 namespace {
+constexpr int kCaptureHotkey = 0x524;
 bool RecyclePhoto(HWND owner, const std::string& path) {
   if (path.empty() || path.size() > 32767 ||
       path.find('\0') != std::string::npos) return false;
@@ -75,6 +77,52 @@ bool FlutterWindow::OnCreate() {
     const auto* path = std::get_if<std::string>(call.arguments());
     result->Success(flutter::EncodableValue(path && RecyclePhoto(GetHandle(), *path)));
   });
+  capture_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "com.hanasand.desktop/capture",
+      &flutter::StandardMethodCodec::GetInstance());
+  capture_channel_->SetMethodCallHandler([this](const auto& call, auto result) {
+    const auto& method = call.method_name();
+    HWND window = GetHandle();
+    if (method == "captureScreen") {
+      auto bytes = CaptureMonitorAtPointer(&capture_frame_);
+      if (bytes.empty()) {
+        result->Error("capture_failed", "Could not capture this display.");
+      } else {
+        result->Success(flutter::EncodableValue(std::move(bytes)));
+      }
+    } else if (method == "copyPng") {
+      const auto* bytes = std::get_if<std::vector<uint8_t>>(call.arguments());
+      result->Success(flutter::EncodableValue(
+          bytes && CopyScreenshotToClipboard(window, *bytes)));
+    } else if (method == "enterCaptureOverlay") {
+      previous_placement_.length = sizeof(WINDOWPLACEMENT);
+      if (!capture_overlay_ && GetWindowPlacement(window, &previous_placement_)) {
+        previous_style_ = GetWindowLongPtrW(window, GWL_STYLE);
+        capture_overlay_ = true;
+        ShowWindow(window, SW_RESTORE);
+        SetWindowLongPtrW(window, GWL_STYLE, (previous_style_ & ~WS_OVERLAPPEDWINDOW) | WS_POPUP);
+        SetWindowPos(window, HWND_TOPMOST, capture_frame_.left, capture_frame_.top,
+                     capture_frame_.right - capture_frame_.left,
+                     capture_frame_.bottom - capture_frame_.top,
+                     SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        SetForegroundWindow(window);
+      }
+      result->Success(flutter::EncodableValue(capture_overlay_));
+    } else if (method == "exitCaptureOverlay") {
+      if (capture_overlay_) {
+        capture_overlay_ = false;
+        SetWindowLongPtrW(window, GWL_STYLE, previous_style_);
+        SetWindowPlacement(window, &previous_placement_);
+        SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0,
+                     SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+      }
+      result->Success(flutter::EncodableValue(true));
+    } else {
+      result->NotImplemented();
+    }
+  });
+  capture_hotkey_ = RegisterHotKey(GetHandle(), kCaptureHotkey,
+                                    MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 'S');
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -91,6 +139,8 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   if (flutter_controller_) {
+    if (capture_hotkey_) UnregisterHotKey(GetHandle(), kCaptureHotkey);
+    capture_channel_.reset();
     photo_channel_.reset();
     flutter_controller_ = nullptr;
   }
@@ -102,6 +152,10 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_HOTKEY && wparam == kCaptureHotkey && capture_channel_) {
+    capture_channel_->InvokeMethod("globalCaptureRequested", nullptr);
+    return 0;
+  }
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

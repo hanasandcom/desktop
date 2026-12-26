@@ -34,6 +34,7 @@ Future<void> launchCapture(
     BuildContext context, DesktopSession? Function() currentSession) async {
   if (_captureInProgress || !context.mounted) return;
   _captureInProgress = true;
+  var overlay = false;
   try {
     final screenshot = await _capture.invokeMethod<Uint8List>('captureScreen');
     if (screenshot == null || !context.mounted) return;
@@ -42,12 +43,18 @@ Future<void> launchCapture(
       final frame = await codec.getNextFrame();
       try {
         if (!context.mounted) return;
+        overlay =
+            await _capture.invokeMethod<bool>('enterCaptureOverlay') == true;
+        if (!context.mounted) return;
+        if (!overlay) throw StateError('Could not open the capture overlay.');
         final route = MaterialPageRoute<void>(
           fullscreenDialog: true,
           builder: (editor) => CaptureEditor(
             image: frame.image,
             copy: (png) => _nativeAction('copyPng', png),
-            printImage: (png) => _nativeAction('printPng', png),
+            printImage: Platform.isMacOS
+                ? (png) => _nativeAction('printPng', png)
+                : null,
             save: (png) async {
               final target =
                   await getSaveLocation(suggestedName: 'Screenshot.png');
@@ -75,11 +82,17 @@ Future<void> launchCapture(
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   } finally {
-    _captureInProgress = false;
+    try {
+      if (overlay) await _capture.invokeMethod<bool>('exitCaptureOverlay');
+    } on PlatformException {
+      // Window teardown can race with application exit.
+    } finally {
+      _captureInProgress = false;
+    }
   }
 }
 
-bool get supportsCapture => Platform.isMacOS;
+bool get supportsCapture => Platform.isMacOS || Platform.isWindows;
 
 Future<void> _nativeAction(String method, Uint8List png) async {
   if (await _capture.invokeMethod<bool>(method, png) != true) {
