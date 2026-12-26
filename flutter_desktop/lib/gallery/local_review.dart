@@ -210,8 +210,9 @@ class _LocalReviewState extends State<LocalReview> {
                                             'Revisión completa')
                                         : widget.files[i].name,
                                     overflow: TextOverflow.ellipsis)),
-                            Text(
-                                '${done ? i : i + 1} / ${widget.files.length}'),
+                            if (widget.files.length > 1)
+                              Text(
+                                  '${done ? i : i + 1} / ${widget.files.length}'),
                             IconButton(
                                 tooltip:
                                     tr('Undo last', 'Angre siste', 'Deshacer'),
@@ -220,8 +221,9 @@ class _LocalReviewState extends State<LocalReview> {
                                     : null,
                                 icon: const Icon(Icons.undo))
                           ]),
-                          LinearProgressIndicator(
-                              value: i / widget.files.length, minHeight: 2),
+                          if (widget.files.length > 1)
+                            LinearProgressIndicator(
+                                value: i / widget.files.length, minHeight: 2),
                           Expanded(
                               child: Center(
                                   child: done

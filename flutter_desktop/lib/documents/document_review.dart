@@ -68,19 +68,21 @@ class _ReviewState extends State<_Review> {
                     Expanded(
                         child: Text(page.name,
                             maxLines: 1, overflow: TextOverflow.ellipsis)),
-                    action(
-                        Icons.chevron_left,
-                        context.tr(
-                            'Previous page', 'Forrige side', 'Página anterior'),
-                        index == 0 ? null : () => step(-1)),
-                    Text('${index + 1} / ${widget.pages.length}'),
-                    action(
-                        Icons.chevron_right,
-                        context.tr(
-                            'Next page', 'Neste side', 'Página siguiente'),
-                        index + 1 == widget.pages.length
-                            ? null
-                            : () => step(1)),
+                    if (widget.pages.length > 1) ...[
+                      action(
+                          Icons.chevron_left,
+                          context.tr('Previous page', 'Forrige side',
+                              'Página anterior'),
+                          index == 0 ? null : () => step(-1)),
+                      Text('${index + 1} / ${widget.pages.length}'),
+                      action(
+                          Icons.chevron_right,
+                          context.tr(
+                              'Next page', 'Neste side', 'Página siguiente'),
+                          index + 1 == widget.pages.length
+                              ? null
+                              : () => step(1)),
+                    ],
                   ]),
                   const Divider(height: 1),
                   Expanded(

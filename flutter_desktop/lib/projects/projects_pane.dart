@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../destinations.dart';
 import 'project_files.dart';
 import 'project_tab.dart';
+import 'project_search.dart';
 
 class ProjectsPane extends StatefulWidget {
   const ProjectsPane(
@@ -120,6 +121,46 @@ class _ProjectsPaneState extends State<ProjectsPane> {
         }
       });
 
+  Future<void> projectSearch() async {
+    if (busy || index == null) return;
+    final base = root!;
+    final hit = await showDialog<ProjectHit>(
+        context: context,
+        builder: (_) => ProjectSearch(root: base, index: index!, buffers: {
+              for (final tab in tabs)
+                if (tab.file.path != null) tab.file.path!: tab.editor.text
+            }));
+    if (!mounted || root != base || hit == null) return;
+    final path = Directory(base)
+        .uri
+        .resolveUri(Uri(pathSegments: hit.path.split(Platform.pathSeparator)))
+        .toFilePath();
+    final tab = tabs.where((t) => t.file.path == path).firstOrNull;
+    if (tab == null) {
+      await open(hit.path);
+    } else {
+      select(tab);
+    }
+    if (!mounted || current?.file.path != path) return;
+    final editor = current!.editor;
+    if (hit.offset > editor.text.length ||
+        !editor.text.startsWith(hit.match, hit.offset)) {
+      message(tr(
+          'Match changed. Search again.',
+          'Treffet er endret. Søk igjen.',
+          'El resultado cambió. Busca de nuevo.'));
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          current?.editor != editor ||
+          !editor.text.startsWith(hit.match, hit.offset)) return;
+      focus.requestFocus();
+      editor.selection = TextSelection(
+          baseOffset: hit.offset, extentOffset: hit.offset + hit.match.length);
+    });
+  }
+
   Future<void> save({bool copy = false}) => guard(() async {
         final tab = current;
         if (tab == null) return;
@@ -186,6 +227,10 @@ class _ProjectsPaneState extends State<ProjectsPane> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600)))),
+        button(
+            Icons.manage_search,
+            tr('Find in project', 'Søk i prosjektet', 'Buscar en el proyecto'),
+            projectSearch),
         button(Icons.refresh, tr('Refresh', 'Oppdater', 'Actualizar'),
             () => folder(refresh: true))
       ]),
@@ -444,6 +489,8 @@ class _ProjectsPaneState extends State<ProjectsPane> {
                     meta: meta, control: !meta): () => save(),
                 SingleActivator(LogicalKeyboardKey.keyO,
                     meta: meta, control: !meta): () => open(),
+                SingleActivator(LogicalKeyboardKey.keyF,
+                    shift: true, meta: meta, control: !meta): projectSearch,
                 SingleActivator(LogicalKeyboardKey.keyF,
                     meta: meta, control: !meta): () {
                   if (t != null) setState(() => searching = true);
