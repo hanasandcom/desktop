@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:io' show SocketException;
 
 import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
@@ -10,6 +11,7 @@ import 'package:flutter/services.dart';
 import '../session.dart';
 
 part 'mail_extras.dart';
+part 'mail_setup.dart';
 
 typedef _Json = Map<String, dynamic>;
 
@@ -100,7 +102,24 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   bool _translating = false;
   int? _translationError;
   int _generation = 0, _readerID = 0;
-  Timer? _debounce;
+  Timer? _debounce, _retry;
+  int _failures = 0;
+  bool _foreground = true, _failedOlder = false;
+  void _cancelRetry() {
+    _retry?.cancel();
+    _retry = null;
+  }
+
+  void _scheduleRetry(int generation) {
+    if (!_active || !_foreground || _failures >= 3) return;
+    _retry = Timer(Duration(seconds: [2, 6, 15][_failures++]), () {
+      if (mounted &&
+          _foreground &&
+          _active &&
+          generation == _generation &&
+          _failed) _resume();
+    });
+  }
 
   String tr(String en, String nb, String es) =>
       switch (Localizations.localeOf(context).languageCode) {
@@ -161,6 +180,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     _showSearch = false;
     _query = '';
     _filter = _Filter.all;
+    _setup = false;
     _account = owner;
     _folder = folder;
     _folders = [];
@@ -178,6 +198,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _cancelRetry();
     WidgetsBinding.instance.removeObserver(this);
     _debounce?.cancel();
     _search.dispose();
@@ -194,18 +215,22 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     super.didChangeDependencies();
     final wasActive = _active;
     _active = TickerMode.valuesOf(context).enabled;
-    if (!wasActive && _active) _resume();
+    if (!_active) _cancelRetry();
+    if (!wasActive && _active && _foreground) _resume();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _active) _resume();
+    _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground) _cancelRetry();
+    if (_foreground && _active) _resume();
   }
 
   void _resume() {
     if (!_loading &&
         !_writing &&
         !_composing &&
+        !_setup &&
         !_showReminders &&
         _reading == null &&
         _debounce?.isActive != true) {
@@ -238,6 +263,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   Future<void> _load(
       {bool older = false, bool quiet = false, String? messageId}) async {
     if (older && (_loading || _cursor.isEmpty)) return;
+    _cancelRetry();
     final ticket = ++_generation;
     if (quiet && _retryMessageId != null) messageId = _retryMessageId;
     _retryMessageId = null;
@@ -258,6 +284,15 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
       if (data is! _Json || data['messages'] is! List)
         throw const FormatException();
       final page = _query.isNotEmpty || older;
+      if (!page &&
+          data['mailboxUser'] ==
+              (_account.isEmpty ? widget.session.userId : _account) &&
+          data['actor']?['id'] == widget.session.userId &&
+          data['health'] is _Json &&
+          _rows(data['health']['checks'])
+              .any((c) => c['id'] == 'mail-overview-timeout')) {
+        throw const SessionFailure(504);
+      }
       _validate(data, page: page);
       if (!page) {
         final account = _field(data, 'mailboxUser');
@@ -296,10 +331,19 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         _beginReading(details);
         _readerBusy = false;
       }
-    } catch (_) {
+      _failures = 0;
+      _failedOlder = false;
+    } catch (error) {
       if (mounted && ticket == _generation) {
         _retryMessageId = messageId;
+        _failedOlder = older;
         _failed = true;
+        if (!older &&
+            (error is TimeoutException ||
+                error is SocketException ||
+                error is SessionFailure &&
+                    const {408, 502, 503, 504}.contains(error.status)))
+          _scheduleRetry(ticket);
       }
     } finally {
       if (mounted && ticket == _generation)
@@ -310,6 +354,8 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   }
 
   void _reset({String? account, String? folder, String query = ''}) {
+    _cancelRetry();
+    _failures = 0;
     _debounce?.cancel();
     _generation++;
     _readerID++;
@@ -385,7 +431,10 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   void _back() {
     if (_writing || _sending || _picking) return;
     setState(() {
-      if (_composing) {
+      if (_setup) {
+        _setup = false;
+        _resume();
+      } else if (_composing) {
         _composing = false;
       } else if (_reading != null) {
         _readerID++;
@@ -551,7 +600,8 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   }
 
   void _compose({bool reply = false, bool forward = false}) {
-    if (!_active || !_canSend || _sending || _writing || _composing) return;
+    if (_setup || !_active || !_canSend || _sending || _writing || _composing)
+      return;
     final row = _reading;
     if (row != null && (reply || forward)) {
       if (_draftExists) {
@@ -673,7 +723,8 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
               'No se pudo cargar el correo. Reintentar'))));
 
   void _toggleSearch() {
-    if (!_active ||
+    if (_setup ||
+        !_active ||
         _writing ||
         _account.isEmpty ||
         _composing ||
@@ -710,9 +761,24 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                 value: (false, _field(folder, 'id')),
                 checked: folder['id'] == _folder,
                 child: Text(_field(folder, 'name'))),
+          if (_account.isNotEmpty) ...[
+            const PopupMenuDivider(),
+            PopupMenuItem(
+                value: (false, ''),
+                child: Row(children: [
+                  const Icon(Icons.settings_outlined, size: 18),
+                  const SizedBox(width: 10),
+                  Text(tr(
+                      'Mail setup', 'E-postoppsett', 'Configuración de correo'))
+                ]))
+          ]
         ],
         onSelected: (entry) {
           if (!mounted || _writing) return;
+          if (!entry.$1 && entry.$2.isEmpty) {
+            setState(() => _setup = true);
+            return;
+          }
           if (entry.$1) {
             if (entry.$2 == _account) return;
             if (_draftExists) {
@@ -927,11 +993,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
       else
         const Divider(height: 2),
       if (_failed)
-        _error(() => _load(
-            messageId: _retryMessageId,
-            older: _retryMessageId == null &&
-                _cursor.isNotEmpty &&
-                _messages.isNotEmpty)),
+        _error(() => _load(messageId: _retryMessageId, older: _failedOlder)),
       if (!_loading && !_failed && rows.isEmpty)
         Padding(
             padding: const EdgeInsets.only(top: 24),
@@ -959,6 +1021,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   final _reactionCounts = <String, int>{};
   bool _showReactions = false, _loadingReactions = false;
   bool _reactionLoadFailed = false, _reactionUnconfirmed = false;
+  bool _setup = false;
   bool _reminded = false, _showReminders = false;
 
   Future<void> _addReminder(String id) async {
@@ -1404,7 +1467,8 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                 meta: meta, control: !meta): _compose,
           },
           SingleActivator(LogicalKeyboardKey.escape): () {
-            if (_composing ||
+            if (_setup ||
+                _composing ||
                 _reading != null ||
                 _showReminders ||
                 _selected.isNotEmpty) {
@@ -1419,13 +1483,15 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
             child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: IndexedStack(
-                    index: _composing
-                        ? 2
-                        : _reading != null
-                            ? 1
-                            : _showReminders
-                                ? 3
-                                : 0,
+                    index: _setup
+                        ? 4
+                        : _composing
+                            ? 2
+                            : _reading != null
+                                ? 1
+                                : _showReminders
+                                    ? 3
+                                    : 0,
                     children: [
                       _inbox(),
                       if (_reading != null)
@@ -1442,6 +1508,14 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                             tr: tr)
                       else
                         const SizedBox.shrink(),
+                      if (_setup)
+                        _MailSetup(
+                            key: ValueKey(_account),
+                            session: widget.session,
+                            owner: _account,
+                            back: _back,
+                            tr: tr,
+                            active: () => mounted && _active && _setup)
                     ]))));
   }
 }
