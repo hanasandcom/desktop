@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'dart:convert';
 import '../desktop_icon.dart';
 import 'package:material_ui/material_ui.dart';
@@ -131,6 +132,7 @@ class EditorActions extends StatefulWidget {
 
 class _EditorActionsState extends State<EditorActions> {
   String query = '';
+  int selected = 0;
   final scroll = ScrollController();
   @override
   void dispose() {
@@ -148,6 +150,18 @@ class _EditorActionsState extends State<EditorActions> {
                 e.title.toLowerCase().contains(query) ||
                 e.line?.toString() == query)
             .toList();
+    void step(int delta) {
+      if (matches.isEmpty || !scroll.hasClients) return;
+      setState(() => selected = (selected + delta) % matches.length);
+      final pos = scroll.position;
+      final top = selected * 38.0;
+      if (top < pos.pixels)
+        scroll.jumpTo(top);
+      else if (top + 38 > pos.pixels + pos.viewportDimension)
+        scroll.jumpTo(
+            (top + 38 - pos.viewportDimension).clamp(0.0, pos.maxScrollExtent));
+    }
+
     void pick(EditorAction entry) => Navigator.pop(context, entry);
     return Dialog(
         insetPadding: const EdgeInsets.all(16),
@@ -170,18 +184,28 @@ class _EditorActionsState extends State<EditorActions> {
                         icon: const DesktopIcon(Icons.close, size: 14),
                         onPressed: () => Navigator.pop(context))
                   ]),
-                  TextField(
-                      autofocus: true,
-                      style: DesktopStyle.label,
-                      decoration:
-                          ui.search(context.tr('Filter', 'Filtrer', 'Filtrar')),
-                      onSubmitted: (_) {
-                        if (matches.isNotEmpty) pick(matches.first);
+                  CallbackShortcuts(
+                      bindings: {
+                        const SingleActivator(LogicalKeyboardKey.arrowDown):
+                            () => step(1),
+                        const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                            step(-1),
                       },
-                      onChanged: (v) {
-                        if (scroll.hasClients) scroll.jumpTo(0);
-                        setState(() => query = v.trim().toLowerCase());
-                      }),
+                      child: TextField(
+                          autofocus: true,
+                          style: DesktopStyle.label,
+                          decoration: ui.search(
+                              context.tr('Filter', 'Filtrer', 'Filtrar')),
+                          onSubmitted: (_) {
+                            if (matches.isNotEmpty) pick(matches[selected]);
+                          },
+                          onChanged: (v) {
+                            if (scroll.hasClients) scroll.jumpTo(0);
+                            setState(() {
+                              selected = 0;
+                              query = v.trim().toLowerCase();
+                            });
+                          })),
                   const SizedBox(height: 8),
                   if (matches.isEmpty)
                     Padding(
@@ -201,30 +225,44 @@ class _EditorActionsState extends State<EditorActions> {
                                 itemExtent: 38,
                                 itemBuilder: (_, i) {
                                   final entry = matches[i];
-                                  return InkWell(
-                                      borderRadius: DesktopStyle.radius,
-                                      onTap: () => pick(entry),
-                                      child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 10),
-                                          child: Row(children: [
-                                            if (entry.line != null)
-                                              SizedBox(
-                                                  width: 57,
-                                                  child: Text(
-                                                      entry.line.toString(),
-                                                      style: ui.secondary)),
-                                            Expanded(
-                                                child: Tooltip(
-                                                    message: entry.snippet ??
-                                                        entry.title,
-                                                    child: Text(entry.title,
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        style: DesktopStyle
-                                                            .label)))
-                                          ])));
+                                  return Semantics(
+                                      selected: selected == i,
+                                      child: Material(
+                                          color: selected == i
+                                              ? ui.theme.sidebarSelected
+                                              : Colors.transparent,
+                                          borderRadius: DesktopStyle.radius,
+                                          child: InkWell(
+                                              borderRadius: DesktopStyle.radius,
+                                              onTap: () => pick(entry),
+                                              child: Padding(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 10),
+                                                  child: Row(children: [
+                                                    if (entry.line != null)
+                                                      SizedBox(
+                                                          width: 57,
+                                                          child: Text(
+                                                              entry.line
+                                                                  .toString(),
+                                                              style: ui
+                                                                  .secondary)),
+                                                    Expanded(
+                                                        child: Tooltip(
+                                                            message:
+                                                                entry.snippet ??
+                                                                    entry.title,
+                                                            child: Text(
+                                                                entry.title,
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                                style:
+                                                                    DesktopStyle
+                                                                        .label)))
+                                                  ])))));
                                 })))
                 ]))));
   }

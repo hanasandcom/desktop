@@ -1,3 +1,4 @@
+import 'workspace_tasks.dart';
 import 'editor_tabs.dart';
 import '../desktop_style.dart';
 import '../desktop_theme.dart';
@@ -480,6 +481,11 @@ class _ProjectsPaneState extends State<ProjectsPane> {
         busy ||
         !TickerMode.valuesOf(context).enabled ||
         tab.editor.text != source) return;
+    _applyChoice(tab, choice);
+  }
+
+  void _applyChoice(ProjectTab tab, EditorAction choice) {
+    final source = tab.editor.text;
     final snippet = choice.snippet;
     final separator = source.isEmpty || source.endsWith('\n') ? '' : '\n';
     final next = snippet == null ? source : '$source$separator$snippet';
@@ -494,6 +500,117 @@ class _ProjectsPaneState extends State<ProjectsPane> {
         selection:
             TextSelection.collapsed(offset: choice.offset ?? next.length));
     setState(() {});
+  }
+
+  void _editorAction(ProjectTab t, String key) {
+    if (busy || current != t) return;
+    switch (key) {
+      case 'palette':
+        _palette();
+        break;
+      case 'diagnostics':
+        _chooseAction(t, diagnostics: true);
+        break;
+      case 'outline':
+        _chooseAction(t);
+        break;
+      case 'snippet':
+        _chooseAction(t, snippets: true);
+        break;
+      case 'review':
+        compare(t);
+        break;
+      case 'copy':
+        save(copy: true);
+        break;
+      case 'pin':
+        setState(() => t.pinned = !t.pinned);
+        break;
+      case 'json':
+        try {
+          t.formatJson();
+        } catch (_) {
+          message(tr('Cannot format JSON', 'Kan ikke formatere JSON',
+              'No se puede formatear JSON'));
+        }
+    }
+  }
+
+  String? get _selectedPath {
+    final tab = current;
+    return tab == null || tab.dirty || root == null
+        ? null
+        : _relativePath(tab.file.path, root!);
+  }
+
+  void _terminal([String? prefill]) {
+    if (root == null || index == null || busy) return;
+    showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => ProjectTerminal(
+            root: root!,
+            paths: index!.paths,
+            selected: _selectedPath,
+            prefill: prefill));
+  }
+
+  String get _paletteTitle =>
+      tr('Command palette', 'Kommandopalett', 'Paleta de comandos');
+
+  Future<void> _palette() async {
+    if (busy || !TickerMode.valuesOf(context).enabled) return;
+    final tab = current;
+    final base = root;
+    final source = tab?.editor.text;
+    final actions = <String, VoidCallback>{
+      if (tab != null) ...{
+        tr('Save', 'Lagre', 'Guardar'): () => save(),
+        _outlineLabel: () => _editorAction(tab, 'outline'),
+        _diagnosticsLabel: () => _editorAction(tab, 'diagnostics'),
+        tr('Format JSON', 'Formater JSON', 'Formatear JSON'): () =>
+            _editorAction(tab, 'json'),
+        if (tab.file.path != null)
+          tr('Compare with disk', 'Sammenlign med disk', 'Comparar con disco'):
+              () => compare(tab),
+      },
+      tr('New scratch', 'Nytt utkast', 'Nuevo borrador'): () =>
+          add(ProjectFile(null, '', false, false)),
+      tr('Open file', 'Åpne fil', 'Abrir archivo'): () => open(),
+      tr('Open folder', 'Åpne mappe', 'Abrir carpeta'): () => folder(),
+      if (index != null) ...{
+        tr('Refresh project', 'Oppdater prosjekt', 'Actualizar proyecto'): () =>
+            folder(refresh: true),
+        tr('Find in project', 'Søk i prosjektet', 'Buscar en el proyecto'):
+            projectSearch,
+        tr('Local terminal', 'Lokal terminal', 'Terminal local'): () =>
+            _terminal(),
+        for (final task in [
+          ...currentFileTasks(index!.paths, _selectedPath,
+              windows: Platform.isWindows),
+          ...workspaceTasks(index!.paths)
+        ])
+          task: () => _terminal(task),
+      },
+      if (tab != null)
+        for (final snippet in fileSnippets(tab.file.name))
+          '${tr("Insert", "Sett inn", "Insertar")} ${snippet.title}': () =>
+              _applyChoice(tab, snippet),
+    };
+    final choice = await showDialog<EditorAction>(
+        context: context,
+        builder: (_) => EditorActions(title: _paletteTitle, entries: [
+              for (final title in actions.keys)
+                (title: title, line: null, offset: null, snippet: null)
+            ]));
+    if (!mounted ||
+        choice == null ||
+        busy ||
+        root != base ||
+        current != tab ||
+        !TickerMode.valuesOf(context).enabled ||
+        tab?.editor.text != source) return;
+    actions[choice.title]?.call();
   }
 
   Widget tools(bool narrow) {
@@ -526,15 +643,7 @@ class _ProjectsPaneState extends State<ProjectsPane> {
         button(
             Icons.terminal,
             tr('Local terminal', 'Lokal terminal', 'Terminal local'),
-            () => showDialog<void>(
-                context: context,
-                barrierDismissible: false,
-                builder: (_) => ProjectTerminal(
-                    root: root!,
-                    paths: index?.paths ?? const [],
-                    selected: t == null || t.dirty
-                        ? null
-                        : _relativePath(t.file.path, root!)))),
+            () => _terminal()),
       const Spacer(),
       if (t != null) ...[
         button(
@@ -549,35 +658,10 @@ class _ProjectsPaneState extends State<ProjectsPane> {
                 tr('Editor actions', 'Redigeringsvalg', 'Acciones del editor'),
             enabled: !busy,
             onSelected: (key) {
-              switch (key) {
-                case 'diagnostics':
-                  _chooseAction(t, diagnostics: true);
-                  break;
-                case 'outline':
-                  _chooseAction(t);
-                  break;
-                case 'snippet':
-                  _chooseAction(t, snippets: true);
-                  break;
-                case 'review':
-                  compare(t);
-                  break;
-                case 'copy':
-                  save(copy: true);
-                  break;
-                case 'pin':
-                  setState(() => t.pinned = !t.pinned);
-                  break;
-                case 'json':
-                  try {
-                    t.formatJson();
-                  } catch (_) {
-                    message(tr('Cannot format JSON', 'Kan ikke formatere JSON',
-                        'No se puede formatear JSON'));
-                  }
-              }
+              _editorAction(t, key);
             },
             itemBuilder: (_) => [
+                  PopupMenuItem(value: 'palette', child: Text(_paletteTitle)),
                   PopupMenuItem(
                       value: 'diagnostics', child: Text(_diagnosticsLabel)),
                   PopupMenuItem(value: 'outline', child: Text(_outlineLabel)),
@@ -612,6 +696,8 @@ class _ProjectsPaneState extends State<ProjectsPane> {
         return CallbackShortcuts(
             bindings: {
               for (final meta in [true, false]) ...{
+                SingleActivator(LogicalKeyboardKey.keyP,
+                    shift: true, meta: meta, control: !meta): _palette,
                 if (t != null)
                   SingleActivator(LogicalKeyboardKey.keyO,
                       shift: true,

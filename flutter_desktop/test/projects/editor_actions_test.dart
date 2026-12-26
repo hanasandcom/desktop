@@ -1,9 +1,34 @@
+import 'package:flutter/services.dart';
 import 'package:hanasand_desktop/projects/projects_pane.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hanasand_desktop/projects/editor_actions.dart';
 
 void main() {
+  testWidgets(
+      'Palette shortcut filters commands, inserts a snippet and restores focus',
+      (t) async {
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: ProjectsPane())));
+    await t.tap(find.byTooltip('New file'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'draft');
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyP);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await t.pumpAndSettle();
+    expect(find.text('Command palette'), findsOneWidget);
+    await t.enterText(find.byType(TextField).last, 'insert');
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pump();
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    final editor = t.widget<TextField>(find.byType(TextField));
+    expect(editor.controller!.text, 'draft\nTODO: ');
+    expect(editor.focusNode!.hasFocus, isTrue);
+  });
+
   testWidgets(
       'Insert appends a new line to the active draft and outline navigates it',
       (t) async {

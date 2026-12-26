@@ -79,8 +79,12 @@ class ProjectProcess {
 
 class ProjectTerminal extends StatefulWidget {
   const ProjectTerminal(
-      {super.key, required this.root, this.selected, this.paths = const []});
-  final String? selected;
+      {super.key,
+      required this.root,
+      this.selected,
+      this.prefill,
+      this.paths = const []});
+  final String? selected, prefill;
   final List<String> paths;
   final String root;
   @override
@@ -88,7 +92,7 @@ class ProjectTerminal extends StatefulWidget {
 }
 
 class _ProjectTerminalState extends State<ProjectTerminal> {
-  final command = TextEditingController();
+  late final command = TextEditingController(text: widget.prefill);
   final input = FocusNode();
   final scroll = ScrollController();
   final history = <String>[];
