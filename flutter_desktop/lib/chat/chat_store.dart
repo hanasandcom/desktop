@@ -2,7 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../gallery/gallery_library.dart';
+import 'chat_images.dart';
 
 import '../session.dart';
 import 'chat_data.dart';
@@ -18,10 +22,20 @@ class ChatStore extends ChangeNotifier {
     final store = _stores[session];
     _stores[session] = null;
     if (store == null) return;
+    store._clearSlots();
+    store._uploads.clear();
     store._ended = true;
     store._disconnect();
     store._deadline?.cancel();
   }
+
+  late final library = GalleryLibrary(session);
+  final _slots = <String, Timer>{};
+  final _uploads = <String, List<ChatUpload>>{};
+  List<ChatUpload> get uploads =>
+      _uploads.putIfAbsent(selected?.id ?? '', () => []);
+  bool preparingImages = false, imageError = false;
+  void Function()? _cancelUpload;
 
   final draft = TextEditingController();
   final _drafts = <String, String>{};
@@ -62,7 +76,7 @@ class ChatStore extends ChangeNotifier {
   }
 
   Future<void> reload() async {
-    if (_ended || loading || pending != null) return;
+    if (_ended || loading || pending != null || _slots.isNotEmpty) return;
     final revision = _revision;
     loading = true;
     notifyListeners();
@@ -91,6 +105,8 @@ class ChatStore extends ChangeNotifier {
 
   void select(ChatThread? thread) {
     if (pending != null || selected == thread) return;
+    _clearSlots();
+    imageError = false;
     _drafts[selected?.id ?? ''] = draft.text;
     selected = thread;
     draft.text = _drafts[thread?.id ?? ''] ?? '';
@@ -143,6 +159,7 @@ class ChatStore extends ChangeNotifier {
 
   void _lost(int epoch) {
     if (_generation != epoch) return;
+    _cancelUpload?.call();
     _disconnect();
     if (pending != null) _finish(failed: true);
     if (_needed) {
@@ -185,6 +202,12 @@ class ChatStore extends ChangeNotifier {
     }
     if (!_authenticated) return;
     final thread = selected;
+    if (thread != null &&
+        thread.id == chatId(event['conversationId']) &&
+        const {'image_slots', 'image_preview', 'image_ready'}.contains(type)) {
+      _imageEvent(thread, event);
+      return;
+    }
     if (type == 'conversation_updated') {
       _updateHistory(event);
       return;
@@ -205,8 +228,19 @@ class ChatStore extends ChangeNotifier {
     if (type == 'prompt_started') {
       final user = event['userMessage'];
       if (user is ChatJson) {
-        final line = ChatLine.read({...user, 'role': 'user'});
-        if (line != null) thread.lines.putIfAbsent(line.id, () => line);
+        final line =
+            ChatLine.read({...user, 'role': 'user'}, owner: session.userId);
+        if (line != null) {
+          _slots.remove(line.id)?.cancel();
+          final prior = thread.lines[line.id];
+          if (prior == null || prior.user) {
+            if (line.images.isEmpty && prior != null) {
+              line.images
+                  .addAll(prior.images.where((image) => image.photo != null));
+            }
+            thread.lines[line.id] = line;
+          }
+        }
       }
       thread.lines.putIfAbsent(
           id,
@@ -291,6 +325,63 @@ class ChatStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _clearSlots() {
+    for (final id in _slots.keys.toList()) {
+      _expire(id);
+    }
+  }
+
+  void _expire(String id) {
+    _slots.remove(id)?.cancel();
+    final line = selected?.lines[id];
+    if (line == null || !line.user) return;
+    line.images.removeWhere((image) => image.photo == null);
+    if (line.content.isEmpty && line.images.isEmpty) selected!.lines.remove(id);
+  }
+
+  void _imageEvent(ChatThread thread, ChatJson event) {
+    final id = chatId(event['messageId']);
+    if (id.isEmpty) return;
+    if (event['type'] == 'image_slots') {
+      final count = event['count'];
+      if (count is! int || count < 0 || count > 25) return;
+      if (count == 0) {
+        if (!_slots.containsKey(id)) return;
+        _expire(id);
+      } else {
+        if (_slots.length >= 50 ||
+            _slots.containsKey(id) ||
+            thread.lines.containsKey(id)) return;
+        final line =
+            ChatLine(id, true, '', DateTime.now().toUtc().toIso8601String());
+        line.images.addAll(List.generate(count, (_) => ChatImage()));
+        thread.lines[id] = line;
+        _slots[id] = Timer(const Duration(minutes: 2), () {
+          _expire(id);
+          if (!_ended) notifyListeners();
+        });
+      }
+    } else {
+      final index = event['index'];
+      final line = thread.lines[id];
+      if (!_slots.containsKey(id) ||
+          line == null ||
+          index is! int ||
+          index < 0 ||
+          index >= line.images.length) return;
+      final image = line.images[index];
+      if (image.photo != null) return;
+      if (event['type'] == 'image_ready') {
+        image.photo = ChatImage.reference(event['file'], session.userId);
+        if (image.photo != null) image.preview = null;
+      } else {
+        image.preview ??= ChatImage.decodePreview(event['preview']);
+      }
+    }
+    ++_revision;
+    notifyListeners();
+  }
+
   void _resetDeadline() {
     _deadline?.cancel();
     _deadline = Timer(const Duration(minutes: 12), () => _lost(_generation));
@@ -329,33 +420,137 @@ class ChatStore extends ChangeNotifier {
 
   Future<void> stop() async {
     if (pending == null) return;
+    _cancelUpload?.call();
     // Closing the requester revokes the gateway's outstanding tool tickets.
     _disconnect();
-    if (pending!.content.isEmpty) pending!.content = 'Stopped';
-    _finish();
+    if (pending != null) {
+      if (pending!.content.isEmpty) pending!.content = 'Stopped';
+      _finish();
+    }
     _connect();
     await _writes;
   }
 
+  Future<void> pickImages() async {
+    if (preparingImages || _ended || busy) return;
+    final target = uploads;
+    preparingImages = true;
+    imageError = false;
+    notifyListeners();
+    try {
+      final files = await openFiles(acceptedTypeGroups: const [
+        XTypeGroup(label: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'])
+      ]);
+      if (target.length + files.length > 25) throw const FormatException();
+      var remaining =
+          imageBudget - target.fold<int>(0, (n, file) => n + file.inputBytes);
+      for (final file in files) {
+        if (_ended || target != uploads) return;
+        final image = await ChatUpload.prepare(file, remaining);
+        if (_ended || target != uploads) return;
+        if (target.fold<int>(
+                image.jpeg.length, (n, file) => n + file.jpeg.length) >
+            imageBudget) {
+          throw const FormatException();
+        }
+        target.add(image);
+        remaining -= image.inputBytes;
+        notifyListeners();
+      }
+    } catch (_) {
+      imageError = true;
+    } finally {
+      preparingImages = false;
+      if (!_ended) notifyListeners();
+    }
+  }
+
+  void removeImage(ChatUpload image) {
+    uploads.remove(image);
+    imageError = false;
+    notifyListeners();
+  }
+
+  Future<void> _upload(ChatThread thread, ChatLine user, ChatLine answer,
+      List<ChatUpload> batch) async {
+    final socket = _socket!;
+    bool current() => !_ended && pending == answer && socket == _socket;
+    void notice(String type, ChatJson fields) {
+      if (current())
+        socket.add(jsonEncode({
+          'type': type,
+          'conversationId': thread.id,
+          'messageId': user.id,
+          ...fields
+        }));
+    }
+
+    notice('image_slots', {'count': batch.length});
+    var next = 0;
+    bool failed = false;
+    try {
+      for (var i = 0; i < batch.length; i++) {
+        notice('image_preview', {
+          'index': i,
+          'preview': previewPrefix + base64Encode(batch[i].preview)
+        });
+      }
+      Future<void> worker() async {
+        while (!failed && current() && next < batch.length) {
+          final index = next++;
+          final image = batch[index];
+          try {
+            image.uploadedId ??=
+                await session.uploadPrivateChatImage(image.name, image.jpeg);
+            if (failed || !current()) return;
+            final photo = ChatImage.reference(image.file, session.userId);
+            if (photo == null) throw const FormatException();
+            user.images[index] = ChatImage(photo: photo);
+            notice('image_ready', {'index': index, 'file': image.file});
+            notifyListeners();
+          } catch (_) {
+            failed = true;
+            rethrow;
+          }
+        }
+      }
+
+      await Future.wait(batch.take(3).map((_) => worker()));
+      if (current()) user.files.addAll(batch.map((image) => image.file));
+    } catch (_) {
+      notice('image_slots', {'count': 0});
+      rethrow;
+    }
+  }
+
   Future<void> send() async {
     final prompt = draft.text.trim();
+    final batch = List.of(uploads);
     if (_ended ||
         busy ||
         !ready ||
         selected?.writable == false ||
-        prompt.isEmpty ||
+        preparingImages ||
+        (prompt.isEmpty && batch.isEmpty) ||
         prompt.length > 16384) return;
     final now = DateTime.now().toUtc();
     final user = ChatLine(freshId(), true, prompt, now.toIso8601String());
+    user.images.addAll(batch.map((image) => ChatImage(preview: image.preview)));
     final answer = ChatLine(freshId(), false, '',
         now.add(const Duration(milliseconds: 1)).toIso8601String(),
         pending: true);
     final creating = selected == null;
     final thread = selected ??
-        ChatThread(freshId(), String.fromCharCodes(prompt.runes.take(72)));
+        ChatThread(
+            freshId(),
+            prompt.isEmpty
+                ? 'Images'
+                : String.fromCharCodes(prompt.runes.take(72)));
     final context = thread.lines.values
         .where((m) => !m.pending && !m.failed && m.content.isNotEmpty)
         .toList();
+    uploads.clear();
+    imageError = false;
     selected = thread;
     pending = answer;
     saveFailed = false;
@@ -366,12 +561,37 @@ class ChatStore extends ChangeNotifier {
     draft.clear();
     if (creating) _drafts.remove('');
     notifyListeners();
+    if (batch.isNotEmpty) {
+      _cancelUpload = () {
+        _cancelUpload = null;
+        try {
+          _socket?.add(jsonEncode({
+            'type': 'image_slots',
+            'conversationId': thread.id,
+            'messageId': user.id,
+            'count': 0
+          }));
+        } catch (_) {/* The connection may already be closed. */}
+        thread.lines.remove(user.id);
+        thread.lines.remove(answer.id);
+        pending = null;
+        if (draft.text.isEmpty) draft.text = prompt;
+        uploads.addAll(batch);
+        notifyListeners();
+      };
+    }
     final prepared = _writes.then((_) async {
       if (_ended) return;
       if (creating)
         await session.postJson('ai/conversations',
             {'id': thread.id, 'title': thread.title, 'modelStrategy': 'auto'});
       if (_ended) return;
+      if (batch.isNotEmpty) {
+        if (pending != answer) return;
+        await _upload(thread, user, answer, batch);
+        if (_ended || pending != answer) return;
+        _cancelUpload = null;
+      }
       await session.putJson(_path(thread), user.toJson());
       if (!_ended) await session.putJson(_path(thread), answer.toJson());
     });
@@ -380,7 +600,8 @@ class ChatStore extends ChangeNotifier {
       await prepared;
     } catch (_) {
       if (_ended || pending != answer) return;
-      saveFailed = true;
+      _cancelUpload = null;
+      saveFailed = batch.isEmpty;
       pending = null;
       thread.lines.remove(user.id);
       thread.lines.remove(answer.id);
@@ -388,6 +609,10 @@ class ChatStore extends ChangeNotifier {
       if (creating) {
         threads.remove(thread.id);
         selected = null;
+      }
+      if (batch.isNotEmpty) {
+        imageError = true;
+        uploads.addAll(batch);
       }
       if (!_needed) _disconnect();
       notifyListeners();
@@ -409,13 +634,32 @@ class ChatStore extends ChangeNotifier {
           'id': user.id,
           'content': prompt,
           'createdAt': user.createdAt,
-          'files': []
+          'files': user.files
         },
         'messages': [
           for (final line
               in context.skip(context.length > 30 ? context.length - 30 : 0))
             {'role': line.user ? 'user' : 'assistant', 'content': line.content},
-          {'role': 'user', 'content': prompt}
+          {
+            'role': 'user',
+            'content': batch.isEmpty
+                ? prompt
+                : [
+                    {
+                      'type': 'text',
+                      'text': prompt.isEmpty
+                          ? 'Please describe these images.'
+                          : prompt
+                    },
+                    for (final image in batch)
+                      {
+                        'type': 'image_url',
+                        'image_url': {
+                          'url': previewPrefix + base64Encode(image.jpeg)
+                        }
+                      },
+                  ]
+          }
         ]
       }));
       _resetDeadline();

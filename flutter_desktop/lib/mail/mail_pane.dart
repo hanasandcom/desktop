@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 
 import '../session.dart';
 
+part 'mail_extras.dart';
+
 typedef _Json = Map<String, dynamic>;
 
 String _field(_Json data, String key) =>
@@ -142,6 +144,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     if (!_loading &&
         !_writing &&
         !_composing &&
+        !_showReminders &&
         _reading == null &&
         _debounce?.isActive != true) {
       _load(quiet: true);
@@ -243,6 +246,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         _filter = _Filter.all;
       }
       _query = query.trim();
+      _showReminders = false;
       _reading = null;
       _cursor = '';
       _messages = [];
@@ -262,6 +266,10 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     final ticket = ++_readerID;
     setState(() {
       _reading = row;
+      _reminded = _showReminders;
+      _showReactions = _loadingReactions = false;
+      _reactionLoadFailed = _reactionUnconfirmed = false;
+      _reactionCounts.clear();
       _readerBusy = true;
       _readerFailed = false;
     });
@@ -294,6 +302,8 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
       } else if (_reading != null) {
         _readerID++;
         _reading = null;
+      } else if (_showReminders) {
+        _showReminders = false;
       } else {
         _selected.clear();
       }
@@ -562,6 +572,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         _writing ||
         _account.isEmpty ||
         _composing ||
+        _showReminders ||
         _reading != null) return;
     if (_showSearch) {
       _search.clear();
@@ -676,6 +687,14 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                 child: Text(filters[value.index]))
         ],
       ),
+      _icon(
+          Icons.notifications_none,
+          tr('Reminders', 'Påminnelser', 'Recordatorios'),
+          _folder.isEmpty || _writing
+              ? null
+              : () => setState(() {
+                    _showReminders = true;
+                  })),
       _icon(
           _showSearch ? Icons.search_off : Icons.search,
           tr('Search mail', 'Søk i e-post', 'Buscar correo'),
@@ -827,7 +846,178 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     ]);
   }
 
+  final _sentReactions = <String>{};
+  final _reactionCounts = <String, int>{};
+  bool _showReactions = false, _loadingReactions = false;
+  bool _reactionLoadFailed = false, _reactionUnconfirmed = false;
+  bool _reminded = false, _showReminders = false;
+
+  Future<void> _addReminder(String id) async {
+    if (_writing || !_active || _reading?['id'] != id || _reminded) return;
+    final ticket = _readerID;
+    setState(() {
+      _writing = true;
+    });
+    try {
+      final response = await widget.session.postJson('mail/reminders', {
+        'mailboxUser': _account,
+        'messageId': id,
+      });
+      if (!mounted || ticket != _readerID) return;
+      final reminder = response is _Json ? response['reminder'] : null;
+      if (reminder is! _Json ||
+          _reminderId(reminder) == null ||
+          reminder['messageId'] != id) {
+        throw const FormatException();
+      }
+      _reminded = true;
+    } catch (_) {
+      if (mounted && ticket == _readerID) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr(
+                'Could not add reminder',
+                'Kunne ikke legge til påminnelse',
+                'No se pudo añadir el recordatorio'))));
+      }
+    } finally {
+      if (mounted)
+        setState(() {
+          _writing = false;
+        });
+    }
+  }
+
+  bool _validReactionTarget(String id) =>
+      _active &&
+      _reading?['id'] == id &&
+      !_readerFailed &&
+      !_readerBusy &&
+      !_composing &&
+      !_writing &&
+      _canSend &&
+      _account.isNotEmpty &&
+      id.isNotEmpty &&
+      id != '.' &&
+      id != '..' &&
+      !id.contains('/') &&
+      utf8.encode(id).length <= 512;
+
+  String _keyFor(String id, String emoji) =>
+      _reactionKey(widget.session.userId, _account, id, emoji);
+
+  Future<void> _loadReactions(String id) async {
+    if (!_validReactionTarget(id) || _loadingReactions) return;
+    final ticket = _readerID;
+    setState(() {
+      _showReactions = true;
+      _loadingReactions = true;
+      _reactionLoadFailed = false;
+    });
+    try {
+      final result = await widget.session.getJson('mail/message/$id/reactions',
+          query: {'mailboxUser': _account});
+      if (!mounted || ticket != _readerID) return;
+      if (result is! _Json ||
+          result['mine'] is! List ||
+          result['counts'] is! Map) {
+        throw const FormatException();
+      }
+      _reactionCounts.clear();
+      for (final emoji in _emojis) {
+        if ((result['mine'] as List).contains(emoji)) {
+          _sentReactions.add(_keyFor(id, emoji));
+        }
+        final count = result['counts'][emoji];
+        if (count is int && count > 0) _reactionCounts[emoji] = count;
+      }
+    } catch (_) {
+      if (mounted && ticket == _readerID) _reactionLoadFailed = true;
+    } finally {
+      if (mounted && ticket == _readerID)
+        setState(() {
+          _loadingReactions = false;
+        });
+    }
+  }
+
+  Future<void> _sendReaction(String id, String emoji) async {
+    if (!_validReactionTarget(id) ||
+        !_emojis.contains(emoji) ||
+        !_showReactions ||
+        _loadingReactions ||
+        _reactionLoadFailed) return;
+    final key = _keyFor(id, emoji);
+    if (_sentReactions.contains(key)) return;
+    final ticket = _readerID;
+    setState(() {
+      _writing = true;
+      _reactionUnconfirmed = false;
+    });
+    try {
+      final receipt = await widget.session.postJson(
+          'mail/message/$id/reactions',
+          {'mailboxUser': _account, 'emoji': emoji},
+          idempotencyKey: key);
+      if (!mounted || ticket != _readerID) return;
+      if (receipt is! _Json ||
+          receipt['ok'] != true ||
+          receipt['sent'] != true ||
+          receipt['emoji'] != emoji) throw const FormatException();
+      _sentReactions.add(key);
+      _reactionCounts[emoji] = (_reactionCounts[emoji] ?? 0) + 1;
+    } catch (_) {
+      if (mounted && ticket == _readerID) _reactionUnconfirmed = true;
+    } finally {
+      if (mounted)
+        setState(() {
+          _writing = false;
+        });
+    }
+  }
+
+  Widget _reactionPicker(String id, String destination) {
+    if (_loadingReactions) return const LinearProgressIndicator(minHeight: 2);
+    if (_reactionLoadFailed) return _error(() => _loadReactions(id));
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(tr(
+          'Choosing an emoji sends an email reply to $destination.',
+          'Velger du en emoji, sendes et e-postsvar til $destination.',
+          'Al elegir un emoji se envía una respuesta por correo a $destination.')),
+      Wrap(children: [
+        for (final emoji in _emojis)
+          TextButton(
+            key: ValueKey('reaction-$emoji'),
+            onPressed: !_validReactionTarget(id) ||
+                    _sentReactions.contains(_keyFor(id, emoji))
+                ? null
+                : () => _sendReaction(id, emoji),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(emoji, style: const TextStyle(fontSize: 18)),
+              if (_reactionCounts.containsKey(emoji))
+                Text(' ${_reactionCounts[emoji]}'),
+              if (_sentReactions.contains(_keyFor(id, emoji)))
+                const Icon(Icons.check, size: 14),
+            ]),
+          ),
+      ]),
+      if (_reactionUnconfirmed)
+        Text(
+            tr(
+                'Reply not confirmed. Check Sent before retrying.',
+                'Svar ikke bekreftet. Sjekk Sendt før nytt forsøk.',
+                'Respuesta sin confirmar. Revisa Enviados antes de reintentar.'),
+            style: TextStyle(color: Theme.of(context).colorScheme.error)),
+    ]);
+  }
+
   Widget _reader(_Json row) {
+    final replyTo = _rows(row['replyTo']);
+    final recipients = replyTo.isNotEmpty ? replyTo : _rows(row['from']);
+    final destination =
+        recipients.isEmpty ? '' : _field(recipients.first, 'email');
+    final canReact = _canSend &&
+        destination.isNotEmpty &&
+        !destination.contains(RegExp(r'[\r\n]'));
     final busy = _readerBusy || _readerFailed || _writing;
     final id = row['id'] as String;
     final read = row['isRead'] == true;
@@ -873,6 +1063,31 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
             if (_address(row, 'to').isNotEmpty)
               SelectableText(
                   '${tr("To", "Til", "Para")} ${_address(row, "to")}'),
+            Wrap(children: [
+              _icon(
+                  _reminded
+                      ? Icons.notifications_active
+                      : Icons.add_alert_outlined,
+                  tr('Add reminder', 'Legg til påminnelse',
+                      'Añadir recordatorio'),
+                  busy || _reminded ? null : () => _addReminder(id)),
+              _icon(
+                  Icons.add_reaction_outlined,
+                  tr('React by email', 'Svar med emoji',
+                      'Reaccionar por correo'),
+                  busy || !canReact
+                      ? null
+                      : () {
+                          if (_showReactions) {
+                            setState(() {
+                              _showReactions = false;
+                            });
+                          } else {
+                            _loadReactions(id);
+                          }
+                        }),
+            ]),
+            if (_showReactions && canReact) _reactionPicker(id, destination),
             const Divider(height: 24),
             SelectableText(_body(row)),
             for (final file in _rows(row['attachments']))
@@ -988,7 +1203,10 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                 meta: meta, control: !meta): _compose,
           },
           SingleActivator(LogicalKeyboardKey.escape): () {
-            if (_composing || _reading != null || _selected.isNotEmpty) {
+            if (_composing ||
+                _reading != null ||
+                _showReminders ||
+                _selected.isNotEmpty) {
               _back();
             } else if (_showSearch) {
               _toggleSearch();
@@ -1004,7 +1222,9 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                         ? 2
                         : _reading != null
                             ? 1
-                            : 0,
+                            : _showReminders
+                                ? 3
+                                : 0,
                     children: [
                       _inbox(),
                       if (_reading != null)
@@ -1012,6 +1232,15 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                       else
                         const SizedBox.shrink(),
                       if (_composing) _editor() else const SizedBox.shrink(),
+                      if (_showReminders)
+                        _Reminders(
+                            session: widget.session,
+                            mailbox: _account,
+                            open: _open,
+                            back: _back,
+                            tr: tr)
+                      else
+                        const SizedBox.shrink(),
                     ]))));
   }
 }

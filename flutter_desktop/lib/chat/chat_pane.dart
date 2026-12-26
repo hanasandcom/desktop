@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../session.dart';
 import 'chat_data.dart';
+import 'chat_images.dart';
 import 'chat_store.dart';
 
 extension _Copy on BuildContext {
@@ -220,11 +221,19 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                   borderRadius: BorderRadius.circular(14)),
               margin: const EdgeInsets.symmetric(vertical: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: SelectableText(line.content)));
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (line.images.isNotEmpty)
+                      ChatImages(line.images, store.library),
+                    if (line.content.isNotEmpty) SelectableText(line.content),
+                  ])));
     }
     return Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (line.images.isNotEmpty) ChatImages(line.images, store.library),
           if (line.content.isNotEmpty) SelectableText(line.content),
           if (line.pending)
             _Shimmer(line.label.isNotEmpty
@@ -233,7 +242,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
           else if (line.failed)
             Text(context.copy('Response interrupted', 'Svaret ble avbrutt',
                 'Respuesta interrumpida'))
-          else if (line.content.isEmpty)
+          else if (line.content.isEmpty && line.images.isEmpty)
             Text(context.copy('No text response', 'Ingen tekst i svaret',
                 'Sin respuesta de texto')),
         ]));
@@ -255,33 +264,77 @@ class ChatComposer extends StatelessWidget {
     return ValueListenableBuilder(
         valueListenable: store.draft,
         builder: (context, draft, _) {
-          final canSend =
-              store.ready && !store.busy && draft.text.trim().isNotEmpty;
-          return TextField(
-              controller: store.draft,
-              autofocus: autofocus,
-              minLines: 1,
-              maxLines: 6,
-              maxLength: 16384,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) {
-                if (canSend) store.send();
-              },
-              decoration: InputDecoration(
-                counterText: '',
-                hintText: hint,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-                suffixIcon: store.pending != null
-                    ? IconButton(
-                        tooltip: context.copy('Stop', 'Stopp', 'Detener'),
-                        icon: const Icon(Icons.stop_circle_outlined),
-                        onPressed: store.stop)
-                    : IconButton(
-                        tooltip: context.copy('Send', 'Send', 'Enviar'),
-                        icon: const Icon(Icons.arrow_upward),
-                        onPressed: canSend ? store.send : null),
-              ));
+          final canSend = store.ready &&
+              !store.busy &&
+              !store.preparingImages &&
+              (draft.text.trim().isNotEmpty || store.uploads.isNotEmpty);
+          return Column(mainAxisSize: MainAxisSize.min, children: [
+            if (store.imageError)
+              Text(context.copy(
+                  'Check the images and try again. Up to 25 images, 20 MB total.',
+                  'Kontroller bildene og prøv igjen. Maks 25 bilder, 20 MB totalt.',
+                  'Revisa las imágenes. Máximo 25 imágenes y 20 MB en total.')),
+            if (store.uploads.isNotEmpty)
+              SizedBox(
+                  height: 68,
+                  child: ListView(scrollDirection: Axis.horizontal, children: [
+                    for (final file in store.uploads)
+                      Padding(
+                          padding: const EdgeInsets.all(3),
+                          child: Stack(children: [
+                            SizedBox.square(
+                                dimension: 62,
+                                child: PrivatePreview(file.preview,
+                                    key: ObjectKey(file.preview))),
+                            Positioned(
+                                top: 0,
+                                right: 0,
+                                child: IconButton.filledTonal(
+                                    tooltip: context.copy(
+                                        'Remove', 'Fjern', 'Quitar'),
+                                    onPressed: () => store.removeImage(file),
+                                    icon: const Icon(Icons.close, size: 15))),
+                          ]))
+                  ])),
+            TextField(
+                controller: store.draft,
+                autofocus: autofocus,
+                minLines: 1,
+                maxLines: 6,
+                maxLength: 16384,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) {
+                  if (canSend) store.send();
+                },
+                decoration: InputDecoration(
+                  counterText: '',
+                  hintText: hint,
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16)),
+                  prefixIcon: store.preparingImages
+                      ? const Center(
+                          widthFactor: 1,
+                          child: SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2)))
+                      : IconButton(
+                          tooltip: context.copy('Attach images',
+                              'Legg ved bilder', 'Adjuntar imágenes'),
+                          icon: const Icon(Icons.add_photo_alternate_outlined),
+                          onPressed: store.busy || store.uploads.length >= 25
+                              ? null
+                              : store.pickImages),
+                  suffixIcon: store.pending != null
+                      ? IconButton(
+                          tooltip: context.copy('Stop', 'Stopp', 'Detener'),
+                          icon: const Icon(Icons.stop_circle_outlined),
+                          onPressed: store.stop)
+                      : IconButton(
+                          tooltip: context.copy('Send', 'Send', 'Enviar'),
+                          icon: const Icon(Icons.arrow_upward),
+                          onPressed: canSend ? store.send : null),
+                ))
+          ]);
         });
   }
 }

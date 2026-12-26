@@ -317,7 +317,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                             key: ValueKey(scope),
                                             load: () => s.getJson('vms'),
                                             post: s!.postJson,
-                                            put: s.putJson),
+                                            put: s.putJson,
+                                            remove: s.deleteWithBody),
                                       })
                         ]))
                   ]))

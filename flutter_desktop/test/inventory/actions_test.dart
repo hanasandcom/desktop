@@ -44,6 +44,7 @@ void main() {
     expect(calls, isEmpty);
     await tap('Rename');
     await t.enterText(find.byType(TextFormField), ' Renamed ');
+    await t.pumpAndSettle();
     await tap('Save');
     expect(calls, ['PUT vm/stable/display-name Renamed']);
     if (find.text('Restart').evaluate().isEmpty) await tap('Alias');

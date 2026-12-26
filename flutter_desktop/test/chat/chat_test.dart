@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hanasand_desktop/chat/chat_data.dart';
+import 'package:hanasand_desktop/chat/chat_images.dart';
 import 'package:hanasand_desktop/chat/chat_pane.dart';
 import 'package:hanasand_desktop/chat/chat_store.dart';
 import 'package:hanasand_desktop/session.dart';
@@ -36,6 +38,23 @@ class _Session extends Fake implements DesktopSession {
   final userId = 'demo';
   final sockets = <_Socket>[];
   final writes = <ChatJson>[];
+  final reads = <String>[];
+  final uploads = <String>[];
+  bool failUpload = false;
+  @override
+  Future<String> uploadPrivateChatImage(String name, Uint8List jpeg) async {
+    uploads.add(name);
+    if (failUpload) throw const SessionFailure(413);
+    return 'private-' + name.split('.').first;
+  }
+
+  @override
+  Future<Uint8List> getCdnBytes(String path,
+      {Map<String, String> query = const {}}) async {
+    reads.add(path + ':' + (query['variant'] ?? 'original'));
+    throw const SessionFailure(404);
+  }
+
   @override
   Future<WebSocket> openChatSocket() async {
     final socket = _Socket();
@@ -95,6 +114,151 @@ Future<void> _connect(WidgetTester tester, _Session session) async {
 }
 
 void main() {
+  const file = {'id': 'photo1', 'name': 'saved.jpg', 'type': 'image/jpeg'};
+  const preview = 'data:image/jpeg;base64,/9j/2Q==';
+  final bytes = Uint8List.fromList([255, 216, 255, 217]);
+
+  test('Private history accepts opaque image references only', () {
+    final thread = ChatThread.history({
+      'conversations': [
+        {
+          'id': 'thread',
+          'messages': [
+            {
+              'id': 'a',
+              'role': 'user',
+              'metadata': {
+                'files': [
+                  file,
+                  {...file, 'id': 'https://wrong.invalid'},
+                  {...file, 'owner': 'someone'},
+                  {...file, 'type': 'text/html'},
+                  {...file, 'id': '../photo1'}
+                ]
+              },
+            }
+          ]
+        }
+      ]
+    }, 'demo')
+        .single;
+    expect(thread.lines['a']!.images.single.photo!.id, 'photo1');
+    expect(ChatImage.decodePreview('https://wrong.invalid'), isNull);
+    expect(ChatImage.decodePreview(preview + 'a' * 12288), isNull);
+  });
+
+  testWidgets(
+      'Live sibling images use slots, stable indices and one durable row',
+      (tester) async {
+    final session = _Session();
+    await _connect(tester, session);
+    final socket = session.sockets.single;
+    final store = ChatStore.of(session);
+    final thread = store.threads['read']!;
+    store.select(thread);
+    const base = {'conversationId': 'read', 'messageId': 'm'};
+    socket.emit({
+      ...base,
+      'conversationId': 'other',
+      'type': 'image_slots',
+      'count': 1
+    });
+    socket.emit({...base, 'type': 'image_slots', 'count': 26});
+    await tester.pump();
+    expect(thread.lines.containsKey('m'), false);
+    socket.emit({...base, 'type': 'image_slots', 'count': 2});
+    socket.emit(
+        {...base, 'type': 'image_preview', 'index': 1, 'preview': preview});
+    await tester.pump();
+    final images = thread.lines['m']!.images;
+    expect(images[0].preview, isNull);
+    expect(images[1].preview, bytes);
+    socket.emit({...base, 'type': 'image_ready', 'index': 1, 'file': file});
+    await tester.pump();
+    await tester.pump();
+    expect(images[1].photo!.id, 'photo1');
+    expect(images[1].preview, isNull);
+    expect(session.reads, contains('files/photo1:thumbnail'));
+    expect(session.reads, contains('files/photo1:original'));
+    socket.emit({
+      ...base,
+      'type': 'prompt_started',
+      'assistantMessageId': 'assistant',
+      'userMessage': {
+        'id': 'm',
+        'content': 'Question',
+        'files': [file]
+      }
+    });
+    await tester.pump();
+    expect(thread.lines['m']!.content, 'Question');
+    expect(thread.lines['m']!.images.single.photo!.id, 'photo1');
+    expect(session.writes, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Cancelled and expired image batches never create persisted rows',
+      (tester) async {
+    final session = _Session();
+    await _connect(tester, session);
+    final store = ChatStore.of(session);
+    final thread = store.threads['read']!;
+    store.select(thread);
+    for (final count in [1, 0, 1]) {
+      session.sockets.single.emit({
+        'type': 'image_slots',
+        'conversationId': 'read',
+        'messageId': 'batch',
+        'count': count
+      });
+      await tester.pump();
+      expect(thread.lines.containsKey('batch'), count == 1);
+    }
+    await tester.pump(const Duration(minutes: 2));
+    expect(thread.lines.containsKey('batch'), false);
+    expect(session.writes, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Private image sends preserve order and persist no base64',
+      (tester) async {
+    final session = _Session();
+    await _connect(tester, session);
+    final store = ChatStore.of(session);
+    for (final name in ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg']) {
+      store.uploads.add(ChatUpload(name, bytes, bytes, bytes.length));
+    }
+    await store.send();
+    final events = session.sockets.single.sent;
+    expect(events.first['count'], 4);
+    expect(events.where((e) => e['type'] == 'image_preview').length, 4);
+    expect(
+        events.where((e) => e['type'] == 'image_ready').map((e) => e['index']),
+        unorderedEquals([0, 1, 2, 3]));
+    expect(events.last['type'], 'prompt_request');
+    expect(events.last['userMessage']['files'].last['id'], 'private-d');
+    expect(jsonEncode(events.last['userMessage']), isNot(contains('base64')));
+    expect(session.writes.first['metadata']['files'].first['id'], 'private-a');
+    expect(jsonEncode(session.writes), isNot(contains('base64')));
+    await store.stop();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Private upload failure cancels live batch and restores draft',
+      (tester) async {
+    final session = _Session()..failUpload = true;
+    await _connect(tester, session);
+    final store = ChatStore.of(session);
+    store.draft.text = 'question';
+    store.uploads.add(ChatUpload('a.jpg', bytes, bytes, bytes.length));
+    await store.send();
+    expect(session.sockets.single.sent.last['count'], 0);
+    expect(session.writes, isEmpty);
+    expect(store.uploads.single.name, 'a.jpg');
+    expect(store.draft.text, 'question');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
       'Live metadata updates preserve the selected conversation and reject stale titles',
       (tester) async {

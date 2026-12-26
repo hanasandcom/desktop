@@ -32,6 +32,10 @@ class MailFixture extends Fake implements DesktopSession {
   Completer<Object?>? pendingSend;
   Completer<Object?>? pendingReader;
   Completer<Object?>? pendingSearch;
+  final reminders = <Json>[];
+  final completed = <String>[];
+  final mine = <String>[];
+  Completer<Object?>? pendingReaction;
   bool wrongScope = false;
 
   MailFixture({this.userId = 'demo', this.allowSend = true});
@@ -40,6 +44,8 @@ class MailFixture extends Fake implements DesktopSession {
   Future<Object?> getJson(String path,
       {Map<String, String> query = const {}}) async {
     calls.add((path, query));
+    if (path == 'mail/reminders') return {'reminders': reminders};
+    if (path == 'mail/message/a/reactions') return {'counts': {}, 'mine': mine};
     if (path == 'mail/search') {
       if (pendingSearch != null) return pendingSearch!.future;
       return {
@@ -93,9 +99,30 @@ class MailFixture extends Fake implements DesktopSession {
   }
 
   @override
+  Future<Object?> deleteJson(String path,
+      {Map<String, String> query = const {}}) async {
+    completed.add(path);
+    reminders.removeWhere((row) => path == 'mail/reminders/${row["id"]}');
+    return {'ok': true};
+  }
+
+  @override
   Future<Object?> postJson(String path, Json body,
       {String? idempotencyKey}) async {
     posts.add((path, body, idempotencyKey));
+    if (path == 'mail/reminders') {
+      reminders.add({
+        'id': '13',
+        'messageId': body['messageId'],
+        'subject': 'Remember this',
+        'sender': 'Alex'
+      });
+      return {'reminder': reminders.last};
+    }
+    if (path == 'mail/message/a/reactions') {
+      if (pendingReaction != null) return pendingReaction!.future;
+      return {'ok': true, 'sent': true, 'emoji': body['emoji']};
+    }
     if (path == 'mail/send' && pendingSend != null) return pendingSend!.future;
     return {'ok': true};
   }
@@ -265,4 +292,97 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  Future<void> reader(WidgetTester tester, MailFixture session) async {
+    await tester.pumpWidget(inbox(session, width: 330));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('First demo'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> action(WidgetTester tester, String tooltip) async {
+    await tester.tap(find.byTooltip(tooltip));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('reminders open their scoped message and complete by safe ID',
+      (tester) async {
+    final session = MailFixture();
+    session.reminders
+        .add({'id': '../bad', 'messageId': 'b', 'subject': 'Bad row'});
+    await reader(tester, session);
+    await action(tester, 'Add reminder');
+    expect(session.posts.single.$1, 'mail/reminders');
+    expect(session.posts.single.$2, {'mailboxUser': 'demo', 'messageId': 'a'});
+    await action(tester, 'Back');
+    await action(tester, 'Reminders');
+    expect(session.calls.last.$2, {'mailboxUser': 'demo'});
+    expect(find.text('Bad row'), findsNothing);
+    await tester.tap(find.text('Remember this'));
+    await tester.pumpAndSettle();
+    expect(session.calls.last.$2,
+        {'mailboxUser': 'demo', 'mailboxId': 'inbox', 'messageId': 'a'});
+    await action(tester, 'Back');
+    await action(tester, 'Done');
+    expect(session.completed, ['mail/reminders/13']);
+    expect(find.text('No reminders'), findsOneWidget);
+  });
+
+  testWidgets(
+      'an explicit reaction makes one threaded request even on double click',
+      (tester) async {
+    final session = MailFixture()..pendingReaction = Completer<Object?>();
+    await reader(tester, session);
+    await action(tester, 'React by email');
+    expect(
+        find.text(
+            'Choosing an emoji sends an email reply to alex@example.invalid.'),
+        findsOneWidget);
+    expect(session.posts, isEmpty);
+    final thumb = find.byKey(const ValueKey('reaction-👍'));
+    await tester.tap(thumb);
+    await tester.tap(thumb);
+    expect(session.posts.single.$1, 'mail/message/a/reactions');
+    expect(session.posts.single.$2, {'mailboxUser': 'demo', 'emoji': '👍'});
+    expect(session.posts.single.$3, '2e19abb5-5da9-8b7d-9b57-968670d04c16');
+    session.pendingReaction!
+        .complete({'ok': true, 'sent': true, 'emoji': '👍'});
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextButton>(thumb).onPressed, isNull);
+  });
+
+  testWidgets(
+      'previous replies disabled, ambiguous receipt retries reuse the same key',
+      (tester) async {
+    final session = MailFixture()
+      ..pendingReaction = Completer<Object?>()
+      ..mine.add('🙏');
+    await reader(tester, session);
+    await action(tester, 'React by email');
+    expect(
+        tester
+            .widget<TextButton>(find.byKey(const ValueKey('reaction-🙏')))
+            .onPressed,
+        isNull);
+    final thumb = find.byKey(const ValueKey('reaction-👍'));
+    await tester.tap(thumb);
+    session.pendingReaction!
+        .complete({'ok': true, 'sent': false, 'emoji': '👍'});
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Reply not confirmed'), findsOneWidget);
+    session.pendingReaction = null;
+    await tester.tap(thumb);
+    await tester.pumpAndSettle();
+    expect(session.posts.length, 2);
+    expect(session.posts.first.$3, session.posts.last.$3);
+    expect(find.textContaining('Reply not confirmed'), findsNothing);
+  });
+
+  testWidgets('read-only mailbox cannot send a reaction', (tester) async {
+    final session = MailFixture(allowSend: false);
+    await reader(tester, session);
+    await action(tester, 'React by email');
+    expect(find.byKey(const ValueKey('reaction-👍')), findsNothing);
+    expect(session.posts, isEmpty);
+  });
 }

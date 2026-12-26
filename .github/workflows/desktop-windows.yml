@@ -32,9 +32,15 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$version" packaging\windows.iss
           if ($LASTEXITCODE) { throw 'Installer failed' }
           Get-FileHash build\Hanasand-Desktop-x64.exe -Algorithm SHA256
+      - name: Validate unsigned MSIX with test identity
+        run: |
+          ./packaging/build-msix.ps1
+          Get-FileHash build\Hanasand-Desktop-x64.msix -Algorithm SHA256
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64-test
-          path: flutter_desktop/build/Hanasand-Desktop-x64.exe
+          path: |
+            flutter_desktop/build/Hanasand-Desktop-x64.exe
+            flutter_desktop/build/Hanasand-Desktop-x64.msix
           if-no-files-found: error
           retention-days: 3

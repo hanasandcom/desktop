@@ -22,6 +22,7 @@ class _Session extends Fake implements DesktopSession {
   @override
   Future<Object?> getCdnJson(String path,
       {Map<String, String> query = const {}}) {
+    if (path == 'albums') return Future.value([]);
     expect(path, 'files/user/$userId');
     pages.add(query);
     return rows(int.parse(query['offset']!));

@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jose/jose.dart';
+import 'chat_upload.dart';
 
 String _encode(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
 String _part(Object data) => _encode(utf8.encode(jsonEncode(data)));
@@ -38,6 +39,7 @@ class DeviceIdentity {
     if (!const {
           'https://api.hanasand.com',
           'https://cdn.hanasand.com',
+          'https://mail.hanasand.com',
           'https://identity.hanasand.com'
         }.contains(uri.origin) ||
         uri.userInfo.isNotEmpty ||
@@ -203,6 +205,34 @@ class DesktopSession {
           {Map<String, String> query = const {}}) =>
       _request(path, query, null, null, 'DELETE');
 
+  Future<Object?> deleteWithBody(String path, Map<String, dynamic> body) =>
+      _request(path, const {}, body, null, 'DELETE');
+
+  Future<Object?> patchCdnJson(String path, Map<String, dynamic> body) =>
+      _request(path, const {}, body, null, 'PATCH', false, true);
+
+  Future<Object?> postCdnJson(String path, Map<String, dynamic> body) =>
+      _request(path, const {}, body, null, 'POST', false, true);
+
+  Future<String> uploadPrivateChatImage(String name, Uint8List jpeg) async {
+    final uri = Uri.https('cdn.hanasand.com', '/api/files');
+    final random = Random.secure();
+    final boundary = _encode(List.generate(24, (_) => random.nextInt(256)));
+    final bytes = chatUploadBody(boundary, name, jpeg);
+    final result = await _send(
+        uri,
+        {
+          ..._device.headers(uri, 'POST', _token),
+          'id': userId,
+          'Origin': 'https://cdn.hanasand.com',
+          'Cache-Control': 'no-store',
+          'Content-Type': 'multipart/form-data; boundary=$boundary',
+        },
+        null,
+        upload: bytes);
+    return privateUploadId(result, userId);
+  }
+
   Future<Object?> _request(
       String path, Map<String, String> query, Map<String, dynamic>? body,
       [String? idempotencyKey,
@@ -215,7 +245,7 @@ class DesktopSession {
       throw ArgumentError('Invalid API path');
     final uri = Uri(
         scheme: 'https',
-        host: cdn ? 'cdn.hanasand.com' : 'api.hanasand.com',
+        host: desktopApiHost(parts.join('/'), cdn: cdn),
         pathSegments: ['api', ...parts],
         queryParameters: query.isEmpty ? null : query);
     return _send(
@@ -225,6 +255,9 @@ class DesktopSession {
           'id': userId,
           if (cdn) 'Origin': 'https://cdn.hanasand.com',
           if (cdn) 'Cache-Control': 'no-store',
+          if (cdn && needsCdnCookie(uri))
+            'Cookie':
+                'id=${Uri.encodeComponent(userId)}; access_token=${Uri.encodeComponent(_token)}',
           if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
           if (!cdn && organization.isNotEmpty && organization != 'personal')
             'x-organization-id': organization,
@@ -236,7 +269,7 @@ class DesktopSession {
 
   static Future<Object?> _send(
       Uri uri, Map<String, String> headers, Map<String, dynamic>? body,
-      {String method = "POST", bool binary = false}) async {
+      {String method = "POST", bool binary = false, Uint8List? upload}) async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15);
     try {
@@ -251,14 +284,23 @@ class DesktopSession {
                   ? '*/*'
                   : 'application/json');
       headers.forEach((key, value) => req.headers.set(key, value));
-      if (body != null) {
+      if (upload != null) {
+        req.contentLength = upload.length;
+        req.add(upload);
+      } else if (body != null) {
         req.headers.contentType = ContentType.json;
         req.add(utf8.encode(jsonEncode(body)));
       }
-      final power = method == 'POST' &&
-          RegExp(r'^/api/vm/[^/]+/(start|stop|restart)$').hasMatch(uri.path);
-      final response =
-          await req.close().timeout(Duration(seconds: power ? 180 : 20));
+      final power = (method == 'DELETE' && uri.path.startsWith('/api/vm/')) ||
+          method == 'POST' &&
+              RegExp(r'^/api/vm/[^/]+/(start|stop|restart)$')
+                  .hasMatch(uri.path);
+      final response = await req.close().timeout(Duration(
+          seconds: power
+              ? 180
+              : upload != null
+                  ? 90
+                  : 20));
       if (response.statusCode < 200 || response.statusCode >= 300)
         throw SessionFailure(response.statusCode);
       if (binary) {
@@ -315,3 +357,20 @@ class _SocketClient implements HttpClient {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+String desktopApiHost(String path, {required bool cdn}) {
+  if (cdn) return 'cdn.hanasand.com';
+  if (RegExp(r'^mail/(reminders(/[0-9]{1,18})?|message/[^/]+/reactions)$')
+      .hasMatch(path)) {
+    return 'mail.hanasand.com';
+  }
+  return 'api.hanasand.com';
+}
+
+// These CDN handlers still use cookie-based session lookup. Never persist
+// cookies or follow redirects, even to another Hanasand service.
+bool needsCdnCookie(Uri uri) =>
+    uri.origin == 'https://cdn.hanasand.com' &&
+    uri.userInfo.isEmpty &&
+    RegExp(r'^/api/(albums(/[a-zA-Z0-9_-]+)*|files/[a-zA-Z0-9_-]+/favorite)$')
+        .hasMatch(uri.path);

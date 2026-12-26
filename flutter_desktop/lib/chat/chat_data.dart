@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'chat_images.dart';
+
 typedef ChatJson = Map<String, dynamic>;
 
 String text(Object? value) => value is String ? value : '';
@@ -67,7 +69,10 @@ class ChatLine {
   bool pending, failed;
   final activities = <String, ChatJson>{};
 
-  static ChatLine? read(ChatJson row) {
+  final images = <ChatImage>[];
+  final files = <ChatJson>[];
+
+  static ChatLine? read(ChatJson row, {String owner = ''}) {
     final id = chatId(row['id']);
     if (id.isEmpty || !['user', 'assistant'].contains(row['role'])) return null;
     final user = row['role'] == 'user';
@@ -75,7 +80,7 @@ class ChatLine {
     final pending = !user && !failed && row['pending'] == true;
     final meta = row['metadata'];
     final content = text(row['content']);
-    return ChatLine(
+    final line = ChatLine(
         id,
         user,
         user
@@ -89,6 +94,12 @@ class ChatLine {
         label: pending && meta is Map
             ? progressText(meta['toolProgressLabel'])
             : '');
+    final attachments = meta is Map ? meta['files'] : row['files'];
+    for (final file in rows(attachments).take(25)) {
+      final photo = ChatImage.reference(file, owner);
+      if (photo != null) line.images.add(ChatImage(photo: photo));
+    }
+    return line;
   }
 
   void tool(ChatJson event) {
@@ -117,6 +128,7 @@ class ChatLine {
         'pending': pending,
         'error': failed,
         'metadata': {
+          if (files.isNotEmpty) 'files': files,
           if (pending && label.isNotEmpty) 'toolProgressLabel': label,
           if (activities.isNotEmpty)
             'toolActivities': activities.values.toList(),
@@ -155,7 +167,7 @@ class ChatThread {
           writable: writable, pinned: pinned(c))
         ..updatedAt = DateTime.tryParse(text(c['updatedAt']));
       for (final row in rows(c['messages'])) {
-        final line = ChatLine.read(row);
+        final line = ChatLine.read(row, owner: userId);
         if (line != null) thread.lines[line.id] = line;
       }
       return thread;

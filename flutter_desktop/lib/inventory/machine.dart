@@ -59,7 +59,7 @@ class Machine {
     for (final row in body) {
       if (row is! Map<String, dynamic>)
         throw const FormatException('Invalid machine');
-      if (row['deleted_at'] != null) continue;
+      if (row['deleted_at'] != null && row['delete_after'] == null) continue;
       String field(String key) => row[key]?.toString().trim() ?? '';
       final id = field('name');
       if (id.isEmpty) throw const FormatException('Missing machine name');
@@ -84,9 +84,14 @@ class Machine {
               .trim(),
           field('status_reason'),
           [
+            if (row['delete_after'] != null &&
+                row['can_delete'] == true &&
+                RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$').hasMatch(id))
+              'Restore',
             if (row['instance_missing'] != true &&
                 row['delete_after'] == null &&
                 RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$').hasMatch(id)) ...[
+              if (row['can_delete'] == true) 'Delete',
               if (row['can_rename'] == true) 'Rename',
               if (row['can_manage'] == true) ...[
                 if (['stopped', 'offline', 'shut off']

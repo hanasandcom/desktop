@@ -36,6 +36,14 @@ class _LibraryViewState extends State<_LibraryView> {
   bool _fetching = false;
   bool _failed = false;
   bool _favorites = false;
+  bool _trash = false, _writing = false, _albumError = false;
+  GalleryPhoto? _confirm;
+  GalleryAlbum? _album;
+  List<GalleryAlbum> _albums = [];
+  List<String> _months = [];
+  String _month = '';
+  int _albumVersion = 0;
+
   bool _active = false;
   bool _initialized = false;
   String _search = '';
@@ -63,6 +71,7 @@ class _LibraryViewState extends State<_LibraryView> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_active) return;
         if (!_initialized) {
+          _loadAlbums();
           _load();
         } else {
           _checkOlder();
@@ -86,14 +95,50 @@ class _LibraryViewState extends State<_LibraryView> {
     if (position.hasContentDimensions && position.extentAfter < 300) _load();
   }
 
-  void _applyFilters({bool? favorites}) {
+  Future<void> _loadAlbums() async {
+    final request = ++_albumVersion;
+    try {
+      final albums = await _library.albums();
+      if (!mounted || request != _albumVersion) return;
+      setState(() {
+        _albums = albums;
+        _albumError = false;
+      });
+      if (_album != null &&
+          !albums.any((a) =>
+              a.id == _album!.id &&
+              a.role == _album!.role &&
+              a.owner == _album!.owner)) _open();
+    } catch (error) {
+      if (!mounted || request != _albumVersion) return;
+      setState(() {
+        _albumError = true;
+        if (error is SessionFailure &&
+            (error.status == 401 || error.status == 403)) _albums = [];
+      });
+      if (_albums.isEmpty && _album != null) _open();
+    }
+  }
+
+  void _open(
+      {GalleryAlbum? album, bool favorites = false, bool trash = false}) {
+    _input.clear();
+    _album = album;
+    _favorites = favorites;
+    _trash = trash;
+    _months = [];
+    _month = '';
+    _applyFilters(force: true);
+  }
+
+  void _applyFilters({bool force = false}) {
     _debounce?.cancel();
     final query = _input.text.trim();
-    if (query == _search && favorites == null) return;
+    if (query == _search && !force) return;
     _version++;
     setState(() {
       _search = query;
-      _favorites = favorites ?? _favorites;
+      _confirm = null;
       _photos.clear();
       _seen.clear();
       _preview = null;
@@ -116,10 +161,14 @@ class _LibraryViewState extends State<_LibraryView> {
       _failed = false;
     });
     try {
-      final page = await _library.load(start, _search, _favorites);
+      final result = await _library.page(start, _search,
+          favorites: _favorites, trash: _trash, album: _album, month: _month);
+      final page = result.photos;
       if (!mounted || version != _version) return;
       setState(() {
+        _months = result.months;
         if (refresh) {
+          _confirm = null;
           _photos.clear();
           _seen.clear();
           _preview = null;
@@ -130,9 +179,8 @@ class _LibraryViewState extends State<_LibraryView> {
         }
         // Offsets refer to the raw CDN page, including overlap on a moving feed.
         _offset = start + page.length;
-        _hasMore = page.length == GalleryLibrary.pageSize &&
-            _photos.length > oldLength &&
-            _offset <= 1000000;
+        _hasMore =
+            result.more && _photos.length > oldLength && _offset <= 1000000;
         _fetching = false;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -142,7 +190,11 @@ class _LibraryViewState extends State<_LibraryView> {
       if (!mounted || version != _version) return;
       setState(() {
         if (error is SessionFailure &&
-            (error.status == 401 || error.status == 403)) {
+            (error.status == 401 ||
+                error.status == 403 ||
+                (_album != null && error.status == 404))) {
+          _confirm = null;
+          _months = [];
           _photos.clear();
           _seen.clear();
           _preview = null;
@@ -162,19 +214,128 @@ class _LibraryViewState extends State<_LibraryView> {
         offstage: selected != null,
         child: ExcludeFocus(
           excluding: selected != null,
-          child: Column(children: [
-            _toolbar(),
-            Expanded(child: _grid()),
-          ]),
+          child: LayoutBuilder(builder: (_, bounds) {
+            final wide = bounds.maxWidth >= 680;
+            return Row(children: [
+              if (wide) ...[
+                SizedBox(width: 184, child: _sidebar()),
+                const VerticalDivider(width: 1)
+              ],
+              Expanded(
+                  child: Column(children: [
+                _toolbar(wide),
+                Expanded(child: _grid()),
+              ])),
+            ]);
+          }),
         ),
       ),
       if (selected != null) _viewer(selected),
     ]);
   }
 
-  Widget _toolbar() => Padding(
+  String get _collection =>
+      _album?.name ??
+      (_trash
+          ? _tr('Trash', 'Papirkurv', 'Papelera')
+          : _favorites
+              ? _tr('Favorites', 'Favoritter', 'Favoritos')
+              : _tr('Photos', 'Bilder', 'Fotos'));
+
+  Widget _sidebar() {
+    Widget entry(
+            String label, IconData icon, bool selected, VoidCallback open) =>
+        ListTile(
+            dense: true,
+            selected: selected,
+            leading: Icon(icon, size: 18),
+            minLeadingWidth: 20,
+            horizontalTitleGap: 8,
+            title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            onTap: open);
+    return ListView.builder(
+        primary: false,
+        padding: EdgeInsets.zero,
+        itemCount: 4 + _albums.length + (_albumError ? 1 : 0),
+        itemBuilder: (_, i) {
+          if (i == 0)
+            return entry(
+                _tr('Photos', 'Bilder', 'Fotos'),
+                Icons.photo_library_outlined,
+                !_trash && !_favorites && _album == null,
+                () => _open());
+          if (i == 1)
+            return entry(
+                _tr('Favorites', 'Favoritter', 'Favoritos'),
+                Icons.favorite_border,
+                _favorites,
+                () => _open(favorites: true));
+          if (i == 2)
+            return entry(_tr('Trash', 'Papirkurv', 'Papelera'),
+                Icons.delete_outline, _trash, () => _open(trash: true));
+          if (i == 3)
+            return _albums.isEmpty && !_albumError
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
+                    child: Text(_tr('Albums', 'Album', 'Álbumes'),
+                        style: Theme.of(context).textTheme.labelSmall));
+          if (i - 4 >= _albums.length)
+            return entry(
+                _tr('Retry albums', 'Last album på nytt', 'Reintentar álbumes'),
+                Icons.refresh,
+                false,
+                _loadAlbums);
+          final album = _albums[i - 4];
+          return entry(
+              album.name,
+              album.pinned
+                  ? Icons.push_pin_outlined
+                  : album.role == 'owner'
+                      ? Icons.photo_album_outlined
+                      : Icons.people_outline,
+              _album?.id == album.id,
+              () => _open(album: album));
+        });
+  }
+
+  Widget _collectionMenu() => PopupMenuButton<Object>(
+        tooltip: _collection,
+        icon: const Icon(Icons.folder_open),
+        onSelected: (i) {
+          if (i == -4) {
+            _loadAlbums();
+            return;
+          }
+          if (i is GalleryAlbum) {
+            if (_albums.contains(i)) _open(album: i);
+            return;
+          }
+          _open(favorites: i == -2, trash: i == -3);
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(
+              value: -1, child: Text(_tr('Photos', 'Bilder', 'Fotos'))),
+          PopupMenuItem(
+              value: -2,
+              child: Text(_tr('Favorites', 'Favoritter', 'Favoritos'))),
+          PopupMenuItem(
+              value: -3, child: Text(_tr('Trash', 'Papirkurv', 'Papelera'))),
+          if (_albumError)
+            PopupMenuItem(
+                value: -4,
+                child: Text(_tr('Retry albums', 'Last album på nytt',
+                    'Reintentar álbumes'))),
+          if (_albums.isNotEmpty) const PopupMenuDivider(),
+          for (final album in _albums)
+            PopupMenuItem(value: album, child: Text(album.name)),
+        ],
+      );
+
+  Widget _toolbar(bool wide) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(children: [
+          if (!wide) _collectionMenu(),
           Expanded(
               child: TextField(
             controller: _input,
@@ -183,7 +344,9 @@ class _LibraryViewState extends State<_LibraryView> {
               counterText: '',
               isDense: true,
               prefixIcon: const Icon(Icons.search),
-              hintText: _tr('Search photos', 'Søk i bilder', 'Buscar fotos'),
+              hintText: !wide || _trash
+                  ? _collection
+                  : _tr('Search photos', 'Søk i bilder', 'Buscar fotos'),
               suffixIcon: _input.text.isEmpty
                   ? null
                   : IconButton(
@@ -205,17 +368,40 @@ class _LibraryViewState extends State<_LibraryView> {
             },
             onSubmitted: (_) => _applyFilters(),
           )),
-          IconButton(
-            tooltip: _tr('Favorites', 'Favoritter', 'Favoritos'),
-            isSelected: _favorites,
-            icon: const Icon(Icons.favorite_border),
-            selectedIcon: const Icon(Icons.favorite),
-            onPressed: () => _applyFilters(favorites: !_favorites),
-          ),
+          if (_album != null && (_months.isNotEmpty || _month.isNotEmpty))
+            PopupMenuButton<String>(
+              tooltip: _month.isEmpty
+                  ? _tr('All months', 'Alle måneder', 'Todos los meses')
+                  : _month,
+              initialValue: _month,
+              icon: Icon(_month.isEmpty
+                  ? Icons.calendar_today_outlined
+                  : Icons.filter_alt),
+              onSelected: (month) {
+                _month = month;
+                _applyFilters(force: true);
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                    value: '',
+                    child: Text(
+                        _tr('All months', 'Alle måneder', 'Todos los meses'))),
+                for (final month in _months)
+                  PopupMenuItem(
+                      value: month,
+                      child: Text(MaterialLocalizations.of(context)
+                          .formatMonthYear(DateTime.parse('$month-01')))),
+              ],
+            ),
           IconButton(
             tooltip: _tr('Refresh', 'Oppdater', 'Actualizar'),
             icon: const Icon(Icons.refresh),
-            onPressed: _fetching ? null : () => _load(refresh: true),
+            onPressed: _fetching || _writing
+                ? null
+                : () {
+                    _loadAlbums();
+                    _load(refresh: true);
+                  },
           ),
         ]),
       );
@@ -225,8 +411,15 @@ class _LibraryViewState extends State<_LibraryView> {
       if (_failed) return _retry();
       if (!_initialized || _fetching)
         return const Center(child: CircularProgressIndicator.adaptive());
+      if (_trash)
+        return Center(
+            child: Text(_search.isEmpty
+                ? _tr('Trash is empty', 'Papirkurven er tom',
+                    'La papelera está vacía')
+                : _tr('No matching files', 'Ingen filer funnet',
+                    'No se encontraron archivos')));
       return Center(
-          child: Text(_search.isEmpty && !_favorites
+          child: Text(_search.isEmpty && !_favorites && _month.isEmpty
               ? _tr('No photos', 'Ingen bilder', 'Sin fotos')
               : _tr('No matching photos', 'Ingen bilder funnet',
                   'No hay fotos coincidentes')));
@@ -244,15 +437,21 @@ class _LibraryViewState extends State<_LibraryView> {
         slivers: [
           SliverPadding(
             padding: const EdgeInsets.all(8),
-            sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 172,
-                mainAxisSpacing: 4,
-                crossAxisSpacing: 4,
-              ),
-              itemCount: _photos.length,
-              itemBuilder: (_, i) => _tile(i),
-            ),
+            sliver: _trash
+                ? SliverList.builder(
+                    itemCount: _photos.length,
+                    itemBuilder: (_, i) => _trashRow(_photos[i]),
+                  )
+                : SliverGrid.builder(
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 172,
+                      mainAxisSpacing: 4,
+                      crossAxisSpacing: 4,
+                    ),
+                    itemCount: _photos.length,
+                    itemBuilder: (_, i) => _tile(i),
+                  ),
           ),
           if (_failed)
             SliverToBoxAdapter(child: _retry())
@@ -283,6 +482,92 @@ class _LibraryViewState extends State<_LibraryView> {
         : '$name · ${MaterialLocalizations.of(context).formatMediumDate(date)}';
   }
 
+  Future<void> _change(GalleryPhoto photo) async {
+    if (_writing || !_photos.contains(photo)) return;
+    setState(() => _writing = true);
+    try {
+      final GalleryPhoto? updated;
+      if (photo.trashed) {
+        if (_confirm != photo) return;
+        await _library.restore(photo);
+        updated = null;
+      } else {
+        updated = await _library.toggleFavorite(photo);
+      }
+      if (!mounted || !_photos.contains(photo)) return;
+      setState(() {
+        _confirm = null;
+        if (updated == null || (_favorites && !updated.favorite)) {
+          _preview = null;
+          _photos.remove(photo);
+          _seen.remove(photo.id);
+          _offset--;
+          _version++;
+          _fetching = false;
+        } else {
+          _photos[_photos.indexOf(photo)] = updated;
+        }
+      });
+      if (_photos.isEmpty && _hasMore) _load();
+    } catch (_) {
+      if (mounted && _active && _photos.contains(photo)) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(photo.trashed
+                ? _tr('Could not restore file', 'Kunne ikke gjenopprette filen',
+                    'No se pudo restaurar el archivo')
+                : _tr(
+                    'Could not update favorites',
+                    'Kunne ikke oppdatere favoritter',
+                    'No se pudieron actualizar los favoritos'))));
+      }
+    } finally {
+      if (mounted) setState(() => _writing = false);
+    }
+  }
+
+  Widget _trashRow(GalleryPhoto photo) {
+    final confirm = _confirm == photo;
+    return ListTile(
+      key: ObjectKey(photo),
+      leading: SizedBox.square(
+          dimension: 42,
+          child: photo.image
+              ? GalleryImage(photo: photo, library: _library)
+              : const Icon(Icons.insert_drive_file_outlined)),
+      title: Text(photo.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: confirm
+          ? Text(_tr('Restore this file?', 'Gjenopprette filen?',
+              '¿Restaurar este archivo?'))
+          : photo.date == null
+              ? null
+              : Text(MaterialLocalizations.of(context)
+                  .formatMediumDate(photo.date!)),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (confirm)
+          IconButton(
+              tooltip: _tr('Cancel', 'Avbryt', 'Cancelar'),
+              onPressed:
+                  _writing ? null : () => setState(() => _confirm = null),
+              icon: const Icon(Icons.close)),
+        IconButton(
+            tooltip: confirm
+                ? _tr('Confirm restore', 'Bekreft gjenoppretting',
+                    'Confirmar restauración')
+                : _tr('Restore', 'Gjenopprett', 'Restaurar'),
+            onPressed: _writing
+                ? null
+                : () {
+                    if (confirm) {
+                      _change(photo);
+                    } else {
+                      setState(() => _confirm = photo);
+                    }
+                  },
+            icon: Icon(confirm ? Icons.check : Icons.restore)),
+      ]),
+    );
+  }
+
   Widget _tile(int index) {
     final photo = _photos[index];
     return Tooltip(
@@ -290,6 +575,14 @@ class _LibraryViewState extends State<_LibraryView> {
       message: _label(photo),
       child: Stack(fit: StackFit.expand, children: [
         GalleryImage(photo: photo, library: _library),
+        if (photo.favorite)
+          const Positioned(
+              right: 6,
+              bottom: 6,
+              child: Icon(Icons.favorite,
+                  color: Colors.white,
+                  size: 18,
+                  shadows: [Shadow(blurRadius: 4)])),
         Material(
             type: MaterialType.transparency,
             child: InkWell(
@@ -330,6 +623,17 @@ class _LibraryViewState extends State<_LibraryView> {
               Expanded(
                   child: Text(_label(photo),
                       maxLines: 1, overflow: TextOverflow.ellipsis)),
+              if (photo.canFavorite)
+                IconButton(
+                    tooltip: photo.favorite
+                        ? _tr('Remove from favorites', 'Fjern fra favoritter',
+                            'Quitar de favoritos')
+                        : _tr('Add to favorites', 'Legg til i favoritter',
+                            'Añadir a favoritos'),
+                    icon: Icon(photo.favorite
+                        ? Icons.favorite
+                        : Icons.favorite_border),
+                    onPressed: _writing ? null : () => _change(photo)),
               IconButton(
                   tooltip: _tr('Older', 'Eldre', 'Anterior'),
                   icon: const Icon(Icons.chevron_left),

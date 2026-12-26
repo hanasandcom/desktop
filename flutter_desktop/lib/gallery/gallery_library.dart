@@ -4,12 +4,46 @@ import 'dart:typed_data';
 
 import '../session.dart';
 
+String _id(Object? value) {
+  if (value is! String ||
+      !RegExp(r'^[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,127}$').hasMatch(value)) {
+    throw const FormatException();
+  }
+  return value;
+}
+
+final _validMonth = RegExp(r'^\d{4}-(0[1-9]|1[0-2])$');
+
+class GalleryAlbum {
+  const GalleryAlbum._(this.id, this.name, this.owner, this.role, this.pinned);
+  final String id, name, owner, role;
+  final bool pinned;
+
+  static GalleryAlbum decode(Object? row, String user) {
+    if (row is! Map) throw const FormatException();
+    final name = row['name'], owner = row['owner'], role = row['member_role'];
+    if (name is! String ||
+        name.trim().isEmpty ||
+        name.length > 120 ||
+        owner is! String ||
+        owner.isEmpty ||
+        role is! String ||
+        !const {'owner', 'contributor', 'viewer'}.contains(role) ||
+        (role == 'owner') != (owner == user)) throw const FormatException();
+    return GalleryAlbum._(
+        _id(row['id']), name, owner, role, row['is_pinned'] == true);
+  }
+}
+
 class GalleryPhoto {
   final String id;
   final String name;
   final DateTime? date;
 
-  const GalleryPhoto._(this.id, this.name, this.date);
+  final bool favorite, canFavorite, trashed, image;
+  final String _account;
+  const GalleryPhoto._(this.id, this.name, this.date, this.favorite,
+      this.canFavorite, this.trashed, this.image, this._account);
 
   static const _types = {
     'image/jpeg',
@@ -21,18 +55,16 @@ class GalleryPhoto {
     'image/heif',
   };
 
-  static GalleryPhoto decode(Object? raw, String owner) {
+  static GalleryPhoto decode(Object? raw, String owner) => _decode(raw, owner);
+  static GalleryPhoto _decode(Object? raw, String owner,
+      {bool shared = false, bool trash = false}) {
     if (raw is! Map ||
-        raw['owner'] != null && raw['owner'] != owner ||
-        !_types.contains(raw['type']) ||
-        raw['id'] is! String) {
+        raw['type'] is! String ||
+        (!trash && !_types.contains(raw['type'])) ||
+        (!shared && raw['owner'] != null && raw['owner'] != owner) ||
+        ((shared || trash) && (raw['owner'] is! String || raw['owner'] == '')))
       throw const FormatException();
-    }
-    final id = raw['id'] as String;
-    // A CDN result can supply an opaque identifier, never a URL or path.
-    if (!RegExp(r'^[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,127}$').hasMatch(id)) {
-      throw const FormatException();
-    }
+    final id = _id(raw['id']);
     final name = raw['name'];
     DateTime? date(String snake, String camel) {
       final value = raw[snake] ?? raw[camel];
@@ -42,9 +74,16 @@ class GalleryPhoto {
     return GalleryPhoto._(
       id,
       name is String ? name.trim() : '',
-      date('photo_taken_at', 'photoTakenAt') ??
-          date('source_modified_at', 'sourceModifiedAt') ??
-          date('uploaded_at', 'uploadedAt'),
+      trash
+          ? date('deleted_at', 'deletedAt')
+          : date('photo_taken_at', 'photoTakenAt') ??
+              date('source_modified_at', 'sourceModifiedAt') ??
+              date('uploaded_at', 'uploadedAt'),
+      raw['owner'] == owner && raw['is_favorite'] == true,
+      !trash && raw['owner'] == owner,
+      trash,
+      _types.contains(raw['type']),
+      owner,
     );
   }
 }
@@ -56,6 +95,21 @@ class GalleryLibrary {
 
   Future<List<GalleryPhoto>> load(
       int offset, String search, bool favorites) async {
+    return (await page(offset, search, favorites: favorites)).photos;
+  }
+
+  Future<List<GalleryAlbum>> albums() async {
+    final result = await session.getCdnJson('albums');
+    if (result is! List) throw const FormatException();
+    return [for (final row in result) GalleryAlbum.decode(row, session.userId)];
+  }
+
+  Future<({List<GalleryPhoto> photos, List<String> months, bool more})> page(
+      int offset, String search,
+      {bool favorites = false,
+      bool trash = false,
+      GalleryAlbum? album,
+      String month = ''}) async {
     final owner = session.userId;
     if (offset < 0 ||
         offset > 1000000 ||
@@ -64,20 +118,80 @@ class GalleryLibrary {
         owner == '..' ||
         owner.contains('/') ||
         search.length > 120 ||
-        search.contains('\x00')) {
-      throw const FormatException();
-    }
-    final result = await session.getCdnJson('files/user/$owner', query: {
+        search.contains('\x00') ||
+        (month.isNotEmpty && (album == null || !_validMonth.hasMatch(month))) ||
+        (album != null && (trash || favorites)) ||
+        (trash && favorites)) throw const FormatException();
+    final path = album != null
+        ? 'albums/${album.id}'
+        : trash
+            ? 'files/trash'
+            : 'files/user/$owner';
+    final result = await session.getCdnJson(path, query: {
       'limit': '$pageSize',
       'offset': '$offset',
-      'media': 'images',
-      // The default CDN order is capture date, then source date, newest first.
       'search': search.trim(),
+      if (!trash) 'media': 'images',
       if (favorites) 'favorites': 'true',
+      if (month.isNotEmpty) 'month': month,
     });
-    if (result is! List || result.length > pageSize)
+    final months = <String>{};
+    Object? items = result;
+    int? total;
+    if (album != null) {
+      if (result is! Map ||
+          result['id'] != album.id ||
+          result['owner'] != album.owner ||
+          result['role'] != album.role ||
+          result['offset'] != offset ||
+          result['limit'] != pageSize ||
+          result['month'] != month ||
+          result['total'] is! int ||
+          result['timeline'] is! List) {
+        throw const FormatException();
+      }
+      total = result['total'] as int;
+      if (total < 0) throw const FormatException();
+      for (final row in result['timeline'] as List) {
+        final key = row is Map ? row['month_key'] : null;
+        if (key is String && _validMonth.hasMatch(key)) months.add(key);
+      }
+      items = result['items'];
+    }
+    if (items is! List || items.length > pageSize)
       throw const FormatException();
-    return [for (final row in result) GalleryPhoto.decode(row, owner)];
+    final photos = [
+      for (final row in items)
+        GalleryPhoto._decode(row, owner, shared: album != null, trash: trash)
+    ];
+    return (
+      photos: photos,
+      months: months.toList(),
+      more: total == null
+          ? items.length == pageSize
+          : offset + items.length < total
+    );
+  }
+
+  Future<GalleryPhoto> toggleFavorite(GalleryPhoto photo) async {
+    if (!photo.canFavorite || photo._account != session.userId)
+      throw const FormatException();
+    final next = !photo.favorite;
+    final result = await session
+        .patchCdnJson('files/${photo.id}/favorite', {'favorite': next});
+    if (result is! Map ||
+        result['id'] != photo.id ||
+        result['favorite'] != next) throw const FormatException();
+    return GalleryPhoto._(photo.id, photo.name, photo.date, next, true, false,
+        true, photo._account);
+  }
+
+  Future<void> restore(GalleryPhoto photo) async {
+    if (!photo.trashed || photo._account != session.userId)
+      throw const FormatException();
+    final result = await session.postCdnJson('files/${photo.id}/restore', {});
+    if (result is! Map || result['restored'] != photo.id)
+      throw const FormatException();
   }
 
   // Limit simultaneous image reads. Scrolled-off tiles release their slots
@@ -90,6 +204,9 @@ class GalleryLibrary {
     required bool original,
     required bool Function() current,
   }) async {
+    if (photo._account != session.userId ||
+        !photo.image ||
+        (photo.trashed && original)) throw const FormatException();
     if (_active >= 4) {
       final slot = Completer<void>();
       _waiting.add(slot);
@@ -100,6 +217,9 @@ class GalleryLibrary {
     try {
       if (!current()) return null;
       final path = 'files/${photo.id}';
+      if (photo.trashed)
+        return await session.getCdnBytes(path,
+            query: const {'variant': 'thumbnail', 'trash': '1'});
       if (!original) {
         try {
           return await session
