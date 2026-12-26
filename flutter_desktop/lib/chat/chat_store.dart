@@ -10,6 +10,7 @@ import 'chat_images.dart';
 
 import '../session.dart';
 import 'chat_data.dart';
+import 'chat_browser.dart';
 
 // The shortcut and main pane share one connection per authenticated session.
 class ChatStore extends ChangeNotifier {
@@ -80,6 +81,7 @@ class ChatStore extends ChangeNotifier {
         final key = (thread.id, line.id);
         final seen = _activity[key];
         if (seen == null || seen.add(_idle).isAfter(cutoff)) continue;
+        _clearBrowsers(line.id);
         _interrupted.add(key);
         _buffers.remove(line.id);
         line
@@ -271,6 +273,9 @@ class ChatStore extends ChangeNotifier {
           _drafts[selected!.id] = draft.text;
           draft.text = _drafts[''] ?? '';
         }
+        for (final id in _browsers.keys.map((key) => key.$1).toSet()) {
+          if (current?.lines[id]?.pending != true) _clearBrowsers(id);
+        }
         selected = current;
       }
       _watchObserver();
@@ -285,6 +290,7 @@ class ChatStore extends ChangeNotifier {
 
   void select(ChatThread? thread) {
     if (pending != null || selected == thread) return;
+    _clearBrowsers();
     _clearSlots();
     imageError = false;
     _drafts[selected?.id ?? ''] = draft.text;
@@ -327,7 +333,72 @@ class ChatStore extends ChangeNotifier {
     }
   }
 
+  // Only the selected conversation may hold frames. Never serialize them
+  // into ChatLine or send them back with conversation upserts.
+  final _browsers = <(String, String, String), ValueNotifier<BrowserFrame>>{};
+
+  Iterable<((String, String, String), ValueNotifier<BrowserFrame>)> previews(
+      ChatLine line) sync* {
+    for (final entry in _browsers.entries) {
+      if (entry.key.$1 == line.id) yield (entry.key, entry.value);
+    }
+  }
+
+  void sendInput((String, String, String) key,
+      ValueNotifier<BrowserFrame> frames, ChatJson input) {
+    final thread = selected;
+    if (!connected ||
+        _ended ||
+        thread == null ||
+        !thread.writable ||
+        thread.lines[key.$1]?.pending != true ||
+        _browsers[key] != frames ||
+        !frames.value.live) return;
+    try {
+      _socket?.add(jsonEncode({
+        'type': 'browser_input',
+        'conversationId': thread.id,
+        'assistantMessageId': key.$1,
+        'toolId': key.$2,
+        'browserId': key.$3,
+        'input': input
+      }));
+    } on StateError {
+      _lost(_generation);
+    }
+  }
+
+  void _clearBrowsers([String? message]) {
+    for (final key in _browsers.keys.toList()) {
+      if (message == null || key.$1 == message) {
+        _browsers.remove(key)!.value = BrowserFrame.closed(key.$3);
+      }
+    }
+  }
+
+  void _receiveBrowser(String id, ChatJson event) {
+    final tool = text(event['toolId']);
+    if (!RegExp(r'^[\w.:-]{1,160}$').hasMatch(tool)) return;
+    final frame = readBrowserFrame(event['browser']);
+    if (frame == null) return;
+    final key = (id, tool, frame.id);
+    final current = _browsers[key];
+    if (!frame.live) {
+      if (current == null) return;
+      _browsers.remove(key);
+      current.value = frame;
+    } else if (current != null) {
+      current.value = frame;
+      return;
+    } else {
+      if (_browsers.length >= 8) return;
+      _browsers[key] = ValueNotifier(frame);
+    }
+    notifyListeners();
+  }
+
   void _disconnect() {
+    _clearBrowsers();
     ++_generation;
     _connecting = false;
     _retry?.cancel();
@@ -449,7 +520,10 @@ class ChatStore extends ChangeNotifier {
       _activity[key] = DateTime.now();
       _watchObserver();
     }
-    if (type == 'prompt_browser') return;
+    if (type == 'prompt_browser') {
+      _receiveBrowser(id, event);
+      return;
+    }
     if (type == 'prompt_tool') {
       final last = line.activities[chatId(event['toolId'])];
       if (last != null &&
@@ -471,13 +545,14 @@ class ChatStore extends ChangeNotifier {
       line.label = '';
     }
     if (type == 'prompt_complete' || type == 'prompt_error') {
+      _clearBrowsers(id);
       if (type == 'prompt_complete' && text(event['content']).isNotEmpty) {
         line.content = publicAnswer(event['content']);
       }
       _buffers.remove(id);
       if (type == 'prompt_complete') {
         line.pending = false;
-        line.readNavigation(event['artifacts']);
+        line.readArtifacts(event['artifacts']);
       }
       if (mine) {
         _finish(failed: type == 'prompt_error');

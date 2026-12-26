@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../destinations.dart';
 import 'chat_images.dart';
+import 'chat_visual_validation.dart';
 
 typedef ChatJson = Map<String, dynamic>;
 
@@ -72,9 +73,15 @@ class ChatLine {
 
   final destinations = <Destination>{};
 
-  void readNavigation(Object? artifacts) {
+  final visuals = <ChatJson>[];
+
+  void readArtifacts(Object? artifacts) {
     if (user || failed || pending) return;
     for (final item in rows(artifacts).take(20)) {
+      if (item['kind'] == 'visualization') {
+        if (validVisualization(item)) visuals.add(item);
+        continue;
+      }
       final data = item['data'];
       if (item['kind'] != 'app_navigation' || data is! ChatJson) continue;
       final destination = Destination.fromWire(data['destination']);
@@ -107,7 +114,7 @@ class ChatLine {
         label: pending && meta is Map
             ? progressText(meta['toolProgressLabel'])
             : '');
-    if (meta is ChatJson) line.readNavigation(meta['artifacts']);
+    if (meta is ChatJson) line.readArtifacts(meta['artifacts']);
     final attachments = meta is Map ? meta['files'] : row['files'];
     for (final file in rows(attachments).take(25)) {
       final photo = ChatImage.reference(file, owner);
@@ -142,8 +149,12 @@ class ChatLine {
         'pending': pending,
         'error': failed,
         'metadata': {
-          if (!user && !failed && !pending && destinations.isNotEmpty)
+          if (!user &&
+              !failed &&
+              !pending &&
+              (destinations.isNotEmpty || visuals.isNotEmpty))
             'artifacts': [
+              ...visuals,
               for (final page in destinations)
                 {
                   'kind': 'app_navigation',

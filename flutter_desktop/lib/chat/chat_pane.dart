@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../session.dart';
 import '../destinations.dart';
 import 'chat_data.dart';
+import 'chat_browser.dart';
+import 'chat_visual.dart';
 import 'chat_images.dart';
 import 'chat_markdown.dart';
 import 'chat_store.dart';
@@ -225,6 +227,17 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (line.images.isNotEmpty) ChatImages(line.images, store.library),
           if (line.content.isNotEmpty) ChatMarkdown(line.content),
+          for (final item in line.visuals)
+            ChatVisual(item, key: ObjectKey(item)),
+          for (final (key, frames) in store.previews(line))
+            Padding(
+                key: ObjectKey(frames),
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: ChatBrowser(
+                    frames,
+                    store.selected?.writable == true
+                        ? (input) => store.sendInput(key, frames, input)
+                        : null)),
           if (pages.isNotEmpty)
             Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -245,7 +258,10 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
           else if (line.failed)
             Text(context.copy('Response interrupted', 'Svaret ble avbrutt',
                 'Respuesta interrumpida'))
-          else if (line.content.isEmpty && line.images.isEmpty && pages.isEmpty)
+          else if (line.content.isEmpty &&
+              line.images.isEmpty &&
+              pages.isEmpty &&
+              line.visuals.isEmpty)
             Text(context.copy('No text response', 'Ingen tekst i svaret',
                 'Sin respuesta de texto')),
         ]));

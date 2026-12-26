@@ -227,4 +227,84 @@ void main() {
     expect(socket.sent, hasLength(1));
     ChatStore.endSession(session);
   });
+
+  testWidgets(
+      'parallel live previews stay scoped and only validated cards survive replay',
+      (t) async {
+    final session = _Session();
+    final store = await session.connect(t);
+    store.draft.text = 'Compare';
+    await store.send();
+    final socket = session.sockets.single, answer = store.pending!;
+    void frame(String id, {String? conversation, bool close = false}) =>
+        socket.emit('prompt_browser', {
+          if (conversation != null) 'conversationId': conversation,
+          'assistantMessageId': answer.id,
+          'toolId': 'tool.1',
+          'browser': {
+            'id': id,
+            'state': close ? 'closed' : 'live',
+            if (!close)
+              'frame': {
+                'encoding': 'jpeg',
+                'image': '/9j/2Q==',
+                'width': 4,
+                'height': 5
+              }
+          }
+        });
+    frame('other', conversation: 'outside');
+    frame('page:1');
+    frame('page:2');
+    await t.pump();
+    final pages = store.previews(answer).toList();
+    expect(pages, hasLength(2));
+    final (key, frames) = pages.last;
+    final input = {'type': 'click', 'x': 2, 'y': 2};
+    store.sendInput(key, frames, input);
+    expect(socket.sent.last, {
+      'type': 'browser_input',
+      'conversationId': 'chat',
+      'assistantMessageId': answer.id,
+      'toolId': 'tool.1',
+      'browserId': 'page:2',
+      'input': input
+    });
+    frame('page:2', close: true);
+    await t.pump();
+    expect(frames.value.live, isFalse);
+    store.sendInput(key, frames, input);
+    expect(socket.sent, hasLength(2));
+    const card = {
+      'kind': 'visualization',
+      'title': 'Sample',
+      'data': {
+        'version': 1,
+        'sections': [
+          {
+            'type': 'metrics',
+            'items': [
+              {'label': 'Count', 'value': 45}
+            ]
+          }
+        ]
+      }
+    };
+    socket.emit('prompt_complete', {
+      'assistantMessageId': answer.id,
+      'artifacts': [
+        card,
+        {...card, 'stdout': 'private'}
+      ]
+    });
+    await t.pump();
+    expect(store.previews(answer), isEmpty);
+    expect(pages.first.$2.value.live, isFalse);
+    expect(answer.visuals, [card]);
+    final saved = session.writes.last;
+    expect(ChatLine.read(saved)!.visuals, [card]);
+    expect(jsonEncode(session.writes), isNot(contains('/9j/')));
+    expect(jsonEncode(session.writes), isNot(contains('stdout')));
+    ChatStore.endSession(session);
+  });
 }

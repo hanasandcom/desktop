@@ -207,6 +207,61 @@ void main() {
     }
   });
 
+  testWidgets(
+      'visual-only completion appears in both the main chat and shortcut',
+      (t) async {
+    final session = await signIn(t, 860);
+    final store = ChatStore.of(session);
+    store.draft.text = 'Order report';
+    await store.send();
+    final socket = session.sockets.single;
+    final request = socket.sent.single;
+    socket.emit({
+      'type': 'prompt_complete',
+      'conversationId': request['conversationId'],
+      'assistantMessageId': request['assistantMessageId'],
+      'artifacts': [
+        {
+          'kind': 'visualization',
+          'title': 'Weekly report',
+          'data': {
+            'version': 1,
+            'sections': [
+              {
+                'type': 'metrics',
+                'items': [
+                  {'label': 'Total', 'value': 45}
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    });
+    await t.pumpAndSettle();
+    expect(find.text('Weekly report'), findsOneWidget);
+    expect(find.text('No text response'), findsNothing);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await t.pumpAndSettle();
+    await t.enterText(
+        find.descendant(
+            of: find.byType(CommandPalette), matching: find.byType(TextField)),
+        'What happened on Monday?');
+    await t.pump();
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byType(CommandPalette),
+            matching: find.text('Weekly report')),
+        findsOneWidget);
+    expect(find.text('No text response'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    ChatStore.endSession(session);
+  }, variant: TargetPlatformVariant.desktop());
+
   for (final shortcut in [false, true]) {
     testWidgets(
         'safe action opens a permitted page only on click, shortcut=$shortcut',
