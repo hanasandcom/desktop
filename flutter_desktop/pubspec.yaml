@@ -21,6 +21,9 @@ dependencies:
   shared_preferences: ^2.5.3
   xterm: ^4.0.0
   url_launcher: ^6.3.3
+  camera: ^0.12.2
+  camera_platform_interface: ^2.15.1
+  camera_desktop: 3.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

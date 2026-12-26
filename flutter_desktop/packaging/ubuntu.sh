@@ -19,7 +19,7 @@ Section: utils
 Priority: optional
 Architecture: amd64
 Maintainer: Hanasand <support@hanasand.com>
-Depends: libgtk-3-0t64, libsecret-1-0, libjsoncpp25, libstdc++6, libgl1, libsqlite3-0
+Depends: libgtk-3-0t64, libsecret-1-0, libjsoncpp25, libstdc++6, libgl1, libsqlite3-0, libgstreamer1.0-0, libgstreamer-plugins-base1.0-0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good
 Recommends: gnome-keyring
 Description: Hanasand desktop workspace
 CONTROL

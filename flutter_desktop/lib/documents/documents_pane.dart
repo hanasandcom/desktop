@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../destinations.dart';
 import 'document_files.dart';
+import 'scan_camera.dart';
 part 'document_review.dart';
 
 class DocumentsPane extends StatefulWidget {
@@ -49,6 +50,22 @@ class _DocumentsPaneState extends State<DocumentsPane> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _scan() async {
+    if (_busy) return;
+    final camera = DesktopCamera();
+    final bytes = await showDialog<Uint8List>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => ScanDialog(camera: camera));
+    if (!mounted || bytes == null || !TickerMode.valuesOf(context).enabled)
+      return;
+    final name =
+        '${_text("Scan", "Skanning", "Escaneo")} ${_pages.length + 1}.jpg';
+    await _import([
+      XFile.fromData(bytes, path: name, name: name, mimeType: 'image/jpeg')
+    ]);
   }
 
   Future<void> _import([List<XFile>? dropped]) async {
@@ -106,12 +123,17 @@ class _DocumentsPaneState extends State<DocumentsPane> {
     }
   }
 
-  Future<void> _clear() async {
+  Future<void> _clear([DocumentPage? page]) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(_text('Clear all pages?', 'Fjerne alle sidene?',
-            '¿Quitar todas las páginas?')),
+        title: Text(page != null
+            ? _text(
+                'Remove page ${_pages.indexOf(page) + 1}?',
+                'Fjern side ${_pages.indexOf(page) + 1}?',
+                '¿Quitar página ${_pages.indexOf(page) + 1}?')
+            : _text('Clear all pages?', 'Fjerne alle sidene?',
+                '¿Quitar todas las páginas?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
@@ -119,12 +141,18 @@ class _DocumentsPaneState extends State<DocumentsPane> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: Text(_text('Clear', 'Fjern', 'Quitar')),
+            child: Text(page != null
+                ? _text('Remove', 'Fjern', 'Quitar')
+                : _text('Clear', 'Fjern', 'Quitar')),
           ),
         ],
       ),
     );
     if (!mounted || confirm != true) return;
+    if (page != null) {
+      if (_pages.contains(page)) _remove(page);
+      return;
+    }
     final old = List.of(_pages);
     setState(_pages.clear);
     await releaseDocuments(old);
@@ -168,13 +196,17 @@ class _DocumentsPaneState extends State<DocumentsPane> {
                 icon: const Icon(Icons.note_add_outlined),
                 onPressed: _busy ? null : () => _import(),
               ),
+              IconButton(
+                  tooltip: _text('Scan page', 'Skann side', 'Escanear página'),
+                  icon: const Icon(Icons.document_scanner_outlined),
+                  onPressed: _busy ? null : _scan),
               const Spacer(),
               if (_pages.isNotEmpty) ...[
                 IconButton(
                   tooltip: _text('Clear pages', 'Fjern alle sider',
                       'Quitar todas las páginas'),
                   icon: const Icon(Icons.delete_sweep_outlined),
-                  onPressed: _busy ? null : _clear,
+                  onPressed: _busy ? null : () => _clear(),
                 ),
                 IconButton(
                   tooltip: _text('Export PDF', 'Eksporter PDF', 'Exportar PDF'),
@@ -272,7 +304,7 @@ class _DocumentsPaneState extends State<DocumentsPane> {
           _action(
               Icons.delete_outline,
               _text('Remove page', 'Fjern side', 'Quitar página'),
-              () => _remove(page)),
+              () => _clear(page)),
         ],
       ]),
     ]);

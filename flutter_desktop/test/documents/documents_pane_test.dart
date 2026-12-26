@@ -120,6 +120,12 @@ void main() {
     expect(exported!.map((page) => page.index), [1, 0]);
     expect(exported!.map((page) => page.turns), [0, 1]);
     await _tap(tester, 'Remove page');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Remove page'), findsNWidgets(2));
+    await _tap(tester, 'Remove page');
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
     expect(source.releases, 0);
     expect(find.byTooltip('Remove page'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
