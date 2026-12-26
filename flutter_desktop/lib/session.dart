@@ -294,11 +294,20 @@ class DesktopSession {
   Future<Object?> postCdnJson(String path, Map<String, dynamic> body) =>
       _request(path, const {}, body, null, 'POST', false, true);
 
-  Future<String> uploadPrivateChatImage(String name, Uint8List jpeg) async {
+  Future<Object?> deleteCdn(String path) =>
+      _request(path, const {}, null, null, 'DELETE', false, true);
+
+  Future<Object?> putCdnJson(String path, Map<String, dynamic> body) =>
+      _request(path, const {}, body, null, 'PUT', false, true);
+
+  Future<String> uploadPrivateChatImage(String name, Uint8List jpeg) =>
+      uploadCdnFile((boundary) => chatUploadBody(boundary, name, jpeg));
+
+  Future<String> uploadCdnFile(Uint8List Function(String) encode) async {
     final uri = Uri.https('cdn.hanasand.com', '/api/files');
     final random = Random.secure();
     final boundary = _encode(List.generate(24, (_) => random.nextInt(256)));
-    final bytes = chatUploadBody(boundary, name, jpeg);
+    final bytes = encode(boundary);
     final result = await _send(
         uri,
         {
@@ -482,7 +491,7 @@ String desktopApiHost(String path, {required bool cdn}) {
 bool needsCdnCookie(Uri uri) =>
     uri.origin == 'https://cdn.hanasand.com' &&
     uri.userInfo.isEmpty &&
-    RegExp(r'^/api/(albums(/[a-zA-Z0-9_-]+)*|files/[a-zA-Z0-9_-]+/favorite)$')
+    RegExp(r'^/api/(auth/session|albums(/[a-zA-Z0-9_-]+)*|files/[a-zA-Z0-9_-]+/favorite)$')
         .hasMatch(uri.path);
 
 Uri consoleTicketUri(String vm) {

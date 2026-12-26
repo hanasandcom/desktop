@@ -42,8 +42,9 @@ class GalleryPhoto {
 
   final bool favorite, canFavorite, trashed, image;
   final String _account;
+  final String? addedBy;
   const GalleryPhoto._(this.id, this.name, this.date, this.favorite,
-      this.canFavorite, this.trashed, this.image, this._account);
+      this.canFavorite, this.trashed, this.image, this._account, this.addedBy);
 
   static const _types = {
     'image/jpeg',
@@ -84,6 +85,7 @@ class GalleryPhoto {
       trash,
       _types.contains(raw['type']),
       owner,
+      raw["added_by"] as String?,
     );
   }
 }
@@ -183,7 +185,7 @@ class GalleryLibrary {
         result['id'] != photo.id ||
         result['favorite'] != next) throw const FormatException();
     return GalleryPhoto._(photo.id, photo.name, photo.date, next, true, false,
-        true, photo._account);
+        true, photo._account, photo.addedBy);
   }
 
   Future<void> restore(GalleryPhoto photo) async {

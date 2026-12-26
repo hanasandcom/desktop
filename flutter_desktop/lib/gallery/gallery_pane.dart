@@ -3,9 +3,13 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:file_selector/file_selector.dart';
+import 'gallery_actions.dart';
 import '../session.dart';
 import 'gallery_image.dart';
 import 'gallery_library.dart';
+
+part 'gallery_toolbar.dart';
 
 class GalleryPane extends StatelessWidget {
   const GalleryPane({super.key, required this.session});
@@ -31,7 +35,7 @@ class _LibraryViewState extends State<_LibraryView> {
   final _photos = <GalleryPhoto>[];
   final _seen = <String>{};
   int _offset = 0;
-  int _version = 0;
+  int _version = 0, _scope = 0;
   bool _hasMore = true;
   bool _fetching = false;
   bool _failed = false;
@@ -44,6 +48,10 @@ class _LibraryViewState extends State<_LibraryView> {
   String _month = '';
   int _albumVersion = 0;
 
+  void _updateToolbar(VoidCallback edit) => setState(edit);
+  final _picked = <String>{};
+  bool _selecting = false;
+  String? _progress;
   bool _active = false;
   bool _initialized = false;
   String _search = '';
@@ -67,6 +75,7 @@ class _LibraryViewState extends State<_LibraryView> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _active = TickerMode.valuesOf(context).enabled;
+    if (!_active) _scope++;
     if (_active) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_active) return;
@@ -102,6 +111,11 @@ class _LibraryViewState extends State<_LibraryView> {
       if (!mounted || request != _albumVersion) return;
       setState(() {
         _albums = albums;
+        for (final a in albums) {
+          if (a.id == _album?.id &&
+              a.owner == _album?.owner &&
+              a.role == _album?.role) _album = a;
+        }
         _albumError = false;
       });
       if (_album != null &&
@@ -136,10 +150,13 @@ class _LibraryViewState extends State<_LibraryView> {
     final query = _input.text.trim();
     if (query == _search && !force) return;
     _version++;
+    _scope++;
     setState(() {
       _search = query;
       _confirm = null;
       _photos.clear();
+      _picked.clear();
+      _selecting = false;
       _seen.clear();
       _preview = null;
       _offset = 0;
@@ -223,7 +240,10 @@ class _LibraryViewState extends State<_LibraryView> {
               ],
               Expanded(
                   child: Column(children: [
-                _toolbar(wide),
+                if (_selecting) _selectionBar() else _toolbar(wide),
+                if (_progress != null)
+                  LinearProgressIndicator(
+                      semanticsLabel: _progress, minHeight: 2),
                 Expanded(child: _grid()),
               ])),
             ]);
@@ -393,6 +413,7 @@ class _LibraryViewState extends State<_LibraryView> {
                           .formatMonthYear(DateTime.parse('$month-01')))),
               ],
             ),
+          _actionsMenu(),
           IconButton(
             tooltip: _tr('Refresh', 'Oppdater', 'Actualizar'),
             icon: const Icon(Icons.refresh),
@@ -575,6 +596,24 @@ class _LibraryViewState extends State<_LibraryView> {
       message: _label(photo),
       child: Stack(fit: StackFit.expand, children: [
         GalleryImage(photo: photo, library: _library),
+        if (_selecting)
+          Positioned(
+              left: 6,
+              top: 6,
+              child: IgnorePointer(
+                  child: CircleAvatar(
+                      radius: 12,
+                      backgroundColor: _picked.contains(photo.id)
+                          ? Colors.white
+                          : Colors.black54,
+                      child: Icon(
+                          _picked.contains(photo.id)
+                              ? Icons.check
+                              : Icons.circle_outlined,
+                          color: _picked.contains(photo.id)
+                              ? Colors.black
+                              : Colors.white,
+                          size: 18)))),
         if (photo.favorite)
           const Positioned(
               right: 6,
@@ -588,7 +627,14 @@ class _LibraryViewState extends State<_LibraryView> {
             child: InkWell(
               onTap: () {
                 FocusScope.of(context).unfocus();
-                setState(() => _preview = index);
+                if (_selecting) {
+                  setState(() {
+                    if (!_picked.remove(photo.id) && _picked.length < 500)
+                      _picked.add(photo.id);
+                  });
+                } else {
+                  setState(() => _preview = index);
+                }
               },
             )),
       ]),
@@ -623,6 +669,16 @@ class _LibraryViewState extends State<_LibraryView> {
               Expanded(
                   child: Text(_label(photo),
                       maxLines: 1, overflow: TextOverflow.ellipsis)),
+              if (_album?.role == 'owner' ||
+                  (_album?.role == 'contributor' &&
+                      photo.addedBy == widget.session.userId))
+                IconButton(
+                    tooltip: _tr('Remove from album', 'Fjern fra album',
+                        'Quitar del álbum'),
+                    icon: const Icon(Icons.remove_circle_outline),
+                    onPressed: _writing
+                        ? null
+                        : () => _run('remove', _album, photo: photo)),
               if (photo.canFavorite)
                 IconButton(
                     tooltip: photo.favorite
