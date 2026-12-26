@@ -47,8 +47,8 @@ class _ReviewState extends State<_Review> {
   @override
   Widget build(BuildContext context) {
     final page = widget.pages[index];
-    Widget action(IconData icon, String tooltip, VoidCallback? f) =>
-        IconButton(icon: Icon(icon, size: 20), tooltip: tooltip, onPressed: f);
+    Widget action(IconData icon, String tooltip, VoidCallback? f) => IconButton(
+        icon: DesktopIcon(icon, size: 16), tooltip: tooltip, onPressed: f);
     return Dialog.fullscreen(
         child: CallbackShortcuts(
             bindings: {

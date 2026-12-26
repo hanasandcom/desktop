@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -209,7 +210,7 @@ class _LocalReviewState extends State<LocalReview> {
                             IconButton(
                                 tooltip: tr('Close', 'Lukk', 'Cerrar'),
                                 onPressed: () => Navigator.pop(context),
-                                icon: const Icon(Icons.close)),
+                                icon: const DesktopIcon(Icons.close, size: 14)),
                             Expanded(
                                 child: Text(
                                     done
@@ -228,7 +229,7 @@ class _LocalReviewState extends State<LocalReview> {
                                 onPressed: i > 0 && !busy && removed.isEmpty
                                     ? undo
                                     : null,
-                                icon: const Icon(Icons.undo))
+                                icon: const DesktopIcon(Icons.undo, size: 16))
                           ]),
                           if (widget.files.length > 1)
                             LinearProgressIndicator(
@@ -262,13 +263,15 @@ class _LocalReviewState extends State<LocalReview> {
                                       onPressed: busy || photo == null
                                           ? null
                                           : () => decide(false),
-                                      icon: const Icon(Icons.close),
+                                      icon: const DesktopIcon(Icons.close,
+                                          size: 14),
                                       label: Text(tr(
                                           'Discard', 'Forkast', 'Descartar'))),
                                   FilledButton.icon(
                                       onPressed:
                                           busy ? null : () => decide(true),
-                                      icon: const Icon(Icons.check),
+                                      icon: const DesktopIcon(Icons.check,
+                                          size: 16),
                                       label: Text(failed
                                           ? tr('Skip', 'Hopp over', 'Omitir')
                                           : tr('Keep', 'Behold', 'Conservar'))),
@@ -276,7 +279,9 @@ class _LocalReviewState extends State<LocalReview> {
                                   FilledButton.icon(
                                       onPressed:
                                           busy ? null : () => trash(marked),
-                                      icon: const Icon(Icons.delete_outline),
+                                      icon: const DesktopIcon(
+                                          Icons.delete_outline,
+                                          size: 16),
                                       label: Text(tr(
                                           'Review marked files',
                                           'Se merkede filer',

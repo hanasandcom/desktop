@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import '../desktop_theme.dart';
 import 'dart:io';
 import 'dart:typed_data';
@@ -89,7 +90,7 @@ class DiskReview extends StatelessWidget {
                   trailing: IconButton(
                       tooltip: tr('Close', 'Lukk', 'Cerrar'),
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close))),
+                      icon: const DesktopIcon(Icons.close, size: 14))),
               if (rows != null && rows.isNotEmpty)
                 Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),

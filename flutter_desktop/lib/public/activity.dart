@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import '../desktop_style.dart';
 import '../desktop_theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -248,7 +249,7 @@ class _ActivityPaneState extends State<ActivityPane> {
                   OutlinedButton.icon(
                       style: DesktopStyle(context).button,
                       onPressed: busy ? null : () => refresh(),
-                      icon: const Icon(Icons.refresh, size: 14),
+                      icon: const DesktopIcon(Icons.refresh, size: 14),
                       label: Text(tr('Refresh', 'Oppdater', 'Actualizar'))),
                   const SizedBox(width: 8),
                   OutlinedButton(

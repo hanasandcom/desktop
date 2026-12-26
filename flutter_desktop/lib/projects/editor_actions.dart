@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'package:material_ui/material_ui.dart';
 import '../desktop_style.dart';
 import '../destinations.dart';
@@ -118,7 +119,11 @@ class _EditorActionsState extends State<EditorActions> {
                   Row(children: [
                     Expanded(
                         child: Text(widget.title, style: DesktopStyle.label)),
-                    CloseButton(onPressed: () => Navigator.pop(context))
+                    IconButton(
+                        tooltip: MaterialLocalizations.of(context)
+                            .closeButtonTooltip,
+                        icon: const DesktopIcon(Icons.close, size: 14),
+                        onPressed: () => Navigator.pop(context))
                   ]),
                   TextField(
                       autofocus: true,

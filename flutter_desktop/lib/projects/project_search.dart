@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import '../destinations.dart';
@@ -155,7 +156,8 @@ class _ProjectSearchState extends State<ProjectSearch> {
                                 suffixIcon: IconButton(
                                     tooltip: tr('Search', 'Søk', 'Buscar'),
                                     onPressed: () => run(false),
-                                    icon: const Icon(Icons.search))))),
+                                    icon: const DesktopIcon(Icons.search,
+                                        size: 16))))),
                     IconButton(
                         tooltip: tr(
                             'Scan problem markers',
@@ -163,11 +165,12 @@ class _ProjectSearchState extends State<ProjectSearch> {
                             'Buscar marcadores de problemas'),
                         isSelected: markers,
                         onPressed: () => run(true),
-                        icon: const Icon(Icons.bug_report_outlined)),
+                        icon: const DesktopIcon(Icons.bug_report_outlined,
+                            size: 16)),
                     IconButton(
                         tooltip: tr('Close', 'Lukk', 'Cerrar'),
                         onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close)),
+                        icon: const DesktopIcon(Icons.close, size: 14)),
                   ])),
               if (loading)
                 const LinearProgressIndicator()
@@ -198,7 +201,8 @@ class _ProjectSearchState extends State<ProjectSearch> {
                     child: Center(
                         child: TextButton.icon(
                             onPressed: () => run(true),
-                            icon: const Icon(Icons.bug_report_outlined),
+                            icon: const DesktopIcon(Icons.bug_report_outlined,
+                                size: 16),
                             label: Text(tr(
                                 'Scan problem markers',
                                 'Finn problemmarkører',

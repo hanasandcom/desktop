@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import '../desktop_style.dart';
 import 'dart:convert';
 import 'package:flutter/services.dart';
@@ -112,7 +113,7 @@ class _ApiPaneState extends State<ApiPane> {
                             'Error al copiar'))));
                 }
               },
-              icon: const Icon(Icons.copy, size: 18))),
+              icon: const DesktopIcon(Icons.copy, size: 16))),
       Expanded(
           child: SelectionArea(
               child: ListView.builder(
@@ -136,7 +137,7 @@ class _ApiPaneState extends State<ApiPane> {
                       title: SelectableText(item.name),
                       trailing: IconButton(
                           tooltip: tr('Close', 'Lukk', 'Cerrar'),
-                          icon: const Icon(Icons.close),
+                          icon: const DesktopIcon(Icons.close, size: 14),
                           onPressed: () => Navigator.pop(ctx))),
                   const Divider(height: 1),
                   Expanded(child: json(_json.convert(item.details)))
@@ -161,7 +162,7 @@ class _ApiPaneState extends State<ApiPane> {
               subtitle: item.summary.isEmpty
                   ? null
                   : Text(item.summary, style: DesktopStyle(context).secondary),
-              trailing: const Icon(Icons.chevron_right, size: 18),
+              trailing: const DesktopIcon(Icons.chevron_right, size: 16),
               onTap: () => inspect(item));
         });
   }
@@ -202,7 +203,7 @@ class _ApiPaneState extends State<ApiPane> {
                     onPressed: busy
                         ? null
                         : () => setState(() => pending = widget.load()),
-                    icon: const Icon(Icons.refresh))
+                    icon: const DesktopIcon(Icons.refresh, size: 16))
               ]),
               if (busy) const LinearProgressIndicator(),
               ListenableBuilder(

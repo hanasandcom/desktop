@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,7 +84,8 @@ class _UpdatesState extends State<Updates> {
                             IconButton(
                                 tooltip: MaterialLocalizations.of(context)
                                     .refreshIndicatorSemanticLabel,
-                                icon: const Icon(Icons.refresh, size: 20),
+                                icon:
+                                    const DesktopIcon(Icons.refresh, size: 16),
                                 onPressed: loading || job != null
                                     ? null
                                     : () => setState(() {
@@ -137,7 +139,8 @@ class _UpdatesState extends State<Updates> {
                             else
                               FilledButton.icon(
                                   onPressed: () => download(release),
-                                  icon: const Icon(Icons.download, size: 18),
+                                  icon: const DesktopIcon(Icons.download,
+                                      size: 16),
                                   label: Text(
                                       '${context.tr("Download", "Last ned", "Descargar")} · ${(release.bytes / 1048576).toStringAsFixed(1)} MB')),
                             if (failed)

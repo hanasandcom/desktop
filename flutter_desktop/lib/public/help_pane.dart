@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import '../desktop_style.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
@@ -75,7 +76,7 @@ class _HelpPaneState extends State<HelpPane> {
         Row(children: [
           IconButton(
               tooltip: tr('Back', 'Tilbake', 'Volver'),
-              icon: const Icon(Icons.arrow_back),
+              icon: const DesktopIcon(Icons.arrow_back, size: 16),
               onPressed: () => show(null)),
           Expanded(child: Text(page['title'], style: style.titleMedium))
         ]),
@@ -117,8 +118,9 @@ class _HelpPaneState extends State<HelpPane> {
                                       style: DesktopStyle(context).secondary,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis),
-                                  trailing:
-                                      const Icon(Icons.chevron_right, size: 18),
+                                  trailing: const DesktopIcon(
+                                      Icons.chevron_right,
+                                      size: 16),
                                   onTap: () => show(item))
                         ] else ...[
                           SelectableText(page['intro'], style: style.bodyLarge),
@@ -168,7 +170,9 @@ class _HelpPaneState extends State<HelpPane> {
                             if (pages.any((p) => p['route'] == link['route']))
                               ListTile(
                                   title: Text(link['title']),
-                                  trailing: const Icon(Icons.chevron_right),
+                                  trailing: const DesktopIcon(
+                                      Icons.chevron_right,
+                                      size: 16),
                                   onTap: () => show(pages.firstWhere(
                                       (p) => p['route'] == link['route'])))
                         ]
@@ -196,11 +200,11 @@ class _HelpPaneState extends State<HelpPane> {
                   onPressed: preferences == null
                       ? null
                       : () => preference(key, answer),
-                  icon: Icon(
+                  icon: DesktopIcon(
                       answer
                           ? Icons.thumb_up_outlined
                           : Icons.thumb_down_outlined,
-                      size: 17))
+                      size: 16))
           ])
         ]);
   }

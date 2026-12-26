@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'dart:async';
 import '../desktop_style.dart';
 import '../desktop_theme.dart';
@@ -122,7 +123,7 @@ class _ServicesState extends State<Services> {
           Wrap(spacing: 14, children: [
             for (final state in ['up', 'degraded', 'down', 'unknown'])
               Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.circle, size: 8, color: color(state)),
+                DesktopIcon(Icons.circle, size: 8, color: color(state)),
                 const SizedBox(width: 5),
                 Text(label(state), style: Theme.of(context).textTheme.bodySmall)
               ])
@@ -223,7 +224,7 @@ class _ServicesState extends State<Services> {
                 OutlinedButton.icon(
                     style: style.button,
                     onPressed: busy ? null : refresh,
-                    icon: const Icon(Icons.refresh, size: 14),
+                    icon: const DesktopIcon(Icons.refresh, size: 14),
                     label: Text(tr('Refresh', 'Oppdater', 'Actualizar')))
               ]),
           const SizedBox(height: 12),
@@ -258,7 +259,7 @@ class _ServicesState extends State<Services> {
                                 color: t.text)),
                         const SizedBox(height: 10),
                         Row(children: [
-                          Icon(Icons.circle,
+                          DesktopIcon(Icons.circle,
                               size: 12, color: color(data.overall)),
                           const SizedBox(width: 8),
                           Text(label(data.overall),
@@ -318,7 +319,7 @@ class _ServicesState extends State<Services> {
                                       tilePadding: EdgeInsets.zero,
                                       key: ValueKey(
                                           (row['service'], row['check_name'])),
-                                      leading: Icon(Icons.circle,
+                                      leading: DesktopIcon(Icons.circle,
                                           size: 10, color: color(state)),
                                       title: Text(row['check_name'],
                                           style: DesktopStyle.label.copyWith(

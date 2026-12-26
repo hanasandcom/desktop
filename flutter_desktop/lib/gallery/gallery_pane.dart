@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import '../desktop_style.dart';
 import '../desktop_theme.dart';
 import 'dart:async';
@@ -273,7 +274,7 @@ class _LibraryViewState extends State<_LibraryView> {
         ListTile(
             dense: true,
             selected: selected,
-            leading: Icon(icon, size: 18),
+            leading: DesktopIcon(icon, size: 16),
             minLeadingWidth: 20,
             horizontalTitleGap: 8,
             title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -326,7 +327,7 @@ class _LibraryViewState extends State<_LibraryView> {
 
   Widget _collectionMenu() => PopupMenuButton<Object>(
         tooltip: _collection,
-        icon: const Icon(Icons.folder_open),
+        icon: const DesktopIcon(Icons.folder_open, size: 16),
         onSelected: (i) {
           if (i == -4) {
             _loadAlbums();
@@ -377,7 +378,7 @@ class _LibraryViewState extends State<_LibraryView> {
                       : IconButton(
                           tooltip:
                               _tr('Clear search', 'Tøm søk', 'Borrar búsqueda'),
-                          icon: const Icon(Icons.close),
+                          icon: const DesktopIcon(Icons.close, size: 14),
                           onPressed: () {
                             _input.clear();
                             setState(() {});
@@ -399,9 +400,11 @@ class _LibraryViewState extends State<_LibraryView> {
                   ? _tr('All months', 'Alle måneder', 'Todos los meses')
                   : _month,
               initialValue: _month,
-              icon: Icon(_month.isEmpty
-                  ? Icons.calendar_today_outlined
-                  : Icons.filter_alt),
+              icon: DesktopIcon(
+                  _month.isEmpty
+                      ? Icons.calendar_today_outlined
+                      : Icons.filter_alt,
+                  size: 16),
               onSelected: (month) {
                 _month = month;
                 _applyFilters(force: true);
@@ -421,7 +424,7 @@ class _LibraryViewState extends State<_LibraryView> {
           _actionsMenu(),
           IconButton(
             tooltip: _tr('Refresh', 'Oppdater', 'Actualizar'),
-            icon: const Icon(Icons.refresh),
+            icon: const DesktopIcon(Icons.refresh, size: 16),
             onPressed: _fetching || _writing
                 ? null
                 : () {
@@ -446,7 +449,7 @@ class _LibraryViewState extends State<_LibraryView> {
                     'No se encontraron archivos')));
       return Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.photo_outlined,
+        DesktopIcon(Icons.photo_outlined,
             size: 32, color: DesktopTheme.of(context).textTertiary),
         const SizedBox(height: 10),
         Text(_search.isEmpty && !_favorites && _month.isEmpty
@@ -496,7 +499,7 @@ class _LibraryViewState extends State<_LibraryView> {
 
   Widget _retry() => Center(
           child: TextButton.icon(
-        icon: const Icon(Icons.refresh),
+        icon: const DesktopIcon(Icons.refresh, size: 16),
         label: Text(_tr(
             'Could not load photos. Retry',
             'Kunne ikke laste bilder. Prøv igjen',
@@ -564,7 +567,7 @@ class _LibraryViewState extends State<_LibraryView> {
           dimension: 42,
           child: photo.image
               ? GalleryImage(photo: photo, library: _library)
-              : const Icon(Icons.insert_drive_file_outlined)),
+              : const DesktopIcon(Icons.insert_drive_file_outlined, size: 16)),
       title: Text(photo.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: confirm
           ? Text(_tr('Restore this file?', 'Gjenopprette filen?',
@@ -579,7 +582,7 @@ class _LibraryViewState extends State<_LibraryView> {
               tooltip: _tr('Cancel', 'Avbryt', 'Cancelar'),
               onPressed:
                   _writing ? null : () => setState(() => _confirm = null),
-              icon: const Icon(Icons.close)),
+              icon: const DesktopIcon(Icons.close, size: 14)),
         IconButton(
             tooltip: confirm
                 ? _tr('Confirm restore', 'Bekreft gjenoppretting',
@@ -594,7 +597,7 @@ class _LibraryViewState extends State<_LibraryView> {
                       setState(() => _confirm = photo);
                     }
                   },
-            icon: Icon(confirm ? Icons.check : Icons.restore)),
+            icon: DesktopIcon(confirm ? Icons.check : Icons.restore, size: 16)),
       ]),
     );
   }
@@ -616,7 +619,7 @@ class _LibraryViewState extends State<_LibraryView> {
                       backgroundColor: _picked.contains(photo.id)
                           ? Colors.white
                           : Colors.black54,
-                      child: Icon(
+                      child: DesktopIcon(
                           _picked.contains(photo.id)
                               ? Icons.check
                               : Icons.circle_outlined,
@@ -628,10 +631,13 @@ class _LibraryViewState extends State<_LibraryView> {
           const Positioned(
               right: 6,
               bottom: 6,
-              child: Icon(Icons.favorite,
-                  color: Colors.white,
-                  size: 18,
-                  shadows: [Shadow(blurRadius: 4)])),
+              child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      shape: BoxShape.circle, color: Colors.black54),
+                  child: Padding(
+                      padding: EdgeInsets.all(3),
+                      child: DesktopIcon(Icons.favorite,
+                          color: Colors.white, size: 16)))),
         Material(
             type: MaterialType.transparency,
             child: InkWell(
@@ -674,7 +680,7 @@ class _LibraryViewState extends State<_LibraryView> {
             Row(children: [
               IconButton(
                   tooltip: _tr('Close', 'Lukk', 'Cerrar'),
-                  icon: const Icon(Icons.close),
+                  icon: const DesktopIcon(Icons.close, size: 14),
                   onPressed: close),
               Expanded(
                   child: Text(_label(photo),
@@ -685,7 +691,8 @@ class _LibraryViewState extends State<_LibraryView> {
                 IconButton(
                     tooltip: _tr('Remove from album', 'Fjern fra album',
                         'Quitar del álbum'),
-                    icon: const Icon(Icons.remove_circle_outline),
+                    icon: const DesktopIcon(Icons.remove_circle_outline,
+                        size: 16),
                     onPressed: _writing
                         ? null
                         : () => _run('remove', _album, photo: photo)),
@@ -696,19 +703,19 @@ class _LibraryViewState extends State<_LibraryView> {
                             'Quitar de favoritos')
                         : _tr('Add to favorites', 'Legg til i favoritter',
                             'Añadir a favoritos'),
-                    icon: Icon(photo.favorite
-                        ? Icons.favorite
-                        : Icons.favorite_border),
+                    icon: DesktopIcon(
+                        photo.favorite ? Icons.favorite : Icons.favorite_border,
+                        size: 16),
                     onPressed: _writing ? null : () => _change(photo)),
               IconButton(
                   tooltip: _tr('Older', 'Eldre', 'Anterior'),
-                  icon: const Icon(Icons.chevron_left),
+                  icon: const DesktopIcon(Icons.chevron_left, size: 16),
                   onPressed: index + 1 < _photos.length
                       ? () => _step(index + 1)
                       : null),
               IconButton(
                   tooltip: _tr('Newer', 'Nyere', 'Siguiente'),
-                  icon: const Icon(Icons.chevron_right),
+                  icon: const DesktopIcon(Icons.chevron_right, size: 16),
                   onPressed: index > 0 ? () => _step(index - 1) : null),
             ]),
             Expanded(

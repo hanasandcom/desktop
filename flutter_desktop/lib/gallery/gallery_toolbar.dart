@@ -7,14 +7,14 @@ extension _GalleryToolbar on _LibraryViewState {
         PopupMenuItem(
             value: key,
             child: Row(children: [
-              Icon(icon, size: 18),
+              DesktopIcon(icon, size: 16),
               const SizedBox(width: 12),
               Flexible(child: Text(title))
             ]));
     return PopupMenuButton<String>(
         enabled: !_writing,
         tooltip: _tr('Photo actions', 'Bildevalg', 'Acciones de fotos'),
-        icon: const Icon(Icons.add),
+        icon: const DesktopIcon(Icons.add, size: 16),
         onSelected: (key) => _run(key, a),
         itemBuilder: (_) => [
               item('upload', Icons.upload_outlined,
@@ -64,7 +64,7 @@ extension _GalleryToolbar on _LibraryViewState {
   Widget _selectionBar() => Row(children: [
         IconButton(
             tooltip: _tr('Cancel', 'Avbryt', 'Cancelar'),
-            icon: const Icon(Icons.close),
+            icon: const DesktopIcon(Icons.close, size: 14),
             onPressed: _writing
                 ? null
                 : () => _updateToolbar(() {

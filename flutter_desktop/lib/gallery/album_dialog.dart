@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../destinations.dart';
@@ -66,7 +67,7 @@ class _AlbumDialogState extends State<AlbumDialog> {
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(label(value)),
-                const Icon(Icons.expand_more, size: 16)
+                const DesktopIcon(Icons.expand_more, size: 16)
               ])));
   Widget confirmRow(String prompt, Future<void> Function() action) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -101,7 +102,7 @@ class _AlbumDialogState extends State<AlbumDialog> {
                   else if (failed)
                     TextButton.icon(
                         onPressed: () => reload(),
-                        icon: const Icon(Icons.refresh),
+                        icon: const DesktopIcon(Icons.refresh, size: 16),
                         label: Text(tr(
                             'Could not verify access. Retry',
                             'Kunne ikke bekrefte tilgang. Prøv igjen',
@@ -159,8 +160,9 @@ class _AlbumDialogState extends State<AlbumDialog> {
                               tooltip: tr('Remove', 'Fjern', 'Eliminar'),
                               onPressed: () =>
                                   setState(() => confirm = entry.key),
-                              icon: const Icon(Icons.person_remove_outlined,
-                                  size: 18))
+                              icon: const DesktopIcon(
+                                  Icons.person_remove_outlined,
+                                  size: 16))
                         ]),
                     const Divider(height: 28),
                     if (confirm == '#link')
@@ -179,7 +181,7 @@ class _AlbumDialogState extends State<AlbumDialog> {
                       Wrap(children: [
                         if (link != null)
                           TextButton.icon(
-                              icon: const Icon(Icons.copy, size: 17),
+                              icon: const DesktopIcon(Icons.copy, size: 16),
                               label: Text(tr('Copy link', 'Kopier lenke',
                                   'Copiar enlace')),
                               onPressed: () async {
@@ -195,9 +197,9 @@ class _AlbumDialogState extends State<AlbumDialog> {
                                     ClipboardData(text: link.toString()));
                               }),
                         TextButton.icon(
-                            icon: Icon(
+                            icon: DesktopIcon(
                                 link == null ? Icons.link : Icons.link_off,
-                                size: 18),
+                                size: 16),
                             label: Text(link == null
                                 ? tr(
                                     'Create public link',

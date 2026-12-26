@@ -128,8 +128,8 @@ void main() {
       await tester.pumpWidget(_app(const DocumentsPane(), language: label.key));
       await tester.pumpAndSettle();
       expect(find.byTooltip(label.value), findsOneWidget);
-      expect(find.byIcon(Icons.save_alt), findsNothing);
-      expect(find.byIcon(Icons.delete_sweep_outlined), findsNothing);
+      expect(find.byIcon(Icons.picture_as_pdf_outlined), findsNothing);
+      expect(find.byIcon(Icons.delete_outline), findsNothing);
       expect(tester.takeException(), isNull);
     }
     await tester.pumpWidget(_app(const DocumentsPane(), active: false));

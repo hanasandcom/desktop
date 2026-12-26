@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -150,14 +151,14 @@ class _ScanDialogState extends State<ScanDialog> with WidgetsBindingObserver {
         IconButton(
             tooltip: tr('Close', 'Lukk', 'Cerrar'),
             onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.close)),
+            icon: const DesktopIcon(Icons.close, size: 14)),
         Expanded(
             child: Text(tr('Scan page', 'Skann side', 'Escanear página'),
                 style: Theme.of(context).textTheme.titleMedium)),
         if (!busy && !failed && frame == null && devices.length > 1)
           PopupMenuButton<int>(
               tooltip: tr('Choose camera', 'Velg kamera', 'Elegir cámara'),
-              icon: const Icon(Icons.cameraswitch_outlined),
+              icon: const DesktopIcon(Icons.cameraswitch_outlined, size: 16),
               onSelected: restart,
               itemBuilder: (_) => [
                     for (final (i, name) in devices.indexed)
@@ -193,7 +194,7 @@ class _ScanDialogState extends State<ScanDialog> with WidgetsBindingObserver {
                       : () {
                           pending = capture();
                         },
-                  icon: const Icon(Icons.camera_alt_outlined),
+                  icon: const DesktopIcon(Icons.camera_alt_outlined, size: 16),
                   label: Text(tr('Capture', 'Ta bilde', 'Capturar'))),
             if (!failed && frame != null)
               FilledButton(

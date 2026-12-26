@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:url_launcher/url_launcher.dart';
@@ -231,24 +232,26 @@ class _DocumentsPaneState extends State<DocumentsPane> {
               IconButton(
                 tooltip: _text(
                     'Import files', 'Importer filer', 'Importar archivos'),
-                icon: const Icon(Icons.note_add_outlined),
+                icon: const DesktopIcon(Icons.file_download_outlined, size: 16),
                 onPressed: _busy ? null : () => _import(),
               ),
               IconButton(
                   tooltip: _text('Scan page', 'Skann side', 'Escanear página'),
-                  icon: const Icon(Icons.document_scanner_outlined),
+                  icon: const DesktopIcon(Icons.document_scanner_outlined,
+                      size: 16),
                   onPressed: _busy ? null : _scan),
               const Spacer(),
               if (_pages.isNotEmpty) ...[
                 IconButton(
                   tooltip: _text('Clear pages', 'Fjern alle sider',
                       'Quitar todas las páginas'),
-                  icon: const Icon(Icons.delete_sweep_outlined),
+                  icon: const DesktopIcon(Icons.delete_outline, size: 16),
                   onPressed: _busy ? null : () => _clear(),
                 ),
                 IconButton(
                   tooltip: _text('Export PDF', 'Eksporter PDF', 'Exportar PDF'),
-                  icon: const Icon(Icons.save_alt),
+                  icon: const DesktopIcon(Icons.picture_as_pdf_outlined,
+                      size: 16),
                   onPressed: _busy ? null : _export,
                 ),
               ],
@@ -338,7 +341,7 @@ class _DocumentsPaneState extends State<DocumentsPane> {
                 side: BorderSide(color: uiStyle.theme.surfaceBorder)),
             enabled: !_busy,
             tooltip: _text('Page actions', 'Sidevalg', 'Acciones de página'),
-            icon: const Icon(Icons.more_horiz, size: 18),
+            icon: const DesktopIcon(Icons.more_horiz, size: 16),
             constraints: const BoxConstraints(minWidth: 140),
             onSelected: (choice) async {
               if (choice == 'folder' && page.sourceFolder != null)
@@ -389,7 +392,7 @@ class _DocumentsPaneState extends State<DocumentsPane> {
         visualDensity: VisualDensity.compact,
         tooltip: label,
         iconSize: 18,
-        icon: Icon(icon),
+        icon: DesktopIcon(icon, size: 16),
         onPressed: _busy ? null : callback,
       );
 }

@@ -274,7 +274,9 @@ class _ProjectsPaneState extends State<ProjectsPane> {
   }
 
   Widget button(IconData icon, String label, VoidCallback? f) => IconButton(
-      tooltip: label, icon: Icon(icon, size: 19), onPressed: busy ? null : f);
+      tooltip: label,
+      icon: DesktopIcon(icon, size: 16),
+      onPressed: busy ? null : f);
   Widget files() {
     final filtered = index!.paths
         .where((p) => p.toLowerCase().contains(search.text.toLowerCase()))
@@ -553,6 +555,7 @@ class _ProjectsPaneState extends State<ProjectsPane> {
         button(
             Icons.save_outlined, tr('Save', 'Lagre', 'Guardar'), () => save()),
         PopupMenuButton<String>(
+            icon: const DesktopIcon(Icons.more_horiz, size: 16),
             tooltip:
                 tr('Editor actions', 'Redigeringsvalg', 'Acciones del editor'),
             enabled: !busy,
@@ -656,7 +659,8 @@ class _ProjectsPaneState extends State<ProjectsPane> {
                       child: Center(
                           child: TextButton.icon(
                               onPressed: busy ? null : () => folder(),
-                              icon: const Icon(Icons.folder_open),
+                              icon: const DesktopIcon(Icons.folder_open,
+                                  size: 16),
                               label: Text(tr('Open project folder',
                                   'Åpne prosjektmappe', 'Abrir carpeta')))))
               ]))

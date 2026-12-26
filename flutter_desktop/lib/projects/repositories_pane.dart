@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import '../desktop_style.dart';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
@@ -164,14 +165,16 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
                     if (entries == null) {
                       final r = roots[i];
                       return ListTile(
-                          leading: const Icon(Icons.source_outlined),
+                          leading: const DesktopIcon(Icons.source_outlined,
+                              size: 16),
                           title: Text(r.alias,
                               maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: Text(
                               '${r.owner}  ·  ${r.files} ${tr("items", "elementer", "elementos")}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing:
+                              const DesktopIcon(Icons.chevron_right, size: 16),
                           onTap: () => select(r));
                     }
                     final e = entries[i];
@@ -180,11 +183,11 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
                         selected: e.id == file?.id,
                         contentPadding: EdgeInsets.only(
                             left: 12 + 12.0 * e.depth.clamp(0, 5), right: 10),
-                        leading: Icon(
+                        leading: DesktopIcon(
                             e.folder
                                 ? Icons.folder_outlined
                                 : Icons.description_outlined,
-                            size: 18),
+                            size: 16),
                         title: Tooltip(
                             message: e.name,
                             child: Text(e.name,
@@ -225,7 +228,7 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
             if (selection != null)
               IconButton(
                   tooltip: tr('Back', 'Tilbake', 'Volver'),
-                  icon: const Icon(Icons.arrow_back),
+                  icon: const DesktopIcon(Icons.arrow_back, size: 16),
                   onPressed: busy
                       ? null
                       : () => setState(() {
@@ -248,7 +251,7 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
             IconButton(
                 tooltip: tr('Refresh', 'Oppdater', 'Actualizar'),
                 onPressed: busy ? null : refresh,
-                icon: const Icon(Icons.refresh)),
+                icon: const DesktopIcon(Icons.refresh, size: 16)),
             if (tree != null)
               PopupMenuButton<String>(
                   enabled: !busy,

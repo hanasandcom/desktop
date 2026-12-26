@@ -234,7 +234,7 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
               enabled: !busy,
               tooltip: context.tr(
                   'Recent notes', 'Nylige notater', 'Notas recientes'),
-              icon: const Icon(Icons.history, size: 19),
+              icon: const DesktopIcon(Icons.history, size: 16),
               onSelected: (n) => _select(n),
               itemBuilder: (_) => [
                     for (final n in _recent())
@@ -251,7 +251,7 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
         IconButton(
             tooltip: context.tr('Refresh', 'Oppdater', 'Actualizar'),
             onPressed: busy ? null : _load,
-            icon: const Icon(Icons.refresh, size: 19)),
+            icon: const DesktopIcon(Icons.refresh, size: 16)),
         if (!compact)
           IconButton(
               tooltip: context.tr('New note', 'Nytt notat', 'Nueva nota'),
@@ -261,7 +261,7 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
                       _select(blank);
                       titleFocus.requestFocus();
                     },
-              icon: const Icon(Icons.edit_note, size: 22))
+              icon: const DesktopIcon(Icons.edit_note, size: 16))
       ]),
       const Divider(height: 1),
       Expanded(
@@ -350,7 +350,7 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
                               _select(blank);
                               titleFocus.requestFocus();
                             },
-                      icon: const Icon(Icons.edit_note, size: 19)),
+                      icon: const DesktopIcon(Icons.edit_note, size: 16)),
                 Expanded(child: LayoutBuilder(builder: (_, box) {
                   final status = dirty
                       ? context.tr('Draft', 'Utkast', 'Borrador')
@@ -385,12 +385,12 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
                   IconButton(
                       tooltip: context.tr(
                           'Delete note', 'Slett notat', 'Eliminar nota'),
-                      icon: const Icon(Icons.delete_outline, size: 19),
+                      icon: const DesktopIcon(Icons.delete_outline, size: 16),
                       onPressed: busy ? null : () => _write(remove: true)),
                 if (conflict == null)
                   TextButton.icon(
                       onPressed: canSave ? () => _write() : null,
-                      icon: const Icon(Icons.check, size: 18),
+                      icon: const DesktopIcon(Icons.check, size: 16),
                       label: Text(context.tr('Save', 'Lagre', 'Guardar')))
               ]),
               if (conflict != null) ...[
@@ -452,7 +452,7 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
         if (busy) const LinearProgressIndicator(minHeight: 2),
         if (failed)
           TextButton.icon(
-              icon: const Icon(Icons.refresh),
+              icon: const DesktopIcon(Icons.refresh, size: 16),
               onPressed: busy ? null : _load,
               label: Text(context.tr(
                   'Could not load notes. Retry',

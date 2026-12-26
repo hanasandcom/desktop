@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -94,7 +95,8 @@ class _GalleryImageState extends State<GalleryImage> {
   Widget build(BuildContext context) {
     if (_failed) {
       if (!widget.original)
-        return const Center(child: Icon(Icons.broken_image_outlined));
+        return const Center(
+            child: DesktopIcon(Icons.broken_image_outlined, size: 16));
       return Center(
           child: IconButton(
         tooltip: switch (Localizations.localeOf(context).languageCode) {
@@ -102,7 +104,7 @@ class _GalleryImageState extends State<GalleryImage> {
           'es' => 'Reintentar',
           _ => 'Retry',
         },
-        icon: const Icon(Icons.refresh),
+        icon: const DesktopIcon(Icons.refresh, size: 16),
         onPressed: () {
           setState(() => _failed = false);
           _load();

@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'workspace_tasks.dart';
 import '../desktop_style.dart';
 import 'dart:async';
@@ -202,7 +203,7 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
                     padding: const EdgeInsets.all(12),
                     child: Column(children: [
                       Row(children: [
-                        Icon(Icons.terminal, size: 18, color: ui.muted),
+                        DesktopIcon(Icons.terminal, size: 16, color: ui.muted),
                         const SizedBox(width: 8),
                         Expanded(
                             child: Tooltip(
@@ -226,8 +227,8 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
                             enabled: job == null,
                             tooltip: tr('Workspace tasks', 'Prosjektoppgaver',
                                 'Tareas del proyecto'),
-                            icon: Icon(Icons.playlist_add,
-                                size: 18,
+                            icon: DesktopIcon(Icons.playlist_add,
+                                size: 16,
                                 color: job == null
                                     ? ui.muted
                                     : palette.textTertiary),
@@ -261,14 +262,14 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
                             tooltip: tr(
                                 'Clear output', 'Tøm utdata', 'Limpiar salida'),
                             onPressed: () => setState(() => output = ''),
-                            icon: Icon(Icons.clear_all,
-                                size: 18, color: ui.muted)),
+                            icon: DesktopIcon(Icons.clear_all,
+                                size: 16, color: ui.muted)),
                         IconButton(
                             tooltip: tr('Close', 'Lukk', 'Cerrar'),
                             onPressed: job == null
                                 ? () => Navigator.pop(context)
                                 : null,
-                            icon: const Icon(Icons.close, size: 18))
+                            icon: const DesktopIcon(Icons.close, size: 14))
                       ]),
                       Align(
                           alignment: Alignment.centerLeft,
@@ -314,17 +315,31 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
                                   padding: const EdgeInsets.all(8),
                                   child: SizedBox(
                                       width: double.infinity,
-                                      child: SelectionArea(
-                                          child: Text(
-                                              output.isEmpty
-                                                  ? tr(
-                                                      'Commands run locally in the selected folder.',
-                                                      'Kommandoer kjøres lokalt i valgt mappe.',
-                                                      'Los comandos se ejecutan en la carpeta local seleccionada.')
-                                                  : output,
-                                              style: output.isEmpty
-                                                  ? ui.secondary
-                                                  : style)))))),
+                                      child: output.isEmpty
+                                          ? Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                  Text(
+                                                      tr(
+                                                          'Local terminal',
+                                                          'Lokal terminal',
+                                                          'Terminal local'),
+                                                      style: DesktopStyle.label
+                                                          .copyWith(
+                                                              color: palette
+                                                                  .text)),
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                      tr(
+                                                          'Commands run locally in the selected folder.',
+                                                          'Kommandoer kjøres lokalt i valgt mappe.',
+                                                          'Los comandos se ejecutan en la carpeta local seleccionada.'),
+                                                      style: ui.secondary)
+                                                ])
+                                          : SelectionArea(
+                                              child: Text(output,
+                                                  style: style)))))),
                       CallbackShortcuts(
                           bindings: {
                             const SingleActivator(LogicalKeyboardKey.arrowUp):
@@ -356,7 +371,9 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
                                       ? IconButton(
                                           tooltip:
                                               tr('Run', 'Kjør', 'Ejecutar'),
-                                          icon: const Icon(Icons.play_arrow),
+                                          icon: const DesktopIcon(
+                                              Icons.play_arrow,
+                                              size: 16),
                                           onPressed: () => run(command.text))
                                       : IconButton(
                                           tooltip: tr('Stop', 'Stopp', 'Parar'),
@@ -367,7 +384,8 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
                                                       () => stopping = true);
                                                   job?.stop();
                                                 },
-                                          icon: const Icon(Icons.stop)))))
+                                          icon: const DesktopIcon(Icons.stop,
+                                              size: 16)))))
                     ])))));
   }
 }
