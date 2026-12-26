@@ -31,3 +31,5 @@ Release on hold. The Flutter shell has twenty destinations. The Mac [route revie
 - [ ] Control still needs the Swift agent, approval and run history workflows, network diagnostics and configured management controls.
 - [x] Reply All uses the selected mailbox, Reply-To, To and Cc. Simulated duplicate recipients, Bcc omission, protected draft and missing mailbox address.
 - [x] Organization Team directory and admin-only pending invitations. Simulated stale response, scope mismatch, revoked membership and fresh read on return. Live disposable organization verification pending.
+- [x] Organization invite draft and review, 25-address limit, role selection, explicit submission and revalidation. Tested with fixtures including role loss, duplicate and invalid receipt. No live invitations.
+- [ ] Pending invite management, owner-protected role changes, removals and global administration. Service-side authorization must remain authoritative.

@@ -5,6 +5,8 @@ import 'desktop_icon.dart';
 import 'destinations.dart';
 import 'session.dart';
 
+part 'team_invites.dart';
+
 typedef TeamEntry = ({String name, String id, String role, bool invitation});
 const _roles = {'owner', 'admin', 'content', 'reader'};
 
@@ -75,10 +77,11 @@ class OrganizationTeam extends StatefulWidget {
 
 class _TeamState extends State<OrganizationTeam> with WidgetsBindingObserver {
   final search = TextEditingController();
+  var draft = _InviteDraft();
   int generation = 0;
   bool visible = false, active = true;
   List<TeamEntry>? rows;
-  bool failed = false;
+  bool failed = false, inviting = false;
   @override
   void initState() {
     super.initState();
@@ -106,6 +109,8 @@ class _TeamState extends State<OrganizationTeam> with WidgetsBindingObserver {
   void didUpdateWidget(OrganizationTeam old) {
     super.didUpdateWidget(old);
     if (old.session != widget.session) {
+      draft = _InviteDraft();
+      inviting = false;
       search.clear();
       refresh();
     }
@@ -146,6 +151,25 @@ class _TeamState extends State<OrganizationTeam> with WidgetsBindingObserver {
           'content' => tr('Editor', 'Redaktør', 'Editor'),
           _ => tr('Reader', 'Leser', 'Lector')
         };
+    final manager = _manager(rows, widget.session.userId);
+    if (inviting && manager) {
+      final revision = generation;
+      return ListView(padding: const EdgeInsets.all(16), children: [
+        Center(
+            child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: _Invite(
+                    draft: draft,
+                    session: widget.session,
+                    active: () =>
+                        mounted && visible && active && generation == revision,
+                    done: () {
+                      draft = _InviteDraft();
+                      inviting = false;
+                      refresh();
+                    })))
+      ]);
+    }
     final q = search.text.trim().toLowerCase();
     final filtered = rows
             ?.where((m) => [m.name, m.id, role(m.role)]
@@ -170,6 +194,12 @@ class _TeamState extends State<OrganizationTeam> with WidgetsBindingObserver {
                                 'Søk etter medlemmer og invitasjoner',
                                 'Buscar miembros e invitaciones')))),
                     const SizedBox(width: 8),
+                    if (manager)
+                      IconButton(
+                          tooltip: tr('Invite members', 'Inviter medlemmer',
+                              'Invitar miembros'),
+                          onPressed: () => setState(() => inviting = true),
+                          icon: const DesktopIcon(Icons.add, size: 17)),
                     IconButton(
                         tooltip: MaterialLocalizations.of(context)
                             .refreshIndicatorSemanticLabel,

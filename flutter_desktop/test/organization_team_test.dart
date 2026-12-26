@@ -11,6 +11,28 @@ class _Team extends Fake implements DesktopSession {
   @override
   final String userId = 'demo';
   final String role;
+  final writes = <Map<String, dynamic>>[];
+  bool wrongReceipt = false;
+  @override
+  Future<Object?> postJson(String path, Map<String, dynamic> body,
+      {String? idempotencyKey}) async {
+    writes.add({...body, 'path': path});
+    return {
+      'organizationId': organization,
+      'actorId': wrongReceipt ? 'other' : userId,
+      'invites': [
+        for (final email in body['emails'])
+          {
+            'email': email,
+            'organizationId': organization,
+            'tenantId': organization,
+            'role': body['role'],
+            'status': 'pending'
+          }
+      ]
+    };
+  }
+
   final paths = <String>[];
   bool denied = false;
   String? wrong;
@@ -128,4 +150,61 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('guest@example.invalid'), findsOneWidget);
   });
+
+  test('Invites limit unique normalized addresses to 25', () {
+    expect(inviteAddresses('Demo@example.invalid; demo@example.invalid'),
+        ['demo@example.invalid']);
+    expect(inviteAddresses('bad'), isEmpty);
+    expect(
+        inviteAddresses(
+            List.generate(26, (i) => '$i@example.invalid').join(',')),
+        isEmpty);
+  });
+  for (final scenario in ['admin', 'denied', 'unknown', 'duplicate']) {
+    testWidgets('Invite explicit review $scenario', (t) async {
+      final s = _Team('a', 'admin')..wrongReceipt = scenario == 'unknown';
+      await t.pumpWidget(app(s));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Invite members'));
+      await t.pumpAndSettle();
+      final email = scenario == 'duplicate'
+          ? 'guest@example.invalid'
+          : 'new@example.invalid';
+      await t.enterText(find.byType(TextFormField), email);
+      await t.pump();
+      await t.tap(find.text('Editor'));
+      await t.pumpAndSettle();
+      await t.pumpWidget(app(s, visible: false));
+      await t.pump();
+      await t.pumpWidget(app(s));
+      await t.pumpAndSettle();
+      expect(find.text(email), findsOneWidget);
+      await t.tap(find.text('Review'));
+      await t.pumpAndSettle();
+      expect(s.writes, isEmpty);
+      s.denied = scenario == 'denied';
+      final send = t
+          .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Send invitations'))
+          .onPressed!;
+      send();
+      send();
+      await t.pumpAndSettle();
+      if (s.denied || scenario == 'duplicate') {
+        expect(s.writes, isEmpty);
+      } else {
+        expect(s.writes, [
+          {
+            'path': 'organizations/a/invites',
+            'emails': [email],
+            'role': 'content'
+          }
+        ]);
+      }
+      if (scenario == 'unknown') {
+        expect(find.text('Send invitations'), findsNothing);
+        expect(find.text('Check invitations'), findsOneWidget);
+      }
+    });
+  }
 }
