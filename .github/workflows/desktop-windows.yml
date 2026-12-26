@@ -63,3 +63,21 @@ jobs:
         run: |
           ./packaging/build-msix.ps1
           python packaging/verify-msix.py build/Hanasand-Desktop-x64.msix --test-identity
+      # Last step only. Build a separate test entrypoint after packaging.
+      - name: Restore a disposable Windows device key in a second process
+        env:
+          HANASAND_TEST_RUNNER: ${{ runner.environment }}
+        run: |
+          flutter build windows --release --no-pub --target tool/windows_storage_probe.dart
+          if ($LASTEXITCODE) { throw 'Storage probe build failed' }
+          $folder = (Resolve-Path 'build/windows/x64/runner/Release').Path
+          foreach ($phase in @('create','restore')) {
+            $probe = Start-Process -FilePath (Join-Path $folder 'hanasand_desktop.exe') -WorkingDirectory $folder -ArgumentList $phase -PassThru
+            try {
+              if (!$probe.WaitForExit(30000)) { throw "Storage probe timed out during $phase" }
+              if ($probe.ExitCode -ne 0) { throw "Storage probe $phase failed ($($probe.ExitCode))" }
+            } finally {
+              if (!$probe.HasExited) { $probe.Kill() }
+              $probe.Dispose()
+            }
+          }
