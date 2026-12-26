@@ -1,4 +1,5 @@
 import '../desktop_style.dart';
+import '../desktop_icon.dart';
 import '../desktop_theme.dart';
 import 'dart:async';
 
@@ -41,7 +42,7 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
       failed = false,
       storageError = false,
       ready = false,
-      browse = true;
+      browse = false;
   Timer? timer;
 
   @override
@@ -145,8 +146,18 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
             builder: (ctx) => AlertDialog(
                     title: Text(context.tr(
                         'Delete note?', 'Slette notat?', '¿Eliminar nota?')),
-                    content: Text(n.title,
-                        maxLines: 3, overflow: TextOverflow.ellipsis),
+                    content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(n.title,
+                              maxLines: 2, overflow: TextOverflow.ellipsis),
+                          const SizedBox(height: 8),
+                          Text(context.tr(
+                              'This permanently deletes the note and any local draft.',
+                              'Notatet og eventuelle lokale utkast slettes permanent.',
+                              'Se eliminarán permanentemente la nota y su borrador local.'))
+                        ]),
                     actions: [
                       TextButton(
                           onPressed: () => Navigator.pop(ctx, false),
@@ -162,7 +173,7 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
         _replace(n.id, null);
         _discard();
         _select(remote.firstOrNull ?? blank);
-        browse = true;
+        browse = false;
       } else {
         final saved =
             await client.save(copy ? Note('', n.title, n.content, '') : n);
@@ -204,7 +215,7 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
     return rows.take(4).toList();
   }
 
-  Widget _list() {
+  Widget _list({bool compact = false}) {
     final rows = {
       for (final n in drafts.values.toList().reversed) n.id: n,
       for (final n in remote) n.id: drafts[n.id] ?? n
@@ -218,7 +229,7 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
                 style: DesktopStyle.label,
                 decoration: DesktopStyle(context).search(context.tr(
                     'Search notes', 'Søk i notater', 'Buscar notas')))),
-        if (remote.isNotEmpty)
+        if (_recent().isNotEmpty)
           PopupMenuButton<Note>(
               enabled: !busy,
               tooltip: context.tr(
@@ -241,15 +252,16 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
             tooltip: context.tr('Refresh', 'Oppdater', 'Actualizar'),
             onPressed: busy ? null : _load,
             icon: const Icon(Icons.refresh, size: 19)),
-        IconButton(
-            tooltip: context.tr('New note', 'Nytt notat', 'Nueva nota'),
-            onPressed: busy
-                ? null
-                : () {
-                    _select(blank);
-                    titleFocus.requestFocus();
-                  },
-            icon: const Icon(Icons.edit_note, size: 22))
+        if (!compact)
+          IconButton(
+              tooltip: context.tr('New note', 'Nytt notat', 'Nueva nota'),
+              onPressed: busy
+                  ? null
+                  : () {
+                      _select(blank);
+                      titleFocus.requestFocus();
+                    },
+              icon: const Icon(Icons.edit_note, size: 22))
       ]),
       const Divider(height: 1),
       Expanded(
@@ -325,23 +337,50 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
                       tooltip: context.tr(
                           'Browse notes', 'Vis notater', 'Ver notas'),
                       onPressed: () => setState(() => browse = true),
-                      icon: const Icon(Icons.arrow_back)),
-                Expanded(
-                    child: Text(
-                        dirty
-                            ? context.tr('Draft', 'Utkast', 'Borrador')
-                            : current.id.isEmpty
-                                ? context.tr(
-                                    'New note', 'Nytt notat', 'Nueva nota')
-                                : MaterialLocalizations.of(context)
-                                    .formatMediumDate(
-                                        DateTime.parse(current.updated)
-                                            .toLocal()),
-                        style: Theme.of(context).textTheme.bodySmall)),
-                Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text(words,
-                        style: Theme.of(context).textTheme.bodySmall)),
+                      icon: DesktopIcon(Icons.view_sidebar_outlined,
+                          size: 13,
+                          color: DesktopTheme.of(context).textSecondary)),
+                if (narrow)
+                  IconButton(
+                      tooltip:
+                          context.tr('New note', 'Nytt notat', 'Nueva nota'),
+                      onPressed: busy
+                          ? null
+                          : () {
+                              _select(blank);
+                              titleFocus.requestFocus();
+                            },
+                      icon: const Icon(Icons.edit_note, size: 19)),
+                Expanded(child: LayoutBuilder(builder: (_, box) {
+                  final status = dirty
+                      ? context.tr('Draft', 'Utkast', 'Borrador')
+                      : current.id.isEmpty
+                          ? context.tr('New note', 'Nytt notat', 'Nueva nota')
+                          : MaterialLocalizations.of(context).formatMediumDate(
+                              DateTime.parse(current.updated).toLocal());
+                  final style = DesktopStyle(context).secondary;
+                  final state = Text(status,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style);
+                  final countLabel = Text(words,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style);
+                  if (box.maxWidth < 180)
+                    return Tooltip(
+                        message: '$status · $words',
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [state, countLabel]));
+                  return Row(children: [
+                    Expanded(child: state),
+                    Flexible(
+                        child: Align(
+                            alignment: Alignment.centerRight,
+                            child: countLabel))
+                  ]);
+                })),
                 if (current.id.isNotEmpty && conflict == null)
                   IconButton(
                       tooltip: context.tr(
@@ -423,14 +462,57 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
           Text(context.tr('Local draft storage failed',
               'Lokal lagring mislyktes', 'Error al guardar el borrador local')),
         if (ready && !failed)
-          Expanded(
-              child: LayoutBuilder(
-                  builder: (_, box) => box.maxWidth < 600
-                      ? (browse ? _list() : _editor(true))
-                      : Row(children: [
-                          SizedBox(width: 264, child: _list()),
-                          const VerticalDivider(width: 1),
-                          Expanded(child: _editor(false))
-                        ])))
+          Expanded(child: LayoutBuilder(builder: (_, box) {
+            final compact = box.maxWidth < 720;
+            if (!compact)
+              return Row(children: [
+                SizedBox(
+                    width: (box.maxWidth * .32).clamp(200.0, 260.0),
+                    child: _list()),
+                const VerticalDivider(width: 1),
+                Expanded(child: _editor(false))
+              ]);
+            final palette = DesktopTheme.of(context);
+            return Stack(fit: StackFit.expand, children: [
+              ExcludeFocus(excluding: browse, child: _editor(true)),
+              if (browse) ...[
+                ModalBarrier(
+                    dismissible: true,
+                    onDismiss: _closeBrowser,
+                    semanticsLabel: MaterialLocalizations.of(context)
+                        .modalBarrierDismissLabel),
+                Positioned(
+                    left: 12,
+                    top: 42,
+                    right: 12,
+                    bottom: 8,
+                    child: Align(
+                        alignment: Alignment.topLeft,
+                        child: CallbackShortcuts(
+                            bindings: {
+                              const SingleActivator(LogicalKeyboardKey.escape):
+                                  _closeBrowser
+                            },
+                            child: Focus(
+                                autofocus: true,
+                                child: Material(
+                                    color: palette.card,
+                                    elevation: 6,
+                                    clipBehavior: Clip.antiAlias,
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        side: BorderSide(
+                                            color: palette.surfaceBorder)),
+                                    child: SizedBox(
+                                        width: 300,
+                                        height: 380,
+                                        child: Padding(
+                                            padding: const EdgeInsets.all(8),
+                                            child: _list(compact: true))))))))
+              ]
+            ]);
+          }))
       ]);
+
+  void _closeBrowser() => setState(() => browse = false);
 }

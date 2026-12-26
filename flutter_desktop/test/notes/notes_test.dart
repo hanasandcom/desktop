@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
@@ -123,6 +124,25 @@ void main() {
     await t.pump(const Duration(milliseconds: 400));
     expect(find.text('0 words'), findsOneWidget);
   });
+  testWidgets('Compact browser dismisses without replacing the active draft',
+      (t) async {
+    await t.binding.setSurfaceSize(const Size(320, 530));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t
+        .pumpWidget(MaterialApp(home: Scaffold(body: NotesPane(session: s))));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'Still editing');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.byTooltip('Browse notes'));
+    await t.pumpAndSettle();
+    expect(find.byType(ListTile), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.byType(ListTile), findsNothing);
+    expect(find.text('Still editing'), findsOneWidget);
+    expect(s.writes, 0);
+    expect(t.takeException(), isNull);
+  });
   for (final width in [390.0, 650.0, 1120.0]) {
     testWidgets('edit, conflict, save a copy at $width', (t) async {
       await t.binding.setSurfaceSize(Size(width, 640));
@@ -130,7 +150,14 @@ void main() {
       await t
           .pumpWidget(MaterialApp(home: Scaffold(body: NotesPane(session: s))));
       await t.pumpAndSettle();
-      await t.tap(find.text('Release checklist').first);
+      if (width < 720) {
+        expect(find.byTooltip('Browse notes'), findsOneWidget);
+        expect(find.byTooltip('Refresh'), findsNothing);
+        await t.tap(find.byTooltip('Browse notes'));
+        await t.pumpAndSettle();
+        expect(find.byTooltip('Refresh'), findsOneWidget);
+      }
+      await t.tap(find.widgetWithText(ListTile, 'Release checklist'));
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField).last, 'Private draft');
       await t.pump(const Duration(milliseconds: 400));
