@@ -14,7 +14,6 @@ enum Destination {
       aliases: ['ai', 'ki'], requiresSession: true),
   mail(Icons.mail_outline, 'Mail', 'E-post', 'Correo',
       aliases: ['email', 'epost'], requiresSession: true),
-  notes(Icons.notes, 'Notes', 'Notater', 'Notas', requiresSession: true),
   gallery(Icons.photo_library_outlined, 'Images', 'Bilder', 'Imágenes',
       aliases: ['photos', 'fotos'], requiresSession: true),
   infra(
@@ -35,8 +34,12 @@ enum Destination {
   updates(Icons.update, 'Updates', 'Oppdateringer', 'Actualizaciones'),
   projects(Icons.code, 'Projects', 'Prosjekter', 'Proyectos',
       aliases: ['ide', 'code', 'editor']),
+  notes(Icons.notes, 'Notes', 'Notater', 'Notas', requiresSession: true),
   documents(
       Icons.description_outlined, 'Documents', 'Dokumenter', 'Documentos'),
+  cases(Icons.assignment_outlined, 'Monitoring cases', 'Overvåkingssaker',
+      'Casos de monitoreo',
+      aliases: ['cases/monitoring', 'monitoring'], requiresSession: true),
   status(Icons.monitor_heart_outlined, 'Service status', 'Tjenestestatus',
       'Estado de servicios'),
   settings(Icons.person_outline, 'Settings', 'Innstillinger', 'Ajustes',
@@ -54,7 +57,7 @@ enum Destination {
   String? get wireId => switch (this) {
         Destination.gallery => 'images',
         Destination.infra => 'infrastructure',
-        Destination.status || Destination.projects => null,
+        Destination.cases || Destination.status || Destination.projects => null,
         _ => name,
       };
 

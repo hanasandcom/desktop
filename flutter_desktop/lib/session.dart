@@ -289,6 +289,20 @@ class DesktopSession {
           {Map<String, String> query = const {}}) async =>
       await _request(path, query, null, null, 'GET', true) as Uint8List;
 
+  Future<Object?> patchMonitoringCase(String id, Map<String, dynamic> body) {
+    if (!RegExp(r'^HA-[1-9][0-9]{0,18}$').hasMatch(id))
+      throw const FormatException();
+    return _request(
+        'cases/monitoring/$id',
+        {
+          if (organization.isNotEmpty && organization != 'personal')
+            'organizationId': organization
+        },
+        body,
+        null,
+        'PATCH');
+  }
+
   Future<Object?> deleteJson(String path,
           {Map<String, String> query = const {}}) =>
       _request(path, query, null, null, 'DELETE');

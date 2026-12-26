@@ -1,3 +1,4 @@
+import 'monitoring/cases.dart';
 import 'profile_ssh.dart';
 import 'inventory/vm_console.dart';
 import 'package:material_ui/material_ui.dart';
@@ -115,14 +116,7 @@ class _DesktopShellState extends State<DesktopShell> {
       showHistory = true;
       mailTarget = null;
       session = value;
-      visited.removeAll({
-        Destination.chat,
-        Destination.gallery,
-        Destination.notes,
-        Destination.workspace,
-        Destination.mail,
-        Destination.infra
-      });
+      visited.removeWhere((page) => page.requiresSession);
       current = value == null ? Destination.settings : Destination.chat;
       visited.add(current);
     });
@@ -331,6 +325,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                             child: MailPane(
                                                 session: s!,
                                                 target: mailTarget)),
+                                        Destination.cases => MonitoringCases(
+                                            key: ValueKey(scope), session: s!),
                                         Destination.infra => VmInventory(
                                             key: ValueKey(scope),
                                             changes:
