@@ -231,6 +231,10 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
                                   Tooltip(
                                       message: item.$2,
                                       child: TextButton(
+                                          style: TextButton.styleFrom(
+                                              foregroundColor: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurface),
                                           onPressed: job == null
                                               ? () => run(item.$2)
                                               : null,

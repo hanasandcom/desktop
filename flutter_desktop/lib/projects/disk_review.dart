@@ -89,6 +89,17 @@ class DiskReview extends StatelessWidget {
                       tooltip: tr('Close', 'Lukk', 'Cerrar'),
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close))),
+              if (rows != null && rows.isNotEmpty)
+                Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                            tr(
+                                '− On disk     + Local edits',
+                                '− På disk     + Lokale endringer',
+                                '− En disco     + Cambios locales'),
+                            style: Theme.of(context).textTheme.bodySmall))),
               const Divider(height: 1),
               Expanded(
                   child: rows == null || rows.isEmpty
@@ -155,6 +166,9 @@ class DiskReview extends StatelessWidget {
                     padding: const EdgeInsets.all(12),
                     child: Wrap(spacing: 8, children: [
                       TextButton(
+                          style: TextButton.styleFrom(
+                              foregroundColor:
+                                  Theme.of(context).colorScheme.onSurface),
                           onPressed: () => Navigator.pop(context, true),
                           child: Text(tr('Reload from disk', 'Last fra disk',
                               'Recargar desde disco'))),
