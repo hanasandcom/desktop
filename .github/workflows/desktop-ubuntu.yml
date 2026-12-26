@@ -17,7 +17,7 @@ jobs:
       - name: Install native libraries
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libjsoncpp-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good xvfb xauth openbox xdotool wmctrl libgl1-mesa-dri dbus-daemon
+          sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libjsoncpp-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good xvfb xauth openbox xdotool x11-utils wmctrl libgl1-mesa-dri dbus-daemon
       - name: Install pinned Flutter SDK
         run: |
           sdk="$RUNNER_TEMP/flutter"
@@ -27,7 +27,7 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: dart analyze lib test
       - run: flutter build linux --release --no-pub
-      - name: Resize and reopen the signed-out GTK window
+      - name: Test the X11 capture shortcut, overlay and window restoration
         timeout-minutes: 2
         run: |
           export XDG_CONFIG_HOME="$(mktemp -d)" LIBGL_ALWAYS_SOFTWARE=1
