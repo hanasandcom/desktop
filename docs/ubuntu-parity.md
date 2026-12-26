@@ -17,9 +17,10 @@ Release on hold. The Flutter shell has eleven destinations. The Mac [route revie
 - [x] Host overview, details, scoped telemetry, updates, SSH key counts and interactive host console with simulated transport. Workspace change disposes the host dialogs and socket.
 - [ ] Verify telemetry, SSH and console on a populated disposable workspace before release. Add profile SSH key management and provisioning recovery. Stopped VMs use the separate Start action.
 - [x] Mail setup, scoped move rules, removal confirmation and transient inbox read recovery with simulated lifecycle changes.
-- [ ] Authenticated background recovery. Compare bulk actions beyond read, unread, archive and trash. Verify private attachments and translations with a disposable mailbox.
+- [x] Select all visible, move to folder, junk, restore, star, read, archive and trash. Simulated partial move, reader and right click.
+- [ ] Authenticated background recovery. Verify private attachments and translations with a disposable mailbox.
 - [x] Gallery uploads and album editing, full-page document preview, scoped Notes and local project browser/editor with fixture checks.
-- [ ] Local image review and scanner workflows, authenticated Gallery and Notes checks.
+- [ ] Native local image review with simulated trash actions added. Verify platform Trash and scanner workflows, authenticated Gallery and Notes checks.
 - [ ] Remote projects, Control, full IDE, monitoring, logs, public and administration routes. Check organization and role gating against [routes 1–57](review-routes-a.md) and [58–113](review-routes-b.md).
 - [ ] Complete localization, keyboard and accessibility review across themes and sizes, especially Infrastructure. Verify saved sign-in and keyring recovery.
 - [ ] Updates verifies the downloaded size and SHA-256 before a user-selected save. Verify the upgrade path on an installed desktop, then sign and verify the final package before publication.

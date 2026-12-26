@@ -12,6 +12,7 @@ import '../session.dart';
 
 part 'mail_extras.dart';
 part 'mail_setup.dart';
+part 'mail_actions.dart';
 
 typedef _Json = Map<String, dynamic>;
 
@@ -447,7 +448,9 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _act(String action, Iterable<String> ids) async {
+  Future<void> _act(String action, Iterable<String> ids, {String? to}) async {
+    if (action == "move" && (to == null || !_moveTargets.containsKey(to)))
+      return;
     if (!_active || _writing || _composing) return;
     final targets = ids.toList();
     final account = _account;
@@ -462,14 +465,19 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         if (!mounted || account != _account || folder != _folder) return;
         if (id.isEmpty || id.contains('/') || id == '.' || id == '..')
           throw const FormatException();
-        final receipt = await widget.session.postJson('mail/message/$id/action',
-            {'action': action, 'mailboxUser': account});
+        final receipt =
+            await widget.session.postJson('mail/message/$id/action', {
+          'action': action,
+          'mailboxUser': account,
+          if (action == 'move') 'targetMailboxId': to
+        });
         if (receipt is! _Json || receipt['ok'] != true) {
           throw const FormatException();
         }
         if (!mounted || account != _account || folder != _folder) return;
         _selected.remove(id);
-        if (action == 'archive' || action == 'trash') {
+        if (const {'archive', 'trash', 'move', 'junk', 'ham', 'restore'}
+            .contains(action)) {
           _messages.removeWhere((row) => row['id'] == id);
           if (_reading?['id'] == id) {
             _readerID++;
@@ -797,7 +805,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         },
       );
 
-  Widget _toolbar() {
+  Widget _toolbar(List<_Json> visible) {
     final box = _folders.where((f) => f['id'] == _folder).firstOrNull;
     final label = box == null || box['role'] == 'inbox'
         ? tr('Inbox', 'Innboks', 'Recibidos')
@@ -813,13 +821,27 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
             tr('Clear selection', 'Fjern utvalg', 'Quitar selección'), _back),
         Expanded(child: Text('${_selected.length}')),
         _icon(
-            Icons.mark_email_read_outlined,
-            tr('Mark read', 'Merk som lest', 'Marcar como leído'),
-            _writing ? null : () => _act('read', _selected)),
-        _icon(
-            Icons.mark_email_unread_outlined,
-            tr('Mark unread', 'Merk som ulest', 'Marcar como no leído'),
-            _writing ? null : () => _act('unread', _selected)),
+            Icons.select_all,
+            tr('Select all visible', 'Velg alle synlige',
+                'Seleccionar visibles'),
+            _writing
+                ? null
+                : () => setState(() {
+                      _selected
+                        ..clear()
+                        ..addAll(visible.map((m) => m['id'] as String));
+                    })),
+        _moreActions(_selected.toList(), busy: _writing),
+        if (_chosenRows.any((m) => m['isRead'] != true))
+          _icon(
+              Icons.mark_email_read_outlined,
+              tr('Mark read', 'Merk som lest', 'Marcar como leído'),
+              _writing ? null : () => _act('read', _selected)),
+        if (_chosenRows.any((m) => m['isRead'] == true))
+          _icon(
+              Icons.mark_email_unread_outlined,
+              tr('Mark unread', 'Merk som ulest', 'Marcar como no leído'),
+              _writing ? null : () => _act('unread', _selected)),
         _icon(Icons.archive_outlined, tr('Archive', 'Arkiver', 'Archivar'),
             _writing ? null : () => _act('archive', _selected)),
         _icon(
@@ -929,6 +951,9 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                       _select(id);
                     }
                   },
+            onSecondaryTapDown: _writing
+                ? null
+                : (details) => _contextActions(row, details.globalPosition),
             onLongPress: () => _select(id),
             child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
@@ -968,7 +993,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
             })
         .toList();
     return Column(children: [
-      _toolbar(),
+      _toolbar(rows),
       if (_showSearch)
         TextField(
           controller: _search,
@@ -1251,6 +1276,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         _icon(Icons.arrow_back, tr('Back', 'Tilbake', 'Volver'),
             _writing ? null : _back),
         const Spacer(),
+        _moreActions([id], busy: busy, row: row),
         _icon(Icons.archive_outlined, tr('Archive', 'Arkiver', 'Archivar'),
             busy ? null : () => _act('archive', [id])),
         _icon(
