@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../desktop_icon.dart';
 import 'selection.dart';
 
 enum CaptureTool { select, pen, line, arrow, rectangle, highlight, text }
@@ -230,7 +231,7 @@ class _CaptureEditorState extends State<CaptureEditor> {
                             onPressed: enabled || option == CaptureTool.select
                                 ? () => setState(() => tool = option)
                                 : null,
-                            icon: Icon(switch (option) {
+                            icon: DesktopIcon(switch (option) {
                               CaptureTool.select => Icons.crop_free,
                               CaptureTool.pen => Icons.edit,
                               CaptureTool.line => Icons.horizontal_rule,
@@ -242,7 +243,7 @@ class _CaptureEditorState extends State<CaptureEditor> {
                           ),
                         PopupMenuButton<Color>(
                           tooltip: 'Annotation color',
-                          icon: Icon(Icons.circle, color: color),
+                          icon: DesktopIcon(Icons.circle, color: color),
                           onSelected: (value) => setState(() => color = value),
                           itemBuilder: (_) => [
                             for (final entry in {
@@ -262,7 +263,7 @@ class _CaptureEditorState extends State<CaptureEditor> {
                         IconButton(
                             tooltip: 'Undo',
                             onPressed: marks.isEmpty ? null : _undo,
-                            icon: const Icon(Icons.undo)),
+                            icon: const DesktopIcon(Icons.undo)),
                         for (final (label, icon, action) in [
                           ('Copy', Icons.copy, widget.copy),
                           ('Save', Icons.save_alt, widget.save),
@@ -275,11 +276,11 @@ class _CaptureEditorState extends State<CaptureEditor> {
                             onPressed: enabled && !actionInProgress
                                 ? () => _action(action)
                                 : null,
-                            icon: Icon(icon),
+                            icon: DesktopIcon(icon),
                           ),
                         IconButton(
                             tooltip: 'Close (Esc)',
-                            icon: const Icon(Icons.close),
+                            icon: const DesktopIcon(Icons.close),
                             onPressed: () => Navigator.maybePop(context)),
                       ],
                     ),
