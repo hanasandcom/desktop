@@ -375,6 +375,10 @@ class DesktopSession {
           ..._device.headers(uri, method, _token),
           'id': userId,
           if (cdn) 'Origin': 'https://cdn.hanasand.com',
+          if (uri.host == 'support.hanasand.com' &&
+              uri.path == '/api/support/discord/link-code' &&
+              method == 'POST')
+            'Origin': 'https://hanasand.com',
           if (cdn || uri.host == 'support.hanasand.com')
             'Cache-Control': 'no-store',
           if (cdn && needsCdnCookie(uri))
@@ -519,7 +523,8 @@ class _SocketClient implements HttpClient {
 
 String desktopApiHost(String path, {required bool cdn}) {
   if (cdn) return 'cdn.hanasand.com';
-  if (path == 'support/my-tickets' ||
+  if (path == 'support/discord/link-code' ||
+      path == 'support/my-tickets' ||
       path == 'support/tickets' ||
       RegExp(r'^support/tickets/[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}/(?:messages|feedback|status)$')
           .hasMatch(path)) return 'support.hanasand.com';

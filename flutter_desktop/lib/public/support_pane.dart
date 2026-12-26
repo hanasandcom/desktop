@@ -6,6 +6,7 @@ import '../destinations.dart';
 import '../session.dart';
 import 'support.dart';
 import 'support_live.dart';
+import 'support_discord.dart';
 import 'support_filters.dart';
 
 class SupportPane extends StatefulWidget {
@@ -263,6 +264,12 @@ class _SupportPaneState extends State<SupportPane> {
                       ? context.tr('New ticket', 'Ny sak', 'Nueva solicitud')
                       : context.tr('Reply', 'Svar', 'Responder')))
           ])),
+      if (visible && !failed && !loading && t == null && !filtering)
+        ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 120),
+            child: SingleChildScrollView(
+                child: DiscordLink(
+                    key: ObjectKey(widget.session), session: widget.session))),
       if (filtering && visible && !failed && !loading && api.staff && t == null)
         Flexible(
             child: SupportFilters(
