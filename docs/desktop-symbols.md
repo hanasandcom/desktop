@@ -64,6 +64,7 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `magnifyingglass` | `find_replace` | projects_pane | 446-CasesDevelopmentNativePanel.swift L195
 `arrow.up.left.and.arrow.down.right` | `fit_screen_outlined` | document_review | 298-HostConsoleView.swift L67
 `folder.fill` | `folder` | repositories_pane | 302-RepositoryWorkspaceNativePanel.swift L157
+`bubble.left.and.bubble.right` | `forum_outlined` | support_discord | 350-SupportDeskNativePanel.swift L276
 `folder` | `folder_open` | gallery_pane, projects_pane | 435-NativeSharePreview.swift L41
 `folder` | `folder_outlined` | repositories_pane | 435-NativeSharePreview.swift L41
 `text.alignleft` | `format_align_left` | editor_tabs | 442-PublicArticleNativePanel.swift L185
