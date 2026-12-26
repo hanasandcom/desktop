@@ -1,3 +1,5 @@
+import '../desktop_theme.dart';
+import '../desktop_icon.dart';
 import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
@@ -474,14 +476,22 @@ class _ProjectsPaneState extends State<ProjectsPane> {
     final t = current;
     return Row(children: [
       if (index != null && (!narrow || t != null))
-        button(Icons.view_sidebar_outlined,
-            tr('Toggle files', 'Vis filer', 'Alternar archivos'), () {
-          if (narrow) {
-            setState(() => current = null);
-          } else {
-            setState(() => showFiles = !showFiles);
-          }
-        }),
+        IconButton(
+            tooltip: tr('Toggle files', 'Vis filer', 'Alternar archivos'),
+            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.standard,
+            icon: DesktopIcon(Icons.view_sidebar_outlined,
+                size: 13, color: DesktopTheme.of(context).textMuted),
+            onPressed: busy
+                ? null
+                : () {
+                    if (narrow) {
+                      setState(() => current = null);
+                    } else {
+                      setState(() => showFiles = !showFiles);
+                    }
+                  }),
       button(Icons.folder_open,
           tr('Open folder', 'Åpne mappe', 'Abrir carpeta'), () => folder()),
       button(Icons.file_open_outlined,
