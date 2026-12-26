@@ -77,7 +77,9 @@ class ProjectProcess {
 }
 
 class ProjectTerminal extends StatefulWidget {
-  const ProjectTerminal({super.key, required this.root, this.paths = const []});
+  const ProjectTerminal(
+      {super.key, required this.root, this.selected, this.paths = const []});
+  final String? selected;
   final List<String> paths;
   final String root;
   @override
@@ -170,7 +172,10 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
   Widget build(BuildContext context) {
     final ui = DesktopStyle(context);
     final palette = ui.theme;
-    final tasks = workspaceTasks(widget.paths);
+    final current = currentFileTasks(widget.paths, widget.selected,
+        windows: Platform.isWindows);
+    final workspace = workspaceTasks(widget.paths);
+    final tasks = [...current, ...workspace];
     final folder = widget.root.split(RegExp(r'[/\\]')).last;
     final style = TextStyle(
         fontFamily: Platform.isWindows
@@ -236,15 +241,20 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
                             },
                             itemBuilder: (_) => [
                                   for (final task in tasks) ...[
-                                    if (task == 'git pull --ff-only' &&
-                                        task != tasks.first)
+                                    if (task != tasks.first &&
+                                        (task == workspace.first ||
+                                            task == 'git pull --ff-only'))
                                       const PopupMenuDivider(height: 9),
                                     PopupMenuItem(
                                         value: task,
                                         height: 32,
-                                        child: Text(task,
-                                            style: style.copyWith(
-                                                color: palette.text)))
+                                        child: Tooltip(
+                                            message: task,
+                                            child: Text(task,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: style.copyWith(
+                                                    color: palette.text))))
                                   ]
                                 ]),
                         IconButton(

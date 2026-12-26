@@ -35,3 +35,35 @@ List<String> workspaceTasks(Iterable<String> paths) {
     'git push',
   ];
 }
+
+/// Only suggest saved files from the local index. Keep the same conservative
+/// filename subset across cmd, sh and zsh. No manifest-provided scripts.
+List<String> currentFileTasks(List<String> paths, String? selected,
+    {required bool windows}) {
+  if (selected == null || !paths.contains(selected)) return const [];
+  final parts = selected.split(windows ? r'\' : '/');
+  if (parts.any((s) =>
+      s.isEmpty ||
+      s == '.' ||
+      s == '..' ||
+      s.trim() != s ||
+      s.endsWith('.') ||
+      RegExp(r'[^a-zA-Z0-9._ -]').hasMatch(s))) {
+    return const [];
+  }
+  final arg = '"./${parts.join('/')}"';
+  if (parts.last.lastIndexOf('.') <= 0) return const [];
+  final ext = parts.last.split('.').last.toLowerCase();
+  final bun = paths.contains('bun.lock') || paths.contains('bun.lockb');
+  final python = windows ? 'python' : 'python3';
+  return switch (ext) {
+    'swift' => ['swift $arg', 'swiftc -typecheck $arg'],
+    'js' || 'mjs' || 'cjs' => ['${bun ? "bun" : "node"} $arg'],
+    'ts' || 'tsx' => [bun ? 'bun $arg' : 'npx --no-install tsx $arg'],
+    'dart' => ['dart run $arg', 'dart analyze $arg'],
+    'py' => ['$python $arg'],
+    'json' => ['$python -m json.tool $arg'],
+    'sh' || 'bash' || 'zsh' when !windows => ['$ext $arg', '$ext -n $arg'],
+    _ => const [],
+  };
+}

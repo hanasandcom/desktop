@@ -12,6 +12,15 @@ import 'project_search.dart';
 import 'project_terminal.dart';
 import 'disk_review.dart';
 
+String? _relativePath(String? path, String root) {
+  final prefix = root.endsWith(Platform.pathSeparator)
+      ? root
+      : '$root${Platform.pathSeparator}';
+  return path != null && path.startsWith(prefix)
+      ? path.substring(prefix.length)
+      : null;
+}
+
 class ProjectsPane extends StatefulWidget {
   const ProjectsPane(
       {super.key, this.pickFolder, this.pickFile, this.pickTarget});
@@ -437,14 +446,9 @@ class _ProjectsPaneState extends State<ProjectsPane> {
                   value.selection.extentOffset.clamp(0, value.text.length);
               final before = value.text.substring(0, cursor);
               final path = t.file.path ?? t.file.name;
-              final prefix = root == null
-                  ? ''
-                  : root!.endsWith(Platform.pathSeparator)
-                      ? root!
-                      : '$root${Platform.pathSeparator}';
-              final shown = path.startsWith(prefix)
-                  ? path.substring(prefix.length)
-                  : t.file.name;
+              final shown = root == null
+                  ? path
+                  : _relativePath(path, root!) ?? t.file.name;
               final line = '\n'.allMatches(before).length + 1,
                   col = cursor - before.lastIndexOf('\n');
               return Padding(
@@ -498,7 +502,11 @@ class _ProjectsPaneState extends State<ProjectsPane> {
                 context: context,
                 barrierDismissible: false,
                 builder: (_) => ProjectTerminal(
-                    root: root!, paths: index?.paths ?? const []))),
+                    root: root!,
+                    paths: index?.paths ?? const [],
+                    selected: t == null || t.dirty
+                        ? null
+                        : _relativePath(t.file.path, root!)))),
       const Spacer(),
       if (t != null) ...[
         button(
