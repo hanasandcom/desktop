@@ -94,7 +94,9 @@ bool safeStatus(RowData row) {
 String day(DateTime d) => d.toUtc().toIso8601String().substring(0, 10);
 
 class ServiceReport {
-  ServiceReport(this.checks, this.history, this.incidents);
+  ServiceReport(this.checks, this.history, this.incidents,
+      {this.overall, this.verified});
+  final String? overall, verified;
   final List<RowData> checks, history, incidents;
   factory ServiceReport.parse(RowData data) {
     List<RowData> rows(String key) => publicChecks({'checks': data[key] ?? []});
@@ -103,7 +105,13 @@ class ServiceReport {
         rows('history'),
         rows('incidents')
           ..sort(
-              (a, b) => '${b["started_at"]}'.compareTo('${a["started_at"]}')));
+              (a, b) => '${b["started_at"]}'.compareTo('${a["started_at"]}')),
+        overall: data['overall'] is String ? data['overall'] : null,
+        verified: data['last_verified_at'] is String
+            ? DateTime.tryParse(data['last_verified_at'])
+                ?.toUtc()
+                .toIso8601String()
+            : null);
   }
   List<RowData> events(RowData check) =>
       incidents.where((r) => same(check, r)).toList();

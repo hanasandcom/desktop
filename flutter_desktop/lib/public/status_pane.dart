@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../desktop_style.dart';
 import '../desktop_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import '../destinations.dart';
@@ -11,7 +13,46 @@ class Services extends StatefulWidget {
 }
 
 class _ServicesState extends State<Services> {
-  late Future<ServiceReport> pending = widget.load();
+  int section = 0;
+  ServiceReport? report;
+  bool busy = false, failed = false;
+  Timer? timer;
+  bool visible = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final active = TickerMode.valuesOf(context).enabled;
+    if (visible == active) return;
+    visible = active;
+    timer?.cancel();
+    if (visible) refresh();
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> refresh() async {
+    if (busy || !visible) return;
+    timer?.cancel();
+    setState(() => busy = true);
+    try {
+      final fresh = await widget.load();
+      if (!mounted) return;
+      report = fresh;
+      failed = false;
+    } catch (_) {
+      failed = true;
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+        if (visible) timer = Timer(const Duration(seconds: 3), refresh);
+      }
+    }
+  }
+
   String filter = '';
   String tr(String en, String nb, String es) => context.tr(en, nb, es);
   Color color(Object? state) => switch (state) {
@@ -21,9 +62,11 @@ class _ServicesState extends State<Services> {
         _ => DesktopTheme.of(context).textTertiary
       };
   String label(Object? state) => switch (state) {
-        'up' => tr('Operational', 'I drift', 'Operativo'),
-        'down' => tr('Down', 'Nede', 'Caído'),
-        'degraded' => tr('Degraded', 'Redusert', 'Degradado'),
+        'up' || 'normal' => tr('Operational', 'I drift', 'Operativo'),
+        'down' || 'outage' => tr('Down', 'Nede', 'Caído'),
+        'degraded' ||
+        'investigating' =>
+          tr('Degraded', 'Redusert', 'Degradado'),
         _ => tr('Unknown', 'Ukjent', 'Desconocido')
       };
   String metrics(RowData r) => [
@@ -89,90 +132,211 @@ class _ServicesState extends State<Services> {
               tr('Incidents (${events.length})', 'Hendelser (${events.length})',
                   'Incidentes (${events.length})'),
               style: Theme.of(context).textTheme.titleSmall),
-          for (final event in events)
-            ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: Text(event['title'] ?? event['status'],
-                    style: Theme.of(context).textTheme.bodyMedium),
-                subtitle: Text([event['started_at'], event['status']]
-                    .whereType<String>()
-                    .join(' · ')),
-                children: [
-                  Align(
-                      alignment: Alignment.centerLeft,
-                      child: SelectableText([
-                        event['summary'],
-                        event['cause'],
-                        for (final update in event['updates'] ?? [])
-                          [update['at'], update['message']]
-                              .whereType<String>()
-                              .join('  ')
-                      ].whereType<String>().join('\n\n')))
-                ])
+          for (final event in events) incident(event)
         ]));
   }
 
+  Widget incident(RowData event) => ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text(event['title'] ?? event['status'],
+              style: Theme.of(context).textTheme.bodyMedium),
+          subtitle: Text([event['started_at'], event['status']]
+              .whereType<String>()
+              .join(' · ')),
+          children: [
+            Align(
+                alignment: Alignment.centerLeft,
+                child: SelectableText([
+                  event['summary'],
+                  event['cause'],
+                  for (final update in event['updates'] ?? [])
+                    [update['at'], update['message']]
+                        .whereType<String>()
+                        .join('  ')
+                ].whereType<String>().join('\n\n')))
+          ]);
   @override
-  Widget build(BuildContext context) => FutureBuilder<ServiceReport>(
-      future: pending,
-      builder: (_, snap) {
-        final loading = snap.connectionState != ConnectionState.done;
-        final data = snap.data;
-        final rows = data?.checks
-                .where((r) => '${r["check_name"]} ${r["service"]}'
-                    .toLowerCase()
-                    .contains(filter))
-                .toList() ??
-            [];
-        return Column(children: [
-          Padding(
-              padding: const EdgeInsets.all(10),
-              child: Row(children: [
-                Expanded(
-                    child: TextField(
-                        onChanged: (v) =>
-                            setState(() => filter = v.toLowerCase().trim()),
-                        decoration: InputDecoration(
-                            hintText: tr('Filter services', 'Filtrer tjenester',
-                                'Filtrar servicios'),
-                            isDense: true,
-                            prefixIcon: const Icon(Icons.search)))),
-                IconButton(
-                    tooltip: tr('Refresh', 'Oppdater', 'Actualizar'),
-                    onPressed: loading
-                        ? null
-                        : () => setState(() => pending = widget.load()),
-                    icon: const Icon(Icons.refresh))
-              ])),
-          if (loading)
-            const LinearProgressIndicator()
-          else if (snap.hasError || data == null)
-            Text(tr('Status unavailable', 'Status utilgjengelig',
-                'Estado no disponible'))
-          else if (rows.isEmpty)
-            Text(tr('No checks', 'Ingen kontroller', 'Sin resultados'))
-          else
+  Widget build(BuildContext context) {
+    final style = DesktopStyle(context);
+    final t = style.theme;
+    final data = report;
+    final source = switch (section) {
+      1 => data?.incidents,
+      2 => data?.history,
+      _ => data?.checks
+    };
+    final rows = (source ?? const <RowData>[])
+        .where((r) => [r['check_name'], r['service'], r['title'], r['date']]
+            .whereType<String>()
+            .join(' ')
+            .toLowerCase()
+            .contains(filter))
+        .toList();
+    final tabs = [
+      tr('Overview', 'Oversikt', 'Resumen'),
+      tr('Incidents', 'Hendelser', 'Incidentes'),
+      tr('Daily history', 'Daglig historikk', 'Historial diario')
+    ];
+    return Padding(
+        padding: const EdgeInsets.all(16),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                        color: t.field,
+                        borderRadius: DesktopStyle.radius,
+                        border: Border.all(color: t.divider)),
+                    child: Wrap(children: [
+                      for (int i = 0; i < tabs.length; i++)
+                        Semantics(
+                            selected: section == i,
+                            child: TextButton(
+                                style: style.button.copyWith(
+                                    minimumSize: const WidgetStatePropertyAll(
+                                        Size(0, 26)),
+                                    backgroundColor:
+                                        WidgetStateProperty.resolveWith(
+                                            (states) => section == i
+                                                ? t.sidebarSelected
+                                                : states.contains(
+                                                        WidgetState.hovered)
+                                                    ? t.accentSoft
+                                                    : Colors.transparent),
+                                    side: WidgetStateProperty.resolveWith(
+                                        (states) =>
+                                            states.contains(WidgetState.focused)
+                                                ? BorderSide(color: t.textMuted)
+                                                : BorderSide.none)),
+                                onPressed: () => setState(() => section = i),
+                                child: Text(tabs[i],
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: section == i ? t.text : t.textMuted))))
+                    ])),
+                OutlinedButton.icon(
+                    style: style.button,
+                    onPressed: busy ? null : refresh,
+                    icon: const Icon(Icons.refresh, size: 14),
+                    label: Text(tr('Refresh', 'Oppdater', 'Actualizar')))
+              ]),
+          const SizedBox(height: 12),
+          if (failed)
+            Text(
+                data == null
+                    ? tr('Status unavailable', 'Status utilgjengelig',
+                        'Estado no disponible')
+                    : tr(
+                        'Refresh failed. Showing the last results.',
+                        'Oppdatering feilet. Viser siste resultater.',
+                        'Error al actualizar. Se muestran los últimos resultados.'),
+                style: style.secondary),
+          if (data == null && busy) const LinearProgressIndicator(),
+          if (data != null) ...[
+            if (section == 0 && data.overall != null) ...[
+              Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                      color: t.card,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: t.divider)),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                            tr('Overall service status',
+                                'Samlet tjenestestatus', 'Estado general'),
+                            style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
+                                color: t.text)),
+                        const SizedBox(height: 10),
+                        Row(children: [
+                          Icon(Icons.circle,
+                              size: 12, color: color(data.overall)),
+                          const SizedBox(width: 8),
+                          Text(label(data.overall),
+                              style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                  color: t.text))
+                        ]),
+                        if (data.verified != null)
+                          Text(
+                              '${tr("Last verified", "Sist bekreftet", "Última verificación")} ${data.verified!.substring(0, 16).replaceFirst("T", " ")} UTC',
+                              style: style.secondary)
+                      ])),
+              const SizedBox(height: 12)
+            ],
+            TextField(
+                style: DesktopStyle.label,
+                onChanged: (v) =>
+                    setState(() => filter = v.toLowerCase().trim()),
+                decoration: style.search(tr('Filter services',
+                    'Filtrer tjenester', 'Filtrar servicios'))),
+            const SizedBox(height: 8),
+            if (rows.isEmpty)
+              Text(tr('No results', 'Ingen treff', 'Sin resultados'),
+                  style: style.secondary),
             Expanded(
-                child: ListView.builder(
+                child: ListView.separated(
+                    key: ValueKey(section),
                     itemCount: rows.length,
+                    separatorBuilder: (_, i) => const SizedBox(height: 8),
                     itemBuilder: (_, i) {
                       final row = rows[i];
                       final state =
                           row['fresh'] == false ? 'unknown' : row['status'];
-                      return ExpansionTile(
-                          key: ValueKey((row['service'], row['check_name'])),
-                          leading:
-                              Icon(Icons.circle, size: 11, color: color(state)),
-                          title: Text(row['check_name']),
-                          subtitle: Text([
-                            row['service'],
-                            label(state),
-                            metrics(row)
-                          ].where((v) => v != '').join('  ·  ')),
-                          children: [
-                            Builder(builder: (_) => details(data, row))
-                          ]);
+                      return Material(
+                          color: t.card,
+                          shape: RoundedRectangleBorder(
+                              side: BorderSide(color: t.divider),
+                              borderRadius: BorderRadius.circular(18)),
+                          child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 14),
+                              child: switch (section) {
+                                1 => incident(row),
+                                2 => ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    title: Text(row['check_name'],
+                                        style: DesktopStyle.label),
+                                    subtitle: Text(
+                                        [
+                                          row['date'],
+                                          label(state),
+                                          row['service']
+                                        ].whereType<String>().join('  ·  '),
+                                        style: style.secondary)),
+                                _ => ExpansionTile(
+                                      tilePadding: EdgeInsets.zero,
+                                      key: ValueKey(
+                                          (row['service'], row['check_name'])),
+                                      leading: Icon(Icons.circle,
+                                          size: 10, color: color(state)),
+                                      title: Text(row['check_name'],
+                                          style: DesktopStyle.label.copyWith(
+                                              fontWeight: FontWeight.w600)),
+                                      subtitle: Text(
+                                          [
+                                            row['service'],
+                                            label(state),
+                                            metrics(row)
+                                          ].where((v) => v != '').join('  ·  '),
+                                          style: style.secondary),
+                                      children: [
+                                        Builder(
+                                            builder: (_) => details(data, row))
+                                      ])
+                              }));
                     }))
-        ]);
-      });
+          ]
+        ]));
+  }
 }

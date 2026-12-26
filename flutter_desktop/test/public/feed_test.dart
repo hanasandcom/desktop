@@ -60,6 +60,42 @@ ApiReference sampleDocs() => ApiReference.parse({
       }
     });
 void main() {
+  testWidgets(
+      'Incidents, history and visible-only polling retain verified results',
+      (t) async {
+    var calls = 0;
+    final pane = Services(load: () async {
+      calls++;
+      if (calls == 2) throw const FormatException();
+      return sampleReport();
+    });
+    Future<void> show(bool active) async {
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(body: TickerMode(enabled: active, child: pane))));
+      await t.pumpAndSettle();
+    }
+
+    await show(true);
+    expect(calls, 1);
+    await t.tap(find.text('Incidents'));
+    await t.pumpAndSettle();
+    expect(find.text('Recovered service'), findsOneWidget);
+    expect(find.text('Hidden worker'), findsNothing);
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Refresh failed'), findsOneWidget);
+    expect(find.text('Recovered service'), findsOneWidget);
+    await t.tap(find.text('Daily history'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('2026-12-25'), findsOneWidget);
+    await show(false);
+    await t.pump(const Duration(seconds: 15));
+    expect(calls, 2);
+    await show(true);
+    expect(calls, 3);
+    expect(find.textContaining('Refresh failed'), findsNothing);
+  });
+
   test(
       'status keeps only visible checks, matches incident scope and preserves unknown days',
       () {

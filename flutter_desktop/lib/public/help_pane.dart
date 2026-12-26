@@ -1,3 +1,4 @@
+import '../desktop_style.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -84,15 +85,14 @@ class _HelpPaneState extends State<HelpPane> {
             child: TextField(
                 controller: search,
                 onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search),
-                    hintText: tr('Search help', 'Søk i hjelp', 'Buscar ayuda'),
-                    isDense: true))),
+                style: DesktopStyle.label,
+                decoration: DesktopStyle(context)
+                    .search(tr('Search help', 'Søk i hjelp', 'Buscar ayuda')))),
       Expanded(
           child: Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 850),
+                  constraints: const BoxConstraints(maxWidth: 1040),
                   child: ListView(
                       controller: scroll,
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
@@ -110,8 +110,11 @@ class _HelpPaneState extends State<HelpPane> {
                                     },
                                     q))
                               ListTile(
-                                  title: Text(item['title']),
+                                  title: Text(item['title'],
+                                      style: DesktopStyle.label.copyWith(
+                                          fontWeight: FontWeight.w600)),
                                   subtitle: Text(item['intro'],
+                                      style: DesktopStyle(context).secondary,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis),
                                   trailing:

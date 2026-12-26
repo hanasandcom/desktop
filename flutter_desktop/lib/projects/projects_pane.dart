@@ -1,3 +1,4 @@
+import '../desktop_style.dart';
 import '../desktop_theme.dart';
 import '../desktop_icon.dart';
 import 'dart:io';
@@ -297,11 +298,9 @@ class _ProjectsPaneState extends State<ProjectsPane> {
           child: TextField(
               controller: search,
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                  hintText:
-                      tr('Filter files', 'Filtrer filer', 'Filtrar archivos'),
-                  isDense: true,
-                  prefixIcon: const Icon(Icons.search, size: 17)))),
+              style: DesktopStyle.label,
+              decoration: DesktopStyle(context).search(
+                  tr('Filter files', 'Filtrer filer', 'Filtrar archivos')))),
       if (index!.limited)
         Text(tr('Partial list', 'Delvis liste', 'Lista parcial')),
       const SizedBox(height: 8),

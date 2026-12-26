@@ -1,3 +1,4 @@
+import '../desktop_style.dart';
 import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -156,8 +157,10 @@ class _ApiPaneState extends State<ApiPane> {
         itemBuilder: (_, i) {
           final item = matches[i];
           return ListTile(
-              title: Text(item.name),
-              subtitle: item.summary.isEmpty ? null : Text(item.summary),
+              title: Text(item.name, style: DesktopStyle.label),
+              subtitle: item.summary.isEmpty
+                  ? null
+                  : Text(item.summary, style: DesktopStyle(context).secondary),
               trailing: const Icon(Icons.chevron_right, size: 18),
               onTap: () => inspect(item));
         });
@@ -213,13 +216,11 @@ class _ApiPaneState extends State<ApiPane> {
                       child: TextField(
                           controller: query,
                           onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                              isDense: true,
-                              prefixIcon: const Icon(Icons.search),
-                              hintText: tr(
-                                  'Filter reference',
-                                  'Filtrer referanse',
-                                  'Filtrar referencia'))))),
+                          style: DesktopStyle.label,
+                          decoration: DesktopStyle(context).search(tr(
+                              'Filter reference',
+                              'Filtrer referanse',
+                              'Filtrar referencia'))))),
               Expanded(
                   child: TabBarView(children: [
                 data == null ? missing : entries(data.operations),

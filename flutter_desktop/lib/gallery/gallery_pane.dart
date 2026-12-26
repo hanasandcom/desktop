@@ -1,3 +1,4 @@
+import '../desktop_style.dart';
 import '../desktop_theme.dart';
 import 'dart:async';
 
@@ -364,26 +365,26 @@ class _LibraryViewState extends State<_LibraryView> {
               child: TextField(
             controller: _input,
             maxLength: 120,
-            decoration: InputDecoration(
-              counterText: '',
-              isDense: true,
-              prefixIcon: const Icon(Icons.search),
-              hintText: !wide || _trash
-                  ? _collection
-                  : _tr('Search photos', 'Søk i bilder', 'Buscar fotos'),
-              suffixIcon: _input.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip:
-                          _tr('Clear search', 'Tøm søk', 'Borrar búsqueda'),
-                      icon: const Icon(Icons.close),
-                      onPressed: () {
-                        _input.clear();
-                        setState(() {});
-                        _applyFilters();
-                      },
-                    ),
-            ),
+            style: DesktopStyle.label,
+            decoration: DesktopStyle(context)
+                .search(!wide || _trash
+                    ? _collection
+                    : _tr('Search photos', 'Søk i bilder', 'Buscar fotos'))
+                .copyWith(
+                  counterText: '',
+                  suffixIcon: _input.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip:
+                              _tr('Clear search', 'Tøm søk', 'Borrar búsqueda'),
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            _input.clear();
+                            setState(() {});
+                            _applyFilters();
+                          },
+                        ),
+                ),
             onChanged: (_) {
               setState(() {});
               _debounce?.cancel();

@@ -1,3 +1,4 @@
+import '../desktop_style.dart';
 import '../desktop_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import '../destinations.dart';
@@ -238,17 +239,20 @@ class _ActivityPaneState extends State<ActivityPane> {
                       child: TextField(
                           controller: search,
                           onSubmitted: (_) => refresh(),
-                          decoration: InputDecoration(
-                              isDense: true,
-                              hintText: tr('Search activity', 'Søk i aktivitet',
-                                  'Buscar actividad')))),
+                          style: DesktopStyle.label,
+                          decoration: DesktopStyle(context).search(tr(
+                              'Search activity',
+                              'Søk i aktivitet',
+                              'Buscar actividad')))),
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
+                      style: DesktopStyle(context).button,
                       onPressed: busy ? null : () => refresh(),
                       icon: const Icon(Icons.refresh, size: 14),
                       label: Text(tr('Refresh', 'Oppdater', 'Actualizar'))),
                   const SizedBox(width: 8),
                   OutlinedButton(
+                      style: DesktopStyle(context).button,
                       onPressed: () => setState(() => open = !open),
                       child: Text(open
                           ? tr(

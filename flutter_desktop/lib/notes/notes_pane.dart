@@ -1,3 +1,4 @@
+import '../desktop_style.dart';
 import '../desktop_theme.dart';
 import 'dart:async';
 
@@ -214,12 +215,9 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
             child: TextField(
                 controller: query,
                 onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                    hintText: context.tr(
-                        'Search notes', 'Søk i notater', 'Buscar notas'),
-                    prefixIcon: const Icon(Icons.search, size: 18),
-                    isDense: true,
-                    border: InputBorder.none))),
+                style: DesktopStyle.label,
+                decoration: DesktopStyle(context).search(context.tr(
+                    'Search notes', 'Søk i notater', 'Buscar notas')))),
         if (remote.isNotEmpty)
           PopupMenuButton<Note>(
               enabled: !busy,

@@ -1,3 +1,4 @@
+import '../desktop_style.dart';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import '../session.dart';
@@ -145,10 +146,9 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
           child: TextField(
               controller: filter,
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                  isDense: true,
-                  prefixIcon: const Icon(Icons.search, size: 18),
-                  hintText: tr('Filter', 'Filtrer', 'Filtrar')))),
+              style: DesktopStyle.label,
+              decoration: DesktopStyle(context)
+                  .search(tr('Filter', 'Filtrer', 'Filtrar')))),
       Expanded(
           child: count == 0
               ? Center(
