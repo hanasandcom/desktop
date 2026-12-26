@@ -40,3 +40,6 @@ Release on hold. The Flutter shell has 22 destinations. The Mac [route review](d
 - [x] Personal Support, server-confirmed staff status and queue filters tested with fixtures. Guest conversations, live refresh and session teardown have fixture coverage. Authenticated end-to-end scenarios remain open.
 - [x] Signed-in local command palette opens the Hosts dialog directly for hosts and /dashboard/system/hosts. Verified repeated requests and VMs navigation with a synthetic session. This adds no remote navigation identifiers.
 - [x] Public article index and reader use the bundled Swift catalog and four covers. Release checks compare the packaged bytes on each platform.
+- [x] Organization Settings reads and updates scoped fields with a fresh permission check and a verified receipt. Six fixture tests cover allowed edits, cancellation, stale data and denied writes. Lifecycle status is read-only under the current API field permissions.
+- [ ] Verify Organization Settings with a disposable organization. Organization Events, Activity and the workspace overview remain open.
+- [x] Shared album links, private file preview and Gallery video playback are integrated. The macOS package and 416 tests passed at aa5bf40. Native video playback on Windows and Ubuntu still needs verification.
