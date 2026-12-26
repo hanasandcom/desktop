@@ -52,7 +52,7 @@ Future<void> launchCapture(
           builder: (editor) => CaptureEditor(
             image: frame.image,
             copy: (png) => _nativeAction('copyPng', png),
-            printImage: Platform.isMacOS
+            printImage: !Platform.isWindows
                 ? (png) => _nativeAction('printPng', png)
                 : null,
             save: (png) async {
@@ -92,7 +92,8 @@ Future<void> launchCapture(
   }
 }
 
-bool get supportsCapture => Platform.isMacOS || Platform.isWindows;
+bool get supportsCapture =>
+    Platform.isMacOS || Platform.isWindows || Platform.isLinux;
 
 Future<void> _nativeAction(String method, Uint8List png) async {
   if (await _capture.invokeMethod<bool>(method, png) != true) {
