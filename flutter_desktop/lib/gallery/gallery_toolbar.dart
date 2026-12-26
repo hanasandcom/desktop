@@ -19,6 +19,11 @@ extension _GalleryToolbar on _LibraryViewState {
         itemBuilder: (_) => [
               item('upload', Icons.upload_outlined,
                   _tr('Upload photos', 'Last opp bilder', 'Subir fotos')),
+              item(
+                  'review',
+                  Icons.photo_library_outlined,
+                  _tr('Review local photos', 'Se lokale bilder',
+                      'Revisar fotos locales')),
               item('new', Icons.create_new_folder_outlined,
                   _tr('New album', 'Nytt album', 'Nuevo álbum')),
               if (a == null &&
@@ -157,6 +162,18 @@ extension _GalleryToolbar on _LibraryViewState {
           break;
         case 'select':
           _updateToolbar(() => _selecting = true);
+          return;
+        case 'review':
+          final picked = await openFiles(acceptedTypeGroups: [
+            XTypeGroup(label: 'Images', extensions: photoTypes.keys.toList())
+          ]);
+          if (!current() || picked.isEmpty) return;
+          final unique = {for (final f in picked) f.path: f};
+          if (!context.mounted) return;
+          await showDialog<void>(
+              context: context,
+              builder: (_) =>
+                  LocalReview(files: unique.values.toList(), active: current));
           return;
         case 'upload':
           final files = await openFiles(acceptedTypeGroups: [

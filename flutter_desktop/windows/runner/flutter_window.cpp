@@ -1,6 +1,45 @@
 #include "flutter_window.h"
 
-#include <optional>
+#include <flutter/standard_method_codec.h>
+#include <shobjidl.h>
+#include <wrl/client.h>
+
+namespace {
+bool RecyclePhoto(HWND owner, const std::string& path) {
+  if (path.empty() || path.size() > 32767 ||
+      path.find('\0') != std::string::npos) return false;
+  const int length = static_cast<int>(path.size());
+  std::wstring wide(path.size(), L'\0');
+  int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path.data(),
+                                  length, wide.data(), length);
+  if (count < 4) return false;
+  wide.resize(count);
+  if (wide.substr(1, 2) != L":\\" || wide.find(L':', 2) != std::wstring::npos ||
+      GetDriveTypeW(wide.substr(0, 3).c_str()) != DRIVE_FIXED) return false;
+  DWORD attrs = GetFileAttributesW(wide.c_str());
+  if (attrs == INVALID_FILE_ATTRIBUTES ||
+      (attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) {
+    return false;
+  }
+
+  Microsoft::WRL::ComPtr<IShellItem> item;
+  Microsoft::WRL::ComPtr<IFileOperation> operation;
+  BOOL cancelled = TRUE;
+  return SUCCEEDED(SHCreateItemFromParsingName(wide.c_str(), nullptr,
+                                              IID_PPV_ARGS(&item))) &&
+         SUCCEEDED(CoCreateInstance(CLSID_FileOperation, nullptr,
+                                    CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&operation))) &&
+         SUCCEEDED(operation->SetOwnerWindow(owner)) &&
+         SUCCEEDED(operation->SetOperationFlags(FOFX_RECYCLEONDELETE |
+                     FOF_ALLOWUNDO | FOF_WANTNUKEWARNING | FOF_SILENT)) &&
+         SUCCEEDED(operation->DeleteItem(item.Get(), nullptr)) &&
+         SUCCEEDED(operation->PerformOperations()) &&
+         SUCCEEDED(operation->GetAnyOperationsAborted(&cancelled)) && !cancelled &&
+         GetFileAttributesW(wide.c_str()) == INVALID_FILE_ATTRIBUTES &&
+         GetLastError() == ERROR_FILE_NOT_FOUND;
+}
+}  // namespace
+
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -25,6 +64,17 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  photo_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "com.hanasand.desktop/photo-review",
+      &flutter::StandardMethodCodec::GetInstance());
+  photo_channel_->SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() != "recycle") {
+      result->NotImplemented();
+      return;
+    }
+    const auto* path = std::get_if<std::string>(call.arguments());
+    result->Success(flutter::EncodableValue(path && RecyclePhoto(GetHandle(), *path)));
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -41,6 +91,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   if (flutter_controller_) {
+    photo_channel_.reset();
     flutter_controller_ = nullptr;
   }
 
