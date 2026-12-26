@@ -39,6 +39,7 @@ The following decisions are from the Hanasand App reviewer. Pass names refer to 
 | Flutter host overview, details, metrics, updates, access, console and connect confirmation (simulated) | 860, 1340 | results-machines (before37, pass37, fix37) |
 | Flutter Mail setup, diagnostics, add and delete rules (fixtures) | 860, 1340 | mail-setup (before39, 39, 39b) |
 | Flutter Mail uniform and mixed selection, overflow, reader and context actions | 860, 1340 | mail-setup (before40, pass40, fix40) |
+| Flutter Settings SSH list, add, review and remove (fixtures) | 860, 1340 | profile (before41, after41, list41, entry41, review41, remove41) |
 | Flutter transcript Markdown, table and list fixtures | 860, 1340 | chatmd-after |
 | Flutter Settings, signed out in Obsidian (widget fixtures only) | 860, 1340 | signin-after |
 | Documents, empty and one page | 860, 1340 | pass5 |

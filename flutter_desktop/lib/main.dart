@@ -1,3 +1,4 @@
+import 'profile_ssh.dart';
 import 'inventory/vm_console.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -491,6 +492,9 @@ class _PreferencesState extends State<Preferences> {
                     onPressed: busy ? null : logout,
                     child: Text(
                         context.tr('Log out', 'Logg ut', 'Cerrar sesión')))),
+          if (widget.session != null)
+            ProfileSsh(
+                key: ObjectKey(widget.session), session: widget.session!),
           const Divider(height: 32),
           Text(context.tr('Language', 'Språk', 'Idioma')),
           const SizedBox(height: 6),
