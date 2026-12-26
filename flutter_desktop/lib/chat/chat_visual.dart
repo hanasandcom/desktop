@@ -140,6 +140,8 @@ class _SeriesState extends State<_Series> {
       Align(
           alignment: Alignment.centerRight,
           child: TextButton.icon(
+              style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.onSurface),
               onPressed: () => setState(() => alternate = !alternate),
               icon: Icon(line ? Icons.bar_chart : Icons.show_chart, size: 16),
               label: Text(line
@@ -261,6 +263,7 @@ class _ChartState extends State<_Chart> {
     double fraction(double n) => high == low ? 0.5 : (n - low) / (high - low);
     if (type == 'line') {
       final last = rows.length - 1;
+      final labels = {0, selected, values.indexOf(high), last}.toList()..sort();
       String caption(int i) => [rows[i]['label'], value(i)].join(' ');
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         LayoutBuilder(builder: (_, box) {
@@ -287,8 +290,8 @@ class _ChartState extends State<_Chart> {
                               selected,
                               colors)))));
         }),
-        Wrap(alignment: WrapAlignment.spaceBetween, children: [
-          for (final i in {0, selected, last})
+        Wrap(spacing: 6, alignment: WrapAlignment.spaceBetween, children: [
+          for (final i in labels)
             TextButton(
                 onPressed: () => select(i),
                 style: TextButton.styleFrom(

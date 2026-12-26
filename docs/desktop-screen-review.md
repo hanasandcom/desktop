@@ -23,6 +23,7 @@ The following decisions are from the Hanasand App reviewer. Pass names refer to 
 | Flutter Mail reader original, translated and language picker (sample messages only) | 860, 1340 | mail-reader-after, mail-reader-translated, mail-reader-picker2 |
 | Flutter Chat and Cmd+K, repeated series and interactive mesh (default layouts only) | 860, 1340 | viz-compact, viz-teapot |
 | Flutter Chat and Cmd+K, inline and expanded browser (recorded public frame only) | 860, 1340 | viz-live-revised, viz-expanded-revised |
+| Flutter chart and trend toggle with peak label, 3D rotation and expanded preview (Light Norwegian and Graphite Spanish samples) | 860, 1340 | cards_compact-themes-peak, teapot-themes-rotated, cards_compact-themes-expanded |
 | Flutter transcript Markdown, table and list fixtures | 860, 1340 | chatmd-after |
 | Flutter Settings, signed out in Obsidian (widget fixtures only) | 860, 1340 | signin-after |
 | Documents, empty and one page | 860, 1340 | pass5 |

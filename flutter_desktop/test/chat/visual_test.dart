@@ -217,9 +217,38 @@ void main() {
     await t.tap(find.text('Show trend'));
     await t.pumpAndSettle();
     expect(find.text('Show bars'), findsOneWidget);
+    expect(find.text('Tue 18'), findsOneWidget);
     await render({...line, 'unit': 'kg'});
     expect(find.text('Show trend'), findsNothing);
     expect(find.text('Show bars'), findsNothing);
     expect(find.text('bars'), findsNWidgets(2));
+  });
+
+  testWidgets('long trend wraps peak and edges in chronological order',
+      (t) async {
+    final data = artifact([
+      {
+        'type': 'line',
+        'items': [
+          for (int i = 0; i < 24; i++)
+            {'label': 'Long sample label $i', 'value': i == 15 ? 50 : i}
+        ]
+      }
+    ]);
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SingleChildScrollView(
+                child: SizedBox(width: 245, child: ChatVisual(data))))));
+    final labels = [
+      for (final text in [
+        'Long sample label 0 0',
+        'Long sample label 15 50',
+        'Long sample label 23 23'
+      ])
+        t.getRect(find.text(text))
+    ];
+    expect(labels.first.bottom, lessThanOrEqualTo(labels[1].top));
+    expect(labels[1].bottom, lessThanOrEqualTo(labels.last.top));
+    expect(t.takeException(), isNull);
   });
 }
