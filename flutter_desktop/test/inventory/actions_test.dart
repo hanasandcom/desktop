@@ -38,16 +38,26 @@ void main() {
       await t.pumpAndSettle();
     }
 
+    Future<void> menu() async {
+      await t.tap(find.byTooltip('Actions for Alias'));
+      await t.pumpAndSettle();
+    }
+
+    final checkbox = t.getCenter(find.byType(Checkbox));
     await tap('Alias');
+    expect(t.getCenter(find.byType(Checkbox)), checkbox);
+    expect(find.text('Stop'), findsNothing);
+    await menu();
     await tap('Stop');
     await tap('Cancel');
     expect(calls, isEmpty);
+    await menu();
     await tap('Rename');
     await t.enterText(find.byType(TextFormField), ' Renamed ');
     await t.pumpAndSettle();
     await tap('Save');
     expect(calls, ['PUT vm/stable/display-name Renamed']);
-    if (find.text('Restart').evaluate().isEmpty) await tap('Alias');
+    await menu();
     await tap('Restart');
     await tap('Restart');
     expect(calls.last, 'POST vm/stable/restart');

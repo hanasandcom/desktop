@@ -1,0 +1,232 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../destinations.dart';
+import 'host_power.dart' show HostRead;
+import 'machine.dart';
+
+class VmSample {
+  VmSample(this.name, this.time, this.cpu, this.used, this.total);
+  final String name;
+  final DateTime time;
+  final double? cpu, used, total;
+
+  static List<VmSample> parse(Object? data, Set<String> allowed) {
+    if (data is! List) throw const FormatException();
+    double? measurement(Object? raw) {
+      final n = double.tryParse(raw.toString());
+      return n != null && n.isFinite && n >= 0 ? n : null;
+    }
+
+    final samples = <VmSample>[];
+    for (final row in data.whereType<Map>()) {
+      if (!allowed.contains(row['name'])) continue;
+      final stamp = DateTime.tryParse(row['created_at'].toString());
+      if (stamp == null) continue;
+      final cpu = measurement(row['cpu_usage_percent']);
+      final used = measurement(row['ram_used_mb']);
+      final total = measurement(row['ram_total_mb']);
+      if (cpu == null && used == null) continue;
+      samples.add(VmSample(row['name'], stamp.toLocal(), cpu, used, total));
+    }
+    return samples..sort((a, b) => b.time.compareTo(a.time));
+  }
+
+  String label(BuildContext context) {
+    String amount(double n) {
+      final value = n.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
+      return Localizations.localeOf(context).languageCode == 'en'
+          ? value
+          : value.replaceAll('.', ',');
+    }
+
+    final capacity = total;
+    final scale = (capacity ?? used ?? 0) >= 1024 ? 1024 : 1;
+    final unit = scale == 1 ? 'MB' : 'GB';
+    return [
+      if (cpu != null) 'CPU ${amount(cpu!)}%',
+      if (used != null)
+        'RAM ${amount(used! / scale)}${capacity != null && capacity > 0 ? "/${amount(capacity / scale)}" : ""} $unit'
+    ].join('  ·  ');
+  }
+
+  String timestamp(BuildContext context, {DateTime? now}) {
+    final today = DateUtils.dateOnly(now ?? DateTime.now());
+    String two(int n) => n.toString().padLeft(2, '0');
+    final clock = '${two(time.hour)}:${two(time.minute)}';
+    if (DateUtils.isSameDay(time, today)) return clock;
+    if (DateUtils.isSameDay(
+        time, DateTime(today.year, today.month, today.day - 1)))
+      return '${context.tr("Yesterday", "I går", "Ayer")} $clock';
+    return '${two(time.day)}.${two(time.month)}.${two(time.year % 100)} $clock';
+  }
+}
+
+class VmDetails extends StatefulWidget {
+  const VmDetails({super.key, required this.machine, required this.read});
+  final Machine machine;
+  final HostRead read;
+  @override
+  State<VmDetails> createState() => _VmDetailsState();
+}
+
+enum _Page { details, history, services }
+
+class _VmDetailsState extends State<VmDetails> {
+  _Page page = _Page.details;
+  late Future<List<Widget>> rows;
+  final scroll = ScrollController();
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    rows = load(page);
+  }
+
+  Future<List<Widget>> load(_Page requested) async {
+    final m = widget.machine;
+    final path = switch (requested) {
+      _Page.details => 'vm/details/${m.id}',
+      _Page.history => 'vm/metrics/${m.id}',
+      _Page.services => 'vm/${m.id}/public-services'
+    };
+    final raw = await widget.read(path);
+    if (!mounted) return [];
+    Widget pair(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+              flex: 2,
+              child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
+          const SizedBox(width: 8),
+          Expanded(
+              flex: 3,
+              child: SelectableText(value,
+                  style: Theme.of(context).textTheme.bodySmall))
+        ]));
+    switch (requested) {
+      case _Page.details:
+        final row =
+            raw is List ? (raw.isEmpty ? {'name': m.id} : raw.single) : raw;
+        if (row is! Map || row['name'] != m.id) throw const FormatException();
+        String value(String key) =>
+            row[key] is String ? (row[key] as String).trim() : '';
+        final system = [value('config_image_os'), value('config_image_version')]
+            .where((s) => s.isNotEmpty)
+            .join(' ');
+        final fields = {
+          context.tr('Instance', 'Instans', 'Instancia'): m.id,
+          context.tr('Host', 'Vert', 'Servidor'):
+              value('primary_host').isEmpty ? m.host : value('primary_host'),
+          context.tr('Operating system', 'Operativsystem', 'Sistema operativo'):
+              system.isEmpty ? m.system : system,
+          context.tr('Allocated CPU', 'Tildelt CPU', 'CPU asignada'):
+              m.cpu.isEmpty ? value('limits_cpu') : m.cpu,
+          context.tr('Allocated RAM', 'Tildelt RAM', 'RAM asignada'):
+              m.memory.isEmpty ? value('limits_memory') : m.memory,
+          if (m.address.isEmpty) 'IPv4': value('device_eth0_ipv4_address'),
+          context.tr('Architecture', 'Arkitektur', 'Arquitectura'):
+              value('architecture'),
+          context.tr('Network', 'Nettverk', 'Red'):
+              value('device_eth0_network'),
+          context.tr('Description', 'Beskrivelse', 'Descripción'):
+              value('description'),
+          context.tr('Status reason', 'Statusårsak', 'Motivo del estado'):
+              m.reason,
+        };
+        return [
+          for (final field in fields.entries)
+            if (field.value.isNotEmpty) pair(field.key, field.value)
+        ];
+      case _Page.history:
+        final samples = VmSample.parse(raw, {m.id});
+        return [
+          for (final sample in samples.take(120))
+            pair(sample.timestamp(context), sample.label(context))
+        ];
+      case _Page.services:
+        if (raw is! Map || raw['services'] is! List)
+          throw const FormatException();
+        return [
+          for (final item in (raw['services'] as List).whereType<Map>())
+            if (item['name'] is String &&
+                item['type'] is String &&
+                item['port'] is int)
+              pair(item['name'],
+                  '${item["type"].toUpperCase()} · ${item["port"]}${item["hostname"] is String ? " · ${item["hostname"]}" : ""}')
+        ];
+    }
+  }
+
+  void choose(_Page next) {
+    if (scroll.hasClients) scroll.jumpTo(0);
+    setState(() {
+      page = next;
+      rows = load(next);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = {
+      _Page.details: context.tr('Details', 'Detaljer', 'Detalles'),
+      _Page.history: context.tr('Metrics', 'Målinger', 'Métricas'),
+      _Page.services: context.tr(
+          'Public services', 'Offentlige tjenester', 'Servicios públicos')
+    };
+    return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Wrap(children: [
+            for (final entry in labels.entries)
+              TextButton(
+                  onPressed: () => choose(entry.key),
+                  style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.onSurface,
+                      backgroundColor: page == entry.key
+                          ? Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest
+                          : null),
+                  child: Text(entry.value))
+          ]),
+          const SizedBox(height: 6),
+          FutureBuilder<List<Widget>>(
+              future: rows,
+              builder: (ctx, snap) {
+                if (snap.connectionState != ConnectionState.done)
+                  return const LinearProgressIndicator();
+                if (snap.hasError)
+                  return TextButton.icon(
+                      onPressed: () => choose(page),
+                      icon: const Icon(Icons.refresh, size: 16),
+                      label: Text(context.tr(
+                          'Could not load. Retry',
+                          'Kunne ikke laste. Prøv igjen',
+                          'Error al cargar. Reintentar')));
+                final items = snap.data!;
+                if (items.isEmpty)
+                  return Text(switch (page) {
+                    _Page.details => context.tr(
+                        'No details', 'Ingen detaljer', 'Sin detalles'),
+                    _Page.history => context.tr(
+                        'No measurements', 'Ingen målinger', 'Sin mediciones'),
+                    _Page.services => context.tr('No public services',
+                        'Ingen offentlige tjenester', 'Sin servicios públicos')
+                  });
+                return ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 215),
+                    child: ListView.builder(
+                        controller: scroll,
+                        shrinkWrap: true,
+                        primary: false,
+                        itemCount: items.length,
+                        itemBuilder: (_, i) => items[i]));
+              })
+        ]));
+  }
+}

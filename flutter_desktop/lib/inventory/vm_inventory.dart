@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'machine.dart';
+import '../destinations.dart';
+import 'vm_details.dart';
 import 'host_panel.dart';
 import 'vm_confirmation.dart';
 
@@ -94,7 +96,34 @@ class _VmInventoryState extends State<VmInventory> {
     }
   }
 
-  Future<List<Machine>> fetch() async => Machine.parse(await widget.load());
+  int generation = 0;
+  Map<String, VmSample> latest = {};
+  Future<List<Machine>> fetch() async {
+    final ticket = ++generation;
+    final machines = Machine.parse(await widget.load());
+    if (!mounted || ticket != generation) return machines;
+    latest = {};
+    final running = machines
+        .where((m) => m.state == MachineFilter.running)
+        .map((m) => m.id)
+        .toSet();
+    if (widget.get != null && running.isNotEmpty) loadMetrics(ticket, running);
+    return machines;
+  }
+
+  Future<void> loadMetrics(int ticket, Set<String> running) async {
+    try {
+      final rows = VmSample.parse(await widget.get!('vm/metrics'), running);
+      if (!mounted || ticket != generation) return;
+      setState(() {
+        for (final row in rows) {
+          latest.putIfAbsent(row.name, () => row);
+        }
+      });
+    } catch (_) {
+      // Inventory remains available. Per-machine metrics expose a retry.
+    }
+  }
 
   @override
   void dispose() {
@@ -169,7 +198,7 @@ class _VmInventoryState extends State<VmInventory> {
                               }),
                           icon: const Icon(Icons.refresh),
                           label: const Text('Unable to load machines. Retry'))))
-            else if (!busy) ...[
+            else if (!busy || machines.isNotEmpty) ...[
               Align(
                   alignment: Alignment.centerLeft,
                   child: Wrap(spacing: 6, children: [
@@ -229,35 +258,38 @@ class _VmInventoryState extends State<VmInventory> {
                               : 'No matching machines'))
                       : ListView.builder(
                           itemCount: rows.length,
-                          itemBuilder: (context, i) => Row(children: [
-                                if (selectable.contains(rows[i]))
-                                  Checkbox(
-                                      semanticLabel: 'Select ${rows[i].name}',
-                                      value: selected.contains(rows[i].id),
-                                      onChanged: sending
-                                          ? null
-                                          : (v) => setState(() {
-                                                if (v == true) {
-                                                  selected.add(rows[i].id);
-                                                } else {
-                                                  selected.remove(rows[i].id);
-                                                }
-                                              })),
-                                Expanded(
-                                    child: _MachineRow(
-                                        key: ValueKey(rows[i].id),
-                                        machine: rows[i],
-                                        buttons: [
-                                      for (final action in rows[i].actions)
-                                        if (available(action) && chosen.isEmpty)
-                                          TextButton(
-                                              onPressed: sending
-                                                  ? null
-                                                  : () =>
-                                                      act([rows[i]], action),
-                                              child: Text(action))
-                                    ]))
-                              ]))),
+                          itemBuilder: (context, i) {
+                            final vm = rows[i];
+                            return _MachineRow(
+                                key: ValueKey(vm.id),
+                                machine: vm,
+                                sample: latest[vm.id],
+                                read: widget.get,
+                                generation: generation,
+                                checkbox: selectable.contains(vm)
+                                    ? Checkbox(
+                                        semanticLabel: context.tr(
+                                            'Select ${vm.name}',
+                                            'Velg ${vm.name}',
+                                            'Seleccionar ${vm.name}'),
+                                        value: selected.contains(vm.id),
+                                        onChanged: sending
+                                            ? null
+                                            : (v) => setState(() {
+                                                  if (v == true) {
+                                                    selected.add(vm.id);
+                                                  } else {
+                                                    selected.remove(vm.id);
+                                                  }
+                                                }))
+                                    : null,
+                                actions: chosen.isEmpty
+                                    ? vm.actions.where(available).toList()
+                                    : const [],
+                                act: sending || busy
+                                    ? null
+                                    : (action) => act([vm], action));
+                          })),
             ],
           ]);
         },
@@ -265,8 +297,21 @@ class _VmInventoryState extends State<VmInventory> {
 }
 
 class _MachineRow extends StatelessWidget {
-  const _MachineRow({super.key, required this.machine, required this.buttons});
-  final List<Widget> buttons;
+  const _MachineRow(
+      {super.key,
+      required this.machine,
+      required this.checkbox,
+      required this.actions,
+      required this.act,
+      required this.read,
+      required this.sample,
+      required this.generation});
+  final HostRead? read;
+  final VmSample? sample;
+  final int generation;
+  final Widget? checkbox;
+  final List<String> actions;
+  final ValueChanged<String>? act;
   final Machine machine;
 
   @override
@@ -286,18 +331,50 @@ class _MachineRow extends StatelessWidget {
         .join('  ·  ');
     return ExpansionTile(
       tilePadding: const EdgeInsets.symmetric(horizontal: 8),
-      leading: Tooltip(
-          message: m.status,
-          child: Icon(Icons.circle,
-              size: 10, color: color, semanticLabel: m.status)),
+      leading: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (checkbox != null) checkbox!,
+        Tooltip(
+            message: m.status,
+            child: Icon(Icons.circle,
+                size: 10, color: color, semanticLabel: m.status))
+      ]),
+      trailing: actions.isEmpty
+          ? null
+          : PopupMenuButton<String>(
+              enabled: act != null,
+              tooltip: context.tr('Actions for ${m.name}',
+                  'Handlinger for ${m.name}', 'Acciones para ${m.name}'),
+              icon: const Icon(Icons.more_horiz),
+              position: PopupMenuPosition.under,
+              onSelected: act,
+              itemBuilder: (_) => [
+                    for (final action in actions)
+                      PopupMenuItem(
+                          value: action,
+                          child: Text(switch (action) {
+                            'Start' => context.tr('Start', 'Start', 'Iniciar'),
+                            'Stop' => context.tr('Stop', 'Stopp', 'Detener'),
+                            'Restart' => context.tr(
+                                'Restart', 'Start på nytt', 'Reiniciar'),
+                            'Rename' => context.tr(
+                                'Rename', 'Gi nytt navn', 'Cambiar nombre'),
+                            'Restore' =>
+                              context.tr('Restore', 'Gjenopprett', 'Restaurar'),
+                            'Delete' =>
+                              context.tr('Delete', 'Slett', 'Eliminar'),
+                            _ => action
+                          }))
+                  ]),
       title: Wrap(
           spacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(m.name, style: theme.textTheme.titleSmall),
             for (final text in [
-              if (m.cpu.isNotEmpty) '${m.cpu} CPU',
-              if (m.memory.isNotEmpty) m.memory
+              if (sample != null) sample!.label(context),
+              if (sample != null) sample!.timestamp(context),
+              if (sample?.cpu == null && m.cpu.isNotEmpty) '${m.cpu} CPU',
+              if (sample?.used == null && m.memory.isNotEmpty) m.memory
             ])
               Text(text,
                   style:
@@ -308,19 +385,26 @@ class _MachineRow extends StatelessWidget {
           : Text(subtitle,
               style: theme.textTheme.bodySmall?.copyWith(color: secondary)),
       children: [
-        if (buttons.isNotEmpty) Wrap(children: buttons),
-        Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                child: SelectableText([
-                  m.status,
-                  m.reason,
-                  m.id,
-                  m.host,
-                  m.system,
-                  m.address
-                ].where((s) => s.isNotEmpty).join('\n')))),
+        if (read != null &&
+            RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$').hasMatch(m.id))
+          VmDetails(
+              key:
+                  ValueKey((m.id, generation, Localizations.localeOf(context))),
+              machine: m,
+              read: read!)
+        else
+          Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  child: SelectableText([
+                    m.status,
+                    m.reason,
+                    m.id,
+                    m.host,
+                    m.system,
+                    m.address
+                  ].where((s) => s.isNotEmpty).join('\n')))),
       ],
     );
   }
