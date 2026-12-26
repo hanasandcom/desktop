@@ -40,6 +40,8 @@ class MailFixture extends Fake implements DesktopSession {
   bool wrongScope = false, rejectAction = false;
   List<String> messageIds = ['<fixture@example.invalid>'];
   List<Json> replyTo = [];
+  String mailboxAddress = 'demo@example.invalid';
+  Json extraHeaders = {};
 
   MailFixture({this.userId = 'demo', this.allowSend = true});
 
@@ -80,6 +82,7 @@ class MailFixture extends Fake implements DesktopSession {
     if (id != null && pendingReader != null) return pendingReader!.future;
     return {
       'actor': {'id': userId, 'canSend': allowSend},
+      'mailboxAddress': mailboxAddress,
       'mailboxUser': wrongScope ? 'other' : userId,
       'selectedMailboxId': folder,
       'mailboxes': [
@@ -95,6 +98,7 @@ class MailFixture extends Fake implements DesktopSession {
           ...message(id, 'Full message'),
           'messageId': messageIds,
           'replyTo': replyTo,
+          ...extraHeaders,
           'htmlBody':
               '<script>hidden()</script><p>Safe text</p><img src="https://example.invalid/pixel">',
           'attachments': [
@@ -395,6 +399,55 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets(
+      'Reply all honors the selected mailbox and only visible recipients',
+      (t) async {
+    final session = MailFixture()
+      ..mailboxAddress = 'team@example.invalid'
+      ..replyTo = [
+        {'email': 'reply@example.invalid'}
+      ]
+      ..extraHeaders = {
+        'to': [
+          {'email': 'TEAM@example.invalid'},
+          {'email': 'demo@example.invalid'}
+        ],
+        'cc': [
+          {'email': 'Demo@example.invalid'},
+          {'email': 'copy@example.invalid'},
+          {'email': 'bad@example.invalid,secret@example.invalid'}
+        ],
+        'bcc': [
+          {'email': 'hidden@example.invalid'}
+        ],
+        'subject': 'RE: Meeting'
+      };
+    await reader(t, session);
+    await action(t, 'Reply all');
+    String field(String name) =>
+        t.widget<TextField>(find.byKey(ValueKey(name))).controller!.text;
+    expect(field('to'),
+        'reply@example.invalid, demo@example.invalid, copy@example.invalid');
+    expect(field('subject'), 'RE: Meeting');
+    expect(field('bcc'), isEmpty);
+    expect(field('cc'), isEmpty);
+    await action(t, 'Save draft');
+    await action(t, 'Reply all');
+    expect(find.text('Finish your draft first'), findsOneWidget);
+    expect(session.posts, isEmpty);
+    expect(t.takeException(), isNull);
+  });
+  testWidgets('Missing mailbox address leaves individual replies available',
+      (t) async {
+    final session = MailFixture()..mailboxAddress = '';
+    await reader(t, session);
+    expect(find.byTooltip('Reply all'), findsNothing);
+    await action(t, 'Reply');
+    expect(
+        t.widget<TextField>(find.byKey(const ValueKey('to'))).controller!.text,
+        'alex@example.invalid');
+    expect(session.posts, isEmpty);
+  });
   testWidgets('reminders open their scoped message and complete by safe ID',
       (tester) async {
     final session = MailFixture();

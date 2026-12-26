@@ -30,6 +30,26 @@ String _address(_Json message, String key, {bool name = false}) =>
         .where((s) => s.isNotEmpty)
         .join(', ');
 
+// Match the Swift recipient policy using the selected mailbox, never
+// the signed-in username (delegated mailboxes can differ).
+String _replyAll(_Json message, String mailbox) {
+  final address = RegExp(r'^[^@\s,;<>:"]+@[^@\s,;<>:"]+$');
+  if (!address.hasMatch(mailbox)) return '';
+  final seen = {mailbox.toLowerCase()};
+  final reply = _rows(message['replyTo']);
+  final targets = <String>[];
+  for (final row in [
+    ...(reply.isEmpty ? _rows(message['from']) : reply),
+    ..._rows(message['to']),
+    ..._rows(message['cc'])
+  ]) {
+    final email = _field(row, 'email');
+    if (address.hasMatch(email) && seen.add(email.toLowerCase()))
+      targets.add(email);
+  }
+  return targets.join(', ');
+}
+
 String _body(_Json message) {
   final text = _field(message, 'textBody');
   if (text.isNotEmpty) return text;
@@ -87,6 +107,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   final _keys = <String, String>{};
   final _selected = <String>{};
   List<_Json> _folders = [], _accounts = [], _messages = [];
+  String _readerMailbox = '';
   _Json? _reading;
   String _account = '', _folder = '', _cursor = '', _query = '';
   String? _retryMessageId;
@@ -394,6 +415,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   }
 
   void _beginReading(_Json row) {
+    _readerMailbox = '';
     _translation = null;
     _translationError = null;
     _translating = false;
@@ -418,6 +440,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
       final details = data['selectedMessage'];
       if (details is! _Json || details['id'] != row['id'])
         throw const FormatException();
+      _readerMailbox = _field(data, 'mailboxAddress');
       _reading = Map<String, dynamic>.of(details);
       _canSend = data['actor']['canSend'] == true;
     } catch (_) {
@@ -608,7 +631,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     _uncertain = false;
   }
 
-  void _compose({bool reply = false, bool forward = false}) {
+  void _compose({bool reply = false, bool forward = false, bool all = false}) {
     if (_setup || !_active || !_canSend || _sending || _writing || _composing)
       return;
     final row = _reading;
@@ -620,8 +643,18 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         return;
       }
       final to = _address(row, 'replyTo');
-      if (reply) _draft['to']!.text = to.isEmpty ? _address(row, 'from') : to;
-      _draft['subject']!.text = '${reply ? "Re" : "Fwd"}: ${_subject(row)}';
+      if (reply)
+        _draft['to']!.text = all
+            ? _replyAll(row, _readerMailbox)
+            : to.isEmpty
+                ? _address(row, 'from')
+                : to;
+      final prefix = reply ? 'Re:' : 'Fwd:';
+      final subject = _subject(row);
+      _draft['subject']!.text =
+          subject.toLowerCase().startsWith(prefix.toLowerCase())
+              ? subject
+              : '$prefix $subject';
       _draft['textBody']!.text =
           '\n\n${_body(row).split("\n").map((s) => "> $s").join("\n")}';
     }
@@ -1272,19 +1305,30 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     final busy = _readerBusy || _readerFailed || _writing;
     final id = row['id'] as String;
     final read = row['isRead'] == true;
+    final all = _replyAll(row, _readerMailbox);
+    final reply = _address(row, 'replyTo');
+    final direct = reply.isEmpty ? _address(row, 'from') : reply;
+    Widget action(IconData icon, String label, VoidCallback? tap) => SizedBox(
+        width: 34,
+        child: IconButton(
+            padding: EdgeInsets.zero,
+            icon: DesktopIcon(icon, size: 19),
+            tooltip: label,
+            onPressed: tap,
+            visualDensity: VisualDensity.compact));
     return Column(children: [
       Row(children: [
-        _icon(Icons.arrow_back, tr('Back', 'Tilbake', 'Volver'),
+        action(Icons.arrow_back, tr('Back', 'Tilbake', 'Volver'),
             _writing ? null : _back),
         const Spacer(),
         _moreActions([id], busy: busy, row: row),
-        _icon(Icons.archive_outlined, tr('Archive', 'Arkiver', 'Archivar'),
+        action(Icons.archive_outlined, tr('Archive', 'Arkiver', 'Archivar'),
             busy ? null : () => _act('archive', [id])),
-        _icon(
+        action(
             Icons.delete_outline,
             tr('Move to trash', 'Flytt til papirkurv', 'Mover a la papelera'),
             busy ? null : () => _act('trash', [id])),
-        _icon(
+        action(
             read
                 ? Icons.mark_email_unread_outlined
                 : Icons.mark_email_read_outlined,
@@ -1292,9 +1336,16 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                 ? tr('Mark unread', 'Merk som ulest', 'Marcar como no leído')
                 : tr('Mark read', 'Merk som lest', 'Marcar como leído'),
             busy ? null : () => _act(read ? 'unread' : 'read', [id])),
-        _icon(Icons.reply, tr('Reply', 'Svar', 'Responder'),
+        action(Icons.reply, tr('Reply', 'Svar', 'Responder'),
             busy || !_canSend ? null : () => _compose(reply: true)),
-        _icon(Icons.forward, tr('Forward', 'Videresend', 'Reenviar'),
+        if (all.isNotEmpty && all.toLowerCase() != direct.toLowerCase())
+          action(
+              Icons.reply_all,
+              tr('Reply all', 'Svar alle', 'Responder a todos'),
+              busy || !_canSend
+                  ? null
+                  : () => _compose(reply: true, all: true)),
+        action(Icons.forward, tr('Forward', 'Videresend', 'Reenviar'),
             busy || !_canSend ? null : () => _compose(forward: true)),
       ]),
       if (_readerBusy || _writing) const LinearProgressIndicator(minHeight: 2),
@@ -1315,6 +1366,9 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
             if (_address(row, 'to').isNotEmpty)
               SelectableText(
                   '${tr("To", "Til", "Para")} ${_address(row, "to")}'),
+            if (_address(row, 'cc').isNotEmpty)
+              SelectableText(
+                  '${tr("Cc", "Kopi", "Cc")} ${_address(row, "cc")}'),
             Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
               if (_translating)
                 const Padding(

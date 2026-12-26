@@ -125,6 +125,7 @@ class DesktopIcon extends StatelessWidget {
     Icons.push_pin_outlined: 'pin',
     Icons.radio_button_unchecked: 'circle',
     Icons.remove_circle_outline: 'minus.circle',
+    Icons.reply_all: 'arrowshape.turn.up.left.2',
     Icons.reply: 'arrowshape.turn.up.left',
     Icons.restart_alt: 'arrow.clockwise',
     Icons.restore: 'arrow.counterclockwise',
