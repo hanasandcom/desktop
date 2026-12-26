@@ -99,6 +99,24 @@ void main() {
     expect(find.text('Example'), findsNothing);
     expect(find.textContaining('Retry'), findsOneWidget);
   });
+  testWidgets('switching accounts closes the previous private draft',
+      (t) async {
+    final old = Fixture(), next = Fixture();
+    Future<void> mount(Fixture s) async {
+      await t.pumpWidget(
+          MaterialApp(home: Scaffold(body: SupportPane(session: s))));
+      await t.pumpAndSettle();
+    }
+
+    await mount(old);
+    await t.tap(find.text('New ticket'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'Private draft');
+    await mount(next);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Private draft'), findsNothing);
+    expect([...old.requests, ...next.requests], isEmpty);
+  });
   for (final width in [320.0, 860.0, 1340.0]) {
     testWidgets('reply retry preserves submission ID at $width', (t) async {
       await t.binding.setSurfaceSize(Size(width, 600));

@@ -35,7 +35,25 @@ class _SupportPaneState extends State<SupportPane> {
     if (widget.session != old.session) reset();
   }
 
+  DialogRoute<String>? draft;
+
+  void dismissDraft() {
+    final route = draft;
+    draft = null;
+    if (route == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (route.isActive) route.navigator?.removeRoute(route);
+    });
+  }
+
+  @override
+  void dispose() {
+    dismissDraft();
+    super.dispose();
+  }
+
   void reset() {
+    dismissDraft();
     epoch++;
     tickets = [];
     selected = null;
@@ -74,10 +92,15 @@ class _SupportPaneState extends State<SupportPane> {
   Future<void> compose() async {
     final generation = epoch;
     final ticket = selected;
-    final sent = await showDialog<String>(
+    if (draft != null) return;
+    final original = api;
+    final route = DialogRoute<String>(
         context: context,
         barrierDismissible: false,
-        builder: (_) => _Compose(api: api, ticket: ticket));
+        builder: (_) => _Compose(api: original, ticket: ticket));
+    draft = route;
+    final sent = await Navigator.of(context, rootNavigator: true).push(route);
+    if (draft == route) draft = null;
     if (mounted && epoch == generation && sent != null)
       await load(ticket?.id ?? sent);
   }
