@@ -135,7 +135,7 @@ class DesktopSession {
     }
     final uri = Uri(
         scheme: 'https',
-        host: 'api.hanasand.com',
+        host: 'identity.hanasand.com',
         pathSegments: ['api', 'auth', 'login', name]);
     final data = await _send(
         uri, {'x-device-public-jwk': publicKey}, {'password': password});

@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'capture/launch_capture.dart';
 import 'gallery/linked_files.dart';
 import 'public/articles.dart';
@@ -39,6 +40,7 @@ export 'destinations.dart' show Destination;
 
 part 'navigation.dart';
 part 'settings_view.dart';
+part 'sign_in_view.dart';
 part 'explore.dart';
 
 const version = '0.1.174';
@@ -121,6 +123,7 @@ class _DesktopShellState extends State<DesktopShell> {
   final sidebarQuery = TextEditingController();
   String get filter => sidebarQuery.text;
   late final VoidCallback stopListeningForCapture;
+  bool browsingPublicPages = false;
 
   @override
   void initState() {
@@ -195,6 +198,7 @@ class _DesktopShellState extends State<DesktopShell> {
       mailTarget = null;
       pendingFile = null;
       session = value;
+      browsingPublicPages = false;
       visited.removeWhere(
           (page) => page.requiresSession || page == Destination.support);
       current = value == null ? Destination.settings : Destination.chat;
@@ -205,6 +209,25 @@ class _DesktopShellState extends State<DesktopShell> {
   @override
   Widget build(BuildContext context) {
     final s = session;
+    if (s == null && !browsingPublicPages) {
+      final mac = Theme.of(context).platform == TargetPlatform.macOS;
+      return CallbackShortcuts(
+        bindings: {
+          if (supportsCapture)
+            SingleActivator(LogicalKeyboardKey.keyS,
+                    meta: mac,
+                    control: !mac,
+                    shift: true,
+                    includeRepeats: false):
+                () => launchCapture(context, () => session),
+        },
+        child: Scaffold(
+          body: Preferences(widget.palette, widget.change, null, authenticate,
+              signInPage: true,
+              onBrowse: () => setState(() => browsingPublicPages = true)),
+        ),
+      );
+    }
     final labels = {
       for (final page in Destination.values)
         if (available(page)) page: (page.icon, page.title(context)),
@@ -713,7 +736,9 @@ class _DesktopShellState extends State<DesktopShell> {
                                             widget.palette,
                                             widget.change,
                                             s,
-                                            authenticate),
+                                            authenticate,
+                                            onSignIn: () => setState(() =>
+                                                browsingPublicPages = false)),
                                         Destination.articles => ArticlesPane(
                                             key: ValueKey(articleRequest),
                                             articleId: articleId),
@@ -776,7 +801,9 @@ class _DesktopShellState extends State<DesktopShell> {
 
 class Preferences extends StatefulWidget {
   const Preferences(this.palette, this.change, this.session, this.authenticate,
-      {super.key});
+      {super.key, this.signInPage = false, this.onBrowse, this.onSignIn});
+  final bool signInPage;
+  final VoidCallback? onBrowse, onSignIn;
   final String palette;
   final void Function(String, String) change;
   final DesktopSession? session;
@@ -856,54 +883,21 @@ class _PreferencesState extends State<Preferences> {
     if (widget.session != null)
       return _SignedInSettings(
           widget.session!, widget.palette, widget.change, busy ? null : logout);
+    if (widget.signInPage) return _signInPage(context, this);
     final lang = Localizations.localeOf(context).languageCode;
     final colors = Theme.of(context).colorScheme;
     final form = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (widget.session == null) ...[
-            Text(context.tr('Account', 'Konto', 'Cuenta'),
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 16),
-            TextField(
-                controller: name,
-                textInputAction: TextInputAction.next,
-                autocorrect: false,
-                enableSuggestions: false,
-                enabled: !busy,
-                decoration: InputDecoration(
-                    border: const OutlineInputBorder(),
-                    labelText:
-                        context.tr('Username', 'Brukernavn', 'Usuario'))),
-            const SizedBox(height: 12),
-            TextField(
-                controller: password,
-                enabled: !busy,
-                obscureText: true,
-                enableSuggestions: false,
-                autocorrect: false,
-                onSubmitted: (_) => login(),
-                decoration: InputDecoration(
-                    border: const OutlineInputBorder(),
-                    labelText:
-                        context.tr('Password', 'Passord', 'Contraseña'))),
-            if (issue != null)
-              Text(issue!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            const SizedBox(height: 16),
-            SizedBox(
-                height: 40,
-                child: FilledButton(
-                    style: FilledButton.styleFrom(
-                        backgroundColor: colors.onSurface,
-                        foregroundColor: colors.surface,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8))),
-                    onPressed: busy ? null : login,
+          if (issue != null) Text(issue!),
+          if (widget.onSignIn != null)
+            Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(
+                    onPressed: widget.onSignIn,
                     child: Text(
                         context.tr('Sign in', 'Logg inn', 'Iniciar sesión')))),
-          ],
           const Divider(height: 32),
           Text(context.tr('Language', 'Språk', 'Idioma')),
           const SizedBox(height: 6),

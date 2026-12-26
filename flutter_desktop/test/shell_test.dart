@@ -26,6 +26,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Browse public tools'));
+    await tester.pumpAndSettle();
     final mac = Theme.of(tester.element(find.byType(DesktopShell))).platform ==
         TargetPlatform.macOS;
     final modifier =
@@ -69,11 +71,13 @@ void main() {
       final user = tester.getRect(find.byType(TextField).first);
       final password = tester.getRect(find.byType(TextField).last);
       final submit = tester.getRect(find.byType(FilledButton));
-      expect(user.width, 420);
+      expect(user.width, 408);
       expect(password.left, user.left);
       expect(submit.left, user.left);
       expect(submit.right, user.right);
-      expect(tester.getRect(find.text('Graphite')).bottom, lessThan(720));
+      expect(find.text('Settings'), findsNothing);
+      expect(find.text('Hanasand'), findsOneWidget);
+      expect(submit.bottom, lessThan(720));
     });
   }
 
@@ -102,18 +106,27 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(DesktopApp(prefs));
     await tester.pumpAndSettle();
-    expect(find.text('Documents'), findsOneWidget);
+    expect(find.text('Documents'), findsNothing);
     expect(find.text('Mail'), findsNothing);
+    await tester.tap(find.text('Appearance and language'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Norsk'));
     await tester.pumpAndSettle();
-    expect(find.text('Dokumenter'), findsOneWidget);
+    expect(find.text('Dokumenter'), findsNothing);
+    await tester.tap(find.text('Utseende og språk'));
+    await tester.pumpAndSettle();
     expect(find.text('Logg inn'), findsOneWidget);
     await tester.tap(find.text('Lys'));
     await tester.pumpAndSettle();
     expect(prefs.getString('theme'), 'Light');
+    await tester.tap(find.text('Utseende og språk'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Español'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver herramientas públicas'));
+    await tester.pumpAndSettle();
     expect(find.text('Documentos'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
     expect(prefs.getString('language'), 'es');
   });
 }
