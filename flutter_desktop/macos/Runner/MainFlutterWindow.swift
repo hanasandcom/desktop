@@ -1,8 +1,10 @@
+import Carbon
 import Cocoa
 import FlutterMacOS
 import ScreenCaptureKit
 
 class MainFlutterWindow: NSWindow {
+  private var captureHotKey: CaptureHotKey?
   private let restoration = WindowFrameRestorer.Coordinator(storageKey: "hanasand.desktop.windowFrame")
 
   override func awakeFromNib() {
@@ -63,7 +65,11 @@ class MainFlutterWindow: NSWindow {
           result(FlutterError(code: "capture_unavailable", message: nil, details: nil))
           return
         }
-        self.captureDisplay(result)
+        self.captureDisplay { value in
+          NSApp.activate(ignoringOtherApps: true)
+          self.makeKeyAndOrderFront(nil)
+          result(value)
+        }
       case "copyPng":
         guard let bytes = call.arguments as? FlutterStandardTypedData,
               bytes.data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]) else {
@@ -99,6 +105,10 @@ class MainFlutterWindow: NSWindow {
       default:
         result(FlutterMethodNotImplemented)
       }
+    }
+
+    captureHotKey = CaptureHotKey {
+      capture.invokeMethod("globalCaptureRequested", arguments: nil)
     }
 
     super.awakeFromNib()
@@ -152,6 +162,43 @@ class MainFlutterWindow: NSWindow {
         result(FlutterError(code: "capture_failed", message: "Could not capture this display.", details: nil))
       }
     }
+  }
+}
+
+/// Registration uses the system hotkey API without listening to other keystrokes.
+private final class CaptureHotKey {
+  private static let signature: OSType = 0x48414E41 // HANA
+  private var handler: EventHandlerRef?
+  private var hotKey: EventHotKeyRef?
+  private let onPressed: () -> Void
+
+  init?(_ onPressed: @escaping () -> Void) {
+    self.onPressed = onPressed
+    var event = EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
+                              eventKind: UInt32(kEventHotKeyPressed))
+    let installed = InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
+      guard let event, let context else { return OSStatus(eventNotHandledErr) }
+      var id = EventHotKeyID()
+      let status = GetEventParameter(event, EventParamName(kEventParamDirectObject),
+                                     EventParamType(typeEventHotKeyID), nil,
+                                     MemoryLayout<EventHotKeyID>.size, nil, &id)
+      guard status == noErr, id.signature == CaptureHotKey.signature, id.id == 1 else {
+        return OSStatus(eventNotHandledErr)
+      }
+      Unmanaged<CaptureHotKey>.fromOpaque(context).takeUnretainedValue().onPressed()
+      return noErr
+    }, 1, &event, Unmanaged.passUnretained(self).toOpaque(), &handler)
+    guard installed == noErr else { return nil }
+    let id = EventHotKeyID(signature: Self.signature, id: 1)
+    guard RegisterEventHotKey(UInt32(kVK_ANSI_S), UInt32(cmdKey | shiftKey), id,
+                              GetApplicationEventTarget(), 0, &hotKey) == noErr else {
+      return nil
+    }
+  }
+
+  deinit {
+    if let hotKey { UnregisterEventHotKey(hotKey) }
+    if let handler { RemoveEventHandler(handler) }
   }
 }
 
