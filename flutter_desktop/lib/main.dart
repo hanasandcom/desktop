@@ -1,3 +1,4 @@
+import 'organization_team.dart';
 import 'control.dart';
 import 'desktop_style.dart';
 import 'desktop_theme.dart';
@@ -131,6 +132,9 @@ class _DesktopShellState extends State<DesktopShell> {
   final visited = {Destination.settings};
   bool available(Destination page) =>
       (!page.requiresSession || session != null) &&
+      (page != Destination.team ||
+          (session!.organization.isNotEmpty &&
+              session!.organization != 'personal')) &&
       (page != Destination.logs || session?.organization == logsOrganization);
   void select(Destination next) => setState(() {
         if (!available(next)) return;
@@ -526,6 +530,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                 child: !visited.contains(page)
                                     ? const SizedBox.shrink()
                                     : switch (page) {
+                                        Destination.team => OrganizationTeam(
+                                            key: ValueKey(scope), session: s!),
                                         Destination.control => ControlPane(
                                             key: ValueKey(scope),
                                             allowed: labels.keys.toSet(),

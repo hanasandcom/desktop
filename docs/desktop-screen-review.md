@@ -605,3 +605,5 @@ VM setup recovery pass 60. Empty details before and after plus the new form and 
 Pass 62. Restored original Swift group order for implemented destinations. Settings, Logs, expanded event, errors and realtime sidebar comparisons at 860 and 1340. Also sent 1511 Settings and Logs. Explore is new, with initial and revised captures at both widths. Visual review pending. Control and remaining route coverage stay open.
 
 Pass 62 overview review found no new overlaps. Full parity remains open. Pass 64 adds Control, changes the sidebar and makes Control available in Explore. Synthetic initial-state captures at 860, 1340 and 1511 sent for review. No earlier Flutter Control page.
+
+Pass 70. Reader and Reply all with visible CC sent for review at both widths. Narrow toolbar tests cover 320 and 330. Pass 71. Organization Team, sidebar and Explore sent for review with a simulated admin, three members and an invitation. No organization writes or real mail.

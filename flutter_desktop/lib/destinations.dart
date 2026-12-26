@@ -35,6 +35,10 @@ enum Destination {
   control(Icons.tune, 'Control', 'Kontroll', 'Control', requiresSession: true),
   explore(Icons.search, 'Explore', 'Utforsk', 'Explorar',
       aliases: ['tools'], requiresSession: true),
+  team(Icons.people_outline, 'Organization Team', 'Organisasjonsteam',
+      'Equipo de la organización',
+      aliases: ['organizations/team', 'team', 'members'],
+      requiresSession: true),
   repositories(
       Icons.source_outlined, 'Repositories', 'Kodelagre', 'Repositorios',
       aliases: ['repos', 'repositories'], requiresSession: true),
@@ -84,6 +88,7 @@ enum Destination {
   String? get wireId => switch (this) {
         Destination.gallery => 'images',
         Destination.infra => 'infrastructure',
+        Destination.team ||
         Destination.control ||
         Destination.explore ||
         Destination.logs ||

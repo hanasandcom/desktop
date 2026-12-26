@@ -1,6 +1,6 @@
 # Ubuntu desktop parity
 
-Release on hold. The Flutter shell has nineteen destinations. The Mac [route review](desktop-screen-review.md) covers 113 paths including aliases, so those counts do not measure equivalent screens. A check marks a verified capability only.
+Release on hold. The Flutter shell has twenty destinations. The Mac [route review](desktop-screen-review.md) covers 113 paths including aliases, so those counts do not measure equivalent screens. A check marks a verified capability only.
 
 - [x] Ubuntu 24.04 amd64 package at `0fccaa2` opens in an isolated display. Disposable staging login, workspace membership, VM read, chat authentication and logout passed. Browser interaction used a local isolated page.
 - [x] Chat and Cmd+K show saved Mail and machine results at 860 and 1340 points. Mail opens by mailbox and message ID.
@@ -29,3 +29,5 @@ Release on hold. The Flutter shell has nineteen destinations. The Mac [route rev
 - [x] Internal Logs search, older pages, realtime polling and error events tested with fixtures, including denied access and inactive tabs. Live authenticated reads, further analytics and tuning remain unverified.
 - [x] Control opens the native terminal for a user-selected directory, filters server shortcuts by scope, and supports an on-demand public service check with diagnostics. Simulated failure and recovery, no server actions.
 - [ ] Control still needs the Swift agent, approval and run history workflows, network diagnostics and configured management controls.
+- [x] Reply All uses the selected mailbox, Reply-To, To and Cc. Simulated duplicate recipients, Bcc omission, protected draft and missing mailbox address.
+- [x] Organization Team directory and admin-only pending invitations. Simulated stale response, scope mismatch, revoked membership and fresh read on return. Live disposable organization verification pending.

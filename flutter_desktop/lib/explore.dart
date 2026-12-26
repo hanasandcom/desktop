@@ -7,6 +7,7 @@ const _groups = {
   'security': [Destination.cases],
   'infra': [Destination.status],
   'workspace': [Destination.notes, Destination.repositories],
+  'organization': [Destination.team],
   'account': [Destination.apiReference],
   'admin': [Destination.logs],
   'shortcuts': [Destination.activity, Destination.help],
@@ -18,6 +19,7 @@ String _groupName(BuildContext c, String group) => switch (group) {
       'infra' => Destination.infra.title(c),
       'workspace' => c.tr('Workspace & content', 'Arbeidsområde og innhold',
           'Espacio de trabajo y contenido'),
+      'organization' => c.tr('Organization', 'Organisasjon', 'Organización'),
       'account' => c.tr('Account & API', 'Konto og API', 'Cuenta y API'),
       'admin' => c.tr('Administration', 'Administrasjon', 'Administración'),
       _ => c.tr('Shortcuts', 'Snarveier', 'Accesos directos')
@@ -55,6 +57,7 @@ class _ExploreState extends State<_Explore> {
         Destination.gallery,
         ..._groups['workspace']!
       ],
+      'organization': _groups['organization']!,
       'account': [Destination.settings, Destination.apiReference],
       'admin': _groups['admin']!,
       'shortcuts': _groups['shortcuts']!,
