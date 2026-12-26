@@ -3,6 +3,7 @@ import 'machine.dart';
 import '../destinations.dart';
 import 'vm_details.dart';
 import 'vm_services.dart';
+import 'vm_console.dart';
 import 'host_panel.dart';
 import 'vm_confirmation.dart';
 
@@ -14,12 +15,14 @@ class VmInventory extends StatefulWidget {
       {super.key,
       required this.load,
       this.services,
+      this.console,
       this.changes,
       this.get,
       this.post,
       this.put,
       this.remove});
   final ServiceControls? services;
+  final ConsoleTransport? console;
   final Listenable? changes;
   final HostRead? get;
   final VmWrite? post, put, remove;
@@ -268,6 +271,7 @@ class _VmInventoryState extends State<VmInventory> {
                                 machine: vm,
                                 sample: latest[vm.id],
                                 services: widget.services,
+                                console: widget.console,
                                 read: widget.get,
                                 generation: generation,
                                 checkbox: selectable.contains(vm)
@@ -305,6 +309,7 @@ class _MachineRow extends StatelessWidget {
       {super.key,
       required this.machine,
       required this.services,
+      this.console,
       required this.checkbox,
       required this.actions,
       required this.act,
@@ -315,6 +320,7 @@ class _MachineRow extends StatelessWidget {
   final VmSample? sample;
   final int generation;
   final ServiceControls? services;
+  final ConsoleTransport? console;
   final Widget? checkbox;
   final List<String> actions;
   final ValueChanged<String>? act;
@@ -398,6 +404,7 @@ class _MachineRow extends StatelessWidget {
                   ValueKey((m.id, generation, Localizations.localeOf(context))),
               machine: m,
               services: services,
+              console: console,
               read: read!)
         else
           Align(

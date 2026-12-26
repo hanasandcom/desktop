@@ -1,3 +1,4 @@
+import 'inventory/vm_console.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
@@ -329,6 +330,9 @@ class _DesktopShellState extends State<DesktopShell> {
                                             get: s.getJson,
                                             post: s.postJson,
                                             put: s.putJson,
+                                            console: ConsoleTransport(
+                                                s.openVmConsole,
+                                                s.vmConsoleTicket),
                                             services: ServiceControls(
                                                 s.postJson, s.deleteJson),
                                             remove: s.deleteWithBody),

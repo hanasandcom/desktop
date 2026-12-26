@@ -180,8 +180,38 @@ class DesktopSession {
     };
   }
 
-  Future<WebSocket> openChatSocket() async {
-    final uri = Uri.https('api.hanasand.com', '/api/client/ws/gpt');
+  Future<WebSocket> openChatSocket() =>
+      _openSocket(Uri.https('api.hanasand.com', '/api/client/ws/gpt'));
+
+  Future<String> vmConsoleTicket(String vm) async {
+    final uri = consoleTicketUri(vm);
+    final response = await _send(
+            uri,
+            {
+              'Cookie': consoleWorkspaceCookie(userId, _token, organization),
+              'Cache-Control': 'no-store',
+            },
+            null,
+            method: 'GET')
+        .timeout(const Duration(seconds: 10));
+    if (response is! Map) throw const FormatException();
+    final ticket = response['ticket'];
+    if (ticket is! String ||
+        ticket.length > 8192 ||
+        !RegExp(r'^[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+$').hasMatch(ticket))
+      throw const FormatException();
+    return ticket;
+  }
+
+  Future<WebSocket> openVmConsole(String vm, bool Function() active) async {
+    final ticket = await vmConsoleTicket(vm);
+    if (!active()) throw const SessionFailure(403);
+    return _openSocket(Uri.https('api.hanasand.com', '/api/ws/vm/$vm/console'),
+        ticket: ticket, active: active);
+  }
+
+  Future<WebSocket> _openSocket(Uri uri,
+      {String? ticket, bool Function()? active}) async {
     final headers = {
       ..._device.headers(uri, 'GET', _token),
       'id': userId,
@@ -191,11 +221,19 @@ class DesktopSession {
     final client = _SocketClient(uri);
     try {
       final socket = await WebSocket.connect(chatSocketUri(uri).toString(),
-              headers: headers, customClient: client)
+              headers: ticket == null
+                  ? headers
+                  : const {"Origin": "https://hanasand.com"},
+              customClient: client)
           .timeout(const Duration(seconds: 25));
+      if (active != null && !active()) {
+        await socket.close();
+        throw const SessionFailure(403);
+      }
       socket.pingInterval = const Duration(seconds: 20);
       socket.add(jsonEncode({
         'type': 'auth',
+        if (ticket != null) 'workspaceTicket': ticket,
         'token': _token,
         'id': userId,
         'dpop': headers['dpop']
@@ -425,3 +463,21 @@ bool needsCdnCookie(Uri uri) =>
     uri.userInfo.isEmpty &&
     RegExp(r'^/api/(albums(/[a-zA-Z0-9_-]+)*|files/[a-zA-Z0-9_-]+/favorite)$')
         .hasMatch(uri.path);
+
+Uri consoleTicketUri(String vm) {
+  if (!RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$').hasMatch(vm))
+    throw const FormatException();
+  return Uri.https('hanasand.com', '/api/vm-console-ticket/$vm');
+}
+
+String consoleWorkspaceCookie(String user, String token, String organization) =>
+    [
+      'id=${Uri.encodeComponent(user)}',
+      'access_token=${Uri.encodeComponent(token)}',
+      if (organization.isNotEmpty && organization != 'personal')
+        'hanasand_workspace=${Uri.encodeComponent(jsonEncode({
+              "userId": user,
+              "organizationId": organization,
+              "name": "Selected workspace"
+            }))}'
+    ].join('; ');

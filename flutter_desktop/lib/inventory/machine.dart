@@ -13,7 +13,9 @@ class Machine {
       this.memory,
       this.system,
       this.reason,
-      this.actions);
+      this.actions,
+      this.canAccess);
+  final bool canAccess;
   final List<String> actions;
 
   final String id,
@@ -63,6 +65,10 @@ class Machine {
       String field(String key) => row[key]?.toString().trim() ?? '';
       final id = field('name');
       if (id.isEmpty) throw const FormatException('Missing machine name');
+      final validId = RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$').hasMatch(id);
+      final available = validId &&
+          row['instance_missing'] != true &&
+          row['delete_after'] == null;
       final display = field('display_name');
       final status = field('status');
       result.add(Machine(
@@ -86,11 +92,9 @@ class Machine {
           [
             if (row['delete_after'] != null &&
                 row['can_delete'] == true &&
-                RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$').hasMatch(id))
+                validId)
               'Restore',
-            if (row['instance_missing'] != true &&
-                row['delete_after'] == null &&
-                RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$').hasMatch(id)) ...[
+            if (available) ...[
               if (row['can_delete'] == true) 'Delete',
               if (row['can_rename'] == true) 'Rename',
               if (row['can_manage'] == true) ...[
@@ -100,7 +104,8 @@ class Machine {
                 if (status.toLowerCase() == 'running') ...['Restart', 'Stop']
               ]
             ]
-          ]));
+          ],
+          row['can_manage'] == true && available));
     }
     return result
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));

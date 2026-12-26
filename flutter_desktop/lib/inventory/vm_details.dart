@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'package:flutter/services.dart';
+import 'vm_console.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../destinations.dart';
@@ -64,15 +67,20 @@ class VmSample {
 
 class VmDetails extends StatefulWidget {
   const VmDetails(
-      {super.key, this.services, required this.machine, required this.read});
+      {super.key,
+      this.services,
+      this.console,
+      required this.machine,
+      required this.read});
   final ServiceControls? services;
+  final ConsoleTransport? console;
   final Machine machine;
   final HostRead read;
   @override
   State<VmDetails> createState() => _VmDetailsState();
 }
 
-enum _Page { details, history, services }
+enum _Page { details, history, services, access }
 
 class _VmDetailsState extends State<VmDetails> {
   _Page page = _Page.details;
@@ -80,6 +88,11 @@ class _VmDetailsState extends State<VmDetails> {
   final scroll = ScrollController();
   @override
   void dispose() {
+    final route = consoleRoute;
+    if (route != null)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (route.isActive) route.navigator?.removeRoute(route);
+      });
     scroll.dispose();
     super.dispose();
   }
@@ -95,8 +108,13 @@ class _VmDetailsState extends State<VmDetails> {
     final path = switch (requested) {
       _Page.details => 'vm/details/${m.id}',
       _Page.history => 'vm/metrics/${m.id}',
+      _Page.access => 'vm/${m.id}/connection',
       _Page.services => 'vm/${m.id}/public-services'
     };
+    if (requested == _Page.access) {
+      await checkVmAccess(widget.read, m);
+      if (!mounted || page != requested) return [];
+    }
     final raw = await widget.read(path);
     if (!mounted) return [];
     Widget pair(String label, String value) => Padding(
@@ -144,6 +162,41 @@ class _VmDetailsState extends State<VmDetails> {
         return [
           for (final field in fields.entries)
             if (field.value.isNotEmpty) pair(field.key, field.value)
+        ];
+      case _Page.access:
+        if (raw is! Map ||
+            raw['vmName'] != m.id ||
+            raw['username'] != m.id ||
+            raw['certificateCount'] is! int ||
+            raw['certificateCount'] < 0 ||
+            raw['vmIp'] is! String) throw const FormatException();
+        final ip = raw['vmIp'] as String;
+        final command = raw['sshCommand'];
+        final valid = command is String &&
+            command.startsWith('ssh -p 443 ${m.id}@') &&
+            RegExp(r'^ssh -p 443 [a-zA-Z0-9._-]+@[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}$')
+                .hasMatch(command);
+        return [
+          pair(context.tr('Username', 'Brukernavn', 'Usuario'), m.id),
+          if (InternetAddress.tryParse(ip) != null)
+            pair(context.tr('Address', 'Adresse', 'Dirección'), ip),
+          pair(
+              context.tr('Profile SSH keys', 'SSH-nøkler på profilen',
+                  'Claves SSH del perfil'),
+              raw['certificateCount'].toString()),
+          if (valid)
+            Row(children: [
+              Expanded(
+                  child: SelectableText(command,
+                      style: const TextStyle(
+                          fontFamily: 'monospace', fontSize: 13))),
+              IconButton(
+                  tooltip: context.tr('Copy SSH command', 'Kopier SSH-kommando',
+                      'Copiar comando SSH'),
+                  onPressed: () =>
+                      Clipboard.setData(ClipboardData(text: command)),
+                  icon: const Icon(Icons.copy, size: 16))
+            ])
         ];
       case _Page.history:
         final samples = VmSample.parse(raw, {m.id});
@@ -250,11 +303,30 @@ class _VmDetailsState extends State<VmDetails> {
     }
   }
 
+  DialogRoute<void>? consoleRoute;
+  Future<void> showConsole() async {
+    if (consoleRoute != null) return;
+    final target = widget;
+    late final DialogRoute<void> route;
+    route = DialogRoute(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => VmConsole(
+            transport: target.console!,
+            read: target.read,
+            machine: target.machine,
+            inScope: () => mounted && route.isActive && consoleRoute == route));
+    consoleRoute = route;
+    await Navigator.of(context).push(route);
+    consoleRoute = null;
+  }
+
   void choose(_Page next) {
     if (scroll.hasClients) scroll.jumpTo(0);
     setState(() {
       page = next;
-      rows = load(next);
+      // A synchronous denial can complete before FutureBuilder attaches on the next frame.
+      rows = load(next)..ignore();
     });
   }
 
@@ -264,7 +336,9 @@ class _VmDetailsState extends State<VmDetails> {
       _Page.details: context.tr('Details', 'Detaljer', 'Detalles'),
       _Page.history: context.tr('Metrics', 'Målinger', 'Métricas'),
       _Page.services: context.tr(
-          'Public services', 'Offentlige tjenester', 'Servicios públicos')
+          'Public services', 'Offentlige tjenester', 'Servicios públicos'),
+      if (widget.machine.canAccess)
+        _Page.access: context.tr('Access', 'Tilgang', 'Acceso')
     };
     return Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -280,7 +354,15 @@ class _VmDetailsState extends State<VmDetails> {
                               .colorScheme
                               .surfaceContainerHighest
                           : null),
-                  child: Text(entry.value))
+                  child: Text(entry.value)),
+            if (widget.machine.canAccess &&
+                widget.machine.state == MachineFilter.running &&
+                widget.console != null)
+              IconButton(
+                  tooltip: context.tr(
+                      'Open console', 'Åpne konsoll', 'Abrir consola'),
+                  icon: const Icon(Icons.terminal, size: 18),
+                  onPressed: sending ? null : showConsole)
           ]),
           const SizedBox(height: 6),
           if (writing) const LinearProgressIndicator(),
@@ -300,6 +382,7 @@ class _VmDetailsState extends State<VmDetails> {
                 final items = snap.data!;
                 if (items.isEmpty)
                   return Text(switch (page) {
+                    _Page.access => 'SSH',
                     _Page.details => context.tr(
                         'No details', 'Ingen detaljer', 'Sin detalles'),
                     _Page.history => context.tr(

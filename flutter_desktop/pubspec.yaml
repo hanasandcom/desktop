@@ -19,6 +19,7 @@ dependencies:
   file_selector: ^1.0.3
   material_ui: ^1.14.0
   shared_preferences: ^2.5.3
+  xterm: ^4.0.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
