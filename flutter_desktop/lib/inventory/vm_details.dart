@@ -1,10 +1,11 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'vm_console.dart';
+import 'vm_password.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../destinations.dart';
-import 'host_power.dart' show HostRead;
+import 'host_power.dart' show HostRead, HostWrite;
 import 'machine.dart';
 import 'vm_services.dart';
 
@@ -70,12 +71,14 @@ class VmDetails extends StatefulWidget {
       {super.key,
       this.services,
       this.console,
+      this.post,
       required this.machine,
       required this.read});
   final ServiceControls? services;
   final ConsoleTransport? console;
   final Machine machine;
   final HostRead read;
+  final HostWrite? post;
   @override
   State<VmDetails> createState() => _VmDetailsState();
 }
@@ -88,7 +91,7 @@ class _VmDetailsState extends State<VmDetails> {
   final scroll = ScrollController();
   @override
   void dispose() {
-    final route = consoleRoute;
+    final route = accessRoute;
     if (route != null)
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (route.isActive) route.navigator?.removeRoute(route);
@@ -196,7 +199,15 @@ class _VmDetailsState extends State<VmDetails> {
                   onPressed: () =>
                       Clipboard.setData(ClipboardData(text: command)),
                   icon: const Icon(Icons.copy, size: 16))
-            ])
+            ]),
+          if (widget.post != null)
+            Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                    onPressed: () => openAccess(password: true),
+                    icon: const Icon(Icons.lock_outline, size: 16),
+                    label: Text(context.tr('Sudo password…', 'Sudo-passord…',
+                        'Contraseña de sudo…'))))
         ];
       case _Page.history:
         final samples = VmSample.parse(raw, {m.id});
@@ -303,22 +314,30 @@ class _VmDetailsState extends State<VmDetails> {
     }
   }
 
-  DialogRoute<void>? consoleRoute;
-  Future<void> showConsole() async {
-    if (consoleRoute != null) return;
+  DialogRoute<void>? accessRoute;
+  Future<void> openAccess({bool password = false}) async {
+    if (accessRoute != null) return;
     final target = widget;
     late final DialogRoute<void> route;
     route = DialogRoute(
         context: context,
         barrierDismissible: false,
-        builder: (_) => VmConsole(
-            transport: target.console!,
-            read: target.read,
-            machine: target.machine,
-            inScope: () => mounted && route.isActive && consoleRoute == route));
-    consoleRoute = route;
+        builder: (_) => password
+            ? VmPasswordDialog(
+                machine: target.machine,
+                read: target.read,
+                post: target.post!,
+                inScope: () =>
+                    mounted && route.isActive && accessRoute == route)
+            : VmConsole(
+                transport: target.console!,
+                read: target.read,
+                machine: target.machine,
+                inScope: () =>
+                    mounted && route.isActive && accessRoute == route));
+    accessRoute = route;
     await Navigator.of(context).push(route);
-    consoleRoute = null;
+    accessRoute = null;
   }
 
   void choose(_Page next) {
@@ -362,7 +381,7 @@ class _VmDetailsState extends State<VmDetails> {
                   tooltip: context.tr(
                       'Open console', 'Åpne konsoll', 'Abrir consola'),
                   icon: const Icon(Icons.terminal, size: 18),
-                  onPressed: sending ? null : showConsole)
+                  onPressed: sending ? null : openAccess)
           ]),
           const SizedBox(height: 6),
           if (writing) const LinearProgressIndicator(),

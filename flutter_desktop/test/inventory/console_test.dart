@@ -45,6 +45,8 @@ class _Fixture {
   final reads = <String>[];
   int opens = 0, renewals = 0;
   bool revoked = false;
+  int attempts = 0;
+  Object? reply = {'password': 'SAMPLE-ONLY'};
   String command = 'ssh -p 443 worker@ssh.example.test';
   Future<void> mount(WidgetTester t) async {
     final vm = Machine.parse([current]).single;
@@ -52,6 +54,12 @@ class _Fixture {
         home: Scaffold(
             body: VmDetails(
                 machine: vm,
+                post: (path, body) async {
+                  attempts++;
+                  expect(path, 'vm/worker/sudo-password');
+                  expect(body, {'currentPassword': 'sample'});
+                  return reply;
+                },
                 read: (path) async {
                   reads.add(path);
                   switch (path) {
@@ -233,4 +241,61 @@ void main() {
     expect(f.opens, 0);
     expect(find.text('Disconnected'), findsOneWidget);
   });
+
+  Future<void> showPrompt(WidgetTester t, _Fixture f) async {
+    await f.mount(t);
+    await t.tap(find.text('Access'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Sudo password…'));
+    await t.pumpAndSettle();
+    expect(f.attempts, 0);
+    expect(t.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
+    expect(
+        t
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Reveal'))
+            .onPressed,
+        isNull);
+    await t.enterText(find.byType(TextField), 'sample');
+    await t.pump();
+  }
+
+  for (final blur in [true, false]) {
+    testWidgets(
+        'synthetic password closes on ${blur ? "focus loss" : "expiry"}',
+        (t) async {
+      final f = _Fixture();
+      await showPrompt(t, f);
+      await t.tap(find.text('Reveal'));
+      await t.pumpAndSettle();
+      expect(f.attempts, 1);
+      expect(find.text('SAMPLE-ONLY'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      if (blur) {
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      } else {
+        await t.pump(const Duration(seconds: 30));
+      }
+      await t.pumpAndSettle();
+      expect(find.text('SAMPLE-ONLY'), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+  }
+  for (final revoked in [true, false]) {
+    testWidgets(
+        'sensitive dialog fails closed without retry on ${revoked ? "revocation" : "invalid response"}',
+        (t) async {
+      final f = _Fixture();
+      await showPrompt(t, f);
+      if (revoked) f.current['can_manage'] = false;
+      f.reply = {'password': 'bad value'};
+      await t.tap(find.text('Reveal'));
+      await t.pumpAndSettle();
+      expect(f.attempts, revoked ? 0 : 1);
+      expect(find.text('Could not verify access.'), findsOneWidget);
+      expect(t.widget<TextField>(find.byType(TextField)).controller!.text,
+          isEmpty);
+      expect(find.text('bad value'), findsNothing);
+    });
+  }
 }

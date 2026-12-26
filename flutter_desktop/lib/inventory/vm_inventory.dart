@@ -272,6 +272,7 @@ class _VmInventoryState extends State<VmInventory> {
                                 sample: latest[vm.id],
                                 services: widget.services,
                                 console: widget.console,
+                                post: widget.post,
                                 read: widget.get,
                                 generation: generation,
                                 checkbox: selectable.contains(vm)
@@ -309,6 +310,7 @@ class _MachineRow extends StatelessWidget {
       {super.key,
       required this.machine,
       required this.services,
+      this.post,
       this.console,
       required this.checkbox,
       required this.actions,
@@ -316,6 +318,7 @@ class _MachineRow extends StatelessWidget {
       required this.read,
       required this.sample,
       required this.generation});
+  final VmWrite? post;
   final HostRead? read;
   final VmSample? sample;
   final int generation;
@@ -405,6 +408,7 @@ class _MachineRow extends StatelessWidget {
               machine: m,
               services: services,
               console: console,
+              post: post,
               read: read!)
         else
           Align(
