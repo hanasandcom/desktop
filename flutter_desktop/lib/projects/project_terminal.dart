@@ -168,6 +168,10 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
 
   @override
   Widget build(BuildContext context) {
+    final ui = DesktopStyle(context);
+    final palette = ui.theme;
+    final tasks = workspaceTasks(widget.paths);
+    final folder = widget.root.split(RegExp(r'[/\\]')).last;
     final style = TextStyle(
         fontFamily: Platform.isWindows
             ? 'Consolas'
@@ -179,6 +183,12 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
     return PopScope(
         canPop: job == null,
         child: Dialog(
+            backgroundColor: palette.card,
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: palette.surfaceBorder),
+            ),
             insetPadding: const EdgeInsets.all(16),
             child: ConstrainedBox(
                 constraints:
@@ -187,20 +197,35 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
                     padding: const EdgeInsets.all(12),
                     child: Column(children: [
                       Row(children: [
-                        const Icon(Icons.terminal, size: 18),
+                        Icon(Icons.terminal, size: 18, color: ui.muted),
                         const SizedBox(width: 8),
                         Expanded(
                             child: Tooltip(
                                 message: widget.root,
-                                child: Text(widget.root,
+                                child: Text(
+                                    folder.isEmpty ? widget.root : folder,
+                                    style: DesktopStyle.label
+                                        .copyWith(color: palette.text),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     textDirection: TextDirection.ltr))),
                         PopupMenuButton<String>(
+                            position: PopupMenuPosition.under,
+                            color: palette.cardRaised,
+                            surfaceTintColor: Colors.transparent,
+                            elevation: 4,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: DesktopStyle.radius,
+                              side: BorderSide(color: palette.surfaceBorder),
+                            ),
                             enabled: job == null,
                             tooltip: tr('Workspace tasks', 'Prosjektoppgaver',
                                 'Tareas del proyecto'),
-                            icon: const Icon(Icons.playlist_add, size: 18),
+                            icon: Icon(Icons.playlist_add,
+                                size: 18,
+                                color: job == null
+                                    ? ui.muted
+                                    : palette.textTertiary),
                             onSelected: (value) {
                               if (job != null) return;
                               command.value = TextEditingValue(
@@ -210,25 +235,30 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
                               input.requestFocus();
                             },
                             itemBuilder: (_) => [
-                                  for (final task
-                                      in workspaceTasks(widget.paths))
+                                  for (final task in tasks) ...[
+                                    if (task == 'git pull --ff-only' &&
+                                        task != tasks.first)
+                                      const PopupMenuDivider(height: 9),
                                     PopupMenuItem(
                                         value: task,
                                         height: 32,
                                         child: Text(task,
-                                            style: DesktopStyle.label))
+                                            style: style.copyWith(
+                                                color: palette.text)))
+                                  ]
                                 ]),
                         IconButton(
                             tooltip: tr(
                                 'Clear output', 'Tøm utdata', 'Limpiar salida'),
                             onPressed: () => setState(() => output = ''),
-                            icon: const Icon(Icons.clear_all)),
+                            icon: Icon(Icons.clear_all,
+                                size: 18, color: ui.muted)),
                         IconButton(
                             tooltip: tr('Close', 'Lukk', 'Cerrar'),
                             onPressed: job == null
                                 ? () => Navigator.pop(context)
                                 : null,
-                            icon: const Icon(Icons.close))
+                            icon: const Icon(Icons.close, size: 18))
                       ]),
                       Align(
                           alignment: Alignment.centerLeft,
@@ -282,7 +312,9 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
                                                       'Kommandoer kjøres lokalt i valgt mappe.',
                                                       'Los comandos se ejecutan en la carpeta local seleccionada.')
                                                   : output,
-                                              style: style)))))),
+                                              style: output.isEmpty
+                                                  ? ui.secondary
+                                                  : style)))))),
                       CallbackShortcuts(
                           bindings: {
                             const SingleActivator(LogicalKeyboardKey.arrowUp):
@@ -302,6 +334,12 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
                               style: style,
                               onSubmitted: run,
                               decoration: InputDecoration(
+                                  isDense: true,
+                                  filled: true,
+                                  fillColor: palette.field,
+                                  enabledBorder: ui.border(ui.rule),
+                                  focusedBorder: ui.border(ui.muted),
+                                  hintStyle: style.copyWith(color: ui.muted),
                                   hintText: tr('Local command',
                                       'Lokal kommando', 'Comando local'),
                                   suffixIcon: job == null
