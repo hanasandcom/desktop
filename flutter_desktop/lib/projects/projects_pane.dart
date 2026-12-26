@@ -6,6 +6,7 @@ import '../destinations.dart';
 import 'project_files.dart';
 import 'project_tab.dart';
 import 'project_search.dart';
+import 'project_terminal.dart';
 
 class ProjectsPane extends StatefulWidget {
   const ProjectsPane(
@@ -227,6 +228,13 @@ class _ProjectsPaneState extends State<ProjectsPane> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600)))),
+        button(
+            Icons.terminal,
+            tr('Local terminal', 'Lokal terminal', 'Terminal local'),
+            () => showDialog<void>(
+                context: context,
+                barrierDismissible: false,
+                builder: (_) => ProjectTerminal(root: root!))),
         button(
             Icons.manage_search,
             tr('Find in project', 'Søk i prosjektet', 'Buscar en el proyecto'),
