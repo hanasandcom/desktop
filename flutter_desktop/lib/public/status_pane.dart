@@ -1,3 +1,4 @@
+import '../desktop_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import '../destinations.dart';
 import '../status.dart';
@@ -14,12 +15,10 @@ class _ServicesState extends State<Services> {
   String filter = '';
   String tr(String en, String nb, String es) => context.tr(en, nb, es);
   Color color(Object? state) => switch (state) {
-        'up' || 'resolved' => Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xff89c595)
-            : const Color(0xff207438),
-        'degraded' => const Color(0xffd79231),
-        'down' => Theme.of(context).colorScheme.error,
-        _ => Theme.of(context).colorScheme.outline
+        'up' || 'normal' || 'resolved' => DesktopTheme.of(context).green,
+        'degraded' || 'investigating' => DesktopTheme.of(context).accent,
+        'down' || 'outage' => DesktopTheme.of(context).danger,
+        _ => DesktopTheme.of(context).textTertiary
       };
   String label(Object? state) => switch (state) {
         'up' => tr('Operational', 'I drift', 'Operativo'),

@@ -321,7 +321,7 @@ class _ProjectsPaneState extends State<ProjectsPane> {
                             '$root${Platform.pathSeparator}$path',
                         selectedColor: Theme.of(context).colorScheme.onSurface,
                         selectedTileColor:
-                            Theme.of(context).colorScheme.surfaceContainer,
+                            DesktopTheme.of(context).sidebarSelected,
                         title: Text(name,
                             overflow: TextOverflow.ellipsis, maxLines: 1),
                         subtitle: parent.isEmpty
@@ -342,7 +342,7 @@ class _ProjectsPaneState extends State<ProjectsPane> {
         ])
           Material(
               color: t == current
-                  ? Theme.of(context).colorScheme.surfaceContainer
+                  ? DesktopTheme.of(context).sidebarSelected
                   : Colors.transparent,
               child: Row(children: [
                 Tooltip(

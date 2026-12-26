@@ -1,3 +1,4 @@
+import '../desktop_theme.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
@@ -71,7 +72,7 @@ class DiskReview extends StatelessWidget {
     String tr(String en, String nb, String es) => context.tr(en, nb, es);
     final colors = Theme.of(context).colorScheme;
     final rows = changes;
-    final dark = colors.brightness == Brightness.dark;
+    final theme = DesktopTheme.of(context);
     return Dialog(
         insetPadding: const EdgeInsets.all(14),
         child: ConstrainedBox(
@@ -117,12 +118,8 @@ class DiskReview extends StatelessWidget {
                               itemBuilder: (_, i) {
                                 final row = rows[i];
                                 final color = switch (row.sign) {
-                                  '+' => dark
-                                      ? const Color(0xff9ee5b5)
-                                      : const Color(0xff145a35),
-                                  '-' => dark
-                                      ? const Color(0xffffb3ae)
-                                      : const Color(0xffa02222),
+                                  '+' => theme.green,
+                                  '-' => theme.danger,
                                   _ => colors.onSurface
                                 };
                                 return ColoredBox(

@@ -1,3 +1,4 @@
+import '../desktop_theme.dart';
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -272,7 +273,7 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
                         selected: n.id == current.id,
                         selectedColor: Theme.of(context).colorScheme.onSurface,
                         selectedTileColor:
-                            Theme.of(context).colorScheme.surfaceContainer,
+                            DesktopTheme.of(context).sidebarSelected,
                         onTap: () => _select(n),
                         title: Text(
                             n.title.trim().isEmpty
@@ -293,10 +294,7 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
                               n.content.trim().replaceAll('\n', ' ')
                             ].join(' · '),
                             style: TextStyle(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurface
-                                    .withValues(alpha: .68)),
+                                color: DesktopTheme.of(context).textSecondary),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis));
                   }))

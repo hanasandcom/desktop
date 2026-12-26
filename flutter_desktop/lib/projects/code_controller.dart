@@ -1,3 +1,4 @@
+import '../desktop_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Decorative coloring only. The document stays plain text, including IME input.
@@ -13,10 +14,13 @@ class CodeController extends TextEditingController {
     if (text.length > 64000 || (withComposing && !value.composing.isCollapsed))
       return super.buildTextSpan(
           context: context, style: style, withComposing: withComposing);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final colors = dark
-        ? const [0xff9aa49c, 0xffaad9a1, 0xffccaef4, 0xffffc482]
-        : const [0xff59645e, 0xff186538, 0xff763c92, 0xff884904];
+    final theme = DesktopTheme.of(context);
+    final colors = [
+      theme.textTertiary,
+      theme.green,
+      theme.accent,
+      theme.danger
+    ];
     var start = 0;
     final spans = <TextSpan>[];
     for (final m in _token.allMatches(text)) {
@@ -30,12 +34,12 @@ class CodeController extends TextEditingController {
               : m[3] != null
                   ? 2
                   : 3;
-      spans
-          .add(TextSpan(text: m[0], style: TextStyle(color: Color(colors[i]))));
+      spans.add(TextSpan(text: m[0], style: TextStyle(color: colors[i])));
       start = m.end;
     }
     return TextSpan(
-        style: style,
+        style: style?.copyWith(color: theme.textSecondary) ??
+            TextStyle(color: theme.textSecondary),
         children: [...spans, TextSpan(text: text.substring(start))]);
   }
 }
