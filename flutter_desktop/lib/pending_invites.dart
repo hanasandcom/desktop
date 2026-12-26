@@ -15,11 +15,7 @@ Future<void> _actOnInvite(DesktopSession session, TeamEntry entry,
       ids[entry] != target) {
     throw const SessionFailure(403);
   }
-  final random = Random.secure();
-  final request = 'desktop-org-invite-${action.name}-' +
-      List.generate(
-              16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'))
-          .join();
+  final request = _mutationId('invite-${action.name}');
   final resend = action == _Action.resend;
   final result =
       await session.postJson('organizations/$org/invites/$target/actions', {

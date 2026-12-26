@@ -289,6 +289,13 @@ class DesktopSession {
           {Map<String, String> query = const {}}) async =>
       await _request(path, query, null, null, 'GET', true) as Uint8List;
 
+  Future<Object?> patchMemberRole(String member, Map<String, dynamic> body) {
+    if (organization == 'personal' || member.contains('/') || member == userId)
+      throw const SessionFailure(403);
+    return _request('organizations/$organization/members/$member/role',
+        const {}, body, null, 'PATCH');
+  }
+
   Future<Object?> patchMonitoringCase(String id, Map<String, dynamic> body) {
     if (!RegExp(r'^HA-[1-9][0-9]{0,18}$').hasMatch(id))
       throw const FormatException();

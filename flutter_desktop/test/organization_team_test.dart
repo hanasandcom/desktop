@@ -12,6 +12,49 @@ class _Team extends Fake implements DesktopSession {
   final String userId = 'demo';
   final String role;
   final writes = <Map<String, dynamic>>[];
+  String? targetRole;
+  @override
+  Future<Object?> patchMemberRole(
+      String member, Map<String, dynamic> body) async {
+    writes.add({...body, 'user': member});
+    return {
+      'member': {
+        'organizationId': organization,
+        'userId': member,
+        'role': body['role'],
+        'status': 'active'
+      },
+      'roleChange': {
+        'organizationId': organization,
+        'tenantId': organization,
+        'targetUserId': member,
+        'actorId': userId,
+        'previousRole': targetRole,
+        'newRole': body['role'],
+        'requestId': wrongReceipt ? 'x' : body['requestId']
+      }
+    };
+  }
+
+  @override
+  Future<Object?> deleteWithBody(String path, Map<String, dynamic> body) async {
+    writes.add({...body, 'path': path});
+    return {
+      'member': {
+        'organizationId': organization,
+        'userId': 'alex',
+        'role': targetRole,
+        'status': 'removed'
+      },
+      'memberRemovalCleanup': {
+        'organizationId': organization,
+        'tenantId': organization,
+        'targetUserId': 'alex',
+        'targetRole': targetRole
+      }
+    };
+  }
+
   String inviteId = 'private';
   bool wrongReceipt = false;
   @override
@@ -69,6 +112,14 @@ class _Team extends Fake implements DesktopSession {
           'role': role
         },
         'members': [
+          if (targetRole != null)
+            {
+              'name': 'Alex Morgan',
+              'userId': 'alex',
+              'role': targetRole,
+              'status': 'active',
+              'organizationId': organization
+            },
           {
             'name': 'Member $organization',
             'organizationId': wrong == 'member' ? 'other' : organization,
@@ -181,6 +232,62 @@ void main() {
       expect(find.text('Invitation revoked.'), findsNothing);
       if (failure != 'scope')
         expect(find.text('Invitation change unconfirmed.'), findsOneWidget);
+    });
+  }
+  testWidgets('Owners, self and admin peers cannot be targeted', (t) async {
+    for (final actor in ['admin', 'owner', 'reader']) {
+      for (final target in ['admin', 'owner', 'reader']) {
+        final s = _Team('a', actor)..targetRole = target;
+        await t.pumpWidget(app(s));
+        await t.pumpAndSettle();
+        final can = actor != 'reader' &&
+            target != 'owner' &&
+            (actor == 'owner' || target != 'admin');
+        expect(
+            find.byTooltip('Change role'), can ? findsOneWidget : findsNothing);
+        expect(find.byTooltip('Remove member'),
+            can ? findsOneWidget : findsNothing);
+        expect(s.writes, isEmpty);
+      }
+    }
+  });
+  for (final action in ['remove', 'change', 'stale', 'receipt', 'cancel']) {
+    testWidgets('Team member review: $action', (t) async {
+      final s = _Team('a', 'admin')..targetRole = 'reader';
+      await t.pumpWidget(app(s));
+      await t.pumpAndSettle();
+      final remove = action == 'remove' || action == 'cancel';
+      await t.tap(find.byTooltip(remove ? 'Remove member' : 'Change role'));
+      await t.pumpAndSettle();
+      if (!remove) {
+        expect(find.text('Admin'), findsOneWidget);
+        await t.tap(find.text('Editor'));
+        await t.pumpAndSettle();
+      }
+      expect(find.textContaining('Alex Morgan (alex)'), findsOneWidget);
+      expect(s.writes, isEmpty);
+      if (action == 'stale') s.targetRole = 'owner';
+      if (action == 'receipt') s.wrongReceipt = true;
+      await t.tap(find.text(action == 'cancel'
+          ? 'Cancel'
+          : remove
+              ? 'Remove'
+              : 'Change role'));
+      await t.pumpAndSettle();
+      if (action == 'stale' || action == 'cancel')
+        expect(s.writes, isEmpty);
+      else if (remove)
+        expect(s.writes.single['path'], 'organizations/a/members/alex');
+      else {
+        expect(s.writes.single['role'], 'content');
+        expect(s.writes.single['user'], 'alex');
+      }
+      if (action == 'stale' || action == 'receipt')
+        expect(find.text('Membership change unconfirmed.'), findsOneWidget);
+      if (action == 'change')
+        expect(find.text('Role updated.'), findsOneWidget);
+      if (action == 'remove')
+        expect(find.text('Member removed.'), findsOneWidget);
     });
   }
   testWidgets('Late admin reads never replace a new workspace', (t) async {

@@ -33,4 +33,5 @@ Release on hold. The Flutter shell has twenty destinations. The Mac [route revie
 - [x] Organization Team directory and admin-only pending invitations. Simulated stale response, scope mismatch, revoked membership and fresh read on return. Live disposable organization verification pending.
 - [x] Organization invite draft and review, 25-address limit, role selection, explicit submission and revalidation. Tested with fixtures including role loss, duplicate and invalid receipt. No live invitations.
 - [x] Pending invite resend and revoke with confirmation, fresh membership and target check, and verified receipts. Fixtures only. Invitation link copying remains open.
-- [ ] Owner-protected role changes, removals and global administration. Service-side authorization must remain authoritative.
+- [x] Role changes and removal tested with synthetic members, confirmation, protected owners, self and admin peers, plus stale role and receipt failures.
+- [ ] Verify against a disposable organization. Global administration remains open.

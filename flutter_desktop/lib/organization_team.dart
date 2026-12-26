@@ -8,6 +8,7 @@ import 'session.dart';
 
 part 'team_invites.dart';
 part 'pending_invites.dart';
+part 'member_actions.dart';
 
 typedef TeamEntry = ({String name, String id, String role, bool invitation});
 const _roles = {'owner', 'admin', 'content', 'reader'};
@@ -315,7 +316,12 @@ class _TeamState extends State<OrganizationTeam> with WidgetsBindingObserver {
                                                     if (manager &&
                                                         targets
                                                             .containsKey(entry))
-                                                      ...actions(entry, palette)
+                                                      ...actions(
+                                                          entry, palette),
+                                                    if (manager &&
+                                                        !entry.invitation)
+                                                      ...memberControls(
+                                                          entry, role)
                                                   ])),
                                               Divider(
                                                   height: 1, color: style.rule)

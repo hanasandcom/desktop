@@ -635,3 +635,7 @@ Pass 83–84. SidebarAccount.swift and SidebarUsageButton.swift supply the 24 pt
 - Swift 002, 113 and 116 define the hidden title, full-screen startup, saved normal frame and visibility bounds. The Flutter Mac target now compiles the same 116 coordinator. The isolated capture uses --windowed to prevent a Space transition. Native title controls keep their own hit areas. The compact layout remains available below the Swift 1080-point width.
 - Win32 persists only normal workspace bounds in HKCU. GTK remembers normal logical size on close, bounded by the primary work area. The compositor chooses placement. Neither platform forces full screen. Their native window decorations differ from macOS.
 - The Swift 117/118 panel sample reached 90% collapsed in 125 ms. Native Flutter Settings measured 117–125 ms at 860, 1340 and 1511 points. The final 1% threshold arrived 17–25 ms earlier in Flutter. This comparison used a Swift panel fixture and the Flutter release renderer. Full-app transitions, hardware gestures, multiple displays and physical scale changes remain open.
+
+### Organization Team, passes 86 and 87
+
+Swift 298 and DesktopAgentModel+OrganizationMembers define invitation actions and role restrictions. Flutter uses the API role content for Editor, hides protected controls, and asks for confirmation even on resend. Pending invitation links are not copied. The synthetic 860 and 1340 captures with 1× and 2× output went to App review. The menus and confirmations are new states. Visual review is pending. No live changes were made.

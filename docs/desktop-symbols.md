@@ -10,7 +10,7 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `face.smiling` | `add_reaction_outlined` | mail_pane | MailReaderView.swift L175
 `infinity` | `all_inclusive` | navigation | SidebarUsageButton.swift L17
 `archivebox` | `archive_outlined` | mail_pane | 325-IntegrationsNativePanel.swift L171
-`arrow.left` | `arrow_back` | chat_pane, documents_pane, mail_extras, mail_pane, mail_setup, detail, repositories_pane, help_pane | 442-PublicArticleNativePanel.swift L138
+`arrow.left` | `arrow_back` | chat_pane, documents_pane, mail_extras, mail_pane, mail_setup, detail, repositories_pane, help_pane, support_pane | 442-PublicArticleNativePanel.swift L138
 `arrow.down` | `arrow_downward` | projects_pane | 446-CasesDevelopmentNativePanel.swift L92
 `arrow.right` | `arrow_forward` | documents_pane | 012-DesktopAction.swift L54
 `arrow.up.right` | `arrow_outward` | chat_targets, repositories_pane | 302-RepositoryWorkspaceNativePanel.swift L138
@@ -31,7 +31,7 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `checkmark` | `check` | gallery_pane, local_review, logs, mail_extras, mail_pane, main, notes_pane | 299-OrganizationApiKeysNativePanel.swift L148
 `checkmark.circle.fill` | `check_circle` | status_pane | MailAttachmentStrip.swift L66
 `chevron.left` | `chevron_left` | document_review, gallery_pane | MailAttachmentStrip.swift L115
-`chevron.right` | `chevron_right` | chat_mail, document_review, explore, gallery_pane, host_panel, main, api_pane, help_pane | 298-HostsNativePanel.swift L192
+`chevron.right` | `chevron_right` | chat_mail, document_review, explore, gallery_pane, host_panel, main, api_pane, help_pane, support_pane | 298-HostsNativePanel.swift L192
 `circle.fill` | `circle` | chat_targets, host_panel, vm_inventory, mail_pane | 423-SandboxStoredReportNativePanel.swift L184
 `circle` | `circle_outlined` | gallery_pane | MailAttachmentStrip.swift L66
 `xmark.circle.fill` | `clear` | vm_create_fields, mail_pane, status_pane | 298-HostsNativePanel.swift L99
@@ -75,6 +75,7 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `tray` | `inbox_outlined` | mail_pane | 243-UpdatesWorkspace.swift L27
 `doc` | `insert_drive_file_outlined` | gallery_pane, repositories_pane | 302-RepositoryWorkspaceNativePanel.swift L222
 `swift` | `integration_instructions_outlined` | editor_tabs | 432-NativeCDNFilePreview.swift L16
+`chevron.down` | `keyboard_arrow_down_rounded` | member_actions | MailAttachmentStrip.swift L38
 `sun.max` | `light_mode_outlined` | settings_view | 003-AppearancePreference.swift L12
 `link` | `link` | album_dialog | 446-CasesDevelopmentNativePanel.swift L169
 `lock` | `lock_outline` | vm_details | 340-ServiceAccountsNativePanel.swift L88
@@ -94,6 +95,7 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `pause.fill` | `pause_rounded` | chat_pane | 292-AutomationsNativePanel.swift L405
 `person.2` | `people_outline` | destinations, gallery_pane, gallery_toolbar | 301-OrganizationWorkspaceNativePanel.swift L223
 `person` | `person_outline` | destinations, main | VMResourceSummary.swift L44
+`person.crop.circle.badge.minus` | `person_remove` | member_actions | 298-OrganizationMembersNativePanel.swift L279
 `person.badge.minus` | `person_remove_outlined` | album_dialog | 430-DesktopAIWorkspaceNativePanel.swift L543
 `rectangle.stack` | `photo_album_outlined` | gallery_pane | 375-GalleryLibraryNativePanel.swift L410
 `photo.on.rectangle.angled` | `photo_library_outlined` | destinations, gallery_pane, gallery_toolbar | 005-DesktopSection.swift L53
@@ -108,7 +110,7 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `pin` | `push_pin_outlined` | gallery_pane, gallery_toolbar, editor_tabs | 375-GalleryLibraryNativePanel.swift L454
 `circle` | `radio_button_unchecked` | mail_pane | MailAttachmentStrip.swift L66
 `doc.text.magnifyingglass` | `receipt_long_outlined` | destinations | 138-RecentTestsNativePanel+Part02.swift L149
-`arrow.clockwise` | `refresh` | album_dialog, gallery_image, gallery_pane, vm_details, vm_inventory, mail_extras, mail_pane, mail_setup, main, cases, notes_pane, organization_team, profile_ssh, projects_pane, repositories_pane, activity, api_pane, status_pane, updates | 299-OrganizationApiKeysNativePanel.swift L70
+`arrow.clockwise` | `refresh` | album_dialog, gallery_image, gallery_pane, vm_details, vm_inventory, mail_extras, mail_pane, mail_setup, main, cases, notes_pane, organization_team, profile_ssh, projects_pane, repositories_pane, activity, api_pane, status_pane, support_pane, updates | 299-OrganizationApiKeysNativePanel.swift L70
 `arrow.clockwise` | `refresh_rounded` | logs | 299-OrganizationApiKeysNativePanel.swift L70
 `minus.circle` | `remove_circle_outline` | gallery_pane, vm_details | 202-IDEGitChange.swift L21
 `arrowshape.turn.up.left` | `reply` | mail_pane | MailReaderView.swift L64
@@ -132,6 +134,7 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `stop.circle` | `stop_circle_outlined` | vm_console | 447-VMAdministrationNativePanel.swift L29
 `stop` | `stop_outlined` | chat_vm | 034-DashboardVM.swift L80
 `arrow.turn.down.right` | `subdirectory_arrow_right` | chat_pane, chat_queue | 298-OrganizationMembersNativePanel.swift L256
+`questionmark.bubble` | `support_agent` | destinations | 011-DesktopAgentModel+Computed.swift L74
 `arrow.left.arrow.right` | `swap_horiz` | vm_management | 449-NativeVMAccessPanels.swift L141
 `terminal` | `terminal` | control, host_details, vm_details, editor_tabs, project_terminal, projects_pane | 162-IDELaunchpadWorkspace.swift L23
 `doc.plaintext` | `text_snippet_outlined` | editor_tabs | 209-IDEWorkspaceModel+Part06.swift L53

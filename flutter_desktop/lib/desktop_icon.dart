@@ -143,6 +143,7 @@ class DesktopIcon extends StatelessWidget {
     Icons.open_in_new: 'arrow.up.right.square',
     Icons.pause_rounded: 'pause.fill',
     Icons.people_outline: 'person.2',
+    Icons.person_remove: 'person.crop.circle.badge.minus',
     Icons.person_remove_outlined: 'person.badge.minus',
     Icons.photo_album_outlined: 'rectangle.stack',
     Icons.photo_outlined: 'photo',
