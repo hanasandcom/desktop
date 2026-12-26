@@ -147,16 +147,39 @@ class MailFixture extends Fake implements DesktopSession {
 }
 
 Widget inbox(MailFixture session,
-        {String language = 'en', double width = 640}) =>
+        {String language = 'en', double width = 640, Json? target}) =>
     MaterialApp(
       supportedLocales: const [Locale('en'), Locale('nb'), Locale('es')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       locale: Locale(language),
       home: Scaffold(
-          body: SizedBox(width: width, child: MailPane(session: session))),
+          body: SizedBox(
+              width: width, child: MailPane(session: session, target: target))),
     );
 
 void main() {
+  testWidgets(
+      'chat opens only the requested mailbox and message, including on retry',
+      (t) async {
+    final session = MailFixture()..wrongScope = true;
+    const target = {
+      'mailboxUser': 'demo',
+      'mailboxId': 'inbox',
+      'messageId': 'a'
+    };
+    await t.pumpWidget(inbox(session, target: target));
+    await t.pumpAndSettle();
+    expect(session.calls.single.$1, 'mail/overview');
+    expect(session.calls.single.$2, target);
+    expect(find.text('Safe text'), findsNothing);
+    session.wrongScope = false;
+    await t.tap(find.text('Could not load mail. Retry'));
+    await t.pumpAndSettle();
+    expect(session.calls[1].$2, target);
+    expect(find.text('Safe text'), findsOneWidget);
+    expect(session.posts, isEmpty);
+  });
+
   Future<void> translate(WidgetTester t, MailFixture session) async {
     await t.pumpWidget(inbox(session, width: 330));
     await t.pumpAndSettle();

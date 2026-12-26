@@ -1,0 +1,142 @@
+import 'dart:convert';
+import 'package:hanasand_desktop/chat/chat_data.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:hanasand_desktop/chat/chat_targets.dart';
+
+const vm = {
+  'type': 'vm',
+  'id': 'vm-1',
+  'name': 'Build VM',
+  'state': 'running',
+  'canManage': true
+};
+const host = {
+  'type': 'host',
+  'id': 'vm-1',
+  'name': 'Host 1',
+  'state': 'online'
+};
+
+void main() {
+  test('finished targets survive persistence with only display fields', () {
+    final line =
+        ChatLine.read({'role': 'assistant', 'id': 'reply', 'pending': true})!;
+    line.tool({
+      'toolId': 'inventory.1',
+      'toolState': 'running',
+      'toolProgressLabel': 'Checking VMs',
+      'toolTargets': [
+        {...vm, 'detail': 'private'}
+      ]
+    });
+    expect(line.targets, isEmpty);
+    line.tool({
+      'toolId': 'inventory.1',
+      'toolState': 'completed',
+      'toolProgressLabel': 'Checked VMs',
+      'toolDetail': 'private'
+    });
+    line.pending = false;
+    final wire = jsonEncode(line.toJson());
+    expect(wire, isNot(contains('private')));
+    final row = jsonDecode(wire);
+    expect(ChatLine.read(row)!.targets, [vm]);
+    expect(ChatLine.read({...row, 'role': 'user'})!.targets, isEmpty);
+    expect(ChatLine.read({...row, 'error': true})!.targets, isEmpty);
+  });
+  test('live and replay projections discard non-display details', () {
+    final targets = [
+      {
+        ...vm,
+        'detail': 'terminal output',
+        'stdout': 'commands',
+        'arguments': []
+      },
+      {...host, 'canManage': 'true', 'toolLabel': 'internal'},
+      {'type': 'mail', 'name': 'Msg', 'id': 'abc'},
+      {...vm, 'name': 'https://invalid.example'},
+      {...vm, 'name': 'token abc'},
+      {...vm, 'name': 'bad\nline'},
+      {...vm, 'id': '../test'},
+      {...vm, 'id': true},
+      null
+    ];
+    expect(safeTargets({'toolTargets': targets}), [vm, host]);
+    expect(safeTargets({'targets': targets}), [vm, host]);
+    expect(safeTargets(targets), [vm, host]);
+    expect(safeTargets({'targets': false}), isEmpty);
+  });
+
+  test(
+      'newer state supersedes older entries, never grants a missing capability',
+      () {
+    expect(
+        safeTargets([
+          vm,
+          host,
+          {
+            'type': 'vm',
+            'id': 'vm-1',
+            'name': 'Build VM',
+            'state': 'stdout: secret'
+          }
+        ]),
+        [
+          {'type': 'vm', 'id': 'vm-1', 'name': 'Build VM'},
+          host
+        ]);
+    expect(safeTargets(List.generate(120, (i) => {...vm, 'id': 'vm-$i'})),
+        hasLength(100));
+  });
+
+  testWidgets(
+      'seven visible at first, lazy scrolling, filter and explicit navigation',
+      (t) async {
+    int opens = 0;
+    final rows =
+        List.generate(100, (i) => {...vm, 'id': 'node-$i', 'name': 'Node $i'});
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SizedBox(
+                width: 290, child: ChatTargets(rows, open: () => opens++)))));
+    await t.pumpAndSettle();
+    expect(find.text('Node 0'), findsOneWidget);
+    expect(find.text('Node 6'), findsOneWidget);
+    expect(find.text('Node 9'), findsNothing);
+    await t.drag(find.byType(ListView), const Offset(0, -155));
+    await t.pumpAndSettle();
+    expect(find.text('Node 0'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(t.widget<Scrollbar>(find.byType(Scrollbar)).thumbVisibility, isTrue);
+    await t.tap(find.byIcon(Icons.search));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'NODE-99');
+    await t.pumpAndSettle();
+    expect(find.text('Node 99'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'no such host');
+    await t.pumpAndSettle();
+    expect(find.text('No matches'), findsOneWidget);
+    await t.tap(find.byTooltip('Clear search'));
+    await t.pumpAndSettle();
+    expect(find.text('Node 0'), findsOneWidget);
+    expect(opens, 0);
+    await t.tap(find.byTooltip('Open infrastructure'));
+    expect(opens, 1);
+    expect(t.takeException(), isNull);
+  });
+
+  for (final lang in ['es', 'nb']) {
+    testWidgets('localized $lang with no available destination', (t) async {
+      await t.pumpWidget(MaterialApp(
+          locale: Locale(lang),
+          supportedLocales: const [Locale('en'), Locale('es'), Locale('nb')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: const Scaffold(body: ChatTargets([vm, host]))));
+      await t.pumpAndSettle();
+      expect(
+          find.text(lang == 'es' ? 'En ejecución' : 'Kjører'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_outward), findsNothing);
+    });
+  }
+}

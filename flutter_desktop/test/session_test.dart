@@ -1,10 +1,64 @@
+import 'dart:io';
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hanasand_desktop/session.dart';
 import 'package:jose/jose.dart';
 
+// Exercise dart:io's actual conversion without opening a network connection.
+class _UpgradeProbe extends Fake implements HttpClient {
+  late String method;
+  late Uri url;
+
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async {
+    this.method = method;
+    this.url = url;
+    throw StateError('Upgrade captured');
+  }
+}
+
 void main() {
+  test('dart:io upgrades the signed chat URI through the exact endpoint',
+      () async {
+    final endpoint = Uri.https('api.hanasand.com', '/api/client/ws/gpt');
+    final probe = _UpgradeProbe();
+    await expectLater(
+        WebSocket.connect(chatSocketUri(endpoint).toString(),
+            customClient: probe),
+        throwsStateError);
+    expect(matchesSocketUpgrade(endpoint, probe.method, probe.url), isTrue);
+  });
+  test(
+      'SDK upgrade delimiters are accepted only on the exact GPT socket endpoint',
+      () {
+    final endpoint = Uri.https('api.hanasand.com', '/api/client/ws/gpt');
+    final ws = Uri.parse(chatSocketUri(endpoint).toString());
+    expect(ws.port, 443);
+    final rebuilt = Uri(
+        scheme: 'https',
+        userInfo: ws.userInfo,
+        host: ws.host,
+        port: ws.port,
+        path: ws.path,
+        query: ws.query,
+        fragment: ws.fragment);
+    expect(matchesSocketUpgrade(endpoint, 'GET', rebuilt), isTrue);
+    expect(matchesSocketUpgrade(endpoint, 'GET', endpoint), isTrue);
+    for (final other in [
+      rebuilt.replace(scheme: 'http'),
+      rebuilt.replace(host: 'example.invalid'),
+      rebuilt.replace(port: 444),
+      rebuilt.replace(port: 0),
+      rebuilt.replace(userInfo: 'other'),
+      rebuilt.replace(path: '/api/other'),
+      rebuilt.replace(query: 'guest=1'),
+      rebuilt.replace(fragment: 'other')
+    ]) {
+      expect(matchesSocketUpgrade(endpoint, 'GET', other), isFalse);
+    }
+    expect(matchesSocketUpgrade(endpoint, 'POST', rebuilt), isFalse);
+  });
   test(
       'Mailbox reads and writes use the Mail service, keeping translation on the main API',
       () {
@@ -44,6 +98,8 @@ void main() {
     const name = 'hanasand.desktop.device.v1';
     FlutterSecureStorage.setMockInitialValues({name: 'unreadable'});
     await expectLater(DeviceIdentity.open(), throwsFormatException);
+    await expectLater(DesktopSession.login('demo', 'example'),
+        throwsA(isA<DeviceKeyUnavailable>()));
     const storage = FlutterSecureStorage();
     expect(await storage.read(key: name), 'unreadable');
     final original = JsonWebKey.generate('ES256');

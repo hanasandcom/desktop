@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../session.dart';
 import '../destinations.dart';
 import 'chat_data.dart';
+import 'chat_mail.dart';
+import 'chat_targets.dart';
 import 'chat_browser.dart';
 import 'chat_visual.dart';
 import 'chat_images.dart';
@@ -29,6 +31,7 @@ class ChatPane extends StatefulWidget {
       this.inlineHistory = true,
       this.destinations = const {},
       this.navigate,
+      this.openMail,
       this.autofocus = false,
       this.active = true,
       this.initialPrompt = ''});
@@ -36,6 +39,7 @@ class ChatPane extends StatefulWidget {
   final bool autofocus, active, inlineHistory;
   final Set<Destination> destinations;
   final ValueChanged<Destination>? navigate;
+  final ValueChanged<ChatJson>? openMail;
   final String initialPrompt;
 
   static void endSession(DesktopSession session) =>
@@ -219,6 +223,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                     if (line.content.isNotEmpty) SelectableText(line.content),
                   ])));
     }
+    final targets = line.targets;
     final pages = widget.navigate == null || line.pending || line.failed
         ? <Destination>{}
         : line.destinations.intersection(widget.destinations);
@@ -227,6 +232,20 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (line.images.isNotEmpty) ChatImages(line.images, store.library),
           if (line.content.isNotEmpty) ChatMarkdown(line.content),
+          if (targets.isNotEmpty)
+            ChatTargets(targets,
+                key: ObjectKey(line),
+                open: widget.destinations.contains(Destination.infra) &&
+                        widget.navigate != null
+                    ? () => widget.navigate!(Destination.infra)
+                    : null),
+          for (final mail in line.mail)
+            ChatMail(
+                mail,
+                widget.destinations.contains(Destination.mail)
+                    ? widget.openMail
+                    : null,
+                key: ObjectKey(mail)),
           for (final item in line.visuals)
             ChatVisual(item, key: ObjectKey(item)),
           for (final (key, frames) in store.previews(line))
@@ -261,7 +280,9 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
           else if (line.content.isEmpty &&
               line.images.isEmpty &&
               pages.isEmpty &&
-              line.visuals.isEmpty)
+              line.visuals.isEmpty &&
+              line.mail.isEmpty &&
+              targets.isEmpty)
             Text(context.copy('No text response', 'Ingen tekst i svaret',
                 'Sin respuesta de texto')),
         ]));

@@ -2,6 +2,8 @@ import 'dart:math';
 
 import '../destinations.dart';
 import 'chat_images.dart';
+import 'chat_mail.dart' show safeMailArtifact;
+import 'chat_targets.dart' show safeTargets;
 import 'chat_visual_validation.dart';
 
 typedef ChatJson = Map<String, dynamic>;
@@ -74,10 +76,27 @@ class ChatLine {
   final destinations = <Destination>{};
 
   final visuals = <ChatJson>[];
+  final mail = <ChatJson>[];
+  List<ChatJson> get targets {
+    if (pending || user || failed) return const [];
+    final result = <(String, String), ChatJson>{};
+    for (final activity in activities.values) {
+      if (activity['state'] != 'completed') continue;
+      for (final target in rows(activity['targets'])) {
+        result[(target['type'], target['id'])] = target;
+      }
+    }
+    return result.values.take(100).toList();
+  }
 
   void readArtifacts(Object? artifacts) {
     if (user || failed || pending) return;
     for (final item in rows(artifacts).take(20)) {
+      final message = safeMailArtifact(item);
+      if (message != null) {
+        mail.add(message);
+        continue;
+      }
       if (item['kind'] == 'visualization') {
         if (validVisualization(item)) visuals.add(item);
         continue;
@@ -114,7 +133,13 @@ class ChatLine {
         label: pending && meta is Map
             ? progressText(meta['toolProgressLabel'])
             : '');
-    if (meta is ChatJson) line.readArtifacts(meta['artifacts']);
+    if (meta is ChatJson && !user && !failed) {
+      line.readArtifacts(meta['artifacts']);
+      for (final activity in rows(meta['toolActivities']).take(80)) {
+        line._record(activity['id'], activity['state'],
+            activity['label'] ?? activity['name'], activity['targets']);
+      }
+    }
     final attachments = meta is Map ? meta['files'] : row['files'];
     for (final file in rows(attachments).take(25)) {
       final photo = ChatImage.reference(file, owner);
@@ -124,20 +149,34 @@ class ChatLine {
   }
 
   void tool(ChatJson event) {
-    final id = chatId(event['toolId']);
-    final state = switch (event['toolState']) {
+    label = !['completed', 'error'].contains(event['toolState'])
+        ? progressText(event['toolProgressLabel'])
+        : '';
+    _record(event['toolId'], event['toolState'], event['toolProgressLabel'],
+        event['toolTargets']);
+  }
+
+  void _record(
+      Object? rawId, Object? rawState, Object? rawLabel, Object? rawTargets) {
+    final id = text(rawId);
+    if (!RegExp(r'^[a-zA-Z0-9_.:-]{1,160}$').hasMatch(id)) return;
+    final targets = safeTargets(rawTargets);
+    final state = switch (rawState) {
       'completed' => 'completed',
       'error' => 'error',
       _ => 'running'
     };
-    final safe = progressText(event['toolProgressLabel']);
-    label = state == 'running' ? safe : '';
+    final safe = progressText(rawLabel);
     if (id.isEmpty || (!activities.containsKey(id) && activities.length >= 80))
       return;
     activities[id] = {
       'id': id,
       'label': safe.isEmpty ? 'Working' : safe,
-      'state': state
+      'state': state,
+      if (targets.isNotEmpty)
+        'targets': targets
+      else if (rawTargets == null && activities[id]?['targets'] != null)
+        'targets': activities[id]!['targets']
     };
   }
 
@@ -152,9 +191,12 @@ class ChatLine {
           if (!user &&
               !failed &&
               !pending &&
-              (destinations.isNotEmpty || visuals.isNotEmpty))
+              (destinations.isNotEmpty ||
+                  visuals.isNotEmpty ||
+                  mail.isNotEmpty))
             'artifacts': [
               ...visuals,
+              ...mail,
               for (final page in destinations)
                 {
                   'kind': 'app_navigation',

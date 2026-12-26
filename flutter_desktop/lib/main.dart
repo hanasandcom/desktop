@@ -87,6 +87,14 @@ class DesktopShell extends StatefulWidget {
 
 class _DesktopShellState extends State<DesktopShell> {
   Destination current = Destination.settings;
+  Map<String, dynamic>? mailTarget;
+
+  void openMail(Map<String, dynamic> target) {
+    if (session == null) return;
+    mailTarget = Map.unmodifiable(target);
+    select(Destination.mail);
+  }
+
   DesktopSession? session;
   bool wide = true, showHistory = true;
   final visited = {Destination.settings};
@@ -99,6 +107,7 @@ class _DesktopShellState extends State<DesktopShell> {
     if (session != null) ChatPane.endSession(session!);
     setState(() {
       showHistory = true;
+      mailTarget = null;
       session = value;
       visited.removeAll({
         Destination.chat,
@@ -173,6 +182,10 @@ class _DesktopShellState extends State<DesktopShell> {
                   height: 540,
                   child: CommandPalette(
                       labels: labels,
+                      openMail: (target) {
+                        Navigator.pop(dialogContext);
+                        if (s == session) openMail(target);
+                      },
                       session: s,
                       select: (page) {
                         Navigator.pop(dialogContext);
@@ -282,6 +295,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                             inlineHistory: false,
                                             destinations: labels.keys.toSet(),
                                             navigate: select,
+                                            openMail: openMail,
                                             key: ValueKey(scope),
                                             session: s!,
                                             active: current == page),
@@ -302,7 +316,9 @@ class _DesktopShellState extends State<DesktopShell> {
                                           const DocumentsPane(),
                                         Destination.mail => KeyedSubtree(
                                             key: ValueKey(scope),
-                                            child: MailPane(session: s!)),
+                                            child: MailPane(
+                                                session: s!,
+                                                target: mailTarget)),
                                         Destination.infra => VmInventory(
                                             key: ValueKey(scope),
                                             load: () => s.getJson('vms'),
@@ -374,13 +390,18 @@ class _PreferencesState extends State<Preferences> {
       if (mounted) widget.authenticate(s);
     } catch (error) {
       if (mounted)
-        issue = error is SessionFailure
-            ? context.tr('Sign-in failed', 'Innlogging mislyktes',
-                'Error al iniciar sesión')
-            : context.tr(
-                'Check the connection and secure key storage.',
-                'Kontroller tilkoblingen og nøkkellageret.',
-                'Comprueba la conexión y el almacén de claves.');
+        issue = error is DeviceKeyUnavailable
+            ? context.tr(
+                'Check that your system keyring is available and unlocked.',
+                'Kontroller at nøkkelringen er tilgjengelig og låst opp.',
+                'Comprueba que el llavero esté disponible y desbloqueado.')
+            : error is SessionFailure
+                ? context.tr('Sign-in failed', 'Innlogging mislyktes',
+                    'Error al iniciar sesión')
+                : context.tr(
+                    'Check your network connection.',
+                    'Kontroller nettverkstilkoblingen.',
+                    'Comprueba la conexión de red.');
     } finally {
       if (mounted) {
         password.clear();

@@ -50,16 +50,18 @@ String _body(_Json message) {
 }
 
 class MailPane extends StatelessWidget {
-  const MailPane({super.key, required this.session});
+  const MailPane({super.key, required this.session, this.target});
+  final _Json? target;
   final DesktopSession session;
 
   @override
   Widget build(BuildContext context) =>
-      _Mailbox(key: ObjectKey(session), session: session);
+      _Mailbox(key: ObjectKey(session), session: session, target: target);
 }
 
 class _Mailbox extends StatefulWidget {
-  const _Mailbox({super.key, required this.session});
+  const _Mailbox({super.key, required this.session, this.target});
+  final _Json? target;
   final DesktopSession session;
 
   @override
@@ -83,6 +85,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   List<_Json> _folders = [], _accounts = [], _messages = [];
   _Json? _reading;
   String _account = '', _folder = '', _cursor = '', _query = '';
+  String? _retryMessageId;
   bool _loading = false, _failed = false, _showSearch = false, _canSend = false;
   bool _composing = false,
       _sending = false,
@@ -114,7 +117,63 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _load();
+    if (widget.target == null) {
+      _load();
+    } else {
+      _openTarget(widget.target!);
+    }
+  }
+
+  @override
+  void didUpdateWidget(_Mailbox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final target = widget.target;
+    if (target != null && target != oldWidget.target) _openTarget(target);
+  }
+
+  // Fetch the exact result through Mail. The chat preview is never a source
+  // of mailbox access, body content, download permissions or recipient data.
+  void _openTarget(_Json target) {
+    final owner = _field(target, 'mailboxUser'),
+        folder = _field(target, 'mailboxId'),
+        id = _field(target, 'messageId');
+    if (owner.isEmpty || id.isEmpty) return;
+    if (_writing ||
+        _sending ||
+        _picking ||
+        _composing ||
+        _saving ||
+        (_draftExists && _account != owner)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted)
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(tr(
+                  'Finish the current mail task first',
+                  'Fullfør e-postoppgaven først',
+                  'Termina la tarea de correo actual primero'))));
+      });
+      return;
+    }
+    _debounce?.cancel();
+    ++_generation;
+    _readerID++;
+    _search.clear();
+    _showSearch = false;
+    _query = '';
+    _filter = _Filter.all;
+    _account = owner;
+    _folder = folder;
+    _folders = [];
+    _accounts = [];
+    _messages = [];
+    _selected.clear();
+    _cursor = '';
+    _paged = false;
+    _showReminders = false;
+    _canSend = false;
+    _reading = null;
+    _readerBusy = false;
+    _load(messageId: id);
   }
 
   @override
@@ -176,9 +235,12 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _load({bool older = false, bool quiet = false}) async {
+  Future<void> _load(
+      {bool older = false, bool quiet = false, String? messageId}) async {
     if (older && (_loading || _cursor.isEmpty)) return;
     final ticket = ++_generation;
+    if (quiet && _retryMessageId != null) messageId = _retryMessageId;
+    _retryMessageId = null;
     final after = older ? _cursor : '';
     setState(() {
       _loading = true;
@@ -189,6 +251,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
           .getJson(_query.isEmpty ? 'mail/overview' : 'mail/search', query: {
         ..._scope,
         if (_query.isNotEmpty) 'query': _query,
+        if (messageId != null) 'messageId': messageId,
         if (older) 'after': after
       });
       if (!mounted || ticket != _generation) return;
@@ -226,8 +289,18 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         _cursor = next == after || next.length > 1024 ? '' : next;
       if (!retainOlder) _paged = older;
       _selected.retainAll(seen);
+      if (messageId != null) {
+        final details = data['selectedMessage'];
+        if (details is! _Json || details['id'] != messageId)
+          throw const FormatException();
+        _beginReading(details);
+        _readerBusy = false;
+      }
     } catch (_) {
-      if (mounted && ticket == _generation) _failed = true;
+      if (mounted && ticket == _generation) {
+        _retryMessageId = messageId;
+        _failed = true;
+      }
     } finally {
       if (mounted && ticket == _generation)
         setState(() {
@@ -272,20 +345,22 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     }
   }
 
+  void _beginReading(_Json row) {
+    _translation = null;
+    _translationError = null;
+    _translating = false;
+    _reading = row;
+    _reminded = _showReminders;
+    _showReactions = _loadingReactions = false;
+    _reactionLoadFailed = _reactionUnconfirmed = false;
+    _reactionCounts.clear();
+    _readerBusy = true;
+    _readerFailed = false;
+  }
+
   Future<void> _open(_Json row) async {
     final ticket = ++_readerID;
-    setState(() {
-      _translation = null;
-      _translationError = null;
-      _translating = false;
-      _reading = row;
-      _reminded = _showReminders;
-      _showReactions = _loadingReactions = false;
-      _reactionLoadFailed = _reactionUnconfirmed = false;
-      _reactionCounts.clear();
-      _readerBusy = true;
-      _readerFailed = false;
-    });
+    setState(() => _beginReading(row));
     try {
       final data = await widget.session.getJson('mail/overview',
           query: {..._scope, 'messageId': row['id'] as String});
@@ -852,7 +927,11 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
       else
         const Divider(height: 2),
       if (_failed)
-        _error(() => _load(older: _cursor.isNotEmpty && _messages.isNotEmpty)),
+        _error(() => _load(
+            messageId: _retryMessageId,
+            older: _retryMessageId == null &&
+                _cursor.isNotEmpty &&
+                _messages.isNotEmpty)),
       if (!_loading && !_failed && rows.isEmpty)
         Padding(
             padding: const EdgeInsets.only(top: 24),

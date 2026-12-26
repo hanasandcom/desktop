@@ -95,6 +95,10 @@ class DeviceIdentity {
   }
 }
 
+class DeviceKeyUnavailable implements Exception {
+  const DeviceKeyUnavailable();
+}
+
 class SessionFailure implements Exception {
   final int status;
   const SessionFailure(this.status);
@@ -119,15 +123,21 @@ class DesktopSession {
         password.isEmpty) {
       throw const SessionFailure(400);
     }
-    final identity = await DeviceIdentity.open();
+    final DeviceIdentity identity;
+    final String publicKey;
+    try {
+      identity = await DeviceIdentity.open();
+      publicKey = jsonEncode(identity.publicKey);
+    } catch (_) {
+      // Never replace a key that failed to load or start an unbound login.
+      throw const DeviceKeyUnavailable();
+    }
     final uri = Uri(
         scheme: 'https',
         host: 'api.hanasand.com',
         pathSegments: ['api', 'auth', 'login', name]);
     final data = await _send(
-        uri,
-        {'x-device-public-jwk': jsonEncode(identity.publicKey)},
-        {'password': password});
+        uri, {'x-device-public-jwk': publicKey}, {'password': password});
     if (data is! Map ||
         data['token'] is! String ||
         data['id'] is! String ||
@@ -180,10 +190,8 @@ class DesktopSession {
     };
     final client = _SocketClient(uri);
     try {
-      final socket = await WebSocket.connect(
-              uri.replace(scheme: 'wss').toString(),
-              headers: headers,
-              customClient: client)
+      final socket = await WebSocket.connect(chatSocketUri(uri).toString(),
+              headers: headers, customClient: client)
           .timeout(const Duration(seconds: 25));
       socket.pingInterval = const Duration(seconds: 20);
       socket.add(jsonEncode({
@@ -367,6 +375,18 @@ class DesktopSession {
   }
 }
 
+// Dart defaults wss to port 0. Supply the HTTPS port before dart:io
+// reconstructs the HTTP upgrade URL, which also adds an empty fragment.
+Uri chatSocketUri(Uri endpoint) =>
+    endpoint.replace(scheme: 'wss', port: endpoint.port);
+
+bool matchesSocketUpgrade(Uri endpoint, String method, Uri request) =>
+    method == 'GET' &&
+    endpoint.userInfo.isEmpty &&
+    !endpoint.hasQuery &&
+    !endpoint.hasFragment &&
+    (request == endpoint || request == endpoint.replace(fragment: ''));
+
 // The WebSocket upgrade must never forward authenticated headers to a redirect.
 class _SocketClient implements HttpClient {
   final Uri endpoint;
@@ -375,8 +395,9 @@ class _SocketClient implements HttpClient {
   _SocketClient(this.endpoint);
   @override
   Future<HttpClientRequest> openUrl(String method, Uri url) async {
-    if (method != 'GET' || url != endpoint) throw const SessionFailure(403);
-    return await _client.openUrl(method, url)
+    if (!matchesSocketUpgrade(endpoint, method, url))
+      throw const SessionFailure(403);
+    return await _client.openUrl(method, endpoint)
       ..followRedirects = false;
   }
 

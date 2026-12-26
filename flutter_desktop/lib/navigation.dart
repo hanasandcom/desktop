@@ -5,10 +5,12 @@ class CommandPalette extends StatefulWidget {
       {super.key,
       required this.labels,
       required this.session,
+      this.openMail,
       required this.select});
   final Map<Destination, (IconData, String)> labels;
   final DesktopSession? session;
   final ValueChanged<Destination> select;
+  final ValueChanged<Map<String, dynamic>>? openMail;
   @override
   State<CommandPalette> createState() => _CommandPaletteState();
 }
@@ -25,6 +27,7 @@ class _CommandPaletteState extends State<CommandPalette> {
           session: widget.session!,
           destinations: widget.labels.keys.toSet(),
           navigate: widget.select,
+          openMail: widget.openMail,
           autofocus: true,
           initialPrompt: query);
     final q = Destination.normalize(query);

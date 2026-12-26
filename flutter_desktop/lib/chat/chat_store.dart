@@ -525,10 +525,11 @@ class ChatStore extends ChangeNotifier {
       return;
     }
     if (type == 'prompt_tool') {
-      final last = line.activities[chatId(event['toolId'])];
+      final last = line.activities[text(event['toolId'])];
       if (last != null &&
           (last['state'] != 'running' ||
-              (last['state'] == event['toolState'] &&
+              (event['toolTargets'] == null &&
+                  last['state'] == event['toolState'] &&
                   last['label'] == progressText(event['toolProgressLabel']))))
         return;
     }
