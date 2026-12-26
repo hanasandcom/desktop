@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,9 +43,45 @@ void main() {
     expect(find.text('Checking…'), findsOneWidget);
     next.complete(ServiceReport([], [], [], overall: 'up'));
     await t.pumpAndSettle();
-    expect(find.text('Operational'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is Text && w.data == 'Operational'),
+        findsOneWidget);
+    expect(find.text('Check failed'), findsOneWidget);
+    expect(find.text('Run history'), findsOneWidget);
     expect(find.text('Copy diagnostics'), findsOneWidget);
     expect(find.text('Service status unavailable'), findsNothing);
     expect(checks, 2);
+  });
+  testWidgets(
+      'History restores only the current scope and clears without exposing raw status',
+      (t) async {
+    SharedPreferences.setMockInitialValues({
+      'org-a': <String>['bad record']
+    });
+    final prefs = await SharedPreferences.getInstance();
+    Widget app(String scope) => MaterialApp(
+        home: Scaffold(
+            body: ControlPane(
+                key: ValueKey(scope),
+                preferences: prefs,
+                historyKey: scope,
+                allowed: {},
+                open: (_) {},
+                load: () async =>
+                    ServiceReport([], [], [], overall: 'private details'))));
+    await t.pumpWidget(app('org-a'));
+    await t.tap(find.text('Health'));
+    await t.pumpAndSettle();
+    expect(prefs.getStringList('org-a').toString(), isNot(contains('private')));
+    await t.pumpWidget(app('org-b'));
+    await t.pumpAndSettle();
+    expect(find.text('Run history'), findsNothing);
+    await t.pumpWidget(app('org-a'));
+    await t.pumpAndSettle();
+    expect(find.text('Unknown'), findsOneWidget);
+    expect(find.text('Copy diagnostics'), findsNothing);
+    await t.tap(find.text('Clear'));
+    await t.pumpAndSettle();
+    expect(prefs.getStringList('org-a'), isEmpty);
+    expect(find.text('Run history'), findsNothing);
   });
 }

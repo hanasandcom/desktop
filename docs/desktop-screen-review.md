@@ -645,3 +645,9 @@ Swift 298 and DesktopAgentModel+OrganizationMembers define invitation actions an
 Swift 135 Part03 defines Up and Down, Enter, Space and select all. The list takes focus on navigation and returns it after reading. Editing search keeps the keys. Arrow movement and checked messages use the accentSoft background. The interactive shell fixture initially moved to Repositories. After fixing focus, the 860 and 1340 fixtures reached selection using Down and Space. App received before and revised inbox captures plus focused and selected states at both scales. Visual approval pending. These checks used synthetic data.
 
 Native CI for 66b3732 passed on Ubuntu 51960239465 (X11 relaunch at 860 and 1340), Windows 51960242514 (860 by 600 relaunch, installer and test MSIX), and macOS 51960245641 (unsigned build and tests). These runs predate the Team, Support and Mail changes.
+
+### Control history, pass 89
+
+Swift 163, 167, 271 and DesktopAgentModel+ApprovalsAndRunHistory establish the 24-entry bound, eight displayed rows, command and error symbols and actions. Flutter records normalized public health summaries and diagnostic copies under separate account and organization keys. Run again repeats the public status check. No local prompt, approval or configured management actions are implied. Empty history stays hidden. The 860 and 1340 comparisons at 1× and 2× used synthetic success and failure responses. App review is pending.
+
+An isolated two-process AppKit probe compiled the same 116 coordinator with fullscreen disabled and recovered an 800×550 normal frame at (100, 140) using a temporary preferences key. This exercises the native coordinator, not the installed app or fullscreen transitions.

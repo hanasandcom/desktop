@@ -581,6 +581,10 @@ class _DesktopShellState extends State<DesktopShell> {
                                         Destination.team => OrganizationTeam(
                                             key: ValueKey(scope), session: s!),
                                         Destination.control => ControlPane(
+                                            preferences: widget.preferences,
+                                            historyKey: s == null
+                                                ? null
+                                                : "control.history.${Uri.encodeComponent(s.userId)}/${Uri.encodeComponent(s.organization)}",
                                             key: ValueKey(scope),
                                             allowed: labels.keys.toSet(),
                                             open: select),

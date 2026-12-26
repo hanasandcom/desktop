@@ -35,3 +35,6 @@ Release on hold. The Flutter shell has twenty destinations. The Mac [route revie
 - [x] Pending invite resend and revoke with confirmation, fresh membership and target check, and verified receipts. Fixtures only. Invitation link copying remains open.
 - [x] Role changes and removal tested with synthetic members, confirmation, protected owners, self and admin peers, plus stale role and receipt failures.
 - [ ] Verify against a disposable organization. Global administration remains open.
+- [x] Mail keyboard navigation, visible selection and search focus tested with fixtures. A native keyboard and accessibility pass is outstanding.
+- [x] Scoped Control history for public health checks and diagnostic copies. Tested failed refresh, recovery, redaction, switching and clearing. Local agent run history is separate and still open.
+- [x] Personal Support, server-confirmed staff status and queue filters tested with fixtures. Guest, live updates and authenticated end-to-end scenarios remain open.

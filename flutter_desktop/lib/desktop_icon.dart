@@ -9,6 +9,7 @@ import 'destinations.dart';
 // and the feature panels. Material identifiers remain portable semantic keys.
 enum SymbolStyle {
   standard(''),
+  run('13b'),
   expand('14r'),
   mailEmpty('title2'),
   editorFile('11b'),
@@ -175,6 +176,7 @@ class DesktopIcon extends StatelessWidget {
     Icons.subdirectory_arrow_right: 'arrow.turn.down.right',
     Icons.swap_horiz: 'arrow.left.arrow.right',
     Icons.terminal: 'terminal',
+    Icons.warning_amber_outlined: 'exclamationmark.triangle',
     Icons.thumb_down_outlined: 'hand.thumbsdown',
     Icons.thumb_up_outlined: 'hand.thumbsup',
     Icons.translate: 'translate',
@@ -188,6 +190,7 @@ class DesktopIcon extends StatelessWidget {
         ...symbols.values,
         '14r:sidebar.left',
         'title2:tray',
+        '13b:terminal', '13b:exclamationmark.triangle',
         // 214-IDEEditorTabButton and 210-IDEWorkspace Part06.
         '9b:xmark', '10s:infinity',
         for (final name in const [

@@ -49,8 +49,8 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `doc.viewfinder` | `description_outlined` | destinations | 005-DesktopSection.swift L52
 `server.rack` | `dns_outlined` | chat_targets, destinations, vm_inventory | 005-DesktopSection.swift L54
 `doc.viewfinder` | `document_scanner_outlined` | documents_pane | 005-DesktopSection.swift L52
-`arrow.down.to.line` | `download` | updates | Review required
-`arrow.down.to.line` | `download_outlined` | mail_pane | Review required
+`arrow.down.to.line` | `download` | updates | Difference — 243 Updates has no matching glyph. Flutter adds verified package save.
+`arrow.down.to.line` | `download_outlined` | mail_pane | Difference — MailAttachmentStrip.swift L103 uses a text Download action.
 `square.and.pencil` | `edit_note` | notes_pane | 151-NotesNativePanel.swift L173
 `pencil` | `edit_outlined` | chat_queue, gallery_toolbar | 302-InfrastructureViewsNativePanel.swift L351
 `square.and.pencil` | `edit_square` | chat_history, chat_pane, mail_pane | 151-NotesNativePanel.swift L173
@@ -114,10 +114,10 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `arrow.clockwise` | `refresh_rounded` | logs | 299-OrganizationApiKeysNativePanel.swift L70
 `minus.circle` | `remove_circle_outline` | gallery_pane, vm_details | 202-IDEGitChange.swift L21
 `arrowshape.turn.up.left` | `reply` | mail_pane | MailReaderView.swift L64
-`arrowshape.turn.up.left.2` | `reply_all` | mail_pane | Review required
+`arrowshape.turn.up.left.2` | `reply_all` | mail_pane | Difference — MailReaderView.swift L146 uses a text Reply all action.
 `arrow.clockwise` | `restart_alt` | chat_power, chat_vm | 299-OrganizationApiKeysNativePanel.swift L70
 `arrow.counterclockwise` | `restore` | gallery_pane | 157-UploadNativePanel.swift L55
-`rotate.right` | `rotate_right` | document_review, documents_pane | Review required
+`rotate.right` | `rotate_right` | document_review, documents_pane | Difference — 170-DocumentWorkspace.swift L85 and L113 use text Rotate actions.
 `dot.radiowaves.left.and.right` | `rss_feed` | destinations | 138-RecentTestsNativePanel+Part02.swift L172
 `square.and.arrow.down` | `save_outlined` | projects_pane | 423-SandboxStoredReportNativePanel.swift L40
 `magnifyingglass` | `search` | chat_targets, destinations, vm_inventory, mail_pane, main, cases, navigation, project_search, projects_pane | 446-CasesDevelopmentNativePanel.swift L195
@@ -136,19 +136,20 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `arrow.turn.down.right` | `subdirectory_arrow_right` | chat_pane, chat_queue | 298-OrganizationMembersNativePanel.swift L256
 `questionmark.bubble` | `support_agent` | destinations | 011-DesktopAgentModel+Computed.swift L74
 `arrow.left.arrow.right` | `swap_horiz` | vm_management | 449-NativeVMAccessPanels.swift L141
-`terminal` | `terminal` | control, host_details, vm_details, editor_tabs, project_terminal, projects_pane | 162-IDELaunchpadWorkspace.swift L23
+`terminal` | `terminal` | control, control_history, host_details, vm_details, editor_tabs, project_terminal, projects_pane | 162-IDELaunchpadWorkspace.swift L23
 `doc.plaintext` | `text_snippet_outlined` | editor_tabs | 209-IDEWorkspaceModel+Part06.swift L53
 `hand.thumbsdown` | `thumb_down_outlined` | help_pane | 440-NativePublicInfoPanel.swift L786
 `hand.thumbsup` | `thumb_up_outlined` | help_pane | 440-NativePublicInfoPanel.swift L785
-`translate` | `translate` | mail_pane | Review required
+`translate` | `translate` | mail_pane | Difference — MailTranslationBanner.swift L24 uses a text Translate action.
 `slider.horizontal.3` | `tune` | destinations | 005-DesktopSection.swift L47
 `arrow.uturn.backward` | `undo` | local_review, support_pane | 151-NotesNativePanel.swift L294
-`chevron.up.chevron.down` | `unfold_more_rounded` | logs | Review required
+`chevron.up.chevron.down` | `unfold_more_rounded` | logs | Difference — 148-LogsNativePanel.swift L74–85 uses native Picker indicators.
 `arrow.triangle.2.circlepath` | `update` | destinations | 005-DesktopSection.swift L55
 `square.and.arrow.up` | `upload_outlined` | gallery_toolbar | 421-DocumentScannerNativePanel.swift L169
 `checkmark.seal.fill` | `verified` | settings_view | 243-UpdatesWorkspace.swift L27
 `sidebar.left` | `view_sidebar_outlined` | mail_pane, main, notes_pane, projects_pane | 151-NotesNativePanel.swift L168
 `exclamationmark.triangle.fill` | `warning` | status_pane | 422-LogsSearchNativePanel.swift L224
+`exclamationmark.triangle` | `warning_amber_outlined` | control_history | 204-IDEProblemMarker.swift L22
 `rectangle.3.group` | `workspaces_outline` | destinations | 005-DesktopSection.swift L49
-`plus.magnifyingglass` | `zoom_in` | document_review | Review required
-`minus.magnifyingglass` | `zoom_out` | document_review | Review required
+`plus.magnifyingglass` | `zoom_in` | document_review | Difference — 170-DocumentWorkspace.swift has no matching zoom icon.
+`minus.magnifyingglass` | `zoom_out` | document_review | Difference — 170-DocumentWorkspace.swift has no matching zoom icon.
