@@ -27,6 +27,7 @@ class ChatStore extends ChangeNotifier {
     store._ended = true;
     store._disconnect();
     store._deadline?.cancel();
+    store._observer?.cancel();
   }
 
   late final library = GalleryLibrary(session);
@@ -51,10 +52,114 @@ class ChatStore extends ChangeNotifier {
   Timer? _retry, _deadline, _handshake;
   Future<void> _writes = Future.value();
 
+  // The gateway renews a 12-minute idle lease on tool, browser and text events.
+  // Allow its terminal event to arrive before inferring a local interruption.
+  static const _idle = Duration(minutes: 13);
+  final _activity = <(String, String), DateTime>{};
+  final _interrupted = <(String, String)>{};
+  Timer? _observer;
+
+  void _watchObserver() {
+    _observer?.cancel();
+    final thread = selected;
+    if (thread == null || !_needed || pending != null) return;
+    final now = DateTime.now();
+    DateTime? first;
+    for (final line in thread.lines.values) {
+      if (!line.pending) continue;
+      final key = (thread.id, line.id);
+      final seen = _activity.putIfAbsent(key, () => now);
+      if (first == null || seen.isBefore(first)) first = seen;
+    }
+    if (first == null) return;
+    final cutoff = first.add(_idle);
+    _observer = Timer(cutoff.difference(now), () {
+      if (selected != thread || !_needed || pending != null) return;
+      for (final line in thread.lines.values) {
+        if (!line.pending) continue;
+        final key = (thread.id, line.id);
+        final seen = _activity[key];
+        if (seen == null || seen.add(_idle).isAfter(cutoff)) continue;
+        _interrupted.add(key);
+        _buffers.remove(line.id);
+        line
+          ..pending = false
+          ..label = ''
+          ..failed = true;
+      }
+      _watchObserver();
+      notifyListeners();
+      reload();
+    });
+  }
+
+  void _reconcile(Object? workspace, List<ChatThread> history) {
+    final now = DateTime.now();
+    final stamps = <(String, String), DateTime>{};
+    for (final thread in rows((workspace as Map)['conversations'])) {
+      for (final message in rows(thread['messages'])) {
+        if (message['pending'] != true) continue;
+        final key = (chatId(thread['id']), chatId(message['id']));
+        final meta = message['metadata'];
+        final progress = meta is Map ? meta['lastProgressAt'] : null;
+        final stamp = DateTime.tryParse(text(message['updatedAt'])) ??
+            DateTime.tryParse(text(message['createdAt']));
+        if (stamp != null) stamps[key] = stamp;
+        if (progress is int &&
+            progress > (stamp?.millisecondsSinceEpoch ?? 0) &&
+            progress <= now.millisecondsSinceEpoch) {
+          stamps[key] = DateTime.fromMillisecondsSinceEpoch(progress);
+        }
+      }
+    }
+    final active = <(String, String)>{};
+    for (final thread in history) {
+      final previous = threads[thread.id];
+      for (final entry in thread.lines.entries) {
+        final line = entry.value;
+        if (!line.pending) continue;
+        final key = (thread.id, line.id);
+        final old = previous?.lines[line.id];
+        // A pending workspace snapshot can lag behind the terminal frame.
+        if (old != null &&
+            !old.user &&
+            !old.pending &&
+            !_interrupted.contains(key)) {
+          thread.lines[line.id] = old;
+          continue;
+        }
+        active.add(key);
+        final saved = stamps[key];
+        final seen = _activity[key];
+        if (seen == null ||
+            (saved != null && !saved.isAfter(now) && saved.isAfter(seen))) {
+          _activity[key] = saved != null && saved.isBefore(now) ? saved : now;
+        }
+        if (_interrupted.contains(key) ||
+            now.difference(_activity[key]!) >= _idle) {
+          _interrupted.add(key);
+          line
+            ..pending = false
+            ..failed = true
+            ..label = ''
+            ..content = old?.content ?? line.content;
+        } else if (old != null &&
+            old.pending &&
+            (saved == null || seen != null && !saved.isAfter(seen))) {
+          thread.lines[line.id] = old;
+        }
+      }
+    }
+    _activity.removeWhere((key, _) => !active.contains(key));
+    _interrupted.removeWhere((key) => !active.contains(key));
+    _buffers.removeWhere((id, _) => !active.contains((selected?.id, id)));
+  }
+
   bool get ready => _authenticated && _model.isNotEmpty;
   bool get connected => _authenticated;
   bool get busy =>
-      pending != null || selected?.lines.values.lastOrNull?.pending == true;
+      pending != null ||
+      selected?.lines.values.any((line) => line.pending) == true;
   bool get _needed => !_ended && (_users > 0 || pending != null);
 
   void attach() {
@@ -63,6 +168,7 @@ class ChatStore extends ChangeNotifier {
       scheduleMicrotask(() {
         if (!_needed) return;
         _connect();
+        _watchObserver();
         if (pending == null) reload();
       });
     }
@@ -152,9 +258,10 @@ class ChatStore extends ChangeNotifier {
     try {
       await _writes;
       if (_ended) return;
-      final data = ChatThread.history(
-          await session.getJson('ai/workspace'), session.userId);
+      final workspace = await session.getJson('ai/workspace');
+      final data = ChatThread.history(workspace, session.userId);
       if (_ended || revision != _revision || pending != null) return;
+      _reconcile(workspace, data);
       threads
         ..clear()
         ..addEntries(data.map((c) => MapEntry(c.id, c)));
@@ -166,6 +273,7 @@ class ChatStore extends ChangeNotifier {
         }
         selected = current;
       }
+      _watchObserver();
       loadFailed = false;
     } catch (_) {
       loadFailed = true;
@@ -183,6 +291,7 @@ class ChatStore extends ChangeNotifier {
     selected = thread;
     draft.text = _drafts[thread?.id ?? ''] ?? '';
     _buffers.clear();
+    _watchObserver();
     notifyListeners();
   }
 
@@ -222,6 +331,7 @@ class ChatStore extends ChangeNotifier {
     ++_generation;
     _connecting = false;
     _retry?.cancel();
+    if (!_needed) _observer?.cancel();
     _handshake?.cancel();
     _authenticated = false;
     _model = '';
@@ -233,7 +343,7 @@ class ChatStore extends ChangeNotifier {
     if (_generation != epoch) return;
     _cancelUpload?.call();
     _disconnect();
-    if (pending != null) _finish(failed: true);
+    if (pending != null) _finish(failed: true, persist: false);
     if (_needed) {
       _retry = Timer(const Duration(seconds: 4), () {
         _connect();
@@ -289,6 +399,7 @@ class ChatStore extends ChangeNotifier {
         !const {
           'prompt_started',
           'prompt_tool',
+          'prompt_browser',
           'prompt_delta',
           'prompt_complete',
           'prompt_error'
@@ -298,15 +409,17 @@ class ChatStore extends ChangeNotifier {
         (type == 'prompt_error' ? pending?.id : null));
     if (id.isEmpty) return;
     if (type == 'prompt_started') {
-      if (!thread.lines.containsKey(id)) _promote(thread);
+      if (thread.lines.containsKey(id)) return;
+      _promote(thread);
       final user = event['userMessage'];
       if (user is ChatJson) {
         final line =
             ChatLine.read({...user, 'role': 'user'}, owner: session.userId);
-        if (line != null) {
-          _slots.remove(line.id)?.cancel();
+        if (line != null && line.id != id) {
+          final slot = _slots.remove(line.id);
+          slot?.cancel();
           final prior = thread.lines[line.id];
-          if (prior == null || prior.user) {
+          if (prior == null || (prior.user && slot != null)) {
             if (line.images.isEmpty && prior != null) {
               line.images
                   .addAll(prior.images.where((image) => image.photo != null));
@@ -315,17 +428,37 @@ class ChatStore extends ChangeNotifier {
           }
         }
       }
-      thread.lines.putIfAbsent(
-          id,
-          () => ChatLine(
-              id, false, '', DateTime.now().toUtc().toIso8601String(),
-              pending: true));
+      thread.lines[id] = ChatLine(
+          id, false, '', DateTime.now().toUtc().toIso8601String(),
+          pending: true);
     }
     final line = thread.lines[id];
-    if (line == null || !line.pending || line.user) return;
-    ++_revision;
+    if (line == null || line.user) return;
+    final key = (thread.id, id);
     final mine = pending == line;
-    if (mine) _resetDeadline();
+    if (mine && event['requestId'] != null && event['requestId'] != id) return;
+    if (!line.pending) {
+      if (type == 'prompt_error' || !_interrupted.remove(key)) return;
+      line
+        ..failed = false
+        ..pending = true;
+    }
+    if (mine) {
+      _resetDeadline();
+    } else {
+      _activity[key] = DateTime.now();
+      _watchObserver();
+    }
+    if (type == 'prompt_browser') return;
+    if (type == 'prompt_tool') {
+      final last = line.activities[chatId(event['toolId'])];
+      if (last != null &&
+          (last['state'] != 'running' ||
+              (last['state'] == event['toolState'] &&
+                  last['label'] == progressText(event['toolProgressLabel']))))
+        return;
+    }
+    ++_revision;
     if (type == 'prompt_tool') {
       line.tool(event);
       if (mine) _persist(thread, line);
@@ -354,6 +487,8 @@ class ChatStore extends ChangeNotifier {
         ..pending = false
         ..label = ''
         ..failed = type == 'prompt_error';
+      _activity.remove(key);
+      _watchObserver();
     }
     notifyListeners();
   }
@@ -475,7 +610,7 @@ class ChatStore extends ChangeNotifier {
 
   void _resetDeadline() {
     _deadline?.cancel();
-    _deadline = Timer(const Duration(minutes: 12), () => _lost(_generation));
+    _deadline = Timer(_idle, () => _lost(_generation));
   }
 
   String _path(ChatThread thread) =>
@@ -494,7 +629,7 @@ class ChatStore extends ChangeNotifier {
     });
   }
 
-  void _finish({bool failed = false}) {
+  void _finish({bool failed = false, bool persist = true}) {
     final line = pending!;
     _deadline?.cancel();
     line
@@ -502,8 +637,13 @@ class ChatStore extends ChangeNotifier {
       ..failed = failed
       ..label = '';
     _buffers.remove(line.id);
-    _persist(selected!, line);
+    if (persist) {
+      _persist(selected!, line);
+    } else {
+      _interrupted.add((selected!.id, line.id));
+    }
     pending = null;
+    _watchObserver();
     ++_revision;
     if (!_needed) _disconnect();
     notifyListeners();
@@ -717,6 +857,7 @@ class ChatStore extends ChangeNotifier {
     try {
       _socket!.add(jsonEncode({
         'type': 'prompt_request',
+        'requestId': answer.id,
         'conversationId': thread.id,
         'assistantMessageId': answer.id,
         'clientName': _model,
