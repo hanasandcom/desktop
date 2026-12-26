@@ -95,6 +95,8 @@ void main() {
     final client = SupportClient(s, () => true);
     final ticket = (await client.current()).single;
     expect(client.staff, isTrue);
+    await expectLater(
+        client.send(null, 'test', 'hello', submissionId()), throwsStateError);
     await client.changeStatus(ticket);
     expect(s.status, 'closed');
     await expectLater(client.feedback(ticket, 5, ''), throwsFormatException);
@@ -194,6 +196,7 @@ void main() {
         .pumpWidget(MaterialApp(home: Scaffold(body: SupportPane(session: s))));
     await t.pumpAndSettle();
     expect(find.text('Support queue'), findsOneWidget);
+    expect(find.text('New ticket'), findsNothing);
     await t.tap(find.text('Example'));
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Resolve'));
@@ -249,6 +252,11 @@ void main() {
       await tap('Reply');
       await t.enterText(find.byType(TextField), 'hello');
       await t.pumpAndSettle();
+      await tap('Review');
+      expect(s.requests, isEmpty);
+      await tap('Edit');
+      expect(find.text('hello'), findsOneWidget);
+      await tap('Review');
       await tap('Send');
       await tap('Retry');
       expect(s.requests, hasLength(2));

@@ -192,7 +192,10 @@ class _SupportPaneState extends State<SupportPane> {
                       t.status == 'closed' ? Icons.undo : Icons.check,
                       size: 16),
                   onPressed: () => changeStatus(t)),
-            if (!failed && !loading && (t == null || t.status == 'open'))
+            if (visible &&
+                !failed &&
+                !loading &&
+                (t == null ? !api.staff : t.status == 'open'))
               TextButton(
                   onPressed: compose,
                   child: Text(t == null
@@ -395,9 +398,14 @@ class _Compose extends StatefulWidget {
 
 class _ComposeState extends State<_Compose> {
   String subject = '', message = '', requestId = submissionId();
-  bool sending = false, failed = false;
+  bool sending = false, failed = false, reviewing = false;
   Future<void> send() async {
     if (sending || message.trim().isEmpty) return;
+    if (!reviewing) {
+      FocusScope.of(context).unfocus();
+      setState(() => reviewing = true);
+      return;
+    }
     setState(() {
       sending = true;
       failed = false;
@@ -428,14 +436,14 @@ class _ComposeState extends State<_Compose> {
                 if (widget.ticket == null)
                   TextField(
                       autofocus: true,
-                      readOnly: sending || failed,
+                      readOnly: reviewing,
                       maxLength: 160,
                       decoration: InputDecoration(
                           labelText: context.tr('Subject', 'Emne', 'Asunto')),
                       onChanged: (v) => subject = v),
                 TextField(
                     autofocus: widget.ticket != null,
-                    readOnly: sending || failed,
+                    readOnly: reviewing,
                     maxLength: 10000,
                     minLines: 3,
                     maxLines: 8,
@@ -450,6 +458,10 @@ class _ComposeState extends State<_Compose> {
                       'Envío sin confirmar. Reintenta o revisa tus solicitudes.'))
               ])),
           actions: [
+            if (reviewing && !sending && !failed)
+              TextButton(
+                  onPressed: () => setState(() => reviewing = false),
+                  child: Text(context.tr('Edit', 'Rediger', 'Editar'))),
             TextButton(
                 onPressed: sending ? null : () => Navigator.pop(context),
                 child:
@@ -458,6 +470,8 @@ class _ComposeState extends State<_Compose> {
                 onPressed: sending || message.trim().isEmpty ? null : send,
                 child: Text(failed
                     ? context.tr('Retry', 'Prøv igjen', 'Reintentar')
-                    : context.tr('Send', 'Send', 'Enviar')))
+                    : reviewing
+                        ? context.tr('Send', 'Send', 'Enviar')
+                        : context.tr('Review', 'Se over', 'Revisar')))
           ]));
 }

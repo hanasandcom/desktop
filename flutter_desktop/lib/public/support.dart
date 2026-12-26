@@ -158,6 +158,7 @@ class SupportClient {
   Future<String> send(
       Ticket? ticket, String subject, String message, String requestId) async {
     _check(ticket);
+    if (staff && ticket == null) throw StateError('Personal tickets only');
     if (ticket != null && ticket.status != 'open' ||
         message.trim().isEmpty ||
         message.length > 10000 ||
