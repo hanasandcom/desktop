@@ -31,3 +31,10 @@ flutter:
   uses-material-design: true
   assets:
     - assets/hanasand-logo.png
+    - assets/fonts/LICENSE.txt
+  fonts:
+    - family: Hanasand Inter
+      fonts:
+        - asset: assets/fonts/InterVariable.ttf
+        - asset: assets/fonts/InterVariable-Italic.ttf
+          style: italic
