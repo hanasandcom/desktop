@@ -10,6 +10,8 @@ import 'releases/desktop_release_client.dart';
 import 'session.dart';
 import 'status.dart';
 
+part 'navigation.dart';
+
 const version = '0.1.174';
 const languages = {'en': 'English', 'es': 'Español', 'nb': 'Norsk'};
 const palettes = {
@@ -81,18 +83,6 @@ extension Copy on BuildContext {
       };
 }
 
-enum Destination {
-  chat,
-  mail,
-  gallery,
-  infra,
-  workspace,
-  updates,
-  documents,
-  status,
-  settings
-}
-
 class DesktopShell extends StatefulWidget {
   const DesktopShell(this.palette, this.change, {super.key});
   final String palette;
@@ -104,15 +94,17 @@ class DesktopShell extends StatefulWidget {
 class _DesktopShellState extends State<DesktopShell> {
   Destination current = Destination.settings;
   DesktopSession? session;
-  bool wide = true;
+  bool wide = true, showHistory = true;
   final visited = {Destination.settings};
   void select(Destination next) => setState(() {
+        if (next == Destination.chat) showHistory = true;
         visited.add(next);
         current = next;
       });
   void authenticate(DesktopSession? value) {
     if (session != null) ChatPane.endSession(session!);
     setState(() {
+      showHistory = true;
       session = value;
       visited.removeAll({
         Destination.chat,
@@ -130,51 +122,51 @@ class _DesktopShellState extends State<DesktopShell> {
   Widget build(BuildContext context) {
     final s = session;
     final labels = {
-      if (s != null)
-        Destination.chat: (
-          Icons.auto_awesome,
-          context.tr('Chat', 'Samtaler', 'Chat')
-        ),
-      if (s != null)
-        Destination.mail: (
-          Icons.mail_outline,
-          context.tr('Mail', 'E-post', 'Correo')
-        ),
-      if (s != null)
-        Destination.gallery: (
-          Icons.photo_library_outlined,
-          context.tr('Images', 'Bilder', 'Imágenes')
-        ),
-      if (s != null)
-        Destination.infra: (
-          Icons.dns_outlined,
-          context.tr('Infrastructure', 'Infrastruktur', 'Infraestructura')
-        ),
-      if (s != null)
-        Destination.workspace: (
-          Icons.workspaces_outline,
-          context.tr('Workspace', 'Arbeidsområde', 'Espacio de trabajo')
-        ),
-      Destination.updates: (
-        Icons.update,
-        context.tr('Updates', 'Oppdateringer', 'Actualizaciones')
-      ),
-      Destination.documents: (
-        Icons.description_outlined,
-        context.tr('Documents', 'Dokumenter', 'Documentos')
-      ),
-      Destination.status: (
-        Icons.monitor_heart_outlined,
-        context.tr('Service status', 'Tjenestestatus', 'Estado de servicios')
-      ),
-      Destination.settings: (
-        Icons.person_outline,
-        context.tr('Settings', 'Innstillinger', 'Ajustes')
-      ),
+      for (final page in Destination.values)
+        if (s != null || !page.requiresSession)
+          page: (page.icon, page.title(context)),
     };
     final colors = Theme.of(context).colorScheme;
     final expanded = wide && MediaQuery.sizeOf(context).width >= 800;
     final scope = (s?.userId, s?.organization);
+    Widget destination(Destination page) {
+      final item = labels[page]!;
+      final account = page == Destination.settings;
+      final selected = current == page;
+      return Padding(
+          padding: const EdgeInsets.all(5),
+          child: Tooltip(
+              message: item.$2,
+              child: Material(
+                  color:
+                      selected ? colors.surfaceContainer : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                  child: InkWell(
+                      onTap: () => select(page),
+                      child: SizedBox(
+                          height: 38,
+                          child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (expanded) const SizedBox(width: 12),
+                                Icon(item.$1,
+                                    size: 19,
+                                    color: selected && !account
+                                        ? colors.primary
+                                        : colors.onSurface),
+                                if (expanded) ...[
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                      child: Text(
+                                          account && s != null
+                                              ? s.userId
+                                              : item.$2,
+                                          overflow: TextOverflow.ellipsis)),
+                                  if (account && s != null) const _BetaUsage(),
+                                ]
+                              ]))))));
+    }
+
     void shortcut() {
       if (ModalRoute.isCurrentOf(context) != true) return;
       showDialog<void>(
@@ -227,59 +219,58 @@ class _DesktopShellState extends State<DesktopShell> {
                                   onPressed: () =>
                                       setState(() => wide = !wide)),
                             ])),
-                    for (final item in labels.entries) ...[
-                      if (item.key == Destination.settings) const Spacer(),
-                      Padding(
-                          padding: const EdgeInsets.all(5),
-                          child: Tooltip(
-                              message: item.value.$2,
-                              child: Material(
-                                color: current == item.key
-                                    ? colors.surfaceContainer
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(8),
-                                child: InkWell(
-                                    onTap: () => select(item.key),
+                    if (current == Destination.chat && s != null)
+                      _ChatTabs(
+                          expanded: expanded,
+                          history: showHistory,
+                          home: () => setState(() => showHistory = false),
+                          chats: () {
+                            if (expanded) {
+                              setState(() => showHistory = true);
+                              return;
+                            }
+                            showDialog<void>(
+                                context: context,
+                                builder: (ctx) => Dialog(
                                     child: SizedBox(
-                                        height: 38,
-                                        child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              if (expanded)
-                                                const SizedBox(width: 12),
-                                              Icon(item.value.$1,
-                                                  size: 19,
-                                                  color: current == item.key
-                                                      ? colors.primary
-                                                      : null),
-                                              if (expanded) ...[
-                                                const SizedBox(width: 12),
-                                                Expanded(
-                                                    child: Text(
-                                                        item.key ==
-                                                                    Destination
-                                                                        .settings &&
-                                                                s != null
-                                                            ? s.userId
-                                                            : item.value.$2,
-                                                        overflow: TextOverflow
-                                                            .ellipsis))
-                                              ]
-                                            ]))),
-                              )))
-                    ]
+                                        width: 340,
+                                        height: 500,
+                                        child: ChatHistory(
+                                            session: s,
+                                            showNew: true,
+                                            onOpen: () =>
+                                                Navigator.pop(ctx)))));
+                          }),
+                    Expanded(
+                        child: current == Destination.chat &&
+                                expanded &&
+                                showHistory &&
+                                s != null
+                            ? Material(
+                                color: Colors.transparent,
+                                child: ChatHistory(
+                                    key: ValueKey(scope),
+                                    session: s,
+                                    showNew: true))
+                            : ListView(padding: EdgeInsets.zero, children: [
+                                for (final item in labels.entries)
+                                  if (item.key != Destination.settings)
+                                    destination(item.key)
+                              ])),
+                    destination(Destination.settings),
                   ])),
               const VerticalDivider(width: 1),
               Expanded(
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                    Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(labels[current]!.$2,
-                            style: Theme.of(context).textTheme.titleMedium)),
-                    const Divider(height: 1),
+                    if (current != Destination.chat) ...[
+                      Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(labels[current]!.$2,
+                              style: Theme.of(context).textTheme.titleMedium)),
+                      const Divider(height: 1)
+                    ],
                     Expanded(
                         child: IndexedStack(
                             index: current.index,
@@ -292,6 +283,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                     ? const SizedBox.shrink()
                                     : switch (page) {
                                         Destination.chat => ChatPane(
+                                            inlineHistory: false,
                                             key: ValueKey(scope),
                                             session: s!,
                                             active: current == page),
@@ -620,93 +612,4 @@ class _WorkspacesState extends State<Workspaces> {
                         .onChange(widget.session.forOrganization(entry.key)))
         ]);
       });
-}
-
-class CommandPalette extends StatefulWidget {
-  const CommandPalette(
-      {super.key,
-      required this.labels,
-      required this.session,
-      required this.select});
-  final Map<Destination, (IconData, String)> labels;
-  final DesktopSession? session;
-  final ValueChanged<Destination> select;
-  @override
-  State<CommandPalette> createState() => _CommandPaletteState();
-}
-
-class _CommandPaletteState extends State<CommandPalette> {
-  String query = '';
-  bool asking = false;
-  int index = 0;
-  @override
-  Widget build(BuildContext context) {
-    if (asking)
-      return ChatPane(
-          session: widget.session!, autofocus: true, initialPrompt: query);
-    final q = query.toLowerCase().trim().replaceFirst(RegExp('^/'), '');
-    final options = widget.labels.keys
-        .where((k) =>
-            widget.labels[k]!.$2.toLowerCase().contains(q) ||
-            k.name.contains(q) ||
-            k == Destination.infra &&
-                ['vm', 'vms', 'virtual machines'].contains(q))
-        .toList();
-    final ask = widget.session != null && q.isNotEmpty;
-    final length = options.length + (ask ? 1 : 0);
-    void activate(int i) {
-      if (i < options.length) {
-        widget.select(options[i]);
-      } else if (ask) {
-        setState(() => asking = true);
-      }
-    }
-
-    void move(int delta) {
-      if (length > 0) setState(() => index = (index + delta) % length);
-    }
-
-    return Column(children: [
-      Padding(
-          padding: const EdgeInsets.all(14),
-          child: Focus(
-              onKeyEvent: (node, event) {
-                if (event is KeyUpEvent) return KeyEventResult.ignored;
-                if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-                  move(1);
-                  return KeyEventResult.handled;
-                }
-                if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-                  move(-1);
-                  return KeyEventResult.handled;
-                }
-                return KeyEventResult.ignored;
-              },
-              child: TextField(
-                  autofocus: true,
-                  onChanged: (value) => setState(() {
-                        query = value;
-                        index = 0;
-                      }),
-                  onSubmitted: (_) => activate(index),
-                  decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search),
-                      hintText: context.tr('Search', 'Søk', 'Buscar'))))),
-      Expanded(
-          child: ListView(children: [
-        for (int i = 0; i < options.length; i++)
-          ListTile(
-              selected: index == i,
-              leading: Icon(widget.labels[options[i]]!.$1),
-              title: Text(widget.labels[options[i]]!.$2),
-              onTap: () => activate(i)),
-        if (ask)
-          ListTile(
-              selected: index == options.length,
-              leading: const Icon(Icons.auto_awesome),
-              title: Text(context.tr('Ask AI', 'Spør KI', 'Preguntar a la IA')),
-              onTap: () => activate(options.length))
-      ]))
-    ]);
-  }
 }

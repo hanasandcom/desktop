@@ -1,7 +1,10 @@
+import 'package:flutter/services.dart';
+import 'package:hanasand_desktop/main.dart';
+import 'package:hanasand_desktop/inventory/vm_inventory.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,6 +39,8 @@ class _Socket extends Fake implements WebSocket {
 class _Session extends Fake implements DesktopSession {
   @override
   final userId = 'demo';
+  @override
+  final organization = 'personal';
   final sockets = <_Socket>[];
   final writes = <ChatJson>[];
   final reads = <String>[];
@@ -65,6 +70,7 @@ class _Session extends Fake implements DesktopSession {
   @override
   Future<Object?> getJson(String path,
       {Map<String, String> query = const {}}) async {
+    if (path == 'vms') return [];
     expect(path, 'ai/workspace');
     return {
       'conversations': [
@@ -124,6 +130,179 @@ class _HistorySession extends _Session {
 }
 
 void main() {
+  test(
+      'every available destination round trips through localized titles and paths',
+      () {
+    for (final page in Destination.values) {
+      for (final name in page.names) {
+        expect(
+            Destination.matches(Destination.values, ' /$name/ ').first, page);
+      }
+    }
+    final guest = Destination.values.where((d) => !d.requiresSession);
+    expect(Destination.matches(guest, 'vms'), isEmpty);
+    expect(Destination.matches(guest, 'mail'), isEmpty);
+    for (final q in [
+      'vms',
+      '/dashboard/system/vms',
+      'MAQUINAS VIRTUALES',
+      'virtuelle  maskiner'
+    ]) {
+      expect(
+          Destination.matches(Destination.values, q).first, Destination.infra);
+    }
+    for (final q in [
+      'start VM x',
+      'open my most recent email',
+      'which VMs are running?'
+    ]) {
+      expect(Destination.matches(Destination.values, q), isEmpty);
+    }
+  });
+
+  Future<_Session> signIn(WidgetTester t, double width) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = Size(width, 620);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final session = _Session();
+    SharedPreferences.setMockInitialValues({});
+    await t.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+    await t.pumpAndSettle();
+    t.widget<Preferences>(find.byType(Preferences)).authenticate(session);
+    await t.pumpAndSettle();
+    session.sockets.single.emit({
+      'type': 'snapshot',
+      'clients': [
+        {'name': 'model'}
+      ]
+    });
+    session.sockets.single.emit({'type': 'auth_ok'});
+    await t.pumpAndSettle();
+    return session;
+  }
+
+  for (final width in [860.0, 1340.0]) {
+    testWidgets('Chat sidebar keeps draft and conversation at $width',
+        (t) async {
+      final session = await signIn(t, width);
+      final store = ChatStore.of(session);
+      expect(find.byIcon(Icons.history), findsNothing);
+      expect(find.text('Saved thread'), findsOneWidget);
+      store.draft.text = 'Here is my draft';
+      await t.tap(find.byTooltip('Home'));
+      await t.pumpAndSettle();
+      expect(find.text('Infrastructure'), findsOneWidget);
+      expect(find.text('Saved thread'), findsNothing);
+      await t.tap(find.byTooltip('Usage'));
+      await t.pumpAndSettle();
+      expect(
+          find.text('Usage is unlimited during Beta testing.'), findsOneWidget);
+      await t.tapAt(const Offset(5, 5));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Previous chats'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Saved thread'));
+      await t.pumpAndSettle();
+      expect(store.selected?.id, 'read');
+      expect(find.text('Read only'), findsOneWidget);
+      await t.tap(find.text('New chat'));
+      await t.pumpAndSettle();
+      expect(store.draft.text, 'Here is my draft');
+      expect(session.sockets, hasLength(1));
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('narrow sidebar opens history in a dismissible chooser',
+      (t) async {
+    final session = await signIn(t, 660);
+    await t.tap(find.byTooltip('Previous chats'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Saved thread'));
+    await t.pumpAndSettle();
+    expect(ChatStore.of(session).selected?.id, 'read');
+    expect(find.byType(Dialog), findsNothing);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+      'shortcut routes exact aliases and lets questions continue in place',
+      (t) async {
+    final session = await signIn(t, 860);
+    Future<void> open(String input) async {
+      await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await t.pumpAndSettle();
+      await t.enterText(
+          find.descendant(
+              of: find.byType(CommandPalette),
+              matching: find.byType(TextField)),
+          input);
+      await t.pump();
+    }
+
+    await open('vms');
+    expect(find.widgetWithText(ListTile, 'Ask AI'), findsOneWidget);
+    expect(
+        t
+            .widget<ListTile>(find.widgetWithText(ListTile, 'Infrastructure'))
+            .selected,
+        true);
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pump();
+    expect(t.widget<ListTile>(find.widgetWithText(ListTile, 'Ask AI')).selected,
+        true);
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await t.pump();
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(find.byType(CommandPalette), findsNothing);
+    expect(find.byType(VmInventory), findsOneWidget);
+    expect(session.writes, isEmpty);
+    await open('start VM x');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(find.byType(CommandPalette), findsOneWidget);
+    expect(ChatStore.of(session).draft.text, 'start VM x');
+    expect(session.writes, isEmpty);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+      'new threads appear above recent conversations and below pinned ones',
+      (t) async {
+    final session = _Session();
+    await _connect(t, session);
+    final store = ChatStore.of(session);
+    store.threads['read']!.pinned = true;
+    store.threads['other'] = ChatThread('other', 'Older');
+    store.draft.text = 'new prompt';
+    await store.send();
+    expect(store.threads.keys, ['read', store.selected!.id, 'other']);
+    await store.stop();
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+      'workspace refresh restores the new chat draft if selected chat disappears',
+      (t) async {
+    final session = _Session();
+    await _connect(t, session);
+    final store = ChatStore.of(session);
+    store.draft.text = 'unsent new chat';
+    final thread = ChatThread('archived', 'Previous chat');
+    store.threads[thread.id] = thread;
+    store.select(thread);
+    store.draft.text = 'keep separate';
+    await store.reload();
+    expect(store.selected, isNull);
+    expect(store.draft.text, 'unsent new chat');
+    await t.pumpWidget(const SizedBox());
+  });
+
   test('rename updates immediately, sends only title and rolls back on error',
       () async {
     final session = _HistorySession();

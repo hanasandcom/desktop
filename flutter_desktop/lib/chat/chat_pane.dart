@@ -8,6 +8,8 @@ import 'chat_images.dart';
 import 'chat_markdown.dart';
 import 'chat_store.dart';
 
+part 'chat_history.dart';
+
 extension _Copy on BuildContext {
   String copy(String english, String norwegian, String spanish) =>
       switch (Localizations.localeOf(this).languageCode) {
@@ -21,11 +23,12 @@ class ChatPane extends StatefulWidget {
   const ChatPane(
       {super.key,
       required this.session,
+      this.inlineHistory = true,
       this.autofocus = false,
       this.active = true,
       this.initialPrompt = ''});
   final DesktopSession session;
-  final bool autofocus, active;
+  final bool autofocus, active, inlineHistory;
   final String initialPrompt;
 
   static void endSession(DesktopSession session) =>
@@ -115,29 +118,31 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
           final newChat = context.copy('New chat', 'Ny samtale', 'Nuevo chat');
           final title = context.copy('History', 'Historikk', 'Historial');
           return Column(children: [
-            Row(children: [
-              IconButton(
-                tooltip:
-                    history ? context.copy('Back', 'Tilbake', 'Atrás') : title,
-                icon: Icon(history ? Icons.arrow_back : Icons.history),
-                onPressed: () {
-                  setState(() => history = !history);
-                  if (history) store.reload();
-                },
-              ),
-              Expanded(
-                  child: Text(history ? title : selected?.title ?? newChat,
-                      style: Theme.of(context).textTheme.titleMedium,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis)),
-              if (!history && selected != null)
+            if (widget.inlineHistory)
+              Row(children: [
                 IconButton(
-                    tooltip: newChat,
-                    icon: const Icon(Icons.edit_square),
-                    onPressed: store.pending == null
-                        ? () => store.select(null)
-                        : null),
-            ]),
+                  tooltip: history
+                      ? context.copy('Back', 'Tilbake', 'Atrás')
+                      : title,
+                  icon: Icon(history ? Icons.arrow_back : Icons.history),
+                  onPressed: () {
+                    setState(() => history = !history);
+                    if (history) store.reload();
+                  },
+                ),
+                Expanded(
+                    child: Text(history ? title : selected?.title ?? newChat,
+                        style: Theme.of(context).textTheme.titleMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis)),
+                if (!history && selected != null)
+                  IconButton(
+                      tooltip: newChat,
+                      icon: const Icon(Icons.edit_square),
+                      onPressed: store.pending == null
+                          ? () => store.select(null)
+                          : null),
+              ]),
             if (store.loadFailed || store.saveFailed)
               Row(children: [
                 Expanded(
@@ -149,8 +154,11 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                       child: Text(
                           context.copy('Retry', 'Prøv igjen', 'Reintentar'))),
               ]),
-            if (history)
-              Expanded(child: _history(context))
+            if (widget.inlineHistory && history)
+              Expanded(
+                  child: ChatHistory(
+                      session: widget.session,
+                      onOpen: () => setState(() => history = false)))
             else ...[
               Expanded(
                   child: lines.isEmpty
@@ -180,72 +188,6 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                         store: store, autofocus: widget.autofocus)),
             ],
           ]);
-        });
-  }
-
-  Future<void> _edit(ChatThread thread, HistoryAction action) async {
-    String? name;
-    if (action == HistoryAction.rename) {
-      var draft = thread.title;
-      name = await showDialog<String>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-                  title: Text(ctx.copy('Rename chat', 'Gi samtalen nytt navn',
-                      'Cambiar nombre del chat')),
-                  content: TextFormField(
-                      initialValue: draft,
-                      autofocus: true,
-                      maxLength: 160,
-                      onChanged: (value) => draft = value,
-                      onFieldSubmitted: (value) {
-                        if (value.trim().isNotEmpty) Navigator.pop(ctx, value);
-                      }),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: Text(ctx.copy('Cancel', 'Avbryt', 'Cancelar'))),
-                    TextButton(
-                        onPressed: () {
-                          if (draft.trim().isNotEmpty)
-                            Navigator.pop(ctx, draft);
-                        },
-                        child: Text(ctx.copy('Save', 'Lagre', 'Guardar'))),
-                  ]));
-      if (!mounted || name == null || name.trim() == thread.title) return;
-    }
-    final saved = await store.edit(thread, action, name: name);
-    if (!saved && mounted)
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(context.copy(
-              'Could not update chat',
-              'Kunne ikke oppdatere samtalen',
-              'No se pudo actualizar el chat'))));
-  }
-
-  Widget _history(BuildContext context) {
-    final items = store.threads.values.toList();
-    if (items.isEmpty) {
-      return Center(
-          child: store.loading
-              ? const CircularProgressIndicator()
-              : Text(context.copy('No chats', 'Ingen samtaler', 'Sin chats')));
-    }
-    return ListView.builder(
-        itemCount: items.length,
-        itemBuilder: (context, index) {
-          final thread = items[index];
-          return _HistoryRow(
-              key: ValueKey(thread.id),
-              thread: thread,
-              selected: store.selected == thread,
-              enabled: store.pending == null || store.selected == thread,
-              edit: store.canEdit(thread)
-                  ? (action) => _edit(thread, action)
-                  : null,
-              open: () {
-                store.select(thread);
-                setState(() => history = false);
-              });
         });
   }
 
@@ -367,7 +309,7 @@ class ChatComposer extends StatelessWidget {
                   suffixIcon: store.pending != null
                       ? IconButton(
                           tooltip: context.copy('Stop', 'Stopp', 'Detener'),
-                          icon: const Icon(Icons.stop_circle_outlined),
+                          icon: const Icon(Icons.pause_rounded),
                           onPressed: store.stop)
                       : IconButton(
                           tooltip: context.copy('Send', 'Send', 'Enviar'),
@@ -425,84 +367,5 @@ class _ShimmerState extends State<_Shimmer>
               ]).createShader(Rect.fromLTWH(x, 0, width, rect.height));
             },
             child: child));
-  }
-}
-
-class _HistoryRow extends StatefulWidget {
-  const _HistoryRow(
-      {super.key,
-      required this.thread,
-      required this.selected,
-      required this.enabled,
-      required this.edit,
-      required this.open});
-  final ChatThread thread;
-  final bool selected, enabled;
-  final ValueChanged<HistoryAction>? edit;
-  final VoidCallback open;
-  @override
-  State<_HistoryRow> createState() => _HistoryRowState();
-}
-
-class _HistoryRowState extends State<_HistoryRow> {
-  final menu = GlobalKey<PopupMenuButtonState<HistoryAction>>();
-  bool hover = false, focused = false;
-  @override
-  Widget build(BuildContext context) {
-    final thread = widget.thread;
-    final label =
-        context.copy('Chat actions', 'Samtalevalg', 'Acciones del chat');
-    return Focus(
-        onFocusChange: (v) => setState(() => focused = v),
-        canRequestFocus: false,
-        child: MouseRegion(
-            onEnter: (_) => setState(() => hover = true),
-            onExit: (_) => setState(() => hover = false),
-            child: GestureDetector(
-                onSecondaryTap: widget.edit == null
-                    ? null
-                    : () => menu.currentState?.showButtonMenu(),
-                child: ListTile(
-                    leading: Icon(thread.pinned
-                        ? Icons.push_pin
-                        : Icons.chat_bubble_outline),
-                    title: Text(thread.title,
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
-                    selected: widget.selected,
-                    enabled: widget.enabled,
-                    onTap: widget.open,
-                    trailing: widget.edit == null
-                        ? null
-                        : Opacity(
-                            opacity: hover ||
-                                    focused ||
-                                    MediaQuery.of(context).accessibleNavigation
-                                ? 1
-                                : 0,
-                            alwaysIncludeSemantics: true,
-                            child: PopupMenuButton<HistoryAction>(
-                                key: menu,
-                                tooltip: label,
-                                icon: const Icon(Icons.more_horiz),
-                                onSelected: widget.edit,
-                                itemBuilder: (ctx) => [
-                                      PopupMenuItem(
-                                          value: HistoryAction.rename,
-                                          child: Text(ctx.copy(
-                                              'Rename',
-                                              'Gi nytt navn',
-                                              'Cambiar nombre'))),
-                                      PopupMenuItem(
-                                          value: HistoryAction.pin,
-                                          child: Text(thread.pinned
-                                              ? ctx.copy(
-                                                  'Unpin', 'Løsne', 'Desfijar')
-                                              : ctx.copy(
-                                                  'Pin', 'Fest', 'Fijar'))),
-                                      PopupMenuItem(
-                                          value: HistoryAction.archive,
-                                          child: Text(ctx.copy('Archive',
-                                              'Arkiver', 'Archivar'))),
-                                    ]))))));
   }
 }

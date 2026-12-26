@@ -160,7 +160,10 @@ class ChatStore extends ChangeNotifier {
         ..addEntries(data.map((c) => MapEntry(c.id, c)));
       if (selected != null) {
         final current = threads[selected!.id];
-        if (current == null) draft.clear();
+        if (current == null) {
+          _drafts[selected!.id] = draft.text;
+          draft.text = _drafts[''] ?? '';
+        }
         selected = current;
       }
       loadFailed = false;
@@ -295,6 +298,7 @@ class ChatStore extends ChangeNotifier {
         (type == 'prompt_error' ? pending?.id : null));
     if (id.isEmpty) return;
     if (type == 'prompt_started') {
+      if (!thread.lines.containsKey(id)) _promote(thread);
       final user = event['userMessage'];
       if (user is ChatJson) {
         final line =
@@ -393,6 +397,19 @@ class ChatStore extends ChangeNotifier {
         ..addEntries(ordered.map((t) => MapEntry(t.id, t)));
     }
     notifyListeners();
+  }
+
+  // Keep the latest conversation first within its pin group. Only the
+  // server can advance updatedAt, which guards against stale metadata events.
+  void _promote(ChatThread thread) {
+    final others =
+        threads.values.where((item) => item.id != thread.id).toList();
+    final position =
+        thread.pinned ? 0 : others.takeWhile((item) => item.pinned).length;
+    others.insert(position, thread);
+    threads
+      ..clear()
+      ..addEntries(others.map((item) => MapEntry(item.id, item)));
   }
 
   void _clearSlots() {
@@ -625,7 +642,7 @@ class ChatStore extends ChangeNotifier {
     pending = answer;
     saveFailed = false;
     _revision++;
-    threads[thread.id] = thread;
+    _promote(thread);
     thread.lines[user.id] = user;
     thread.lines[answer.id] = answer;
     draft.clear();

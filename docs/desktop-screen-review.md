@@ -17,6 +17,7 @@ The following decisions are from the Hanasand App reviewer. Pass names refer to 
 | Sidebar categories collapsed | 860, 1340 | pass2b |
 | Sidebar Files expanded with selected destination | 860, 1340 | pass3 |
 | Settings | 860, 1340 | pass3 |
+| Flutter Chat sidebar, Home and Previous chats (sample fixtures) | 860, 1340 | sidebar-revised |
 | Flutter transcript Markdown, table and list fixtures | 860, 1340 | chatmd-after |
 | Flutter Settings, signed out in Obsidian (widget fixtures only) | 860, 1340 | signin-after |
 | Documents, empty and one page | 860, 1340 | pass5 |
