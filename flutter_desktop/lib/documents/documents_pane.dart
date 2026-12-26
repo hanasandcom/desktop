@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter/services.dart';
 import '../destinations.dart';
+import '../desktop_style.dart';
 import 'document_files.dart';
 import 'scan_camera.dart';
 part 'document_review.dart';
@@ -68,13 +69,22 @@ class _DocumentsPaneState extends State<DocumentsPane> {
 
   void _notify(String text, {Uri? folder}) {
     if (!TickerMode.valuesOf(context).enabled) return;
+    final palette = DesktopStyle(context).theme;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-          content: Text(text),
+          behavior: SnackBarBehavior.floating,
+          width: MediaQuery.sizeOf(context).width > 400 ? 360 : null,
+          backgroundColor: palette.cardRaised,
+          shape: RoundedRectangleBorder(
+              borderRadius: DesktopStyle.radius,
+              side: BorderSide(color: palette.surfaceBorder)),
+          content: Text(text,
+              style: DesktopStyle.label.copyWith(color: palette.textSecondary)),
           action: folder == null
               ? null
               : SnackBarAction(
+                  textColor: palette.text,
                   label: _text('Open folder', 'Åpne mappe', 'Abrir carpeta'),
                   onPressed: () => _open(folder))));
   }
@@ -285,6 +295,7 @@ class _DocumentsPaneState extends State<DocumentsPane> {
     final number = i + 1;
     final label = _text('Page $number', 'Side $number', 'Página $number');
     final many = _pages.length > 1;
+    final uiStyle = DesktopStyle(context);
     return Column(key: ObjectKey(page), children: [
       Expanded(
           child: Tooltip(
@@ -313,9 +324,18 @@ class _DocumentsPaneState extends State<DocumentsPane> {
         Expanded(
             child: Tooltip(
                 message: page.name,
-                child: Text('$label · ${page.name}',
-                    overflow: TextOverflow.ellipsis, maxLines: 1))),
+                child: Text(many ? '$label · ${page.name}' : page.name,
+                    style: DesktopStyle.label,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1))),
         PopupMenuButton<String>(
+            position: PopupMenuPosition.under,
+            color: uiStyle.theme.cardRaised,
+            surfaceTintColor: Colors.transparent,
+            elevation: 4,
+            shape: RoundedRectangleBorder(
+                borderRadius: DesktopStyle.radius,
+                side: BorderSide(color: uiStyle.theme.surfaceBorder)),
             enabled: !_busy,
             tooltip: _text('Page actions', 'Sidevalg', 'Acciones de página'),
             icon: const Icon(Icons.more_horiz, size: 18),
@@ -329,11 +349,13 @@ class _DocumentsPaneState extends State<DocumentsPane> {
             itemBuilder: (_) => [
                   PopupMenuItem(
                       value: 'copy',
+                      height: 34,
                       child: Text(_text(
                           'Copy title', 'Kopier tittel', 'Copiar título'))),
                   if (page.sourceFolder != null)
                     PopupMenuItem(
                         value: 'folder',
+                        height: 34,
                         child: Text(_text('Open source folder',
                             'Åpne kildemappe', 'Abrir carpeta de origen')))
                 ])
