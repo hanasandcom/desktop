@@ -10,6 +10,9 @@ import 'destinations.dart';
 enum SymbolStyle {
   standard(''),
   expand('14r'),
+  mailEmpty('title2'),
+  editorFile('11b'),
+  editorClose('9b'),
   sidebar('15r'),
   selected('15s'),
   tab('14m'),
@@ -54,6 +57,7 @@ class DesktopIcon extends StatelessWidget {
     Icons.monitor_heart_outlined: 'waveform.path.ecg',
     Icons.menu_book_outlined: 'book',
     Icons.assignment_outlined: 'tray',
+    Icons.inbox_outlined: 'tray',
     Icons.source_outlined: 'folder',
     Icons.notes: 'note.text',
     Icons.receipt_long_outlined: 'doc.text.magnifyingglass',
@@ -180,6 +184,24 @@ class DesktopIcon extends StatelessWidget {
   static Set<String> get requests => {
         ...symbols.values,
         '14r:sidebar.left',
+        'title2:tray',
+        // 214-IDEEditorTabButton and 210-IDEWorkspace Part06.
+        '9b:xmark',
+        for (final name in const [
+          'swift',
+          'chevron.left.forwardslash.chevron.right',
+          'curlybraces',
+          'list.bullet.rectangle',
+          'text.alignleft',
+          'terminal',
+          'ellipsis.curlybraces',
+          'paintpalette',
+          'globe',
+          'doc.plaintext',
+          'pin.fill',
+          'pin'
+        ])
+          '11b:$name',
         for (final page in Destination.values)
           for (final style in [SymbolStyle.sidebar, SymbolStyle.selected])
             '${style.key}:${symbols[page.icon]!}',

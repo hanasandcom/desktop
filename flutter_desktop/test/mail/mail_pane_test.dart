@@ -163,6 +163,28 @@ Widget inbox(MailFixture session,
 
 void main() {
   testWidgets(
+      'pending and unmatched search stay distinct from an empty mailbox',
+      (t) async {
+    final session = MailFixture()..pendingSearch = Completer<Object?>();
+    await t.pumpWidget(inbox(session, width: 320));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Search mail'));
+    await t.pump();
+    await t.enterText(find.byType(TextField), 'Receipt');
+    await t.pump(const Duration(milliseconds: 350));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('No messages'), findsNothing);
+    session.pendingSearch!.complete({'messages': []});
+    await t.pumpAndSettle();
+    expect(find.text('No matching mail'), findsOneWidget);
+    expect(find.byIcon(Icons.inbox_outlined), findsOneWidget);
+    await t.enterText(find.byType(TextField), '');
+    await t.pumpAndSettle();
+    expect(find.text('First demo'), findsOneWidget);
+    expect(find.text('No matching mail'), findsNothing);
+  });
+
+  testWidgets(
       'chat opens only the requested mailbox and message, including on retry',
       (t) async {
     final session = MailFixture()..wrongScope = true;

@@ -1048,34 +1048,65 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
             if (value.trim() == _query) _load();
           },
         ),
-      if (_loading || _writing)
+      if ((_loading && rows.isNotEmpty) || _writing)
         const LinearProgressIndicator(minHeight: 2)
       else
         const Divider(height: 2),
       if (_failed)
         _error(() => _load(messageId: _retryMessageId, older: _failedOlder)),
-      if (!_loading && !_failed && rows.isEmpty)
-        Padding(
-            padding: const EdgeInsets.only(top: 24),
-            child: Text(tr('No messages', 'Ingen meldinger', 'Sin mensajes'))),
       Expanded(
-          child: ListView.separated(
-        controller: _scroll,
-        itemCount: rows.length + (_cursor.isNotEmpty && !_failed ? 1 : 0),
-        separatorBuilder: (_, __) => const Divider(height: 1),
-        itemBuilder: (_, index) => index == rows.length
-            ? Center(
-                child: TextButton(
-                    onPressed:
-                        _loading || _writing ? null : () => _load(older: true),
-                    child: Text(tr(
-                        'Load older messages',
-                        'Last inn eldre meldinger',
-                        'Cargar mensajes anteriores'))))
-            : _row(rows[index]),
-      )),
+          child: Stack(fit: StackFit.expand, children: [
+        ListView.separated(
+            controller: _scroll,
+            itemCount: rows.length +
+                (rows.isNotEmpty && _cursor.isNotEmpty && !_failed ? 1 : 0),
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (_, index) => index == rows.length
+                ? Center(child: _olderButton())
+                : _row(rows[index])),
+        if (rows.isEmpty && !_failed)
+          Center(
+              child: _loading
+                  ? SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          semanticsLabel: _query.isEmpty
+                              ? tr('Loading mail', 'Laster e-post',
+                                  'Cargando correo')
+                              : tr('Searching mail', 'Søker i e-post',
+                                  'Buscando correo')))
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 8,
+                      children: [
+                          const ExcludeSemantics(
+                              child: DesktopIcon(Icons.inbox_outlined,
+                                  size: 18, style: SymbolStyle.mailEmpty)),
+                          Text(
+                              _query.isEmpty && _filter == _Filter.all
+                                  ? tr('No messages', 'Ingen meldinger',
+                                      'Sin mensajes')
+                                  : tr('No matching mail', 'Ingen treff',
+                                      'Sin resultados'),
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  letterSpacing: 0,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant))
+                        ])),
+        if (rows.isEmpty && !_failed && _cursor.isNotEmpty)
+          Align(alignment: Alignment.bottomCenter, child: _olderButton())
+      ])),
     ]);
   }
+
+  Widget _olderButton() => TextButton(
+      onPressed: _loading || _writing ? null : () => _load(older: true),
+      child: Text(tr('Load older messages', 'Last inn eldre meldinger',
+          'Cargar mensajes anteriores')));
 
   final _sentReactions = <String>{};
   final _reactionCounts = <String, int>{};

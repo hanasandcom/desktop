@@ -93,10 +93,12 @@ class _DesktopShellState extends State<DesktopShell> {
   int feedRequest = 0;
   final collapsed = <String>{};
   final selectedRow = GlobalKey();
+  final shellFocus = FocusNode(debugLabel: "Desktop navigation");
   final sidebarQuery = TextEditingController();
   String get filter => sidebarQuery.text;
   @override
   void dispose() {
+    shellFocus.dispose();
     sidebarQuery.dispose();
     super.dispose();
   }
@@ -332,13 +334,27 @@ class _DesktopShellState extends State<DesktopShell> {
                       }))));
     }
 
+    final mac = Theme.of(context).platform == TargetPlatform.macOS;
     return CallbackShortcuts(
         bindings: {
+          for (final item in _navigationKeys.entries)
+            if (labels.containsKey(item.key))
+              SingleActivator(item.value,
+                  meta: mac,
+                  control: !mac,
+                  alt: true,
+                  includeRepeats: false): () {
+                if (ModalRoute.isCurrentOf(context) != true ||
+                    !available(item.key)) return;
+                shellFocus.requestFocus();
+                select(item.key);
+              },
           const SingleActivator(LogicalKeyboardKey.keyK, meta: true): shortcut,
           const SingleActivator(LogicalKeyboardKey.keyK, control: true):
               shortcut,
         },
         child: Focus(
+            focusNode: shellFocus,
             autofocus: true,
             child: Scaffold(
                 body: SafeArea(
@@ -399,30 +415,56 @@ class _DesktopShellState extends State<DesktopShell> {
                                             onOpen: () =>
                                                 Navigator.pop(ctx)))));
                           }),
-                    if (expanded && s != null && !(current == Destination.chat && showHistory))
+                    if (expanded &&
+                        s != null &&
+                        !(current == Destination.chat && showHistory))
                       Padding(
                           padding: const EdgeInsets.fromLTRB(16, 7, 16, 4),
                           child: SizedBox(
                               height: 32,
-                              child: TextField(
-                                  key: ValueKey(scope),
-                                  style:
-                                      DesktopStyle.label.copyWith(fontSize: 12),
-                                  controller: sidebarQuery,
-                                  onChanged: (_) => setState(() {}),
-                                  decoration: DesktopStyle(context).search(context.tr('Search tools and pages', 'Søk i verktøy og sider', 'Buscar herramientas y páginas')).copyWith(
-                                      hintStyle: DesktopStyle.label.copyWith(
-                                          fontSize: 12, color: style.textSoft),
-                                      prefixIcon: Center(
-                                          child: DesktopIcon(Icons.search,
-                                              size: 15, color: style.textSoft)),
-                                      prefixIconConstraints: const BoxConstraints.tightFor(
-                                          width: 26, height: 30),
-                                      filled: true,
-                                      fillColor: style.surface,
-                                      enabledBorder: OutlineInputBorder(
-                                          borderSide: BorderSide.none,
-                                          borderRadius: DesktopStyle.radius))))),
+                              child: CallbackShortcuts(
+                                  bindings: {
+                                    const SingleActivator(
+                                        LogicalKeyboardKey.escape): () {
+                                      setState(sidebarQuery.clear);
+                                      shellFocus.requestFocus();
+                                    }
+                                  },
+                                  child: TextField(
+                                      key: ValueKey(scope),
+                                      onSubmitted: (query) {
+                                        if (query.trim().isEmpty) return;
+                                        final matches = Destination.matches(
+                                            labels.keys, query)
+                                          ..remove(Destination.settings);
+                                        if (matches.isEmpty) return;
+                                        sidebarQuery.clear();
+                                        shellFocus.requestFocus();
+                                        select(matches.first);
+                                      },
+                                      style: DesktopStyle.label
+                                          .copyWith(fontSize: 12),
+                                      controller: sidebarQuery,
+                                      onChanged: (_) => setState(() {}),
+                                      decoration: DesktopStyle(context)
+                                          .search(context.tr(
+                                              'Search tools and pages',
+                                              'Søk i verktøy og sider',
+                                              'Buscar herramientas y páginas'))
+                                          .copyWith(
+                                              hintStyle: DesktopStyle.label.copyWith(
+                                                  fontSize: 12,
+                                                  color: style.textSoft),
+                                              prefixIcon: Center(
+                                                  child: DesktopIcon(Icons.search,
+                                                      size: 15,
+                                                      color: style.textSoft)),
+                                              prefixIconConstraints:
+                                                  const BoxConstraints.tightFor(
+                                                      width: 26, height: 30),
+                                              filled: true,
+                                              fillColor: style.surface,
+                                              enabledBorder: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: DesktopStyle.radius)))))),
                     Expanded(
                         child: current == Destination.chat &&
                                 expanded &&

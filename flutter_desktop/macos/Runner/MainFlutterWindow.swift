@@ -65,6 +65,13 @@ func desktopSymbol(_ key: String) -> Data? {
   let pointSize: CGFloat
   let weight: NSFont.Weight
   switch variant {
+  case "title2":
+    if #available(macOS 11.0, *) {
+      pointSize = NSFont.preferredFont(forTextStyle: .title2).pointSize
+      weight = .regular
+    } else { return nil }
+  case "11b": (pointSize,weight) = (11,.bold)
+  case "9b": (pointSize,weight) = (9,.bold)
   case "14r": (pointSize,weight) = (14,.regular)
   case "15r": (pointSize,weight) = (15,.regular)
   case "15s": (pointSize,weight) = (15,.semibold)

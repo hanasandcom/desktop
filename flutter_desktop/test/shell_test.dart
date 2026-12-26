@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+import 'package:hanasand_desktop/documents/documents_pane.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:hanasand_desktop/session.dart';
@@ -18,6 +20,42 @@ class LogoutFixture extends Fake implements DesktopSession {
 }
 
 void main() {
+  testWidgets(
+      'Navigate opens only available sections and leaves modal focus intact',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+    await tester.pumpAndSettle();
+    final mac = Theme.of(tester.element(find.byType(DesktopShell))).platform ==
+        TargetPlatform.macOS;
+    final modifier =
+        mac ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
+    Future<void> navigate(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyUpEvent(modifier);
+      await tester.pumpAndSettle();
+    }
+
+    await navigate(LogicalKeyboardKey.digit7);
+    expect(find.byType(Preferences), findsOneWidget);
+    await navigate(LogicalKeyboardKey.digit8);
+    expect(find.byType(DocumentsPane), findsOneWidget);
+    await tester.sendKeyDownEvent(modifier);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(modifier);
+    await tester.pumpAndSettle();
+    await navigate(LogicalKeyboardKey.comma);
+    expect(find.byType(CommandPalette), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(DocumentsPane), findsOneWidget);
+    await navigate(LogicalKeyboardKey.comma);
+    expect(find.byType(Preferences), findsOneWidget);
+  });
+
   for (final width in [860.0, 1340.0]) {
     testWidgets('signed out form stays aligned at $width', (tester) async {
       tester.view.devicePixelRatio = 1;

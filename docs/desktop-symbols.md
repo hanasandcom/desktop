@@ -26,7 +26,6 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `building.2` | `business` | main | 299-OrganizationApiKeysNativePanel.swift L60
 `calendar` | `calendar_today_outlined` | gallery_pane | 442-PublicArticleNativePanel.swift L179
 `camera` | `camera_alt_outlined` | scan_camera | 421-DocumentScannerNativePanel.swift L36
-`camera.rotate` | `cameraswitch_outlined` | scan_camera | Review required
 `sparkles` | `chat_bubble_outline` | destinations | 005-DesktopSection.swift L46
 `checkmark` | `check` | gallery_pane, local_review, logs, mail_extras, mail_pane, main, notes_pane | 299-OrganizationApiKeysNativePanel.swift L148
 `checkmark.circle.fill` | `check_circle` | status_pane | MailAttachmentStrip.swift L66
@@ -69,14 +68,13 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `clock.arrow.circlepath` | `history` | chat_pane, notes_pane | 141-VMsNativePanel.swift L369
 `house` | `home_outlined` | navigation | 182-BrowserWorkspace+Part02.swift L47
 `photo` | `image_outlined` | chat_images | 375-GalleryLibraryNativePanel.swift L126
+`tray` | `inbox_outlined` | mail_pane | 243-UpdatesWorkspace.swift L27
 `doc` | `insert_drive_file_outlined` | gallery_pane, repositories_pane | 302-RepositoryWorkspaceNativePanel.swift L222
 `sun.max` | `light_mode_outlined` | settings_view | 003-AppearancePreference.swift L12
 `link` | `link` | album_dialog | 446-CasesDevelopmentNativePanel.swift L169
-`link.badge.plus` | `link_off` | album_dialog | Review required
 `lock` | `lock_outline` | vm_details | 340-ServiceAccountsNativePanel.swift L88
 `rectangle.portrait.and.arrow.right` | `logout` | gallery_toolbar, settings_view | 250-SettingsWorkspace.swift L34
 `envelope` | `mail_outline` | chat_mail, destinations | 005-DesktopSection.swift L51
-`text.magnifyingglass` | `manage_search` | projects_pane | Review required
 `envelope.open` | `mark_email_read_outlined` | mail_pane | MailReaderView.swift L101
 `envelope.badge` | `mark_email_unread_outlined` | mail_pane | 441-NativeAccountRoutePanel.swift L519
 `book` | `menu_book_outlined` | destinations | 143-ArticlesNativePanel.swift L299

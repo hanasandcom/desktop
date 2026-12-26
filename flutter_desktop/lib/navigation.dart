@@ -1,5 +1,20 @@
 part of 'main.dart';
 
+// 002-Hanasand+NavigateCommands and 005-DesktopSection. The removed
+// Dashboard shortcut is intentionally unassigned.
+const _navigationKeys = {
+  Destination.chat: LogicalKeyboardKey.digit1,
+  Destination.control: LogicalKeyboardKey.digit2,
+  Destination.workspace: LogicalKeyboardKey.digit4,
+  Destination.projects: LogicalKeyboardKey.digit5,
+  Destination.mail: LogicalKeyboardKey.digit7,
+  Destination.documents: LogicalKeyboardKey.digit8,
+  Destination.gallery: LogicalKeyboardKey.digit9,
+  Destination.infra: LogicalKeyboardKey.keyR,
+  Destination.updates: LogicalKeyboardKey.keyU,
+  Destination.settings: LogicalKeyboardKey.comma,
+};
+
 class CommandPalette extends StatefulWidget {
   const CommandPalette(
       {super.key,
