@@ -12,6 +12,9 @@ void main() {
     await tester.tap(find.byTooltip('Forgot password?'));
     await tester.pumpAndSettle();
 
+    final sendCode = find.widgetWithText(OutlinedButton, 'Send code');
+    expect(tester.getSize(sendCode).height, 40);
+
     await tester.enterText(find.byKey(const ValueKey('recovery-code')), '12');
     await tester.pump();
 

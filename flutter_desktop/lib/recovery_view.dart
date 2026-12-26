@@ -125,10 +125,10 @@ class _RecoveryPageState extends State<_RecoveryPage> {
         disabledBorder: border(theme.divider),
         focusedBorder: border(theme.textSecondary));
     Widget action(String label, VoidCallback? pressed) => SizedBox(
-        height: 48,
+        height: 40,
         child: OutlinedButton(
             style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 48),
+                minimumSize: const Size(0, 40),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 foregroundColor: theme.text,
                 backgroundColor: theme.cardRaised,
