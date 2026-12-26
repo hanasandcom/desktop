@@ -22,11 +22,13 @@ class CommandPalette extends StatefulWidget {
       required this.session,
       this.openMail,
       this.openLogs,
+      this.openHosts,
       required this.select});
   final Map<Destination, (IconData, String)> labels;
   final DesktopSession? session;
   final ValueChanged<Destination> select;
   final ValueChanged<LogFeed>? openLogs;
+  final VoidCallback? openHosts;
   final ValueChanged<Map<String, dynamic>>? openMail;
   @override
   State<CommandPalette> createState() => _CommandPaletteState();
@@ -54,7 +56,11 @@ class _CommandPaletteState extends State<CommandPalette> {
     void activate(int i) {
       if (i < options.length) {
         final feed = LogFeed.fromPath(query);
-        if (options[i] == Destination.logs &&
+        if (options[i] == Destination.infra &&
+            const {'hosts', 'system/hosts'}.contains(q) &&
+            widget.openHosts != null) {
+          widget.openHosts!();
+        } else if (options[i] == Destination.logs &&
             feed != null &&
             widget.openLogs != null) {
           widget.openLogs!(feed);

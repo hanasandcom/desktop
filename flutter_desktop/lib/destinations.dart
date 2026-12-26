@@ -24,6 +24,8 @@ enum Destination {
         'virtual machines',
         'virtuelle maskiner',
         'máquinas virtuales',
+        'hosts',
+        'system/hosts',
         'dashboard/system/vms',
         'dashboard/vms'
       ],

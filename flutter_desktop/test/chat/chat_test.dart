@@ -82,6 +82,7 @@ class _Session extends Fake implements DesktopSession {
       hostReads++;
       return impact.future;
     }
+    if (path == 'host-overview') return {};
     if (path == 'vms') return inventory;
     expect(path, 'ai/workspace');
     return {
@@ -222,6 +223,41 @@ void main() {
     expect(find.text('Projects'), findsNothing);
     expect(find.text('IDE').hitTestable(), findsNWidgets(2));
     expect(find.byTooltip('IDE'), findsOneWidget);
+    ChatStore.endSession(session);
+    await t.pumpWidget(const SizedBox());
+  });
+  testWidgets(
+      'Host paths open scoped inventory without remote navigation or writes',
+      (t) async {
+    final session = await signIn(t, 860);
+    expect(Destination.fromWire('hosts'), isNull);
+    expect(
+        Destination.matches(Destination.values.where((d) => !d.requiresSession),
+            'system/hosts'),
+        isEmpty);
+    for (final path in ['/dashboard/system/hosts', 'hosts', 'vms']) {
+      await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await t.pumpAndSettle();
+      await t.enterText(
+          find.descendant(
+              of: find.byType(CommandPalette),
+              matching: find.byType(TextField)),
+          path);
+      await t.pump();
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(find.byType(VmInventory), findsOneWidget);
+      if (path != 'vms') {
+        expect(find.text('Hosts'), findsOneWidget);
+        Navigator.pop(t.element(find.text('Hosts')));
+        await t.pumpAndSettle();
+      } else {
+        expect(find.text('Hosts'), findsNothing);
+      }
+    }
+    expect(session.hostWrites, isEmpty);
     ChatStore.endSession(session);
     await t.pumpWidget(const SizedBox());
   });

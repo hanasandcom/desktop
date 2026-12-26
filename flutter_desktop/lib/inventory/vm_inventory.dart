@@ -20,6 +20,7 @@ class VmInventory extends StatefulWidget {
       required this.load,
       this.userId,
       this.authorizeCreation,
+      this.hostRequest = 0,
       this.hostConsole,
       this.updates,
       this.organization = "personal",
@@ -32,6 +33,7 @@ class VmInventory extends StatefulWidget {
       this.remove});
   final ServiceControls? services;
   final ConsoleTransport? console;
+  final int hostRequest;
   final ConsoleOpen? hostConsole;
   final HostRead? updates;
   final Future<void> Function()? authorizeCreation;
@@ -124,6 +126,30 @@ class _VmInventoryState extends State<VmInventory> {
     super.initState();
     widget.changes?.addListener(_refresh);
     data = fetch();
+    if (widget.hostRequest > 0) scheduleHosts();
+  }
+
+  void openHosts() {
+    if (sending || widget.get == null || creation != null) return;
+    hostDialogs.show<void>(
+        context: context,
+        builder: (ctx) => HostPanel(
+            dialogs: hostDialogs,
+            read: widget.get!,
+            updates: widget.updates,
+            console: widget.hostConsole,
+            write: widget.post,
+            active: () => mounted));
+  }
+
+  void scheduleHosts() {
+    final ticket = widget.hostRequest;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          ticket == widget.hostRequest &&
+          TickerMode.valuesOf(context).enabled &&
+          ModalRoute.of(context)?.isCurrent == true) openHosts();
+    });
   }
 
   void _refresh() {
@@ -136,6 +162,8 @@ class _VmInventoryState extends State<VmInventory> {
   @override
   void didUpdateWidget(VmInventory oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.hostRequest > 0 && widget.hostRequest != oldWidget.hostRequest)
+      scheduleHosts();
     if (widget.changes != oldWidget.changes) {
       oldWidget.changes?.removeListener(_refresh);
       widget.changes?.addListener(_refresh);
@@ -227,17 +255,7 @@ class _VmInventoryState extends State<VmInventory> {
                 IconButton(
                     tooltip: 'Hosts',
                     icon: const DesktopIcon(Icons.dns_outlined),
-                    onPressed: sending
-                        ? null
-                        : () => hostDialogs.show<void>(
-                            context: context,
-                            builder: (ctx) => HostPanel(
-                                dialogs: hostDialogs,
-                                read: widget.get!,
-                                updates: widget.updates,
-                                console: widget.hostConsole,
-                                write: widget.post,
-                                active: () => mounted))),
+                    onPressed: sending ? null : () => openHosts()),
               IconButton(
                   tooltip: 'Refresh',
                   icon: const DesktopIcon(Icons.refresh),

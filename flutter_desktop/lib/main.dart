@@ -92,6 +92,7 @@ class DesktopShell extends StatefulWidget {
 class _DesktopShellState extends State<DesktopShell> {
   LogFeed requestedFeed = LogFeed.search;
   int feedRequest = 0;
+  int hostRequest = 0;
   final collapsed = <String>{};
   final selectedRow = GlobalKey();
   final shellFocus = FocusNode(debugLabel: "Desktop navigation");
@@ -159,6 +160,7 @@ class _DesktopShellState extends State<DesktopShell> {
       sidebarQuery.clear();
       showHistory = true;
       requestedFeed = LogFeed.search;
+      hostRequest = 0;
       mailTarget = null;
       session = value;
       visited.removeWhere((page) => page.requiresSession);
@@ -298,6 +300,14 @@ class _DesktopShellState extends State<DesktopShell> {
                   height: 540,
                   child: CommandPalette(
                       labels: labels,
+                      openHosts: () {
+                        Navigator.pop(dialogContext);
+                        if (s == null ||
+                            s != session ||
+                            !available(Destination.infra)) return;
+                        hostRequest++;
+                        select(Destination.infra);
+                      },
                       openLogs: (feed) {
                         Navigator.pop(dialogContext);
                         if (s != session || !available(Destination.logs))
@@ -641,6 +651,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                         Destination.cases => MonitoringCases(
                                             key: ValueKey(scope), session: s!),
                                         Destination.infra => VmInventory(
+                                            hostRequest: hostRequest,
                                             key: ValueKey(scope),
                                             changes:
                                                 ChatVmActions.of(s!).revision,
