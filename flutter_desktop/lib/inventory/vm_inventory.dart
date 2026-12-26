@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'machine.dart';
+import 'host_panel.dart';
 import 'vm_confirmation.dart';
 
 typedef VmWrite = Future<Object?> Function(
@@ -7,7 +8,13 @@ typedef VmWrite = Future<Object?> Function(
 
 class VmInventory extends StatefulWidget {
   const VmInventory(
-      {super.key, required this.load, this.post, this.put, this.remove});
+      {super.key,
+      required this.load,
+      this.get,
+      this.post,
+      this.put,
+      this.remove});
+  final HostRead? get;
   final VmWrite? post, put, remove;
   final Future<Object?> Function() load;
 
@@ -109,6 +116,18 @@ class _VmInventoryState extends State<VmInventory> {
                           icon: const Icon(Icons.close)),
                 ),
               )),
+              if (widget.get != null)
+                IconButton(
+                    tooltip: 'Hosts',
+                    icon: const Icon(Icons.dns_outlined),
+                    onPressed: sending
+                        ? null
+                        : () => showDialog<void>(
+                            context: context,
+                            builder: (ctx) => HostPanel(
+                                read: widget.get!,
+                                write: widget.post,
+                                active: () => mounted))),
               IconButton(
                   tooltip: 'Refresh',
                   icon: const Icon(Icons.refresh),

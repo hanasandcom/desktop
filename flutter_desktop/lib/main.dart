@@ -316,7 +316,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                         Destination.infra => VmInventory(
                                             key: ValueKey(scope),
                                             load: () => s.getJson('vms'),
-                                            post: s!.postJson,
+                                            get: s!.getJson,
+                                            post: s.postJson,
                                             put: s.putJson,
                                             remove: s.deleteWithBody),
                                       })

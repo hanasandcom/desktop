@@ -75,7 +75,76 @@ class ChatStore extends ChangeNotifier {
     });
   }
 
+  final _saving = <String>{};
+  bool canEdit(ChatThread thread) =>
+      !_ended &&
+      thread.writable &&
+      threads[thread.id] == thread &&
+      chatId(thread.id).isNotEmpty &&
+      !_saving.contains(thread.id) &&
+      pending == null;
+
+  Future<bool> edit(ChatThread thread, HistoryAction action,
+      {String? name}) async {
+    if (!canEdit(thread)) return false;
+    final title = name?.trim() ?? '';
+    if (action == HistoryAction.rename && (title.isEmpty || title.length > 160))
+      return false;
+    final before = thread.updatedAt;
+    final original = thread.title;
+    final now = DateTime.now().toUtc().toIso8601String();
+    final fields = switch (action) {
+      HistoryAction.rename => {'title': title},
+      HistoryAction.archive => {'archivedAt': now},
+      HistoryAction.pin => {
+          'workspaceMeta': {
+            ...thread.workspaceMeta,
+            'sidebarPinnedAt': thread.pinned ? null : now
+          }
+        },
+    };
+    ++_revision;
+    _saving.add(thread.id);
+    if (action == HistoryAction.rename) thread.title = title;
+    notifyListeners();
+    bool current() =>
+        !_ended && threads[thread.id] == thread && thread.updatedAt == before;
+    try {
+      final result =
+          await session.putJson('ai/conversations/${thread.id}', fields);
+      if (!current()) return true;
+      if (result is! ChatJson || result['id'] != thread.id)
+        throw const FormatException();
+      final meta = result['workspaceMeta'];
+      final archive = result['archivedAt'];
+      final stamp = meta is Map ? meta['sidebarPinnedAt'] : null;
+      if (result['title'] is! String ||
+          DateTime.tryParse(text(result['updatedAt'])) == null ||
+          (action == HistoryAction.archive && archive == null) ||
+          (action == HistoryAction.pin && meta is! ChatJson))
+        throw const FormatException();
+      if (meta is ChatJson) thread.workspaceMeta.addAll(meta);
+      _updateHistory({
+        'conversationId': thread.id,
+        'updatedAt': result['updatedAt'],
+        'title': result['title'],
+        'archived': archive != null,
+        'archivedAt': archive,
+        'pinned': stamp != null,
+        'sidebarPinnedAt': stamp
+      });
+      return true;
+    } catch (_) {
+      if (current() && action == HistoryAction.rename) thread.title = original;
+      return false;
+    } finally {
+      _saving.remove(thread.id);
+      if (!_ended) notifyListeners();
+    }
+  }
+
   Future<void> reload() async {
+    if (_saving.isNotEmpty) return;
     if (_ended || loading || pending != null || _slots.isNotEmpty) return;
     final revision = _revision;
     loading = true;
@@ -308,6 +377,7 @@ class ChatStore extends ChangeNotifier {
       ..title = title
       ..pinned = pinned
       ..updatedAt = updatedAt;
+    thread.workspaceMeta['sidebarPinnedAt'] = event['sidebarPinnedAt'];
     if (archived) {
       threads.remove(id);
       if (selected == thread && pending == null) select(null);
@@ -668,3 +738,5 @@ class ChatStore extends ChangeNotifier {
     }
   }
 }
+
+enum HistoryAction { rename, pin, archive }

@@ -113,7 +113,80 @@ Future<void> _connect(WidgetTester tester, _Session session) async {
   await tester.pump();
 }
 
+class _HistorySession extends _Session {
+  final response = Completer<ChatJson>();
+  @override
+  Future<Object?> putJson(String path, ChatJson body) async {
+    expect(path, 'ai/conversations/owned');
+    writes.add(body);
+    return response.future;
+  }
+}
+
 void main() {
+  test('rename updates immediately, sends only title and rolls back on error',
+      () async {
+    final session = _HistorySession();
+    final store = ChatStore.of(session);
+    final t = ChatThread('owned', 'Before');
+    store.threads[t.id] = t;
+    final save = store.edit(t, HistoryAction.rename, name: ' After ');
+    expect(t.title, 'After');
+    expect(session.writes.single, {'title': 'After'});
+    expect(await store.edit(t, HistoryAction.archive), false);
+    session.response.completeError(const SessionFailure(503));
+    expect(await save, false);
+    expect(t.title, 'Before');
+    final viewer = ChatThread('read', 'Shared', writable: false);
+    store.threads[viewer.id] = viewer;
+    expect(await store.edit(viewer, HistoryAction.pin), false);
+    expect(session.writes, hasLength(1));
+  });
+  test('pin preserves workspace metadata and moves chat to top', () async {
+    final session = _HistorySession();
+    final store = ChatStore.of(session);
+    final t = ChatThread('owned', 'Chat');
+    t.workspaceMeta['folder'] = 'saved';
+    store.threads['first'] = ChatThread('first', 'Other');
+    store.threads[t.id] = t;
+    final save = store.edit(t, HistoryAction.pin);
+    final meta = session.writes.single['workspaceMeta'];
+    expect(meta['folder'], 'saved');
+    session.response.complete({
+      'id': t.id,
+      'title': t.title,
+      'updatedAt': '2026-12-30T00:00:00Z',
+      'workspaceMeta': meta
+    });
+    expect(await save, true);
+    expect(t.pinned, true);
+    expect(store.threads.values.first, t);
+  });
+  testWidgets('secondary click and dots show the same editable chat actions',
+      (tester) async {
+    final session = _Session();
+    await _connect(tester, session);
+    await tester.tap(find.byIcon(Icons.history));
+    await tester.pumpAndSettle();
+    final store = ChatStore.of(session);
+    final t = ChatThread('owned', 'My thread');
+    store.threads[t.id] = t;
+    store.select(t);
+    await tester.pump();
+    expect(find.byIcon(Icons.more_horiz), findsOneWidget);
+    await tester.tap(find.text('My thread'), buttons: 2);
+    await tester.pumpAndSettle();
+    for (final label in ['Rename', 'Pin', 'Archive']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    expect(find.text('Rename'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   const file = {'id': 'photo1', 'name': 'saved.jpg', 'type': 'image/jpeg'};
   const preview = 'data:image/jpeg;base64,/9j/2Q==';
   final bytes = Uint8List.fromList([255, 216, 255, 217]);

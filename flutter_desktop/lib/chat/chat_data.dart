@@ -142,6 +142,7 @@ class ChatThread {
   String title;
   final bool writable;
   bool pinned;
+  final workspaceMeta = <String, dynamic>{};
   DateTime? updatedAt;
   final lines = <String, ChatLine>{};
 
@@ -166,6 +167,8 @@ class ChatThread {
       final thread = ChatThread(c['id'], text(c['title']),
           writable: writable, pinned: pinned(c))
         ..updatedAt = DateTime.tryParse(text(c['updatedAt']));
+      final meta = c['workspaceMeta'];
+      if (meta is ChatJson) thread.workspaceMeta.addAll(meta);
       for (final row in rows(c['messages'])) {
         final line = ChatLine.read(row, owner: userId);
         if (line != null) thread.lines[line.id] = line;

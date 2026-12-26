@@ -291,7 +291,10 @@ class DesktopSession {
         req.headers.contentType = ContentType.json;
         req.add(utf8.encode(jsonEncode(body)));
       }
-      final power = (method == 'DELETE' && uri.path.startsWith('/api/vm/')) ||
+      final hostPower = method == 'POST' &&
+          RegExp(r'^/api/host-overview/[^/]+/power$').hasMatch(uri.path);
+      final power = hostPower ||
+          (method == 'DELETE' && uri.path.startsWith('/api/vm/')) ||
           method == 'POST' &&
               RegExp(r'^/api/vm/[^/]+/(start|stop|restart)$')
                   .hasMatch(uri.path);
@@ -301,8 +304,9 @@ class DesktopSession {
               : upload != null
                   ? 90
                   : 20));
-      if (response.statusCode < 200 || response.statusCode >= 300)
-        throw SessionFailure(response.statusCode);
+      if ((hostPower && response.statusCode != 202) ||
+          response.statusCode < 200 ||
+          response.statusCode >= 300) throw SessionFailure(response.statusCode);
       if (binary) {
         if (image &&
             !const {
