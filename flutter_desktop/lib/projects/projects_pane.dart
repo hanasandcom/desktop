@@ -341,6 +341,15 @@ class _ProjectsPaneState extends State<ProjectsPane> {
               final cursor =
                   value.selection.extentOffset.clamp(0, value.text.length);
               final before = value.text.substring(0, cursor);
+              final path = t.file.path ?? t.file.name;
+              final prefix = root == null
+                  ? ''
+                  : root!.endsWith(Platform.pathSeparator)
+                      ? root!
+                      : '$root${Platform.pathSeparator}';
+              final shown = path.startsWith(prefix)
+                  ? path.substring(prefix.length)
+                  : t.file.name;
               final line = '\n'.allMatches(before).length + 1,
                   col = cursor - before.lastIndexOf('\n');
               return Padding(
@@ -348,10 +357,12 @@ class _ProjectsPaneState extends State<ProjectsPane> {
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   child: Row(children: [
                     Expanded(
-                        child: Text(t.file.path ?? t.file.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall)),
+                        child: Tooltip(
+                            message: path,
+                            child: Text(shown,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall))),
                     Text('  $line:$col  ·  UTF-8',
                         style: Theme.of(context).textTheme.bodySmall)
                   ]));

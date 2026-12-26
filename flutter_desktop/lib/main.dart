@@ -9,7 +9,7 @@ import 'chat/chat_vm.dart';
 import 'inventory/vm_inventory.dart';
 import 'inventory/vm_services.dart';
 import 'mail/mail_pane.dart';
-import 'releases/desktop_release_client.dart';
+import 'releases/updates.dart';
 import 'session.dart';
 import 'notes/notes_pane.dart';
 import 'projects/projects_pane.dart';
@@ -319,7 +319,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                             s,
                                             authenticate),
                                         Destination.status => const Services(),
-                                        Destination.updates => const Updates(),
+                                        Destination.updates =>
+                                          const Updates(version: version),
                                         Destination.projects =>
                                           const ProjectsPane(),
                                         Destination.documents =>
@@ -563,45 +564,6 @@ class _ServicesState extends State<Services> {
                 title: Text(row['check_name']),
                 subtitle: Text(row['service']),
                 trailing: Text(row['status'])),
-        ]);
-      });
-}
-
-class Updates extends StatefulWidget {
-  const Updates({super.key});
-  @override
-  State<Updates> createState() => _UpdatesState();
-}
-
-class _UpdatesState extends State<Updates> {
-  late Future<DesktopRelease?> data = DesktopReleaseClient().check(version);
-  @override
-  Widget build(BuildContext context) => FutureBuilder(
-      future: data,
-      builder: (context, snapshot) {
-        final release = snapshot.data;
-        return ListView(padding: const EdgeInsets.all(16), children: [
-          ListTile(
-              title: const Text('Hanasand $version'),
-              trailing: snapshot.connectionState == ConnectionState.waiting
-                  ? const CircularProgressIndicator()
-                  : IconButton(
-                      onPressed: () => setState(
-                          () => data = DesktopReleaseClient().check(version)),
-                      icon: const Icon(Icons.refresh),
-                      tooltip: MaterialLocalizations.of(context)
-                          .refreshIndicatorSemanticLabel)),
-          if (snapshot.hasError)
-            Text(context.tr(
-                'Update check failed',
-                'Oppdateringssjekk mislyktes',
-                'Error al buscar actualizaciones')),
-          if (release != null) ...[
-            Text(release.version),
-            Text(release.notes),
-            SelectableText(release.download.toString()),
-            SelectableText(release.sha256)
-          ],
         ]);
       });
 }
