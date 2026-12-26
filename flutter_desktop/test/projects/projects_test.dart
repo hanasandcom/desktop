@@ -41,6 +41,30 @@ void main() {
         ProjectFile(null, '', false, false).save('ours', next.path!),
         throwsA(isA<FileChanged>()));
   });
+  test('Interrupted replacement leaves the original intact and cleans up',
+      () async {
+    final file = File('${tmp.path}/sample.txt')..writeAsStringSync('original');
+    final document = await ProjectFile.read(file.path);
+    await expectLater(document.replaceContents((part) async {
+      await part.writeAsString('partial');
+      throw const FileSystemException('Disk full');
+    }), throwsA(isA<FileSystemException>()));
+    expect(file.readAsStringSync(), 'original');
+    expect(tmp.listSync(), hasLength(1));
+    await expectLater(document.replaceContents((part) async {
+      await part.writeAsString('complete', flush: true);
+      await file.writeAsString('concurrent change');
+    }), throwsA(isA<FileChanged>()));
+    expect(file.readAsStringSync(), 'concurrent change');
+    expect(tmp.listSync(), hasLength(1));
+  });
+  test('Replacement preserves executable mode', () async {
+    final file = File('${tmp.path}/run.sh')..writeAsStringSync('true');
+    expect((await Process.run('/bin/chmod', ['750', file.path])).exitCode, 0);
+    final document = await ProjectFile.read(file.path);
+    await document.save('echo ready', document.path!);
+    expect(file.statSync().mode & 511, int.parse('750', radix: 8));
+  }, skip: Platform.isWindows);
   test('reject binary and oversized data', () async {
     final f = File('${tmp.path}/one')..writeAsBytesSync([0, 255]);
     await expectLater(ProjectFile.read(f.path), throwsFormatException);

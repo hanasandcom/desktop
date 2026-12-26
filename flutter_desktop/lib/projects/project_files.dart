@@ -93,23 +93,59 @@ class ProjectFile {
     }
   }
 
+  Future<void> _verifySource() async {
+    if (await FileSystemEntity.type(path!, followLinks: false) !=
+        FileSystemEntityType.file) throw const FileChanged();
+    final disk = await read(path!);
+    if (disk.path != path || disk.original != original || disk.bom != bom)
+      throw const FileChanged();
+  }
+
+  // Keep the original intact until the replacement has been flushed and
+  // recheck external edits after staging. Never fall back to truncating it.
+  Future<void> replaceContents(Future<void> Function(File staged) write) async {
+    await _verifySource();
+    final file = File(path!);
+    final mode = (await file.stat()).mode & 511;
+    final dir = await file.parent.createTemp('.hanasand-save-');
+    final staged = File.fromUri(dir.uri.resolve('contents'));
+    try {
+      await file.copy(staged.path);
+      await write(staged);
+      if (!Platform.isWindows && ((await staged.stat()).mode & 511) != mode) {
+        throw const FileSystemException('Cannot preserve file permissions');
+      }
+      await _verifySource();
+      if (((await file.stat()).mode & 511) != mode) throw const FileChanged();
+      await staged.rename(file.path);
+    } finally {
+      // Only remove our staging file. The directory may contain unrelated
+      // entries if another program has written into it.
+      try {
+        if (await staged.exists()) await staged.delete();
+        await dir.delete();
+      } on FileSystemException {
+        // Cleanup failure must not turn a completed rename into a failed save.
+      }
+    }
+  }
+
   Future<ProjectFile> save(String value, String target) async {
     if (value.contains('\x00')) throw const FormatException();
     final data = crlf ? value.replaceAll('\n', '\r\n') : value;
     final encoded = utf8.encode(bom ? '\ufeff$data' : data);
     if (encoded.length > limit) throw const FormatException();
-    final type = await FileSystemEntity.type(target, followLinks: false);
     final file = File(target);
     if (target == path) {
-      if (type != FileSystemEntityType.file) throw const FileChanged();
-      final disk = await read(target);
-      if (disk.path != path || disk.original != original || disk.bom != bom)
-        throw const FileChanged();
+      await replaceContents(
+          (staged) => staged.writeAsBytes(encoded, flush: true));
     } else {
-      if (type != FileSystemEntityType.notFound) throw const FileChanged();
+      // A new path must never overwrite a file created by another application.
+      if (await FileSystemEntity.type(target, followLinks: false) !=
+          FileSystemEntityType.notFound) throw const FileChanged();
       await file.create(exclusive: true);
+      await file.writeAsBytes(encoded, flush: true);
     }
-    await file.writeAsBytes(encoded, flush: true);
     return ProjectFile(await file.resolveSymbolicLinks(), data, bom, crlf);
   }
 }
