@@ -17,7 +17,8 @@ import 'session.dart';
 import 'notes/notes_pane.dart';
 import 'projects/projects_pane.dart';
 import 'projects/repositories_pane.dart';
-import 'status.dart';
+import 'public/status_pane.dart';
+import 'public/api_pane.dart';
 
 import 'destinations.dart';
 export 'destinations.dart' show Destination;
@@ -318,6 +319,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                             widget.change,
                                             s,
                                             authenticate),
+                                        Destination.apiReference =>
+                                          const ApiPane(),
                                         Destination.status => const Services(),
                                         Destination.updates =>
                                           const Updates(version: version),
@@ -542,41 +545,6 @@ class _PreferencesState extends State<Preferences> {
                             colors.copyWith(primary: colors.onSurface)),
                     child: form))));
   }
-}
-
-class Services extends StatefulWidget {
-  const Services({super.key});
-  @override
-  State<Services> createState() => _ServicesState();
-}
-
-class _ServicesState extends State<Services> {
-  late Future<List<RowData>> data = loadStatus();
-  @override
-  Widget build(BuildContext context) => FutureBuilder(
-      future: data,
-      builder: (context, snapshot) {
-        final rows = snapshot.data ?? [];
-        return ListView(padding: const EdgeInsets.all(16), children: [
-          Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                  onPressed: () => setState(() => data = loadStatus()),
-                  icon: const Icon(Icons.refresh),
-                  tooltip: MaterialLocalizations.of(context)
-                      .refreshIndicatorSemanticLabel)),
-          if (snapshot.connectionState == ConnectionState.waiting)
-            const LinearProgressIndicator(),
-          if (snapshot.hasError)
-            Text(context.tr('Status unavailable', 'Status utilgjengelig',
-                'Estado no disponible')),
-          for (final row in rows)
-            ListTile(
-                title: Text(row['check_name']),
-                subtitle: Text(row['service']),
-                trailing: Text(row['status'])),
-        ]);
-      });
 }
 
 class Workspaces extends StatefulWidget {

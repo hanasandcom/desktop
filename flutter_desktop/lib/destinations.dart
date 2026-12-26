@@ -45,6 +45,9 @@ enum Destination {
       aliases: ['cases/monitoring', 'monitoring'], requiresSession: true),
   logs(Icons.receipt_long_outlined, 'Logs', 'Logger', 'Registros',
       aliases: ['logs/search'], requiresSession: true),
+  apiReference(Icons.menu_book_outlined, 'API reference', 'API-referanse',
+      'Referencia de API',
+      aliases: ['api', 'openapi', 'docs']),
   status(Icons.monitor_heart_outlined, 'Service status', 'Tjenestestatus',
       'Estado de servicios'),
   settings(Icons.person_outline, 'Settings', 'Innstillinger', 'Ajustes',
@@ -64,6 +67,7 @@ enum Destination {
         Destination.infra => 'infrastructure',
         Destination.logs ||
         Destination.cases ||
+        Destination.apiReference ||
         Destination.status ||
         Destination.projects ||
         Destination.repositories =>
