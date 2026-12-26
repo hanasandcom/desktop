@@ -164,7 +164,7 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
                           title: Text(r.alias,
                               maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: Text(
-                              '${r.owner}  ·  ${r.files} ${tr("files", "filer", "archivos")}',
+                              '${r.owner}  ·  ${r.files} ${tr("items", "elementer", "elementos")}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis),
                           trailing: const Icon(Icons.chevron_right),
@@ -190,11 +190,18 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
     ]);
   }
 
+  String date(String value) {
+    final d = DateTime.tryParse(value);
+    if (d == null) return value;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.day)}.${two(d.month)}.${two(d.year % 100)}';
+  }
+
   Widget preview(RemoteFile f) => SelectionArea(
       key: ValueKey(f.id),
       child: ListView(padding: const EdgeInsets.all(16), children: [
         Text(f.alias, style: Theme.of(context).textTheme.titleMedium),
-        Text('${f.owner}  ·  ${f.timestamp}',
+        Text('${f.owner}  ·  ${date(f.timestamp)}',
             style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 16),
         Text(f.text,
@@ -239,11 +246,23 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
                 onPressed: busy ? null : refresh,
                 icon: const Icon(Icons.refresh)),
             if (tree != null)
-              IconButton(
-                  tooltip: tr('Delete repository', 'Slett kodelager',
-                      'Eliminar repositorio'),
-                  onPressed: busy ? null : remove,
-                  icon: const Icon(Icons.delete_outline))
+              PopupMenuButton<String>(
+                  enabled: !busy,
+                  tooltip: tr('Repository actions', 'Handlinger for kodelager',
+                      'Acciones del repositorio'),
+                  onSelected: (_) => remove(),
+                  itemBuilder: (_) => [
+                        PopupMenuItem(
+                            value: 'remove',
+                            child: Text(
+                                tr(
+                                    'Delete repository ${selection!.alias}',
+                                    'Slett kodelager ${selection!.alias}',
+                                    'Eliminar repositorio ${selection!.alias}'),
+                                style: TextStyle(
+                                    color:
+                                        Theme.of(context).colorScheme.error)))
+                      ])
           ]),
           if (busy)
             const LinearProgressIndicator()

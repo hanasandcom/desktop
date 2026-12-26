@@ -119,13 +119,17 @@ void main() {
         await t.pumpAndSettle();
       }
 
+      expect(find.textContaining('2 items'), findsOneWidget);
       await tap(find.text('coast'));
       await tap(find.text('README.md'));
       expect(find.text('A coastal project'), findsOneWidget);
-      await tap(find.byTooltip('Delete repository'));
+      expect(find.textContaining('21.12.26'), findsOneWidget);
+      await tap(find.byTooltip('Repository actions'));
+      await tap(find.text('Delete repository coast'));
       await tap(find.text('Cancel'));
       expect(session.deletes, 0);
-      await tap(find.byTooltip('Delete repository'));
+      await tap(find.byTooltip('Repository actions'));
+      await tap(find.text('Delete repository coast'));
       await tap(find.text('Delete'));
       expect(session.deletes, 1);
       expect(find.text('A coastal project'), findsNothing);
