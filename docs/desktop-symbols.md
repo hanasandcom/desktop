@@ -21,6 +21,7 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `sparkles` | `auto_awesome` | chat_pane, navigation | 005-DesktopSection.swift L46
 `sparkles` | `auto_awesome_outlined` | vm_create_fields | 005-DesktopSection.swift L46
 `chart.bar` | `bar_chart` | chat_visual | 182-BrowserWorkspace+Part03.swift L64
+`book.closed` | `book_outlined` | destinations, articles | 442-PublicArticleNativePanel.swift L55
 `photo.badge.exclamationmark` | `broken_image_outlined` | chat_browser_surface, gallery_image | 375-GalleryLibraryNativePanel.swift L791
 `ladybug` | `bug_report_outlined` | project_search | 423-LogErrorsNativePanel.swift L149
 `building.2` | `business` | main | 299-OrganizationApiKeysNativePanel.swift L60
@@ -121,6 +122,7 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `rotate.right` | `rotate_right` | document_review, documents_pane | Difference — 170-DocumentWorkspace.swift L85 and L113 use text Rotate actions.
 `dot.radiowaves.left.and.right` | `rss_feed` | destinations | 138-RecentTestsNativePanel+Part02.swift L172
 `square.and.arrow.down` | `save_outlined` | projects_pane | 423-SandboxStoredReportNativePanel.swift L40
+`clock` | `schedule` | articles | 442-PublicArticleNativePanel.swift L182
 `magnifyingglass` | `search` | chat_targets, destinations, vm_inventory, mail_pane, main, cases, navigation, project_search, projects_pane | 446-CasesDevelopmentNativePanel.swift L195
 `magnifyingglass` | `search_off` | mail_pane | 446-CasesDevelopmentNativePanel.swift L195
 `magnifyingglass` | `search_rounded` | desktop_style | 446-CasesDevelopmentNativePanel.swift L195
