@@ -87,7 +87,43 @@ class _DesktopShellState extends State<DesktopShell> {
   LogFeed requestedFeed = LogFeed.search;
   int feedRequest = 0;
   final collapsed = <String>{};
-  String filter = "";
+  final selectedRow = GlobalKey();
+  final sidebarQuery = TextEditingController();
+  String get filter => sidebarQuery.text;
+  static const groupedPages = {
+    'tools': [Destination.notes, Destination.apiReference, Destination.help],
+    'monitoring': [
+      Destination.cases,
+      Destination.logs,
+      Destination.status,
+      Destination.activity
+    ]
+  };
+  @override
+  void dispose() {
+    sidebarQuery.dispose();
+    super.dispose();
+  }
+
+  void reveal(Destination next) {
+    for (final group in groupedPages.entries) {
+      if (group.value.contains(next)) collapsed.remove(group.key);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || current != next) return;
+      final row = selectedRow.currentContext;
+      if (row == null) return;
+      final scroll = Scrollable.maybeOf(row);
+      if (scroll == null) return;
+      final box = row.findRenderObject() as RenderBox;
+      final viewport = scroll.context.findRenderObject() as RenderBox;
+      final y = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
+      if (y < 0 || y + box.size.height > viewport.size.height) {
+        Scrollable.ensureVisible(row, alignment: y < 0 ? 0 : 1);
+      }
+    });
+  }
+
   Destination current = Destination.settings;
   Map<String, dynamic>? mailTarget;
 
@@ -107,15 +143,18 @@ class _DesktopShellState extends State<DesktopShell> {
         if (!available(next)) return;
         if (next == Destination.chat) {
           showHistory = true;
-          filter = "";
+          sidebarQuery.clear();
         }
+        if (!Destination.matches([next], filter).contains(next))
+          sidebarQuery.clear();
+        reveal(next);
         visited.add(next);
         current = next;
       });
   void authenticate(DesktopSession? value) {
     if (session != null) ChatPane.endSession(session!);
     setState(() {
-      filter = "";
+      sidebarQuery.clear();
       showHistory = true;
       requestedFeed = LogFeed.search;
       mailTarget = null;
@@ -142,6 +181,7 @@ class _DesktopShellState extends State<DesktopShell> {
       final account = page == Destination.settings;
       final selected = current == page;
       return Padding(
+          key: selected && !account ? selectedRow : null,
           padding:
               EdgeInsets.symmetric(horizontal: expanded ? 16 : 6, vertical: 2),
           child: Tooltip(
@@ -206,11 +246,11 @@ class _DesktopShellState extends State<DesktopShell> {
       final groups = {
         'tools': (
           context.tr('Tools', 'Verktøy', 'Herramientas'),
-          [Destination.notes, Destination.apiReference, Destination.help]
+          groupedPages['tools']!
         ),
         'monitoring': (
           context.tr('Monitoring', 'Overvåking', 'Monitoreo'),
-          [Destination.cases, Destination.logs, Destination.status, Destination.activity]
+          groupedPages['monitoring']!
         )
       };
       final grouped = groups.values.expand((group) => group.$2).toSet();
@@ -358,7 +398,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                   key: ValueKey(scope),
                                   style:
                                       DesktopStyle.label.copyWith(fontSize: 12),
-                                  onChanged: (v) => setState(() => filter = v),
+                                  controller: sidebarQuery,
+                                  onChanged: (_) => setState(() {}),
                                   decoration: DesktopStyle(context).search(context.tr('Search tools and pages', 'Søk i verktøy og sider', 'Buscar herramientas y páginas')).copyWith(
                                       hintStyle: DesktopStyle.label.copyWith(
                                           fontSize: 12, color: style.textSoft),
@@ -383,9 +424,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                     key: ValueKey(scope),
                                     session: s,
                                     showNew: true))
-                            : ListView(
-                                padding: EdgeInsets.zero,
-                                children: navigationRows())),
+                            : SingleChildScrollView(
+                                child: Column(children: navigationRows()))),
                     const Divider(height: 14, indent: 16, endIndent: 16),
                     if (expanded && s != null)
                       Row(children: [

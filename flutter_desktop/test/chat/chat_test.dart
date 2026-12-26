@@ -174,6 +174,33 @@ Future<_Session> signIn(WidgetTester t, double width) async {
 }
 
 void main() {
+  testWidgets('shortcut reveals a selected child in a collapsed group',
+      (t) async {
+    final session = await signIn(t, 860);
+    await t.tap(find.byTooltip('Home'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Monitoring'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Monitoring'));
+    await t.pumpAndSettle();
+    expect(find.text('Monitoring cases'), findsNothing);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await t.pumpAndSettle();
+    await t.enterText(
+        find.descendant(
+            of: find.byType(CommandPalette), matching: find.byType(TextField)),
+        'cases/monitoring');
+    await t.pump();
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(find.byType(CommandPalette), findsNothing);
+    expect(find.text('Monitoring cases').first.hitTestable(), findsOneWidget);
+    ChatStore.endSession(session);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
       'closing the last chat view drains only queued turns and releases the requester',
       (t) async {
