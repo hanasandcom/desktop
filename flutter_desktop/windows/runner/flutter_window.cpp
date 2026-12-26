@@ -94,6 +94,10 @@ bool FlutterWindow::OnCreate() {
       const auto* bytes = std::get_if<std::vector<uint8_t>>(call.arguments());
       result->Success(flutter::EncodableValue(
           bytes && CopyScreenshotToClipboard(window, *bytes)));
+    } else if (method == "printPng") {
+      const auto* bytes = call.arguments()
+          ? std::get_if<std::vector<uint8_t>>(call.arguments()) : nullptr;
+      result->Success(flutter::EncodableValue(bytes && PrintScreenshot(window, *bytes)));
     } else if (method == "enterCaptureOverlay") {
       previous_placement_.length = sizeof(WINDOWPLACEMENT);
       if (!capture_overlay_ && GetWindowPlacement(window, &previous_placement_)) {

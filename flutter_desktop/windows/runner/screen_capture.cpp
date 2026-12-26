@@ -1,5 +1,8 @@
 #include "screen_capture.h"
 
+#include <commdlg.h>
+#include <algorithm>
+
 #include <wincodec.h>
 #include <wrl/client.h>
 #include <cstring>
@@ -57,7 +60,9 @@ std::vector<uint8_t> CaptureMonitorAtPointer(RECT* frame) {
   return bytes;
 }
 
-bool CopyScreenshotToClipboard(HWND owner, const std::vector<uint8_t>& png) {
+namespace {
+bool DecodeScreenshot(const std::vector<uint8_t>& png, BITMAPINFO* info,
+                      std::vector<uint8_t>* pixels) {
   if (png.empty() || png.size() > 160000000) return false;
   ComPtr<IWICImagingFactory> factory;
   ComPtr<IWICStream> stream;
@@ -81,30 +86,91 @@ bool CopyScreenshotToClipboard(HWND owner, const std::vector<uint8_t>& png) {
     return false;
   }
 
+  auto& header = info->bmiHeader;
+  header.biSize = sizeof(BITMAPINFOHEADER);
+  header.biWidth = static_cast<LONG>(width);
+  header.biHeight = -static_cast<LONG>(height);
+  header.biPlanes = 1;
+  header.biBitCount = 32;
+  header.biCompression = BI_RGB;
   const UINT pixel_count = width * height * 4;
-  HGLOBAL dib = GlobalAlloc(GMEM_MOVEABLE, sizeof(BITMAPINFOHEADER) + pixel_count);
+  pixels->resize(pixel_count);
+  return SUCCEEDED(converter->CopyPixels(nullptr, width * 4, pixel_count,
+                                         pixels->data()));
+}
+}  // namespace
+
+bool CopyScreenshotToClipboard(HWND owner, const std::vector<uint8_t>& png) {
+  BITMAPINFO info{};
+  std::vector<uint8_t> pixels;
+  if (!DecodeScreenshot(png, &info, &pixels)) return false;
+  HGLOBAL dib = GlobalAlloc(GMEM_MOVEABLE, sizeof(BITMAPINFOHEADER) + pixels.size());
   if (!dib) return false;
   auto* header = static_cast<BITMAPINFOHEADER*>(GlobalLock(dib));
   if (!header) {
     GlobalFree(dib);
     return false;
   }
-  *header = {};
-  header->biSize = sizeof(BITMAPINFOHEADER);
-  header->biWidth = static_cast<LONG>(width);
-  header->biHeight = -static_cast<LONG>(height);
-  header->biPlanes = 1;
-  header->biBitCount = 32;
-  header->biCompression = BI_RGB;
-  const HRESULT converted = converter->CopyPixels(nullptr, width * 4, pixel_count,
-                                                    reinterpret_cast<BYTE*>(header + 1));
+  *header = info.bmiHeader;
+  std::copy(pixels.begin(), pixels.end(), reinterpret_cast<BYTE*>(header + 1));
   GlobalUnlock(dib);
 
   bool success = false;
-  if (SUCCEEDED(converted) && OpenClipboard(owner)) {
+  if (OpenClipboard(owner)) {
     success = EmptyClipboard() && SetClipboardData(CF_DIB, dib);
     CloseClipboard();
   }
   if (!success) GlobalFree(dib);
   return success;
+}
+
+bool PrintScreenshot(HWND owner, const std::vector<uint8_t>& png) {
+  BITMAPINFO info{};
+  std::vector<uint8_t> pixels;
+  if (!DecodeScreenshot(png, &info, &pixels)) return false;
+
+  PRINTDLGW dialog{};
+  dialog.lStructSize = sizeof(dialog);
+  dialog.hwndOwner = owner;
+  dialog.Flags = PD_RETURNDC | PD_NOSELECTION | PD_NOPAGENUMS | PD_USEDEVMODECOPIESANDCOLLATE;
+  const bool accepted = PrintDlgW(&dialog) != FALSE;
+  if (dialog.hDevMode) GlobalFree(dialog.hDevMode);
+  if (dialog.hDevNames) GlobalFree(dialog.hDevNames);
+  HDC printer = dialog.hDC;
+  if (!accepted || !printer) {
+    if (printer) DeleteDC(printer);
+    return false;
+  }
+
+  const int page_width = GetDeviceCaps(printer, HORZRES);
+  const int page_height = GetDeviceCaps(printer, VERTRES);
+  const int dpi_x = GetDeviceCaps(printer, LOGPIXELSX);
+  const int dpi_y = GetDeviceCaps(printer, LOGPIXELSY);
+  const int source_width = info.bmiHeader.biWidth;
+  const int source_height = -info.bmiHeader.biHeight;
+  bool printed = false;
+  if (page_width > 0 && page_height > 0 && dpi_x > 0 && dpi_y > 0) {
+    const auto scale = std::min(static_cast<double>(page_width) / source_width / dpi_x,
+                                static_cast<double>(page_height) / source_height / dpi_y);
+    const int width = std::max(1, static_cast<int>(source_width * scale * dpi_x));
+    const int height = std::max(1, static_cast<int>(source_height * scale * dpi_y));
+    DOCINFOW document{};
+    document.cbSize = sizeof(document);
+    document.lpszDocName = L"Hanasand Screenshot";
+    if (StartDocW(printer, &document) > 0) {
+      if (StartPage(printer) > 0) {
+        SetStretchBltMode(printer, HALFTONE);
+        SetBrushOrgEx(printer, 0, 0, nullptr);
+        const int rows = StretchDIBits(printer, (page_width - width) / 2,
+            (page_height - height) / 2, width, height, 0, 0, source_width,
+            source_height, pixels.data(), &info, DIB_RGB_COLORS, SRCCOPY);
+        if (rows != static_cast<int>(GDI_ERROR) && rows != 0 && EndPage(printer) > 0) {
+          printed = EndDoc(printer) > 0;
+        }
+      }
+      if (!printed) AbortDoc(printer);
+    }
+  }
+  DeleteDC(printer);
+  return printed;
 }

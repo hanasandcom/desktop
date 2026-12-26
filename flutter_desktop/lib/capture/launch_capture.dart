@@ -52,9 +52,7 @@ Future<void> launchCapture(
           builder: (editor) => CaptureEditor(
             image: frame.image,
             copy: (png) => _nativeAction('copyPng', png),
-            printImage: !Platform.isWindows
-                ? (png) => _nativeAction('printPng', png)
-                : null,
+            printImage: (png) => _nativeAction('printPng', png),
             save: (png) async {
               final target =
                   await getSaveLocation(suggestedName: 'Screenshot.png');
