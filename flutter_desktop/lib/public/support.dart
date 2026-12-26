@@ -1,7 +1,14 @@
 import 'dart:math';
 import '../session.dart';
 
-typedef Ticket = ({String id, String subject, String status, DateTime updated});
+typedef Ticket = ({
+  String id,
+  String subject,
+  String status,
+  DateTime updated,
+  int? version,
+  int? rating
+});
 typedef TicketMessage = ({String sender, String text, DateTime sent});
 
 String submissionId() {
@@ -59,6 +66,8 @@ class PersonalSupport {
         id: id,
         subject: subject,
         status: status,
+        version: item['resolution_version'] as int?,
+        rating: item['feedback_rating'] as int?,
         updated: DateTime.parse(item['updated_at'])
       );
     }
@@ -84,6 +93,24 @@ class PersonalSupport {
       ));
     }
     return out;
+  }
+
+  Future<void> feedback(Ticket ticket, int stars, String comment) async {
+    _check(ticket);
+    if (ticket.status != 'closed' ||
+        ticket.rating != null ||
+        (ticket.version ?? -1) < 0 ||
+        stars < 1 ||
+        stars > 5 ||
+        comment.length > 2000) throw const FormatException();
+    final result =
+        await session.postJson('support/tickets/${ticket.id}/feedback', {
+      'rating': stars,
+      'comment': stars <= 3 ? comment.trim() : '',
+      'resolutionVersion': ticket.version,
+    });
+    _check(ticket);
+    if (result is! Map || result['ok'] != true) throw const FormatException();
   }
 
   Future<String> send(

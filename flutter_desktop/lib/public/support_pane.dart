@@ -193,9 +193,86 @@ class _SupportPaneState extends State<SupportPane> {
                                           style: ui.secondary),
                                       SelectableText(msg.text)
                                     ]));
-                          }))
+                          })),
+      if (t != null &&
+          t.status == 'closed' &&
+          (t.version ?? -1) >= 0 &&
+          t.rating == null)
+        Flexible(
+            flex: 1,
+            child: SingleChildScrollView(
+                child: _Rating(
+                    key: ValueKey(epoch),
+                    send: (stars, comment) async {
+                      final current = api;
+                      await current.feedback(t, stars, comment);
+                      if (mounted && identical(current, api)) await load(t.id);
+                    }))),
     ]);
   }
+}
+
+class _Rating extends StatefulWidget {
+  const _Rating({super.key, required this.send});
+  final Future<void> Function(int, String) send;
+  @override
+  State<_Rating> createState() => _RatingState();
+}
+
+class _RatingState extends State<_Rating> {
+  int stars = 0;
+  String comment = '';
+  bool busy = false, failed = false;
+
+  Future<void> submit() async {
+    if (busy || stars == 0) return;
+    setState(() {
+      busy = true;
+      failed = false;
+    });
+    try {
+      await widget.send(stars, comment);
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          busy = false;
+          failed = true;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(
+            context.tr('Rate this conversation', 'Vurder samtalen',
+                'Valora la conversación'),
+            style: DesktopStyle.label),
+        Wrap(children: [
+          for (int i = 1; i <= 5; i++)
+            IconButton(
+                tooltip: '$i / 5',
+                isSelected: i == stars,
+                icon: DesktopIcon(i <= stars ? Icons.star : Icons.star_border,
+                    size: 16),
+                onPressed: busy ? null : () => setState(() => stars = i)),
+        ]),
+        if (stars > 0 && stars <= 3)
+          TextField(
+              enabled: !busy,
+              maxLength: 2000,
+              onChanged: (v) => comment = v,
+              decoration: InputDecoration(
+                  hintText: context.tr('Optional comment', 'Valgfri kommentar',
+                      'Comentario opcional'))),
+        if (failed)
+          Text(context.tr('Could not confirm. Refresh before retrying.',
+              'Oppdater før nytt forsøk.', 'Actualiza antes de reintentar.')),
+        TextButton(
+            onPressed: busy || stars == 0 || failed ? null : submit,
+            child: Text(context.tr(
+                'Send feedback', 'Send vurdering', 'Enviar valoración'))),
+      ]);
 }
 
 class _Compose extends StatefulWidget {

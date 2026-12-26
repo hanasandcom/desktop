@@ -10,6 +10,7 @@ class Fixture extends Fake implements DesktopSession {
   @override
   String userId = 'test';
   String owner = 'test', status = 'open';
+  Map<String, dynamic>? feedback;
   bool staff = false;
   final id = submissionId();
   Completer<void>? gate;
@@ -27,6 +28,8 @@ class Fixture extends Fake implements DesktopSession {
             'user_id': owner,
             'subject': 'Example',
             'status': status,
+            'resolution_version': 4,
+            'feedback_rating': feedback?['rating'],
             'updated_at': '2026-04-05'
           }
         ]
@@ -48,6 +51,10 @@ class Fixture extends Fake implements DesktopSession {
   @override
   Future<Object?> postJson(String path, Map<String, dynamic> body,
       {String? idempotencyKey}) async {
+    if (path == 'support/tickets/$id/feedback') {
+      feedback = body;
+      return {'ok': true};
+    }
     requests.add(body['requestId']);
     if (requests.length == 1) throw TimeoutException('test');
     return {'ok': true, 'messageId': submissionId(), 'id': id};
@@ -59,6 +66,7 @@ void main() {
     expect(Destination.support.requiresSession, isTrue);
     expect(Destination.support.wireId, isNull);
     for (final path in [
+      'support/tickets/${submissionId()}/feedback',
       'support/my-tickets',
       'support/tickets',
       'support/tickets/${submissionId()}/messages'
@@ -116,6 +124,24 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('Private draft'), findsNothing);
     expect([...old.requests, ...next.requests], isEmpty);
+  });
+  testWidgets('feedback uses current resolution and hides after submission',
+      (t) async {
+    final s = Fixture()..status = 'closed';
+    await t
+        .pumpWidget(MaterialApp(home: Scaffold(body: SupportPane(session: s))));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Example'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('2 / 5'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'private note');
+    await t.tap(find.byTooltip('5 / 5'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Send feedback'));
+    await t.pumpAndSettle();
+    expect(s.feedback, {'rating': 5, 'comment': '', 'resolutionVersion': 4});
+    expect(find.text('Send feedback'), findsNothing);
   });
   for (final width in [320.0, 860.0, 1340.0]) {
     testWidgets('reply retry preserves submission ID at $width', (t) async {
