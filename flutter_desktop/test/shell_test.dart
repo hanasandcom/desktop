@@ -18,6 +18,27 @@ class LogoutFixture extends Fake implements DesktopSession {
 }
 
 void main() {
+  for (final width in [860.0, 1340.0]) {
+    testWidgets('signed out form stays aligned at $width', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 720);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      SharedPreferences.setMockInitialValues({});
+      await tester
+          .pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+      await tester.pumpAndSettle();
+      final user = tester.getRect(find.byType(TextField).first);
+      final password = tester.getRect(find.byType(TextField).last);
+      final submit = tester.getRect(find.byType(FilledButton));
+      expect(user.width, 420);
+      expect(password.left, user.left);
+      expect(submit.left, user.left);
+      expect(submit.right, user.right);
+      expect(tester.getRect(find.text('Graphite')).bottom, lessThan(720));
+    });
+  }
+
   testWidgets('Sign out clears local state before remote confirmation',
       (tester) async {
     final fixture = LogoutFixture();

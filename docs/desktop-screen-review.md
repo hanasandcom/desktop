@@ -17,6 +17,7 @@ The following decisions are from the Hanasand App reviewer. Pass names refer to 
 | Sidebar categories collapsed | 860, 1340 | pass2b |
 | Sidebar Files expanded with selected destination | 860, 1340 | pass3 |
 | Settings | 860, 1340 | pass3 |
+| Flutter Settings, signed out in Obsidian (widget fixtures only) | 860, 1340 | signin-after |
 | Documents, empty and one page | 860, 1340 | pass5 |
 | System containers, populated and empty | 860, 1340 | pass8 |
 | Notes, populated and empty | 860, 1340 | pass8 |

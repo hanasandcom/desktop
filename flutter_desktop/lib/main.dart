@@ -402,58 +402,98 @@ class _PreferencesState extends State<Preferences> {
   @override
   Widget build(BuildContext context) {
     final lang = Localizations.localeOf(context).languageCode;
-    return ListView(padding: const EdgeInsets.all(20), children: [
-      if (widget.session == null) ...[
-        TextField(
-            controller: name,
-            enabled: !busy,
-            decoration: InputDecoration(
-                labelText: context.tr('Username', 'Brukernavn', 'Usuario'))),
-        TextField(
-            controller: password,
-            enabled: !busy,
-            obscureText: true,
-            enableSuggestions: false,
-            autocorrect: false,
-            onSubmitted: (_) => login(),
-            decoration: InputDecoration(
-                labelText: context.tr('Password', 'Passord', 'Contraseña'))),
-        if (issue != null)
-          Text(issue!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-                onPressed: busy ? null : login,
-                child:
-                    Text(context.tr('Sign in', 'Logg inn', 'Iniciar sesión')))),
-      ] else
-        ListTile(
-            title: Text(widget.session!.userId),
-            trailing: TextButton(
-                onPressed: busy ? null : logout,
-                child:
-                    Text(context.tr('Log out', 'Logg ut', 'Cerrar sesión')))),
-      const Divider(height: 32),
-      Text(context.tr('Language', 'Språk', 'Idioma')),
-      Wrap(spacing: 8, children: [
-        for (final l in languages.entries)
-          ChoiceChip(
-              label: Text(l.value),
-              selected: lang == l.key,
-              onSelected: (_) => widget.change('language', l.key))
-      ]),
-      const Divider(height: 32),
-      Text(context.tr('Theme', 'Tema', 'Tema')),
-      Wrap(spacing: 8, children: [
-        for (final p in palettes.keys)
-          ChoiceChip(
-              label:
-                  Text(p == 'Light' ? context.tr('Light', 'Lys', 'Claro') : p),
-              selected: widget.palette == p,
-              onSelected: (_) => widget.change('theme', p))
-      ])
-    ]);
+    final colors = Theme.of(context).colorScheme;
+    final form = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.session == null) ...[
+            Text(context.tr('Account', 'Konto', 'Cuenta'),
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 16),
+            TextField(
+                controller: name,
+                textInputAction: TextInputAction.next,
+                autocorrect: false,
+                enableSuggestions: false,
+                enabled: !busy,
+                decoration: InputDecoration(
+                    border: const OutlineInputBorder(),
+                    labelText:
+                        context.tr('Username', 'Brukernavn', 'Usuario'))),
+            const SizedBox(height: 12),
+            TextField(
+                controller: password,
+                enabled: !busy,
+                obscureText: true,
+                enableSuggestions: false,
+                autocorrect: false,
+                onSubmitted: (_) => login(),
+                decoration: InputDecoration(
+                    border: const OutlineInputBorder(),
+                    labelText:
+                        context.tr('Password', 'Passord', 'Contraseña'))),
+            if (issue != null)
+              Text(issue!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            const SizedBox(height: 16),
+            SizedBox(
+                height: 40,
+                child: FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: colors.onSurface,
+                        foregroundColor: colors.surface,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8))),
+                    onPressed: busy ? null : login,
+                    child: Text(
+                        context.tr('Sign in', 'Logg inn', 'Iniciar sesión')))),
+          ] else
+            ListTile(
+                title: Text(widget.session!.userId),
+                trailing: TextButton(
+                    onPressed: busy ? null : logout,
+                    child: Text(
+                        context.tr('Log out', 'Logg ut', 'Cerrar sesión')))),
+          const Divider(height: 32),
+          Text(context.tr('Language', 'Språk', 'Idioma')),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            for (final l in languages.entries)
+              ChoiceChip(
+                  selectedColor: colors.surfaceContainer,
+                  checkmarkColor: colors.onSurface,
+                  labelStyle: TextStyle(color: colors.onSurface),
+                  label: Text(l.value),
+                  selected: lang == l.key,
+                  onSelected: (_) => widget.change('language', l.key))
+          ]),
+          const Divider(height: 32),
+          Text(context.tr('Theme', 'Tema', 'Tema')),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            for (final p in palettes.keys)
+              ChoiceChip(
+                  selectedColor: colors.surfaceContainer,
+                  checkmarkColor: colors.onSurface,
+                  labelStyle: TextStyle(color: colors.onSurface),
+                  label: Text(
+                      p == 'Light' ? context.tr('Light', 'Lys', 'Claro') : p),
+                  selected: widget.palette == p,
+                  onSelected: (_) => widget.change('theme', p))
+          ])
+        ]);
+    return SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Theme(
+                    data: Theme.of(context).copyWith(
+                        colorScheme:
+                            colors.copyWith(primary: colors.onSurface)),
+                    child: form))));
   }
 }
 
