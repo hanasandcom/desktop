@@ -46,6 +46,8 @@ class _Session extends Fake implements DesktopSession {
   final reads = <String>[];
   final uploads = <String>[];
   bool failUpload = false;
+  List<ChatJson> inventory = [];
+  final vmWrites = <String>[];
   final hostWrites = <ChatJson>[];
   final impact = Completer<Object?>();
   int hostReads = 0;
@@ -77,7 +79,7 @@ class _Session extends Fake implements DesktopSession {
       hostReads++;
       return impact.future;
     }
-    if (path == 'vms') return [];
+    if (path == 'vms') return inventory;
     expect(path, 'ai/workspace');
     return {
       'conversations': [
@@ -98,6 +100,10 @@ class _Session extends Fake implements DesktopSession {
   @override
   Future<Object?> postJson(String path, ChatJson body,
       {String? idempotencyKey}) async {
+    if (path.startsWith('vm/')) {
+      vmWrites.add(path);
+      return {};
+    }
     if (path == 'host-overview/ovh/power') {
       hostWrites.add(body);
       return {
@@ -168,6 +174,217 @@ Future<_Session> signIn(WidgetTester t, double width) async {
 }
 
 void main() {
+  testWidgets(
+      'closing the last chat view drains only queued turns and releases the requester',
+      (t) async {
+    final session = _Session();
+    await _connect(t, session);
+    final store = ChatStore.of(session);
+    final socket = session.sockets.single;
+    store.draft.text = 'first';
+    await store.send();
+    store.draft.text = 'second';
+    await t.pump();
+    await t.tap(find.byTooltip('Queue follow-up'));
+    await t.pump();
+    expect(store.queue.single.text, 'second');
+    await t.pumpWidget(const SizedBox());
+    for (final prompt in ['first', 'second']) {
+      expect(socket.closed, isFalse);
+      final request = socket.sent.last;
+      expect(request['userMessage']['content'], prompt);
+      socket.emit({
+        'type': 'prompt_complete',
+        'conversationId': request['conversationId'],
+        'assistantMessageId': request['assistantMessageId'],
+        'content': 'Done'
+      });
+      await t.pump();
+      await t.pump();
+    }
+    expect(socket.closed, isTrue);
+    expect(socket.sent.length, 2);
+    ChatStore.endSession(session);
+  });
+
+  testWidgets('send queued turns in edited order, retaining unsent input',
+      (t) async {
+    final session = _Session();
+    await _connect(t, session);
+    final store = ChatStore.of(session);
+    final socket = session.sockets.single;
+    for (final input in ['first', 'next', 'third', 'remove']) {
+      store.draft.text = input;
+      await store.send();
+      await t.pump();
+    }
+    expect(socket.sent.length, 1);
+    expect(find.byTooltip('Send now'), findsNothing);
+    await t.tap(find.byTooltip('Remove follow-up').last);
+    await t.pump();
+    await t.tap(find.byTooltip('Move to front').last);
+    await t.pump();
+    expect(store.queue.first.text, 'third');
+    await t.tap(find.byTooltip('Edit follow-up').first);
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.enterText(find.byType(TextFormField), 'edited');
+    await t.tap(find.text('Save'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(store.queue.map((e) => e.text), ['edited', 'next']);
+    expect(jsonEncode(session.writes), isNot(contains('edited')));
+    store.draft.text = 'unfinished';
+    for (final prompt in ['first', 'edited', 'next']) {
+      final request = socket.sent.last;
+      expect(request['userMessage']['content'], prompt);
+      final event = {
+        'type': 'prompt_complete',
+        'conversationId': request['conversationId'],
+        'assistantMessageId': request['assistantMessageId'],
+        'content': 'Done'
+      };
+      socket.emit(event);
+      socket.emit(event);
+      await t.pump();
+      await t.pump();
+    }
+    expect(socket.sent.length, 3);
+    expect(store.draft.text, 'unfinished');
+    expect(store.queue, isEmpty);
+    expect(store.pending, isNull);
+    await t.pumpWidget(const SizedBox());
+    ChatStore.endSession(session);
+  });
+
+  for (final stop in [true, false]) {
+    testWidgets('queue remains scoped and paused after stop=$stop', (t) async {
+      final session = _Session();
+      await _connect(t, session);
+      final store = ChatStore.of(session);
+      final socket = session.sockets.single;
+      store.draft.text = 'first';
+      await store.send();
+      store.draft.text = 'second';
+      await store.send();
+      if (stop) {
+        await store.stop();
+      } else {
+        socket.emit({
+          'type': 'prompt_error',
+          'conversationId': store.selected!.id,
+          'assistantMessageId': store.pending!.id
+        });
+      }
+      await t.pump();
+      final thread = store.selected;
+      expect(store.pending, isNull);
+      expect(store.queue.single.text, 'second');
+      store.select(null);
+      expect(store.queue, isEmpty);
+      store.select(thread);
+      expect(store.queue.single.text, 'second');
+      final current = session.sockets.last;
+      current.emit({
+        'type': 'snapshot',
+        'clients': [
+          {'name': 'model'}
+        ]
+      });
+      current.emit({'type': 'auth_ok'});
+      await t.pump();
+      expect(current.sent.length, stop ? 0 : 1);
+      await t.tap(find.byTooltip('Send now'));
+      await t.pump();
+      expect(current.sent.last['userMessage']['content'], 'second');
+      expect(store.queue, isEmpty);
+      await store.stop();
+      await t.pumpWidget(const SizedBox());
+      ChatStore.endSession(session);
+    });
+  }
+
+  for (final mode in [
+    'Start',
+    'Stop',
+    'Restart',
+    'revoked',
+    'stale',
+    'viewer',
+    'changed'
+  ]) {
+    testWidgets('VM menu uses current authorized canonical ID: $mode',
+        (t) async {
+      final session = await signIn(t, 860);
+      final store = ChatStore.of(session);
+      final vm = {
+        'name': 'vm-1',
+        'display_name': 'Test node',
+        'can_manage': mode != 'revoked',
+        'status': mode == 'Start' ? 'offline' : 'running'
+      };
+      session.inventory = [vm];
+      final thread = ChatThread('t', 'VMs', writable: mode != 'viewer');
+      thread.lines['reply'] = ChatLine.read({
+        'role': 'assistant',
+        'id': 'reply',
+        'content': 'Your VM',
+        'metadata': {
+          'toolActivities': [
+            {
+              'id': 'activity',
+              'state': 'completed',
+              'label': 'Checking VMs',
+              'targets': [
+                {
+                  'id': 'vm-1',
+                  'name': 'Old name',
+                  'type': 'vm',
+                  'state': 'stopped',
+                  'canManage': true
+                }
+              ]
+            }
+          ]
+        }
+      })!;
+      store.threads['t'] = thread;
+      store.select(thread);
+      await t.pumpAndSettle();
+      final button = find.byTooltip('Manage Old name');
+      if (mode == 'viewer') {
+        expect(button, findsNothing);
+      } else {
+        await t.tap(button);
+        await t.pumpAndSettle();
+        if (mode == 'revoked') {
+          expect(find.byType(SimpleDialog), findsNothing);
+        } else {
+          final action = ['stale', 'changed'].contains(mode) ? 'Restart' : mode;
+          expect(find.text('Test node'), findsOneWidget);
+          await t.tap(find.text(action).last);
+          await t.pumpAndSettle();
+          expect(session.vmWrites, isEmpty);
+          expect(find.text('Instance: vm-1'), findsOneWidget);
+          if (mode == 'stale')
+            session.inventory = [
+              {...vm, 'can_manage': false}
+            ];
+          if (mode == 'changed') store.select(null);
+          await t.tap(find.widgetWithText(FilledButton, action));
+          await t.pumpAndSettle();
+        }
+      }
+      expect(
+          session.vmWrites,
+          ['Start', 'Stop', 'Restart'].contains(mode)
+              ? ['vm/vm-1/${mode.toLowerCase()}']
+              : []);
+      await t.pumpWidget(const SizedBox());
+      ChatStore.endSession(session);
+    });
+  }
+
   const proposal = {
     'kind': 'host_power_preview',
     'data': {

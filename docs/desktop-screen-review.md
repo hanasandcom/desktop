@@ -27,6 +27,8 @@ The following decisions are from the Hanasand App reviewer. Pass names refer to 
 | Flutter Chat and Cmd+K, Mail search and selected message | 860, 1340 | results-mail, results-message (after) |
 | Flutter Chat and Cmd+K, seven VM results (default view) | 860, 1340 | results-infra (revised) |
 | Flutter Chat and Cmd+K, host proposal and Cmd+K confirmation (simulated only) | 860, 1340 | results-power (after), results-power-confirm (polish) |
+| Flutter Chat and Cmd+K follow-ups and edit dialog | 860, 1340 | results-queue (candidate) |
+| Flutter Chat and Cmd+K VM rows, action menu and restart confirmation (simulated) | 860, 1340 | results-controls (candidate) |
 | Flutter transcript Markdown, table and list fixtures | 860, 1340 | chatmd-after |
 | Flutter Settings, signed out in Obsidian (widget fixtures only) | 860, 1340 | signin-after |
 | Documents, empty and one page | 860, 1340 | pass5 |

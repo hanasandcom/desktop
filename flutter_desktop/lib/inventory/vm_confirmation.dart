@@ -1,8 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'machine.dart';
+import '../destinations.dart';
 
 Future<String?> confirmVmAction(
     BuildContext context, List<Machine> targets, String action, int skipped) {
+  final verb = switch (action) {
+    'Start' => context.tr('Start', 'Start', 'Iniciar'),
+    'Stop' => context.tr('Stop', 'Stopp', 'Detener'),
+    'Restart' => context.tr('Restart', 'Start på nytt', 'Reiniciar'),
+    _ => action
+  };
   final rename = action == 'Rename';
   final deleting = action == 'Delete';
   final challenge = 'DELETE ${targets.length}';
@@ -17,14 +24,15 @@ Future<String?> confirmVmAction(
                 : !deleting || value == challenge;
             return AlertDialog(
                 scrollable: true,
-                title: Text('$action $label?'),
+                title: Text('$verb $label?'),
                 content: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       for (final m in targets)
                         Text(targets.length == 1
-                            ? 'Instance: ${m.id}'
+                            ? context.tr('Instance: ${m.id}',
+                                'Instans: ${m.id}', 'Instancia: ${m.id}')
                             : m.name == m.id
                                 ? m.id
                                 : '${m.name} (${m.id})'),
@@ -47,14 +55,14 @@ Future<String?> confirmVmAction(
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Cancel')),
+                      child: Text(context.tr('Cancel', 'Avbryt', 'Cancelar'))),
                   FilledButton(
                       onPressed: valid ? () => Navigator.pop(ctx, value) : null,
                       child: Text(rename
                           ? 'Save'
                           : deleting
                               ? 'Schedule deletion'
-                              : action))
+                              : verb))
                 ]);
           }));
 }

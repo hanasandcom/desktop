@@ -5,7 +5,9 @@ Release on hold. The Flutter shell has nine destinations. The Mac [route review]
 - [x] Ubuntu 24.04 amd64 package at `0fccaa2` opens in an isolated display. Disposable staging login, workspace membership, VM read, chat authentication and logout passed. Browser interaction used a local isolated page.
 - [x] Chat and Cmd+K show saved Mail and machine results at 860 and 1340 points. Mail opens by mailbox and message ID.
 - [x] Simulated host power previews in both chat surfaces, including replay, refreshed impact and confirmation.
-- [ ] Queued chat follow-ups, direct VM controls, and a hosted browser session across clients.
+- [x] Conversation-scoped text follow-ups (session memory), edit, reorder and remove. Stop or interruption leaves queued items for manual resumption.
+- [x] Start, restart and stop from VM results. Simulated current permissions, revoked access and changed conversation. No live power requests.
+- [ ] Hosted browser session across clients. Staging has no browser worker.
 - [ ] Infrastructure detail tabs, telemetry history, services, access, console and VM creation beyond inventory and lifecycle actions.
 - [ ] Mail setup, rules and authenticated background recovery. Compare bulk actions beyond read, unread, archive and trash. Verify private attachments and translations with a disposable mailbox.
 - [ ] Gallery upload and album management, local review and scanner workflows beyond existing gallery browsing and document import/export.

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'documents/documents_pane.dart';
 import 'gallery/gallery_pane.dart';
 import 'chat/chat_pane.dart';
+import 'chat/chat_vm.dart';
 import 'inventory/vm_inventory.dart';
 import 'mail/mail_pane.dart';
 import 'releases/desktop_release_client.dart';
@@ -321,8 +322,10 @@ class _DesktopShellState extends State<DesktopShell> {
                                                 target: mailTarget)),
                                         Destination.infra => VmInventory(
                                             key: ValueKey(scope),
+                                            changes:
+                                                ChatVmActions.of(s!).revision,
                                             load: () => s.getJson('vms'),
-                                            get: s!.getJson,
+                                            get: s.getJson,
                                             post: s.postJson,
                                             put: s.putJson,
                                             remove: s.deleteWithBody),

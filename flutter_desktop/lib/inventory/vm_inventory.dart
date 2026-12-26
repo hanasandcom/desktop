@@ -10,10 +10,12 @@ class VmInventory extends StatefulWidget {
   const VmInventory(
       {super.key,
       required this.load,
+      this.changes,
       this.get,
       this.post,
       this.put,
       this.remove});
+  final Listenable? changes;
   final HostRead? get;
   final VmWrite? post, put, remove;
   final Future<Object?> Function() load;
@@ -72,13 +74,31 @@ class _VmInventoryState extends State<VmInventory> {
   @override
   void initState() {
     super.initState();
+    widget.changes?.addListener(_refresh);
     data = fetch();
+  }
+
+  void _refresh() {
+    if (mounted && !sending)
+      setState(() {
+        data = fetch();
+      });
+  }
+
+  @override
+  void didUpdateWidget(VmInventory oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.changes != oldWidget.changes) {
+      oldWidget.changes?.removeListener(_refresh);
+      widget.changes?.addListener(_refresh);
+    }
   }
 
   Future<List<Machine>> fetch() async => Machine.parse(await widget.load());
 
   @override
   void dispose() {
+    widget.changes?.removeListener(_refresh);
     search.dispose();
     super.dispose();
   }

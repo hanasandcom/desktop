@@ -13,6 +13,11 @@ import '../session.dart';
 import 'chat_data.dart';
 import 'chat_browser.dart';
 
+class FollowUp {
+  FollowUp(this.text);
+  String text;
+}
+
 // The shortcut and main pane share one connection per authenticated session.
 class ChatStore extends ChangeNotifier {
   ChatStore._(this.session);
@@ -36,6 +41,7 @@ class ChatStore extends ChangeNotifier {
     if (store == null) return;
     store._clearSlots();
     store._uploads.clear();
+    store._queues.clear();
     store._ended = true;
     store._disconnect();
     store._deadline?.cancel();
@@ -51,6 +57,52 @@ class ChatStore extends ChangeNotifier {
   void Function()? _cancelUpload;
 
   final draft = TextEditingController();
+  final _queues = <String, List<FollowUp>>{};
+  final _editing = <FollowUp>{};
+  List<FollowUp> get queue =>
+      List.unmodifiable(_queues[selected?.id] ?? const <FollowUp>[]);
+  bool get canQueue =>
+      pending != null &&
+      selected?.writable == true &&
+      !preparingImages &&
+      uploads.isEmpty &&
+      !_ended;
+
+  void removeFollowUp(FollowUp item) {
+    if (_queues[selected?.id]?.remove(item) == true) notifyListeners();
+  }
+
+  void moveFollowUp(FollowUp item, int to) {
+    final items = _queues[selected?.id];
+    if (items == null || to < 0 || to >= items.length || !items.remove(item))
+      return;
+    items.insert(to, item);
+    notifyListeners();
+  }
+
+  bool beginEdit(FollowUp item) => queue.contains(item) && _editing.add(item);
+  void endEdit(FollowUp item, String? value) {
+    if (!_editing.remove(item) || _ended || !queue.contains(item)) return;
+    final next = value?.trim();
+    if (next != null && next.isNotEmpty && next.length <= 16384)
+      item.text = next;
+    notifyListeners();
+  }
+
+  Future<void> sendNext() async {
+    final items = _queues[selected?.id];
+    if (items == null ||
+        items.isEmpty ||
+        busy ||
+        !ready ||
+        _ended ||
+        preparingImages ||
+        selected?.writable != true ||
+        _editing.isNotEmpty ||
+        threads[selected?.id] != selected) return;
+    await _send(items.removeAt(0));
+  }
+
   final _drafts = <String, String>{};
   final _buffers = <String, String>{};
   final threads = <String, ChatThread>{};
@@ -173,7 +225,11 @@ class ChatStore extends ChangeNotifier {
   bool get busy =>
       pending != null ||
       selected?.lines.values.any((line) => line.pending) == true;
-  bool get _needed => !_ended && (_users > 0 || pending != null);
+  // Keep the requester alive while the previous answer is being saved,
+  // even if its last view (for example Cmd+K) was just dismissed.
+  Object? _handoff;
+  bool get _needed =>
+      !_ended && (_users > 0 || pending != null || _handoff != null);
 
   void attach() {
     _users++;
@@ -281,6 +337,7 @@ class ChatStore extends ChangeNotifier {
       if (selected != null) {
         final current = threads[selected!.id];
         if (current == null) {
+          _queues.remove(selected!.id);
           _drafts[selected!.id] = draft.text;
           draft.text = _drafts[''] ?? '';
         }
@@ -301,6 +358,7 @@ class ChatStore extends ChangeNotifier {
 
   void select(ChatThread? thread) {
     if (pending != null || selected == thread) return;
+    _handoff = null;
     _clearBrowsers();
     _clearSlots();
     imageError = false;
@@ -409,6 +467,7 @@ class ChatStore extends ChangeNotifier {
   }
 
   void _disconnect() {
+    _handoff = null;
     _clearBrowsers();
     ++_generation;
     _connecting = false;
@@ -567,7 +626,18 @@ class ChatStore extends ChangeNotifier {
         line.readArtifacts(event['artifacts']);
       }
       if (mine) {
+        final next =
+            type == 'prompt_complete' && queue.isNotEmpty ? Object() : null;
+        _handoff = next;
         _finish(failed: type == 'prompt_error');
+        if (next != null) {
+          unawaited(_writes.then((_) async {
+            if (_handoff != next) return;
+            _handoff = null;
+            if (!_ended && !saveFailed && selected == thread) await sendNext();
+            if (!_needed && _socket != null) _disconnect();
+          }));
+        }
         return;
       }
       line
@@ -609,6 +679,7 @@ class ChatStore extends ChangeNotifier {
       ..updatedAt = updatedAt;
     thread.workspaceMeta['sidebarPinnedAt'] = event['sidebarPinnedAt'];
     if (archived) {
+      _queues.remove(id);
       threads.remove(id);
       if (selected == thread && pending == null) select(null);
     } else {
@@ -842,8 +913,20 @@ class ChatStore extends ChangeNotifier {
   }
 
   Future<void> send() async {
-    final prompt = draft.text.trim();
-    final batch = List.of(uploads);
+    if (canQueue) {
+      final value = draft.text.trim();
+      if (value.isEmpty || value.length > 16384) return;
+      (_queues[selected!.id] ??= []).add(FollowUp(value));
+      draft.clear();
+      notifyListeners();
+      return;
+    }
+    await _send(null);
+  }
+
+  Future<void> _send(FollowUp? queued) async {
+    final prompt = queued?.text ?? draft.text.trim();
+    final batch = queued == null ? List.of(uploads) : <ChatUpload>[];
     if (_ended ||
         busy ||
         !ready ||
@@ -851,6 +934,7 @@ class ChatStore extends ChangeNotifier {
         preparingImages ||
         (prompt.isEmpty && batch.isEmpty) ||
         prompt.length > 16384) return;
+    _handoff = null;
     final now = DateTime.now().toUtc();
     final user = ChatLine(freshId(), true, prompt, now.toIso8601String());
     user.images.addAll(batch.map((image) => ChatImage(preview: image.preview)));
@@ -867,8 +951,10 @@ class ChatStore extends ChangeNotifier {
     final context = thread.lines.values
         .where((m) => !m.pending && !m.failed && m.content.isNotEmpty)
         .toList();
-    uploads.clear();
-    imageError = false;
+    if (queued == null) {
+      uploads.clear();
+      imageError = false;
+    }
     selected = thread;
     pending = answer;
     saveFailed = false;
@@ -876,7 +962,7 @@ class ChatStore extends ChangeNotifier {
     _promote(thread);
     thread.lines[user.id] = user;
     thread.lines[answer.id] = answer;
-    draft.clear();
+    if (queued == null) draft.clear();
     if (creating) _drafts.remove('');
     notifyListeners();
     if (batch.isNotEmpty) {
@@ -923,9 +1009,23 @@ class ChatStore extends ChangeNotifier {
       pending = null;
       thread.lines.remove(user.id);
       thread.lines.remove(answer.id);
-      if (draft.text.isEmpty) draft.text = prompt;
+      if (queued != null) {
+        (_queues[thread.id] ??= []).insert(0, queued);
+      } else if (draft.text.isEmpty) {
+        draft.text = prompt;
+      } else if (!creating && prompt.isNotEmpty && batch.isEmpty) {
+        (_queues[thread.id] ??= []).insert(0, FollowUp(prompt));
+      }
       if (creating) {
         threads.remove(thread.id);
+        final unsent = _queues.remove(thread.id);
+        if (unsent != null && unsent.isNotEmpty) {
+          draft.text = [
+            prompt,
+            ...unsent.map((q) => q.text),
+            if (draft.text != prompt) draft.text
+          ].where((s) => s.isNotEmpty).join('\n\n');
+        }
         selected = null;
       }
       if (batch.isNotEmpty) {

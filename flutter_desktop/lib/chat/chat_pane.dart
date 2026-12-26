@@ -7,6 +7,7 @@ import '../destinations.dart';
 import 'chat_data.dart';
 import 'chat_mail.dart';
 import 'chat_targets.dart';
+import 'chat_vm.dart';
 import 'chat_browser.dart';
 import 'chat_visual.dart';
 import 'chat_images.dart';
@@ -15,6 +16,7 @@ import 'chat_markdown.dart';
 import 'chat_store.dart';
 
 part 'chat_history.dart';
+part 'chat_queue.dart';
 
 extension _Copy on BuildContext {
   String copy(String english, String norwegian, String spanish) =>
@@ -68,7 +70,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted &&
             store == captured &&
-            !store.busy &&
+            (!store.busy || store.canQueue) &&
             store.draft.text.isEmpty) {
           store.draft.text = widget.initialPrompt;
         }
@@ -238,6 +240,25 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
           if (targets.isNotEmpty)
             ChatTargets(targets,
                 key: ObjectKey(line),
+                manage: thread != null &&
+                        thread.writable &&
+                        widget.destinations.contains(Destination.infra)
+                    ? (id) => ChatVmActions.of(source.session)
+                            .open(context, source.session, id, () {
+                          final now = source.selected;
+                          return mounted &&
+                              attached &&
+                              source == store &&
+                              now != null &&
+                              now.writable &&
+                              now.id == thread.id &&
+                              now.lines[line.id]?.targets.any((t) =>
+                                      t['type'] == 'vm' &&
+                                      t['id'] == id &&
+                                      t['canManage'] == true) ==
+                                  true;
+                        })
+                    : null,
                 open: widget.destinations.contains(Destination.infra) &&
                         widget.navigate != null
                     ? () => widget.navigate!(Destination.infra)
@@ -324,15 +345,21 @@ class ChatComposer extends StatelessWidget {
         : !store.ready
             ? context.copy('Waiting for a model', 'Venter på modell',
                 'Esperando un modelo')
-            : context.copy('Ask AI', 'Spør KI', 'Preguntar a la IA');
+            : store.canQueue
+                ? context.copy(
+                    'Queue a follow-up',
+                    'Legg et oppfølgingsspørsmål i kø',
+                    'Añadir una pregunta a la cola')
+                : context.copy('Ask AI', 'Spør KI', 'Preguntar a la IA');
     return ValueListenableBuilder(
         valueListenable: store.draft,
         builder: (context, draft, _) {
           final canSend = store.ready &&
-              !store.busy &&
+              (!store.busy || store.canQueue) &&
               !store.preparingImages &&
               (draft.text.trim().isNotEmpty || store.uploads.isNotEmpty);
           return Column(mainAxisSize: MainAxisSize.min, children: [
+            if (store.queue.isNotEmpty) _QueueTray(store),
             if (store.imageError)
               Text(context.copy(
                   'Check the images and try again. Up to 25 images, 20 MB total.',
@@ -388,15 +415,22 @@ class ChatComposer extends StatelessWidget {
                           onPressed: store.busy || store.uploads.length >= 25
                               ? null
                               : store.pickImages),
-                  suffixIcon: store.pending != null
-                      ? IconButton(
+                  suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (store.pending != null)
+                      IconButton(
                           tooltip: context.copy('Stop', 'Stopp', 'Detener'),
                           icon: const Icon(Icons.pause_rounded),
-                          onPressed: store.stop)
-                      : IconButton(
-                          tooltip: context.copy('Send', 'Send', 'Enviar'),
-                          icon: const Icon(Icons.arrow_upward),
-                          onPressed: canSend ? store.send : null),
+                          onPressed: store.stop),
+                    IconButton(
+                        tooltip: store.canQueue
+                            ? context.copy('Queue follow-up', 'Legg i kø',
+                                'Añadir a la cola')
+                            : context.copy('Send', 'Send', 'Enviar'),
+                        icon: Icon(store.canQueue
+                            ? Icons.subdirectory_arrow_right
+                            : Icons.arrow_upward),
+                        onPressed: canSend ? store.send : null)
+                  ]),
                 ))
           ]);
         });

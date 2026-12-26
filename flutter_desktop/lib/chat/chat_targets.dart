@@ -79,9 +79,10 @@ const _states = <String, (String, String, String)>{
 };
 
 class ChatTargets extends StatefulWidget {
-  const ChatTargets(this.targets, {super.key, this.open});
+  const ChatTargets(this.targets, {super.key, this.open, this.manage});
   final List<Map<String, dynamic>> targets;
   final VoidCallback? open;
+  final ValueChanged<String>? manage;
 
   @override
   State<ChatTargets> createState() => _ChatTargetsState();
@@ -234,6 +235,15 @@ class _ChatTargetsState extends State<ChatTargets> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis)),
               ],
+              if (!host && row['canManage'] == true && widget.manage != null)
+                IconButton(
+                    constraints:
+                        const BoxConstraints.tightFor(width: 32, height: 32),
+                    padding: EdgeInsets.zero,
+                    tooltip: context.tr('Manage $name', 'Administrer $name',
+                        'Administrar $name'),
+                    icon: const Icon(Icons.more_horiz, size: 18),
+                    onPressed: () => widget.manage!(row['id'])),
             ]));
   }
 }
