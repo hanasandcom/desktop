@@ -7,6 +7,7 @@ final moduleSymbols = <IconData, String>{
   Icons.article_outlined: 'doc.richtext',
   Icons.schedule: 'clock',
   Icons.videocam_outlined: 'video',
+  Icons.videocam: 'video.fill',
   Icons.forum_outlined: 'bubble.left.and.bubble.right',
   Icons.support_agent: 'questionmark.bubble',
   // 209-IDEWorkspaceModel+Part06.codePlugins

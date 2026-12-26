@@ -628,10 +628,23 @@ class _LibraryViewState extends State<_LibraryView> {
       key: ObjectKey(photo),
       message: _label(photo),
       child: Stack(fit: StackFit.expand, children: [
-        if (photo.image)
-          GalleryImage(photo: photo, library: _library)
-        else
-          const Center(child: DesktopIcon(Icons.videocam_outlined, size: 22)),
+        GalleryImage(photo: photo, library: _library),
+        if (!photo.image)
+          Positioned(
+            bottom: 8,
+            right: 8,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Padding(
+                padding: EdgeInsets.all(6),
+                child:
+                    DesktopIcon(Icons.videocam, size: 14, color: Colors.white),
+              ),
+            ),
+          ),
         if (_selecting)
           Positioned(
               left: 6,

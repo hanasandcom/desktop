@@ -224,8 +224,8 @@ class GalleryLibrary {
     required bool Function() current,
   }) async {
     if (photo._account != session.userId ||
-        !photo.image ||
-        (photo.trashed && original)) throw const FormatException();
+        (original && (!photo.image || photo.trashed)))
+      throw const FormatException();
     if (_active >= 4) {
       final slot = Completer<void>();
       _waiting.add(slot);
@@ -246,6 +246,7 @@ class GalleryLibrary {
         } on SessionFailure catch (error) {
           // Some small images have no derivative. Never retry auth failures.
           if (error.status != 404 && error.status != 413) rethrow;
+          if (!photo.image) return null;
         }
       }
       if (!current()) return null;

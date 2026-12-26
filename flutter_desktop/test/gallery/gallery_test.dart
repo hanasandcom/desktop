@@ -70,6 +70,12 @@ void main() {
             .video(result.photos.single),
         throwsFormatException);
     expect(session.files, isEmpty);
+    session.thumbnailFailure = 404;
+    expect(
+        await GalleryLibrary(session)
+            .read(result.photos.single, original: false, current: () => true),
+        isNull);
+    expect(session.files, ['files/photo-1?thumbnail']);
   });
   test(
       'uses owner-scoped image list, default capture date order and native date fallback',
