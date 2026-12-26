@@ -120,8 +120,17 @@ class _DesktopShellState extends State<DesktopShell> {
   final shellFocus = FocusNode(debugLabel: "Desktop navigation");
   final sidebarQuery = TextEditingController();
   String get filter => sidebarQuery.text;
+  late final VoidCallback stopListeningForCapture;
+
+  @override
+  void initState() {
+    super.initState();
+    stopListeningForCapture = listenForGlobalCapture(context, () => session);
+  }
+
   @override
   void dispose() {
+    stopListeningForCapture();
     shellFocus.dispose();
     sidebarQuery.dispose();
     super.dispose();

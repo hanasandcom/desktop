@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -13,8 +14,26 @@ import 'capture_editor.dart';
 
 const _capture = MethodChannel('com.hanasand.desktop/capture');
 
+bool _captureInProgress = false;
+
+VoidCallback listenForGlobalCapture(
+    BuildContext context, DesktopSession? Function() currentSession) {
+  if (!supportsCapture) return () {};
+  _capture.setMethodCallHandler((call) async {
+    if (call.method != 'globalCaptureRequested') {
+      throw MissingPluginException();
+    }
+    if (context.mounted) {
+      unawaited(launchCapture(context, currentSession));
+    }
+  });
+  return () => _capture.setMethodCallHandler(null);
+}
+
 Future<void> launchCapture(
     BuildContext context, DesktopSession? Function() currentSession) async {
+  if (_captureInProgress || !context.mounted) return;
+  _captureInProgress = true;
   try {
     final screenshot = await _capture.invokeMethod<Uint8List>('captureScreen');
     if (screenshot == null || !context.mounted) return;
@@ -55,6 +74,8 @@ Future<void> launchCapture(
         : 'Screen capture is unavailable.';
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
+  } finally {
+    _captureInProgress = false;
   }
 }
 
