@@ -98,6 +98,41 @@ bool DecodeScreenshot(const std::vector<uint8_t>& png, BITMAPINFO* info,
   return SUCCEEDED(converter->CopyPixels(nullptr, width * 4, pixel_count,
                                          pixels->data()));
 }
+bool PrintScreenshotBitmap(HDC printer, const BITMAPINFO* bitmap,
+                           const std::vector<uint8_t>& pixels, const wchar_t* output) {
+  const auto& info = *bitmap;
+  const int page_width = GetDeviceCaps(printer, HORZRES);
+  const int page_height = GetDeviceCaps(printer, VERTRES);
+  const int dpi_x = GetDeviceCaps(printer, LOGPIXELSX);
+  const int dpi_y = GetDeviceCaps(printer, LOGPIXELSY);
+  const int source_width = info.bmiHeader.biWidth;
+  const int source_height = -info.bmiHeader.biHeight;
+  bool printed = false;
+  if (page_width > 0 && page_height > 0 && dpi_x > 0 && dpi_y > 0) {
+    const auto scale = std::min(static_cast<double>(page_width) / source_width / dpi_x,
+                                static_cast<double>(page_height) / source_height / dpi_y);
+    const int width = std::max(1, static_cast<int>(source_width * scale * dpi_x));
+    const int height = std::max(1, static_cast<int>(source_height * scale * dpi_y));
+    DOCINFOW document{};
+    document.cbSize = sizeof(document);
+    document.lpszDocName = L"Hanasand Screenshot";
+    document.lpszOutput = output;
+    if (StartDocW(printer, &document) > 0) {
+      if (StartPage(printer) > 0) {
+        SetStretchBltMode(printer, HALFTONE);
+        SetBrushOrgEx(printer, 0, 0, nullptr);
+        const int rows = StretchDIBits(printer, (page_width - width) / 2,
+            (page_height - height) / 2, width, height, 0, 0, source_width,
+            source_height, pixels.data(), &info, DIB_RGB_COLORS, SRCCOPY);
+        if (rows != static_cast<int>(GDI_ERROR) && rows != 0 && EndPage(printer) > 0) {
+          printed = EndDoc(printer) > 0;
+        }
+      }
+      if (!printed) AbortDoc(printer);
+    }
+  }
+  return printed;
+}
 }  // namespace
 
 bool CopyScreenshotToClipboard(HWND owner, const std::vector<uint8_t>& png) {
@@ -142,35 +177,15 @@ bool PrintScreenshot(HWND owner, const std::vector<uint8_t>& png) {
     return false;
   }
 
-  const int page_width = GetDeviceCaps(printer, HORZRES);
-  const int page_height = GetDeviceCaps(printer, VERTRES);
-  const int dpi_x = GetDeviceCaps(printer, LOGPIXELSX);
-  const int dpi_y = GetDeviceCaps(printer, LOGPIXELSY);
-  const int source_width = info.bmiHeader.biWidth;
-  const int source_height = -info.bmiHeader.biHeight;
-  bool printed = false;
-  if (page_width > 0 && page_height > 0 && dpi_x > 0 && dpi_y > 0) {
-    const auto scale = std::min(static_cast<double>(page_width) / source_width / dpi_x,
-                                static_cast<double>(page_height) / source_height / dpi_y);
-    const int width = std::max(1, static_cast<int>(source_width * scale * dpi_x));
-    const int height = std::max(1, static_cast<int>(source_height * scale * dpi_y));
-    DOCINFOW document{};
-    document.cbSize = sizeof(document);
-    document.lpszDocName = L"Hanasand Screenshot";
-    if (StartDocW(printer, &document) > 0) {
-      if (StartPage(printer) > 0) {
-        SetStretchBltMode(printer, HALFTONE);
-        SetBrushOrgEx(printer, 0, 0, nullptr);
-        const int rows = StretchDIBits(printer, (page_width - width) / 2,
-            (page_height - height) / 2, width, height, 0, 0, source_width,
-            source_height, pixels.data(), &info, DIB_RGB_COLORS, SRCCOPY);
-        if (rows != static_cast<int>(GDI_ERROR) && rows != 0 && EndPage(printer) > 0) {
-          printed = EndDoc(printer) > 0;
-        }
-      }
-      if (!printed) AbortDoc(printer);
-    }
-  }
+  const bool printed = PrintScreenshotBitmap(printer, &info, pixels, nullptr);
   DeleteDC(printer);
   return printed;
+}
+
+bool PrintScreenshotToPdf(HDC printer, const std::vector<uint8_t>& png,
+                          const wchar_t* output) {
+  BITMAPINFO info{};
+  std::vector<uint8_t> pixels;
+  return printer && output && *output && DecodeScreenshot(png, &info, &pixels) &&
+         PrintScreenshotBitmap(printer, &info, pixels, output);
 }

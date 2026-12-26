@@ -24,6 +24,47 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-pub
       - run: flutter build windows --release --no-pub
+      - name: Print a synthetic screenshot to PDF
+        timeout-minutes: 3
+        run: |
+          cmake --build build/windows/x64 --config Release --target print_pdf_probe
+          if ($LASTEXITCODE) { throw 'Print probe build failed' }
+          Start-Service Spooler
+          if (!(Get-Printer -Name 'Microsoft Print to PDF' -ErrorAction SilentlyContinue)) {
+            throw 'Microsoft Print to PDF is not installed on this runner'
+          }
+          Add-Type -AssemblyName System.Drawing
+          $png = Join-Path $env:RUNNER_TEMP 'screenshot-print-fixture.png'
+          $pdf = Join-Path $env:RUNNER_TEMP 'screenshot-print-fixture.pdf'
+          $bitmap = [System.Drawing.Bitmap]::new(320, 160)
+          try {
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try {
+              $graphics.Clear([System.Drawing.Color]::White)
+              $graphics.FillRectangle([System.Drawing.Brushes]::Navy, 20, 20, 120, 120)
+              $graphics.FillRectangle([System.Drawing.Brushes]::Orange, 180, 20, 120, 120)
+            } finally { $graphics.Dispose() }
+            $bitmap.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
+          } finally { $bitmap.Dispose() }
+          try {
+            & build/windows/x64/runner/Release/print_pdf_probe.exe $png $pdf
+            if ($LASTEXITCODE) { throw "Print probe failed ($LASTEXITCODE)" }
+            $deadline = [DateTime]::UtcNow.AddSeconds(25)
+            do {
+              Start-Sleep -Milliseconds 250
+              $raw = if (Test-Path $pdf) {
+                try { [System.IO.File]::ReadAllBytes($pdf) } catch { $null }
+              }
+              if ($raw -and $raw.Length -gt 1024) {
+                $text = [System.Text.Encoding]::ASCII.GetString($raw)
+                if ($text.StartsWith('%PDF-') -and $text.TrimEnd().EndsWith('%%EOF')) { break }
+              }
+              if ([DateTime]::UtcNow -ge $deadline) { throw 'The PDF print job did not complete' }
+            } while ($true)
+            Write-Output "Microsoft Print to PDF produced a complete $($raw.Length)-byte file."
+          } finally {
+            Remove-Item -LiteralPath $png,$pdf -ErrorAction SilentlyContinue
+          }
       - name: Test with bundled PDFium
         run: |
           $env:PDFIUM_PATH = (Resolve-Path 'build/windows/x64/runner/Release/pdfium.dll' -ErrorAction Stop).Path

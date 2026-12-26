@@ -39,3 +39,9 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+
+# Explicit CI target. The probe is excluded from all installer builds.
+add_executable(print_pdf_probe EXCLUDE_FROM_ALL "print_pdf_probe.cpp" "screen_capture.cpp")
+apply_standard_settings(print_pdf_probe)
+target_compile_definitions(print_pdf_probe PRIVATE "NOMINMAX")
+target_link_libraries(print_pdf_probe PRIVATE "ole32.lib" "windowscodecs.lib" "gdi32.lib" "comdlg32.lib")
