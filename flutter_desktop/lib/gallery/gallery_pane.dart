@@ -440,10 +440,17 @@ class _LibraryViewState extends State<_LibraryView> {
                 : _tr('No matching files', 'Ingen filer funnet',
                     'No se encontraron archivos')));
       return Center(
-          child: Text(_search.isEmpty && !_favorites && _month.isEmpty
-              ? _tr('No photos', 'Ingen bilder', 'Sin fotos')
-              : _tr('No matching photos', 'Ingen bilder funnet',
-                  'No hay fotos coincidentes')));
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.photo_outlined,
+            size: 32,
+            color:
+                Theme.of(context).colorScheme.onSurface.withValues(alpha: .52)),
+        const SizedBox(height: 10),
+        Text(_search.isEmpty && !_favorites && _month.isEmpty
+            ? _tr('No photos', 'Ingen bilder', 'Sin fotos')
+            : _tr('No matching photos', 'Ingen bilder funnet',
+                'No hay fotos coincidentes'))
+      ]));
     }
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: (_) {

@@ -20,6 +20,8 @@ class _Source extends Fake implements PdfDocument {
 class _Page extends DocumentPage {
   _Page(super.name, super.source, super.index);
   @override
+  Future<ui.Image?> preview() async => null;
+  @override
   Future<ui.Image?> thumbnail() async => null;
 }
 
@@ -122,5 +124,32 @@ void main() {
     expect(find.byTooltip('Remove page'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     expect(source.releases, 1);
+  });
+
+  testWidgets(
+      'full page review permits navigation and updates exported rotation',
+      (t) async {
+    final source = _Source();
+    final pages = [_Page('one.pdf', source, 0), _Page('one.pdf', source, 1)];
+    await t.pumpWidget(_app(DocumentsPane(
+        pick: () async => [XFile('one.pdf')], read: (_) async => pages)));
+    await _tap(t, 'Import files');
+    await _tap(t, 'Review page');
+    await _tap(t, 'Zoom in');
+    expect(
+        t
+            .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+            .transformationController!
+            .value
+            .getMaxScaleOnAxis(),
+        greaterThan(1));
+    await _tap(t, 'Next page');
+    expect(find.text('2 / 2'), findsOneWidget);
+    await t.tap(find.descendant(
+        of: find.byType(Dialog), matching: find.byTooltip('Rotate right')));
+    await t.pumpAndSettle();
+    await _tap(t, 'Close');
+    expect(pages.last.turns, 1);
+    expect(pages.first.turns, 0);
   });
 }

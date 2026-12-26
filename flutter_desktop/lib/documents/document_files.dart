@@ -27,9 +27,13 @@ class DocumentPage {
   PdfPage get original => source.pages[index];
   PdfPage get output => original.rotatedBy(PdfPageRotation.values[turns]);
 
-  Future<ui.Image?> thumbnail() {
+  Future<ui.Image?> thumbnail() => _render(440);
+
+  Future<ui.Image?> preview() => _render(2400);
+
+  Future<ui.Image?> _render(double extent) {
     final page = original;
-    final scale = 440 / math.max(page.width, page.height);
+    final scale = extent / math.max(page.width, page.height);
     return page.renderForDisplay(
       fullWidth: math.max(1.0, page.width * scale),
       fullHeight: math.max(1.0, page.height * scale),

@@ -5,7 +5,10 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:flutter/services.dart';
+import '../destinations.dart';
 import 'document_files.dart';
+part 'document_review.dart';
 
 class DocumentsPane extends StatefulWidget {
   const DocumentsPane({
@@ -224,16 +227,27 @@ class _DocumentsPaneState extends State<DocumentsPane> {
     final many = _pages.length > 1;
     return Column(key: ObjectKey(page), children: [
       Expanded(
-          child: RotatedBox(
-        quarterTurns: page.turns,
-        child: _Thumbnail(
-            page: page,
-            unavailable: _text(
-              'Preview unavailable',
-              'Forhåndsvisning utilgjengelig',
-              'Vista previa no disponible',
-            )),
-      )),
+          child: Tooltip(
+              message: _text('Review page', 'Vis side', 'Ver página'),
+              child: InkWell(
+                  onTap: _busy
+                      ? null
+                      : () async {
+                          await showDialog<void>(
+                              context: context,
+                              builder: (_) => _Review(pages: _pages, index: i));
+                          if (mounted) setState(() {});
+                        },
+                  child: RotatedBox(
+                    quarterTurns: page.turns,
+                    child: _Thumbnail(
+                        page: page,
+                        unavailable: _text(
+                          'Preview unavailable',
+                          'Forhåndsvisning utilgjengelig',
+                          'Vista previa no disponible',
+                        )),
+                  )))),
       const SizedBox(height: 6),
       Tooltip(
         message: page.name,
@@ -275,7 +289,12 @@ class _DocumentsPaneState extends State<DocumentsPane> {
 }
 
 class _Thumbnail extends StatefulWidget {
-  const _Thumbnail({required this.page, required this.unavailable});
+  const _Thumbnail(
+      {super.key,
+      required this.page,
+      required this.unavailable,
+      this.full = false});
+  final bool full;
   final DocumentPage page;
   final String unavailable;
 
@@ -296,7 +315,8 @@ class _ThumbnailState extends State<_Thumbnail> {
   Future<void> _render() async {
     ui.Image? image;
     try {
-      image = await widget.page.thumbnail();
+      image =
+          await (widget.full ? widget.page.preview() : widget.page.thumbnail());
     } catch (_) {
       // A page with an unavailable preview can still be exported.
     }
