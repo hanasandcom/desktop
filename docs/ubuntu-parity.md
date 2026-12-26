@@ -1,6 +1,6 @@
 # Ubuntu desktop parity
 
-Release on hold. The Flutter shell has fifteen destinations. The Mac [route review](desktop-screen-review.md) covers 113 paths including aliases, so those counts do not measure equivalent screens. A check marks a verified capability only.
+Release on hold. The Flutter shell has seventeen destinations. The Mac [route review](desktop-screen-review.md) covers 113 paths including aliases, so those counts do not measure equivalent screens. A check marks a verified capability only.
 
 - [x] Ubuntu 24.04 amd64 package at `0fccaa2` opens in an isolated display. Disposable staging login, workspace membership, VM read, chat authentication and logout passed. Browser interaction used a local isolated page.
 - [x] Chat and Cmd+K show saved Mail and machine results at 860 and 1340 points. Mail opens by mailbox and message ID.
