@@ -319,7 +319,7 @@ void main() {
       expect(store.draft.text, 'Here is my draft');
       expect(session.sockets, hasLength(1));
       await t.pumpWidget(const SizedBox());
-    });
+    }, variant: TargetPlatformVariant.desktop());
   }
 
   testWidgets('narrow sidebar opens history in a dismissible chooser',
@@ -333,7 +333,7 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
-  });
+  }, variant: TargetPlatformVariant.desktop());
 
   testWidgets(
       'shortcut routes exact aliases and lets questions continue in place',
@@ -377,7 +377,7 @@ void main() {
     expect(ChatStore.of(session).draft.text, 'start VM x');
     expect(session.writes, isEmpty);
     await t.pumpWidget(const SizedBox());
-  });
+  }, variant: TargetPlatformVariant.desktop());
 
   testWidgets(
       'new threads appear above recent conversations and below pinned ones',

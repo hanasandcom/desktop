@@ -12,7 +12,7 @@ jobs:
         working-directory: flutter_desktop
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Install pinned Flutter SDK
@@ -28,22 +28,38 @@ jobs:
         run: |
           $env:PDFIUM_PATH = (Resolve-Path 'build/windows/x64/runner/Release/pdfium.dll' -ErrorAction Stop).Path
           flutter test --no-pub
+      - name: Launch the signed-out desktop and verify the first window
+        timeout-minutes: 2
+        run: |
+          $folder = (Resolve-Path 'build/windows/x64/runner/Release').Path
+          $app = Start-Process -FilePath (Join-Path $folder 'hanasand_desktop.exe') -WorkingDirectory $folder -PassThru
+          try {
+            $deadline = [DateTime]::UtcNow.AddSeconds(45)
+            do {
+              Start-Sleep -Milliseconds 300
+              $app.Refresh()
+              if ($app.HasExited) { throw "Desktop exited during launch ($($app.ExitCode))" }
+              if ($app.MainWindowHandle -ne [IntPtr]::Zero -and $app.MainWindowTitle -eq 'Hanasand' -and $app.Responding) {
+                Write-Output 'The Hanasand window is visible and responsive after the first Flutter frame.'
+                break
+              }
+              if ([DateTime]::UtcNow -ge $deadline) { throw 'Desktop window did not become responsive' }
+            } while ($true)
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) {
+              throw 'Desktop did not close cleanly'
+            }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+            $app.Dispose()
+          }
       - name: Build unsigned test installer
         run: |
           $version = ((Select-String -Path pubspec.yaml -Pattern '^version: ([0-9.]+)').Matches[0].Groups[1].Value)
           if (!$version) { throw 'Missing version' }
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$version" packaging\windows.iss
           if ($LASTEXITCODE) { throw 'Installer failed' }
-          Get-FileHash build\Hanasand-Desktop-x64.exe -Algorithm SHA256
+          if (!(Test-Path build\Hanasand-Desktop-x64.exe -PathType Leaf)) { throw 'Missing installer' }
       - name: Validate unsigned MSIX with test identity
         run: |
           ./packaging/build-msix.ps1
-          Get-FileHash build\Hanasand-Desktop-x64.msix -Algorithm SHA256
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-x64-test
-          path: |
-            flutter_desktop/build/Hanasand-Desktop-x64.exe
-            flutter_desktop/build/Hanasand-Desktop-x64.msix
-          if-no-files-found: error
-          retention-days: 3
+          python packaging/verify-msix.py build/Hanasand-Desktop-x64.msix --test-identity

@@ -1,6 +1,6 @@
 # Windows Store preparation
 
-The Windows workflow produces an unsigned test MSIX and a separate unsigned Inno Setup installer. Neither is a Store submission. The example identity is reserved for package checks. Do not install test certificates or change sideloading policy.
+The Windows workflow launches the signed-out native application and checks that its window responds and closes. It builds and validates packages on the ephemeral runner without uploading them. Local packaging produces an unsigned test MSIX and a separate unsigned Inno Setup installer. Neither is a Store submission. The example identity is reserved for package checks. Do not install test certificates or change sideloading policy.
 
 From the Flutter project directory on Windows, build the x64 release using the SDK revision pinned in the Windows workflow. Run the following commands in PowerShell for an internal package check.
 
