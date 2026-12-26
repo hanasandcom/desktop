@@ -32,6 +32,9 @@ enum Destination {
       'Espacio de trabajo',
       requiresSession: true),
   updates(Icons.update, 'Updates', 'Oppdateringer', 'Actualizaciones'),
+  repositories(
+      Icons.source_outlined, 'Repositories', 'Kodelagre', 'Repositorios',
+      aliases: ['repos', 'repositories'], requiresSession: true),
   projects(Icons.code, 'Projects', 'Prosjekter', 'Proyectos',
       aliases: ['ide', 'code', 'editor']),
   notes(Icons.notes, 'Notes', 'Notater', 'Notas', requiresSession: true),
@@ -57,7 +60,11 @@ enum Destination {
   String? get wireId => switch (this) {
         Destination.gallery => 'images',
         Destination.infra => 'infrastructure',
-        Destination.cases || Destination.status || Destination.projects => null,
+        Destination.cases ||
+        Destination.status ||
+        Destination.projects ||
+        Destination.repositories =>
+          null,
         _ => name,
       };
 

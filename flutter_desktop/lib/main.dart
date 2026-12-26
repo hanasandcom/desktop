@@ -15,6 +15,7 @@ import 'releases/updates.dart';
 import 'session.dart';
 import 'notes/notes_pane.dart';
 import 'projects/projects_pane.dart';
+import 'projects/repositories_pane.dart';
 import 'status.dart';
 
 import 'destinations.dart';
@@ -316,6 +317,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                         Destination.status => const Services(),
                                         Destination.updates =>
                                           const Updates(version: version),
+                                        Destination.repositories =>
+                                          RepositoriesPane(key: ValueKey(scope), session: s!),
                                         Destination.projects =>
                                           const ProjectsPane(),
                                         Destination.documents =>
