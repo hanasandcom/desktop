@@ -1,3 +1,4 @@
+import 'cdn_preview.dart';
 import 'dart:async';
 import 'dart:collection';
 import 'dart:typed_data';
@@ -58,10 +59,14 @@ class GalleryPhoto {
 
   static GalleryPhoto decode(Object? raw, String owner) => _decode(raw, owner);
   static GalleryPhoto _decode(Object? raw, String owner,
-      {bool shared = false, bool trash = false}) {
+      {bool shared = false, bool trash = false, bool videos = false}) {
     if (raw is! Map ||
         raw['type'] is! String ||
-        (!trash && !_types.contains(raw['type'])) ||
+        (!trash &&
+            (videos
+                ? !CdnPreview.media.contains(raw['type']) ||
+                    !(raw['type'] as String).startsWith('video/')
+                : !_types.contains(raw['type']))) ||
         (!shared && raw['owner'] != null && raw['owner'] != owner) ||
         ((shared || trash) && (raw['owner'] is! String || raw['owner'] == '')))
       throw const FormatException();
@@ -109,11 +114,13 @@ class GalleryLibrary {
   Future<({List<GalleryPhoto> photos, List<String> months, bool more})> page(
       int offset, String search,
       {bool favorites = false,
+      bool videos = false,
       bool trash = false,
       GalleryAlbum? album,
       String month = ''}) async {
     final owner = session.userId;
-    if (offset < 0 ||
+    if (videos && (trash || favorites) ||
+        offset < 0 ||
         offset > 1000000 ||
         owner.isEmpty ||
         owner == '.' ||
@@ -133,7 +140,7 @@ class GalleryLibrary {
       'limit': '$pageSize',
       'offset': '$offset',
       'search': search.trim(),
-      if (!trash) 'media': 'images',
+      if (!trash) 'media': videos ? 'videos' : 'images',
       if (favorites) 'favorites': 'true',
       if (month.isNotEmpty) 'month': month,
     });
@@ -164,7 +171,8 @@ class GalleryLibrary {
       throw const FormatException();
     final photos = [
       for (final row in items)
-        GalleryPhoto._decode(row, owner, shared: album != null, trash: trash)
+        GalleryPhoto._decode(row, owner,
+            shared: album != null, trash: trash, videos: videos)
     ];
     return (
       photos: photos,
@@ -200,6 +208,15 @@ class GalleryLibrary {
   // without starting obsolete requests. No bytes enter the global ImageCache.
   final _waiting = Queue<Completer<void>>();
   int _active = 0;
+
+  Future<CdnPreview> video(GalleryPhoto photo) async {
+    if (photo._account != session.userId || photo.trashed || photo.image)
+      throw const FormatException();
+    final file = await session.previewFile(photo.id);
+    if (file.id != photo.id || !file.type.startsWith('video/'))
+      throw const FormatException();
+    return file;
+  }
 
   Future<Uint8List?> read(
     GalleryPhoto photo, {

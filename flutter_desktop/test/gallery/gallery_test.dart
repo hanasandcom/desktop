@@ -55,6 +55,23 @@ Widget _app(_Session session, {String lang = 'en'}) => MaterialApp(
 
 void main() {
   test(
+      'video filter is explicit and only accepts video rows for the current account',
+      () async {
+    final session = _Session((_) async => [
+          {..._photo(1), 'type': 'video/mp4'}
+        ]);
+    final result = await GalleryLibrary(session).page(0, '', videos: true);
+    expect(session.pages.single['media'], 'videos');
+    expect(result.photos.single.image, isFalse);
+    await expectLater(
+        GalleryLibrary(session).page(0, ''), throwsFormatException);
+    await expectLater(
+        GalleryLibrary(_Session((_) async => [], userId: 'other'))
+            .video(result.photos.single),
+        throwsFormatException);
+    expect(session.files, isEmpty);
+  });
+  test(
       'uses owner-scoped image list, default capture date order and native date fallback',
       () async {
     final session = _Session((_) async => [

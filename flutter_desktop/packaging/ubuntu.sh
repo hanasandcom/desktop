@@ -20,7 +20,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: Hanasand <support@hanasand.com>
 Depends: libglib2.0-bin, libgtk-3-0t64, libsecret-1-0, libjsoncpp25, libstdc++6, libgl1, libsqlite3-0, libgstreamer1.0-0, libgstreamer-plugins-base1.0-0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good
-Recommends: gnome-keyring
+Recommends: gnome-keyring, gstreamer1.0-libav
 Description: Hanasand desktop workspace
 CONTROL
 cat > "$root/usr/share/applications/com.hanasand.hanasand_desktop.desktop" <<DESKTOP

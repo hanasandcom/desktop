@@ -24,6 +24,9 @@ dependencies:
   camera: ^0.12.2
   camera_platform_interface: ^2.15.1
   camera_desktop: 3.1.0
+  video_player: ^2.14.1
+  video_player_linux: ^0.1.1
+  video_player_win: ^3.3.2
 dev_dependencies:
   flutter_test:
     sdk: flutter

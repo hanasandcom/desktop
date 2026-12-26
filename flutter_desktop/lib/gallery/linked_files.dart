@@ -1,3 +1,4 @@
+import 'video_preview.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -392,6 +393,10 @@ class _LinkedFilesState extends State<LinkedFiles> {
                       key: ObjectKey(preview),
                       original: true,
                       source: () async => preview.bytes)))
+        else if (preview.type.startsWith('video/'))
+          SizedBox(
+              height: 380,
+              child: VideoPreview(key: ObjectKey(preview), file: preview))
         else if (preview.text case final String content)
           SelectableText(content,
               style: TextStyle(

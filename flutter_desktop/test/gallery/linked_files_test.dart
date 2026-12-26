@@ -1,3 +1,4 @@
+import 'package:hanasand_desktop/gallery/video_preview.dart';
 import 'package:hanasand_desktop/main.dart' show CommandPalette;
 import 'package:hanasand_desktop/destinations.dart';
 import 'dart:async';
@@ -41,6 +42,25 @@ class Account extends Fake implements DesktopSession {
 }
 
 void main() {
+  test('native playback requires matching media container and MIME', () {
+    String check(String type, String signature) =>
+        containerExtension(CdnPreview.decode('sample', (
+          type: type,
+          bytes: Uint8List.fromList(signature.codeUnits),
+          disposition: ''
+        )));
+    expect(check('video/mp4', '\x00\x00\x00\x18ftypisom'), 'mp4');
+    expect(check('video/quicktime', '\x00\x00\x00\x18moov'), 'mov');
+    expect(check('video/webm', '\x1a\x45\xdf\xa3'), 'webm');
+    expect(check('video/ogg', 'OggS'), 'ogv');
+    for (final invalid in [
+      '#EXTM3U\nhttps://example.invalid/movie',
+      'OggS',
+      'ftp'
+    ]) {
+      expect(() => check('video/mp4', invalid), throwsFormatException);
+    }
+  });
   testWidgets('album link is local, masked and consumed only once', (t) async {
     FileIntent? result;
     await t.pumpWidget(MaterialApp(

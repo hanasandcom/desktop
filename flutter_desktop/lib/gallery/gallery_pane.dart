@@ -1,3 +1,6 @@
+import '../destinations.dart';
+import 'video_preview.dart';
+import 'cdn_preview.dart';
 import '../desktop_icon.dart';
 import '../desktop_style.dart';
 import '../desktop_theme.dart';
@@ -45,7 +48,7 @@ class _LibraryViewState extends State<_LibraryView> {
   bool _hasMore = true;
   bool _fetching = false;
   bool _failed = false;
-  bool _favorites = false;
+  bool _favorites = false, _videos = false;
   bool _trash = false, _writing = false, _albumError = false;
   GalleryPhoto? _confirm;
   GalleryAlbum? _album;
@@ -141,10 +144,14 @@ class _LibraryViewState extends State<_LibraryView> {
   }
 
   void _open(
-      {GalleryAlbum? album, bool favorites = false, bool trash = false}) {
+      {GalleryAlbum? album,
+      bool favorites = false,
+      bool trash = false,
+      bool videos = false}) {
     _input.clear();
     _album = album;
     _favorites = favorites;
+    _videos = videos;
     _trash = trash;
     _months = [];
     _month = '';
@@ -185,7 +192,11 @@ class _LibraryViewState extends State<_LibraryView> {
     });
     try {
       final result = await _library.page(start, _search,
-          favorites: _favorites, trash: _trash, album: _album, month: _month);
+          favorites: _favorites,
+          videos: _videos,
+          trash: _trash,
+          album: _album,
+          month: _month);
       final page = result.photos;
       if (!mounted || version != _version) return;
       setState(() {
@@ -266,7 +277,9 @@ class _LibraryViewState extends State<_LibraryView> {
           ? _tr('Trash', 'Papirkurv', 'Papelera')
           : _favorites
               ? _tr('Favorites', 'Favoritter', 'Favoritos')
-              : _tr('Photos', 'Bilder', 'Fotos'));
+              : _videos
+                  ? _tr('Videos', 'Videoer', 'Vídeos')
+                  : _tr('Photos', 'Bilder', 'Fotos'));
 
   Widget _sidebar() {
     Widget entry(
@@ -282,37 +295,40 @@ class _LibraryViewState extends State<_LibraryView> {
     return ListView.builder(
         primary: false,
         padding: EdgeInsets.zero,
-        itemCount: 4 + _albums.length + (_albumError ? 1 : 0),
+        itemCount: 5 + _albums.length + (_albumError ? 1 : 0),
         itemBuilder: (_, i) {
           if (i == 0)
             return entry(
                 _tr('Photos', 'Bilder', 'Fotos'),
                 Icons.photo_library_outlined,
-                !_trash && !_favorites && _album == null,
+                !_trash && !_videos && !_favorites && _album == null,
                 () => _open());
           if (i == 1)
+            return entry(_tr('Videos', 'Videoer', 'Vídeos'),
+                Icons.videocam_outlined, _videos, () => _open(videos: true));
+          if (i == 2)
             return entry(
                 _tr('Favorites', 'Favoritter', 'Favoritos'),
                 Icons.favorite_border,
                 _favorites,
                 () => _open(favorites: true));
-          if (i == 2)
+          if (i == 3)
             return entry(_tr('Trash', 'Papirkurv', 'Papelera'),
                 Icons.delete_outline, _trash, () => _open(trash: true));
-          if (i == 3)
+          if (i == 4)
             return _albums.isEmpty && !_albumError
                 ? const SizedBox.shrink()
                 : Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
                     child: Text(_tr('Albums', 'Album', 'Álbumes'),
                         style: Theme.of(context).textTheme.labelSmall));
-          if (i - 4 >= _albums.length)
+          if (i - 5 >= _albums.length)
             return entry(
                 _tr('Retry albums', 'Last album på nytt', 'Reintentar álbumes'),
                 Icons.refresh,
                 false,
                 _loadAlbums);
-          final album = _albums[i - 4];
+          final album = _albums[i - 5];
           return entry(
               album.name,
               album.pinned
@@ -337,11 +353,13 @@ class _LibraryViewState extends State<_LibraryView> {
             if (_albums.contains(i)) _open(album: i);
             return;
           }
-          _open(favorites: i == -2, trash: i == -3);
+          _open(favorites: i == -2, trash: i == -3, videos: i == -5);
         },
         itemBuilder: (_) => [
           PopupMenuItem(
               value: -1, child: Text(_tr('Photos', 'Bilder', 'Fotos'))),
+          PopupMenuItem(
+              value: -5, child: Text(_tr('Videos', 'Videoer', 'Vídeos'))),
           PopupMenuItem(
               value: -2,
               child: Text(_tr('Favorites', 'Favoritter', 'Favoritos'))),
@@ -452,10 +470,12 @@ class _LibraryViewState extends State<_LibraryView> {
         DesktopIcon(Icons.photo_outlined,
             size: 32, color: DesktopTheme.of(context).textTertiary),
         const SizedBox(height: 10),
-        Text(_search.isEmpty && !_favorites && _month.isEmpty
-            ? _tr('No photos', 'Ingen bilder', 'Sin fotos')
-            : _tr('No matching photos', 'Ingen bilder funnet',
-                'No hay fotos coincidentes'))
+        Text(_videos
+            ? _tr('No videos', 'Ingen videoer', 'Sin vídeos')
+            : _search.isEmpty && !_favorites && _month.isEmpty
+                ? _tr('No photos', 'Ingen bilder', 'Sin fotos')
+                : _tr('No matching photos', 'Ingen bilder funnet',
+                    'No hay fotos coincidentes'))
       ]));
     }
     return NotificationListener<ScrollMetricsNotification>(
@@ -608,7 +628,10 @@ class _LibraryViewState extends State<_LibraryView> {
       key: ObjectKey(photo),
       message: _label(photo),
       child: Stack(fit: StackFit.expand, children: [
-        GalleryImage(photo: photo, library: _library),
+        if (photo.image)
+          GalleryImage(photo: photo, library: _library)
+        else
+          const Center(child: DesktopIcon(Icons.videocam_outlined, size: 22)),
         if (_selecting)
           Positioned(
               left: 6,
@@ -719,13 +742,47 @@ class _LibraryViewState extends State<_LibraryView> {
                   onPressed: index > 0 ? () => _step(index - 1) : null),
             ]),
             Expanded(
-                child: InteractiveViewer(
-              key: ObjectKey(photo),
-              maxScale: 6,
-              child:
-                  GalleryImage(photo: photo, library: _library, original: true),
-            )),
+                child: !photo.image
+                    ? (_active
+                        ? _GalleryVideo(
+                            key: ObjectKey(photo),
+                            library: _library,
+                            photo: photo)
+                        : const SizedBox.shrink())
+                    : InteractiveViewer(
+                        key: ObjectKey(photo),
+                        maxScale: 6,
+                        child: GalleryImage(
+                            photo: photo, library: _library, original: true),
+                      )),
           ])),
     );
   }
+}
+
+class _GalleryVideo extends StatefulWidget {
+  const _GalleryVideo({super.key, required this.library, required this.photo});
+  final GalleryLibrary library;
+  final GalleryPhoto photo;
+  @override
+  State<_GalleryVideo> createState() => _GalleryVideoState();
+}
+
+class _GalleryVideoState extends State<_GalleryVideo> {
+  late Future<CdnPreview> result = widget.library.video(widget.photo);
+  @override
+  Widget build(BuildContext context) => FutureBuilder<CdnPreview>(
+      future: result,
+      builder: (context, snapshot) {
+        if (snapshot.hasError)
+          return Center(
+              child: IconButton(
+                  tooltip: context.tr('Retry', 'Prøv igjen', 'Reintentar'),
+                  onPressed: () => setState(
+                      () => result = widget.library.video(widget.photo)),
+                  icon: const DesktopIcon(Icons.refresh, size: 16)));
+        if (!snapshot.hasData)
+          return const Center(child: CircularProgressIndicator.adaptive());
+        return VideoPreview(file: snapshot.data!);
+      });
 }
