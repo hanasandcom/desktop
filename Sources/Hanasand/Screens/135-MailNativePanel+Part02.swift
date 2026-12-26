@@ -1,41 +1,25 @@
-import AppKit
-import ApplicationServices
-import Combine
-import CryptoKit
-import Darwin
-import Foundation
-import Network
-import PDFKit
 import SwiftUI
-import UniformTypeIdentifiers
-import WebKit
 
 extension MailNativePanel {
-
     var accountSetupPanel: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 10)], alignment: .leading, spacing: 10) {
-                CompactInfoCard(title: "Account", lines: [overview?.mailboxAddress ?? (model.selectedMailAccountUser.isEmpty ? "No mailbox selected" : model.selectedMailAccountUser)])
-                CompactInfoCard(title: "IMAP", lines: [mailServerLine(kind: "imap")])
-                CompactInfoCard(title: "SMTP", lines: [mailServerLine(kind: "smtp")])
-            }
+        VStack(alignment: .leading, spacing: 8) {
+            LabeledContent("Account", value: overview?.mailboxAddress ?? model.selectedMailAccountUser)
+            LabeledContent("IMAP", value: mailServerLine(kind: "imap"))
+            LabeledContent("SMTP", value: mailServerLine(kind: "smtp"))
             if let health = overview?.health {
-                HStack(spacing: 10) {
-                    CompactInfoCard(title: "Connection", lines: [health.status.capitalized, health.checkedAt.map { formatDateText($0, fallback: $0) } ?? "Not checked"])
-                    CompactInfoCard(title: "Queue", lines: ["\(health.queueDepth ?? 0) pending", health.smtpBannerLatencyMs.map { "SMTP \($0) ms" } ?? "SMTP latency unknown"])
+                LabeledContent("Connection", value: health.status.capitalized)
+                if let checked = health.checkedAt {
+                    LabeledContent("Checked", value: formatDateText(checked, fallback: checked))
                 }
-                if let checks = health.checks, !checks.isEmpty {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 10)], spacing: 10) {
-                        ForEach(checks) { check in
-                            CompactInfoCard(title: check.label ?? check.id, lines: [check.status?.capitalized ?? "Unknown", check.detail ?? "No detail"])
-                        }
-                    }
+                if let count = health.queueDepth { LabeledContent("Pending", value: String(count)) }
+                if let ms = health.smtpBannerLatencyMs { LabeledContent("SMTP latency", value: "\(ms) ms") }
+                ForEach(health.checks ?? []) { check in
+                    LabeledContent(check.label ?? check.id, value: check.status?.capitalized ?? "Unknown")
+                    if let detail = check.detail { Text(detail).font(.caption).foregroundStyle(theme.textSecondary) }
                 }
             }
-            Text("External mailbox connection is currently server-managed. Add/rotate accounts through Hanasand user provisioning; this client switches any mailbox exposed by the API.")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(theme.textTertiary)
         }
+        .textSelection(.enabled)
     }
 
     func mailServerLine(kind: String) -> String {
@@ -47,72 +31,73 @@ extension MailNativePanel {
     }
 
     func mailboxSidebar(_ overview: MailOverviewEnvelope) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            NativeGroupPanel(title: "Mailboxes", subtitle: overview.mailboxAddress ?? overview.mailboxUser ?? "Account") {
-                LazyVStack(alignment: .leading, spacing: 7) {
-                    ForEach(overview.mailboxes) { mailbox in
-                        mailboxButton(mailbox, selected: mailbox.id == model.selectedMailboxID || mailbox.id == overview.selectedMailboxId)
-                    }
+        List {
+            Section {
+                ForEach(overview.mailboxes) { mailbox in
+                    mailboxButton(mailbox, selected: mailbox.id == (overview.selectedMailboxId ?? model.selectedMailboxID))
                 }
+            } header: {
+                Text(overview.mailboxAddress ?? overview.mailboxUser ?? "Mailboxes").foregroundStyle(theme.text)
             }
-
-            if let accounts = overview.accessibleAccounts, !accounts.isEmpty {
-                NativeGroupPanel(title: "Shared mailboxes", subtitle: "") {
-                    ScrollView(.vertical, showsIndicators: true) {
-                        LazyVStack(alignment: .leading, spacing: 7) {
-                            ForEach(accounts.filter { $0.id.caseInsensitiveCompare(overview.mailboxUser ?? "") != .orderedSame }) { account in
-                                accountButton(account, currentUser: overview.mailboxUser)
+            let accounts = (overview.accessibleAccounts ?? []).filter {
+                $0.id.caseInsensitiveCompare(overview.mailboxUser ?? "") != .orderedSame
+            }
+            if !accounts.isEmpty {
+                Section {
+                    ForEach(accounts) { account in
+                        Button {
+                            showsMailboxNavigation = false
+                            Task { await model.selectMailAccount(account) }
+                        } label: {
+                            VStack(alignment: .leading) {
+                                if let name = account.name { Text(name) }
+                                Text(account.address).font(.caption)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .help(account.address)
+                        .accessibilityLabel(Text(account.address))
+                        .disabled(model.mailSendIsInFlight)
                     }
-                    .frame(maxHeight: 260)
+                } header: {
+                    Text("Shared mailboxes").foregroundStyle(theme.text)
                 }
             }
-
-            mailboxTools(overview)
-            filtersPanel(overview)
         }
+        .listStyle(.sidebar)
+        .frame(width: 340, height: 460)
     }
 
     func mailboxButton(_ mailbox: MailOverviewEnvelope.Mailbox, selected: Bool) -> some View {
         Button {
+            showsMailboxNavigation = false
             Task { await model.selectMailbox(mailbox) }
         } label: {
-            HStack(spacing: 8) {
+            HStack {
                 Image(systemName: mailboxIcon(mailbox))
-                    .frame(width: 18)
-                    .foregroundStyle(selected ? theme.accent : theme.textTertiary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(mailbox.displayName)
-                        .font(.system(size: 12, weight: .black))
-                        .foregroundStyle(theme.text)
-                        .lineLimit(1)
-                    Text(mailbox.countLabel)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(theme.textTertiary)
-                }
+                    .foregroundStyle(theme.textSecondary)
+                    .frame(width: 20)
+                    .accessibilityHidden(true)
+                Text(mailbox.displayName).lineLimit(1)
                 Spacer()
                 if let unread = mailbox.unreadEmails, unread > 0 {
-                    Text("\(unread)")
-                        .font(.system(size: 10, weight: .black))
-                        .foregroundStyle(theme.background)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(theme.accent)
-                        .clipShape(Capsule())
+                    Text("\(unread)").font(.caption.monospacedDigit())
                 }
+                if selected { Image(systemName: "checkmark") }
             }
-            .padding(10)
-            .background(selected ? theme.accentSoft : theme.cardRaised)
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(mailbox.countLabel)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .contextMenu {
-            Button("Move selected here") {
-                Task { await model.moveSelectedMail(to: mailbox) }
-            }
-            Button("Refresh") {
-                Task { await model.selectMailbox(mailbox) }
+            if !model.selectedMailMessageIDs.isEmpty {
+                Button("Move selected here") {
+                    showsMailboxNavigation = false
+                    Task { await model.moveSelectedMail(to: mailbox) }
+                }
             }
         }
     }
@@ -127,33 +112,5 @@ extension MailNativePanel {
         case "drafts": return "doc.text"
         default: return mailbox.parentId == nil ? "folder" : "folder.fill"
         }
-    }
-
-    func accountButton(_ account: MailOverviewEnvelope.Account, currentUser: String?) -> some View {
-        let isActive = account.id == currentUser || account.id == model.selectedMailAccountUser
-        return Button {
-            Task { await model.selectMailAccount(account) }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: isActive ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isActive ? theme.accent : theme.textTertiary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(account.name ?? account.id)
-                        .font(.system(size: 11, weight: .black))
-                        .foregroundStyle(theme.text)
-                        .lineLimit(1)
-                    Text(account.address)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(theme.textTertiary)
-                        .lineLimit(1)
-                }
-                Spacer()
-            }
-            .padding(9)
-            .background(isActive ? theme.accentSoft : theme.cardRaised)
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .disabled(model.mailSendIsInFlight)
     }
 }

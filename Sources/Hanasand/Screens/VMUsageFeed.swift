@@ -14,6 +14,7 @@ extension EnvironmentValues {
 /// One bulk poll per visible inventory, including its detail view.
 struct VMUsageFeed: ViewModifier {
     @EnvironmentObject private var model: DesktopAgentModel
+    @Environment(\.scenePhase) private var scenePhase
     @State private var samples: [String: VMUsage] = [:]
     @State private var loadedScope = ""
     let names: [String]
@@ -22,8 +23,8 @@ struct VMUsageFeed: ViewModifier {
         let scope = model.infrastructureIdentity
         content
             .environment(\.vmSamples, loadedScope == scope ? samples : [:])
-            .task(id: [scope] + names) {
-                guard !names.isEmpty, model.hasHanasandAuth, !model.isProfileIdentityImpersonating,
+            .task(id: scenePhase == .active ? [scope] + names : nil) {
+                guard scenePhase == .active, !names.isEmpty, model.hasHanasandAuth, !model.isProfileIdentityImpersonating,
                       !model.isVisualFixture else { return }
                 let url = model.settings.apiBaseURL.normalizedBaseURL.appendingAPIPath("vm/metrics")
                 let allowed = Set(names)

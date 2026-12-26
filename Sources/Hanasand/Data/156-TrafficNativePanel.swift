@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct TrafficNativePanel: View {
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
     @State private var domains: [String] = []
@@ -60,7 +61,8 @@ struct TrafficNativePanel: View {
                 selectedDomain = initial
             }
         }
-        .task(id: "\(selectedDomain):\(refreshGeneration.uuidString)") {
+        .task(id: scenePhase == .active ? [selectedDomain, refreshGeneration.uuidString] : nil) {
+            guard scenePhase == .active, !Task.isCancelled, !model.isVisualFixture else { return }
             await refresh()
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(30)) }

@@ -4,6 +4,10 @@ enum TrafficRecentClient {
     static let pageSize = 50
     static let autoRefreshIntervalSeconds: Double = 30
 
+    static func lastPage(total: Int) -> Int {
+        total > 0 ? (total - 1) / pageSize + 1 : 1
+    }
+
     static func shouldAutoRefresh(page: Int, isLoading: Bool) -> Bool {
         page == 1 && !isLoading
     }

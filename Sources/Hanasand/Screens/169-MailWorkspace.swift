@@ -1,21 +1,15 @@
-import AppKit
-import ApplicationServices
-import Combine
-import CryptoKit
-import Darwin
-import Foundation
-import Network
-import PDFKit
 import SwiftUI
-import UniformTypeIdentifiers
-import WebKit
 
 struct MailWorkspace: View {
-    @EnvironmentObject var model: DesktopAgentModel
+    @Environment(\.desktopTheme) private var theme
 
     var body: some View {
-        FeatureWorkspace(title: "Mail", subtitle: "", contentMaxWidth: .infinity) {
+        VStack(spacing: 0) {
+            TopBar()
             MailNativePanel()
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
         }
+        .background(theme.background)
     }
 }

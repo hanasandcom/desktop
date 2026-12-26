@@ -15,6 +15,8 @@ struct RecentTestsNativePanel: View {
     var initialTestID: String? = nil
 
     @Environment(\.desktopTheme) var theme
+    @Environment(\.scenePhase) var scenePhase
+    @State var refreshGeneration = UUID()
     @StateObject var liveSession = LoadTestLiveSession()
 
     @State var searchText = ""
@@ -32,7 +34,9 @@ struct RecentTestsNativePanel: View {
     @State var quota: LoadTestingQuota?
     @State var myError: String?
     @State var recentError: String?
-    @State var loading = false
+    @State var refreshing = false
+    @State var resultGeneration: UUID?
+    var loading: Bool { refreshing || resultGeneration != nil }
     @State var busy = false
     @State var submissionLocked = false
     @State var errorMessage = ""

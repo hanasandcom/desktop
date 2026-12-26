@@ -97,7 +97,8 @@ final class DesktopVisualFixtureRendererTests: XCTestCase {
         // the review offscreen. This window is never ordered or activated.
         let hosting = NSHostingView(rootView: root)
         hosting.frame = NSRect(x: 0, y: 0, width: width, height: 900)
-        let window = NSWindow(contentRect: hosting.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        let window = DesktopSnapshotWindow(contentRect: hosting.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
         window.contentView = hosting
         window.displayIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))

@@ -185,7 +185,13 @@ struct NativePublicProfilePanel: View {
     }
 
     @MainActor private func load() async {
-        guard !userID.isEmpty, model.hasHanasandAuth else {
+        guard !userID.isEmpty else {
+            error = "Choose a profile to view."
+            profile = nil
+            return
+        }
+        let identity = model.desktopPreviewIdentity
+        guard model.hasHanasandAuth else {
             error = "Sign in to view this profile."
             profile = nil
             return
@@ -194,9 +200,12 @@ struct NativePublicProfilePanel: View {
         defer { isLoading = false }
         do {
             let url = model.settings.apiBaseURL.normalizedBaseURL.appendingAPIPath("user").appendingPathComponent(userID)
-            profile = try await model.requestJSON(url, authenticated: true)
+            let loaded: NativePublicProfile = try await model.requestJSON(url, authenticated: true)
+            guard !Task.isCancelled, identity == model.desktopPreviewIdentity else { return }
+            profile = loaded
             error = ""
         } catch {
+            guard !Task.isCancelled, identity == model.desktopPreviewIdentity else { return }
             profile = nil
             self.error = error.localizedDescription
         }

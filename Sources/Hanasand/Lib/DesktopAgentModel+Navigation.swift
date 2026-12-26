@@ -13,6 +13,9 @@ import WebKit
 extension DesktopAgentModel {
 
     func openNativeDashboard(path: String, label: String, detailID: String? = nil, query: [String: String] = [:], loadData: Bool = true) {
+        // New routes load once in NativeDashboardDetail. Reopening a mounted
+        // path can still change its query or detail without a SwiftUI task restart.
+        let samePage = selectedSection == .dashboard && selectedDashboardPath == path
         selectedDashboardPath = path
         selectedDashboardTitle = label
         selectedNativeDashboardDetailID = detailID ?? ""
@@ -21,7 +24,13 @@ extension DesktopAgentModel {
         selectedSection = .dashboard
         append(meta: "Dashboard", body: "Opened native \(label)", kind: .command)
         recordRun(title: label, detail: path, kind: .command)
-        if loadData { Task { await loadNativeDashboardData() } }
+        if samePage && loadData && !isVisualFixture {
+            Task {
+                guard selectedSection == .dashboard, selectedDashboardPath == path,
+                      selectedNativeDashboardDetailID == (detailID ?? ""), selectedNativeDashboardQuery == query else { return }
+                await loadNativeDashboardData()
+            }
+        }
     }
 
     func closeNativeDashboardPage() {

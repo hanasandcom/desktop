@@ -357,6 +357,7 @@ extension DesktopAgentModel {
         aiRateLimit = nil
         aiClients = []
         aiSocketConnected = false
+        resetMailRefreshState()
         mailOverview = nil
         mailSummary = "Ready to load inbox"
         selectedMailAccountUser = ""

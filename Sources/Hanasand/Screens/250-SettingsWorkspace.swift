@@ -17,9 +17,8 @@ struct SettingsWorkspace: View {
     @State var confirmLogout = false
 
     var body: some View {
-        FeatureWorkspace(title: "Settings", subtitle: "") {
+        FeatureWorkspace(title: "", subtitle: "") {
             NativeGroupPanel(title: "Account", subtitle: model.hasHanasandAuth ? "" : "Sign in from the login screen to refresh the session") {
-                VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
                         Image(systemName: model.hasHanasandAuth ? "checkmark.seal.fill" : "person.crop.circle.badge.exclamationmark")
                             .foregroundStyle(model.hasHanasandAuth ? theme.green : theme.textTertiary)
@@ -32,18 +31,11 @@ struct SettingsWorkspace: View {
                                 .foregroundStyle(theme.textSecondary)
                         }
                         Spacer()
-                    }
-                    .padding(12)
-                    .background(theme.field)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    HStack {
-                        Spacer()
                         ActionButton(title: "Log out", icon: "rectangle.portrait.and.arrow.right", tone: .danger) {
                             confirmLogout = true
                         }
                         .disabled(!model.hasHanasandAuth)
                     }
-                }
             }
 
             NativeGroupPanel(title: DesktopCopy.text("language", language: model.selectedLanguage), subtitle: "") {

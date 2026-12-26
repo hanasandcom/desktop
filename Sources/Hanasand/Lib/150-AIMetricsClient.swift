@@ -26,6 +26,24 @@ final class AIMetricsClient: ObservableObject {
     init(settings: HanasandDesktopSettings) {
         self.settings = settings; self.scope = Self.scopeKey(settings)
     }
+    var hasLiveSnapshot: Bool { snapshotSeen && state.liveState == "Connected" }
+
+    func canTest(_ name: String) -> Bool {
+        AIMetricsValidation.canTestPrompt(
+            settings: settings, selectedClient: name, liveClients: state.clients,
+            hasFreshSnapshot: hasLiveSnapshot, requiresReview: reviewGate.requiresReview
+        )
+    }
+
+    #if DEBUG
+    func displayFixture(_ snapshot: AIMetricsSnapshot) {
+        guard timer == nil, socket == nil else { return }
+        state = snapshot
+        snapshotSeen = snapshot.liveState == "Connected"
+        selectedClient = snapshot.clients.first?.name ?? ""
+    }
+    #endif
+
     deinit { timer?.invalidate(); socket?.cancel(with: .goingAway, reason: nil) }
     static func scopeKey(_ settings: HanasandDesktopSettings) -> String {
         [settings.apiBaseURL, settings.websiteBaseURL, settings.userID, settings.authToken,
@@ -34,7 +52,7 @@ final class AIMetricsClient: ObservableObject {
     func update(settings: HanasandDesktopSettings) {
         let next = Self.scopeKey(settings)
         guard scope != next else { self.settings = settings; return }
-        stop(); self.settings = settings; scope = next; state = AIMetricsSnapshot(); clearPrompt(); reviewGate.resetScope()
+        stop(); self.settings = settings; scope = next; state = AIMetricsSnapshot(); selectedClient = ""; clearPrompt(); reviewGate.resetScope()
         start()
     }
     func start() {
@@ -65,7 +83,10 @@ final class AIMetricsClient: ObservableObject {
             let modelResult = await models, economicsResult = await economics, dockerResult = await docker
             guard !Task.isCancelled, capturedScope == self.scope else { return }
             var errors: [String] = []
-            do { self.state.clients = try self.parseClients(modelResult.get()) } catch { errors.append("Models: \(error.localizedDescription)") }
+            do {
+                let clients = try self.parseClients(modelResult.get())
+                if !self.hasLiveSnapshot { self.state.clients = clients }
+            } catch { errors.append("Models: \(error.localizedDescription)") }
             do { self.state.economics = try self.parseEconomics(economicsResult.get()) } catch { self.state.economics = nil; errors.append("Economics: \(error.localizedDescription)") }
             do { self.state.containers = try self.parseContainers(dockerResult.get()) } catch { self.state.containers = nil; errors.append("Containers: \(error.localizedDescription)") }
             self.state.errors = errors; self.state.lastRead = Date.now.formatted(date: .omitted, time: .shortened); self.state.loading = false
@@ -140,6 +161,7 @@ final class AIMetricsClient: ObservableObject {
                     while !Task.isCancelled {
                         let message = try await task.receive(); let data: Data
                         switch message { case .data(let value): data = value; case .string(let value): data = Data(value.utf8); @unknown default: continue }
+                        guard !Task.isCancelled, self.socket === task else { return }
                         guard data.count <= AIMetricsValidation.maxBytes else { throw AIMetricsError.invalid("Live AI event exceeded its 2 MiB size limit.") }
                         self.consume(try AIMetricsValidation.event(data))
                     }
@@ -151,12 +173,14 @@ final class AIMetricsClient: ObservableObject {
         guard let type = event["type"] as? String else { return }
         switch type {
         case "snapshot":
-            if let rows = event["clients"] as? [Any], rows.count <= 512, let values = try? rows.map(AIMetricsValidation.client) { state.clients = values }
+            guard let rows = event["clients"] as? [Any], rows.count <= 512,
+                  let values = try? rows.map(AIMetricsValidation.client) else { return }
+            state.clients = values
             state.participants = AIMetricsValidation.integer(AIMetricsValidation.number(event["participants"])); snapshotSeen = true; state.liveState = "Connected"; reviewGate.markFreshLiveSnapshot(); clearUncertainIfReviewed()
         case "update":
             if let value = event["client"], let client = try? AIMetricsValidation.client(value) { state.clients.removeAll { $0.name == client.name }; state.clients.append(client); state.clients = Array(state.clients.suffix(512)) }
             state.participants = AIMetricsValidation.integer(AIMetricsValidation.number(event["participants"]))
-        case "join": state.participants = AIMetricsValidation.integer(AIMetricsValidation.number(event["participants"])); state.liveState = "Connected"
+        case "join": state.participants = AIMetricsValidation.integer(AIMetricsValidation.number(event["participants"]))
         case "prompt_started", "prompt_delta", "prompt_complete", "prompt_error":
             guard let conversation = event["conversationId"] as? String, conversation == conversationID,
                   (event["clientName"] as? String).map({ $0 == selectedClient }) ?? true else { return }
@@ -169,13 +193,13 @@ final class AIMetricsClient: ObservableObject {
     }
     func select(_ name: String) { guard promptPhase != .connecting && promptPhase != .running && promptPhase != .uncertain else { return }; selectedClient = name; clearPrompt(); conversationID = UUID().uuidString }
     @discardableResult func send(_ text: String) -> Bool {
-        guard AIMetricsValidation.canTestPrompt(settings: settings, selectedClient: selectedClient, liveClients: state.clients, hasFreshSnapshot: snapshotSeen && state.liveState == "Connected", requiresReview: reviewGate.requiresReview),
-              promptPhase == .ready || promptPhase == .completed else { promptError = "Return to your own account, select a live client, and refresh telemetry before testing."; return false }
+        guard canTest(selectedClient),
+              promptPhase == .ready || promptPhase == .completed || promptPhase == .failed else { promptError = "Return to your own account, select a live client, and refresh telemetry before testing."; return false }
         do {
             let messages = try AIMetricsValidation.prompt(text, history: promptMessages)
             let body = try AIMetricsValidation.promptRequest(clientName: selectedClient, conversationID: conversationID, messages: messages)
             let data = try JSONSerialization.data(withJSONObject: body); guard data.count <= 64 * 1024 else { throw AIMetricsError.invalid("Prompt request is too large.") }
-            promptMessages = messages; promptOutput = ""; promptError = ""; promptPhase = .connecting; promptSent = false; manualReviewPassed = false
+            promptOutput = ""; promptError = ""; promptPhase = .connecting; promptSent = false; manualReviewPassed = false
             promptTask = Task { [weak self] in
                 guard let self else { return }
                 var submitted = false
@@ -205,6 +229,7 @@ final class AIMetricsClient: ObservableObject {
                             timeoutTask?.cancel()
                             timedOut = false
                             timeoutTask = AIMetricSocketDeadline.schedule(after: .seconds(120)) { timedOut = true; task.cancel(with: .goingAway, reason: nil) }
+                            self.promptMessages = messages
                             submitted = true; self.promptSent = true
                             try await task.send(.data(data)); self.promptPhase = .running
                             continue

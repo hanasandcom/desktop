@@ -352,7 +352,7 @@ struct DesktopRouteSearchPalette: View {
         return words.isEmpty ? "Home" : words.joined(separator: " ")
     }
 
-    private static func path(for section: DesktopSection) -> String {
+    static func path(for section: DesktopSection) -> String? {
         switch section {
         case .command: "/ai/workspace"
         case .control: "/control"
@@ -360,11 +360,9 @@ struct DesktopRouteSearchPalette: View {
         case .browser: "/browser"
         case .ide: "/ide"
         case .mail: "/mail"
-        case .documents: "/documents/scanner"
+        case .documents, .updates, .settings: nil
         case .images: "/images/library"
         case .server: "/system/hosts"
-        case .updates: "/system/updates"
-        case .settings: "/profile"
         }
     }
 

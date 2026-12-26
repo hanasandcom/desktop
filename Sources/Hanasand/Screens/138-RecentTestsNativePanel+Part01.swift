@@ -11,6 +11,8 @@ import UniformTypeIdentifiers
 import WebKit
 
 extension RecentTestsNativePanel {
+    private var historyScope: [String] { [model.infrastructureIdentity, model.settings.impersonatingUserID] }
+
     var columns: [GridItem] {
         [GridItem(.adaptive(minimum: 280), spacing: 12, alignment: .top)]
     }
@@ -75,12 +77,11 @@ extension RecentTestsNativePanel {
             if let detail = selectedTest { selectedTestPanel(detail) }
             historyPanel
         }
-        .task {
-            await refresh(manual: false)
+        .task(id: scenePhase == .active ? historyScope : nil) {
+            guard scenePhase == .active else { return }
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 30_000_000_000)
-                guard !Task.isCancelled else { break }
                 await refresh(manual: false)
+                do { try await Task.sleep(for: .seconds(30)) } catch { return }
             }
         }
         .task(id: initialTestID) {
@@ -90,7 +91,21 @@ extension RecentTestsNativePanel {
         }
         .onDisappear { liveSession.stop() }
         .onChange(of: model.settings.impersonationToken) { _, _ in liveSession.stop() }
-        .onChange(of: model.settings.impersonatingUserID) { _, _ in liveSession.stop() }
+        .onChange(of: historyScope) { _, _ in
+            liveSession.stop()
+            refreshGeneration = UUID()
+            resultGeneration = nil
+            refreshing = false
+            selectedTest = nil
+            myTests = nil
+            recentTests = nil
+            quota = nil
+            permissionConfirmed = false
+            errorMessage = ""
+            noticeMessage = ""
+            myError = nil
+            recentError = nil
+        }
         .confirmationDialog("Start this load test?", isPresented: $showStartConfirmation, titleVisibility: .visible) {
             Button("I own this endpoint or have written permission · Start", role: .destructive) {
                 Task { await createTest() }
@@ -339,31 +354,37 @@ extension RecentTestsNativePanel {
     }
 
     func refresh(manual: Bool) async {
-        guard !busy, !loading else { return }
+        guard !busy, !refreshing, !Task.isCancelled else { return }
         guard let client = loadClient, client.canRead else {
             if !loading {
                 errorMessage = model.hasHanasandAuth ? "The API address is invalid or insecure." : "Sign in to inspect load tests."
             }
             return
         }
-        loading = true
+        let scope = historyScope
+        let generation = UUID()
+        refreshGeneration = generation
+        refreshing = true
         if manual { errorMessage = "" }
-        defer { loading = false }
+        defer { if generation == refreshGeneration { refreshing = false } }
         async let mineResult = capture { try await client.history(.mine) }
         async let recentResult = capture { try await client.history(.recent) }
         async let quotaResult = capture { try await client.quota() }
         let (mineResponse, recentResponse, quotaResponse) = await (mineResult, recentResult, quotaResult)
+        guard !Task.isCancelled, generation == refreshGeneration, scope == historyScope else { return }
+        let selectedID = selectedTest?.id
         let detailResponse: Result<DashboardRecentTest, Error>?
-        if let selectedTest { detailResponse = await capture { try await client.result(id: selectedTest.id) } }
+        if resultGeneration == nil, let selectedTest { detailResponse = await capture { try await client.result(id: selectedTest.id) } }
         else { detailResponse = nil }
+        guard !Task.isCancelled, generation == refreshGeneration, scope == historyScope else { return }
         var failures: [String] = []
         switch mineResponse { case .success(let value): myTests = value; myError = nil; case .failure(let error): myError = error.localizedDescription; failures.append("My tests: \(error.localizedDescription)") }
         switch recentResponse { case .success(let value): recentTests = value; recentError = nil; case .failure(let error): recentError = error.localizedDescription; failures.append("Recent tests: \(error.localizedDescription)") }
         switch quotaResponse { case .success(let value): quota = value; case .failure(let error): quota = nil; failures.append("Allowance: \(error.localizedDescription)") }
-        if let detailResponse {
+        if let detailResponse, resultGeneration == nil, selectedID == selectedTest?.id {
             switch detailResponse { case .success(let value): selectedTest = value; case .failure(let error): failures.append("Selected test: \(error.localizedDescription)") }
         }
-        errorMessage = failures.joined(separator: "\n")
+        if resultGeneration == nil { errorMessage = failures.joined(separator: "\n") }
         let authFailure = failures.contains { $0.contains("401") || $0.localizedCaseInsensitiveContains("access could not be verified") }
         if authFailure { submissionLocked = true }
         if manual && failures.isEmpty { submissionLocked = false; noticeMessage = "Stored results and usage allowance refreshed." }
@@ -372,10 +393,21 @@ extension RecentTestsNativePanel {
     func openResult(id: String) async {
         guard let client = loadClient, client.canRead else { errorMessage = "Sign in to open a test result."; return }
         if liveSession.testID != nil && liveSession.testID != id { liveSession.stop() }
-        loading = true; errorMessage = ""; noticeMessage = ""
-        defer { loading = false }
-        do { selectedTest = try await client.result(id: id.trimmingCharacters(in: .whitespacesAndNewlines)); lookupID = selectedTest?.id ?? id }
-        catch { errorMessage = error.localizedDescription; if let clientError = error as? LoadTestingClientError, clientError.isUncertain { submissionLocked = true } }
+        let scope = historyScope
+        let generation = UUID()
+        resultGeneration = generation
+        errorMessage = ""; noticeMessage = ""
+        defer { if generation == resultGeneration { resultGeneration = nil } }
+        do {
+            let result = try await client.result(id: id.trimmingCharacters(in: .whitespacesAndNewlines))
+            guard !Task.isCancelled, generation == resultGeneration, scope == historyScope else { return }
+            selectedTest = result
+            lookupID = result.id
+        } catch {
+            guard !Task.isCancelled, generation == resultGeneration, scope == historyScope else { return }
+            errorMessage = error.localizedDescription
+            if let clientError = error as? LoadTestingClientError, clientError.isUncertain { submissionLocked = true }
+        }
     }
 
     func createTest() async {

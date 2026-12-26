@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SecurityScannerNativePanel: View {
     @EnvironmentObject private var model: DesktopAgentModel
+    @Environment(\.scenePhase) private var scenePhase
     @State private var dashboard: SecurityScannerDashboard?
     @State private var section: SecurityScannerPanelSection = .overview
     @State private var loading = false
@@ -86,8 +87,8 @@ struct SecurityScannerNativePanel: View {
             }
         }
         .task { await refresh() }
-        .task(id: pollingKey) {
-            guard !pollingKey.isEmpty else { return }
+        .task(id: scenePhase == .active ? pollingKey : nil) {
+            guard scenePhase == .active, !pollingKey.isEmpty, !model.isVisualFixture else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(4))
                 guard !Task.isCancelled else { return }
@@ -795,14 +796,21 @@ struct SecurityScannerNativePanel: View {
         defer { if !quiet { loading = false } }
         do {
             let firstDashboard = dashboard == nil
-            dashboard = try await client.dashboard()
+            let fresh = try await client.dashboard()
+            guard !Task.isCancelled, client.organizationID == model.selectedOrganizationID,
+                  client.userID == model.userIDForRequests else { return }
+            dashboard = fresh
             if firstDashboard, dashboard?.servicesPaused == true { section = .scanners }
             if dashboard?.engines.contains(where: { $0.id == "nmap" && $0.status == "available" }) == true,
                !selectedEngines.contains("nmap") { selectedEngines.append("nmap") }
-            runCursor = dashboard?.runsNextCursor
-            assessmentCursor = dashboard?.assessmentsNextCursor
-            findingCursor = dashboard?.findingsNextCursor
-        } catch { self.error = error.localizedDescription }
+            // A quiet first-page poll must not rewind history the user has paged through.
+            if olderRuns.isEmpty { runCursor = fresh.runsNextCursor }
+            if olderAssessments.isEmpty { assessmentCursor = fresh.assessmentsNextCursor }
+            if olderFindings.isEmpty { findingCursor = fresh.findingsNextCursor }
+        } catch {
+            guard !Task.isCancelled else { return }
+            self.error = error.localizedDescription
+        }
     }
 
     @MainActor private func addAsset() async {

@@ -5,7 +5,6 @@ struct SandboxStoredReportNativePanel: View {
     let resultID: String?
     let runID: String?
     let reportToken: String?
-    let initialSelectedRunID: String?
 
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
@@ -18,11 +17,10 @@ struct SandboxStoredReportNativePanel: View {
         self.resultID = resultID
         self.runID = runID
         self.reportToken = reportToken
-        self.initialSelectedRunID = selectedRunID
         _selectedRunID = State(initialValue: selectedRunID ?? "")
     }
 
-    private var routeKey: String { [resultID ?? "", runID ?? "", reportToken ?? "", initialSelectedRunID ?? "", selectedRunID].joined(separator: "|") }
+    @State private var requestID = UUID()
 
     var body: some View {
         NativeGroupPanel(title: "Sandbox report", subtitle: report?.target ?? "Saved browser evidence") {
@@ -33,7 +31,7 @@ struct SandboxStoredReportNativePanel: View {
                     .foregroundStyle(theme.textSecondary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                ActionButton(title: isLoading ? "Loading…" : "Refresh", icon: "arrow.clockwise") { Task { await load() } }
+                ActionButton(title: isLoading ? "Loading…" : "Refresh", icon: "arrow.clockwise") { requestID = UUID() }
                     .disabled(isLoading)
             }
             if let report {
@@ -42,14 +40,21 @@ struct SandboxStoredReportNativePanel: View {
                     ActionButton(title: "Export JSON", icon: "square.and.arrow.down") {
                         exportReport(report)
                     }
-                    .disabled(report.exportData.isEmpty)
+                    .disabled(isLoading || report.exportData.isEmpty)
                 }
                 if report.availableRuns.count > 1 {
                     HStack {
                         Text("Run")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(theme.textSecondary)
-                        Picker("Run", selection: $selectedRunID) {
+                        Picker("Run", selection: Binding(
+                            get: { selectedRunID },
+                            set: { value in
+                                guard value != selectedRunID else { return }
+                                selectedRunID = value
+                                requestID = UUID()
+                            }
+                        )) {
                             ForEach(report.availableRuns) { run in
                                 Text([run.startedAt, run.status].filter { !$0.isEmpty }.joined(separator: " · ")).tag(run.id)
                             }
@@ -57,7 +62,6 @@ struct SandboxStoredReportNativePanel: View {
                         .labelsHidden()
                         .frame(maxWidth: 420)
                     }
-                    .onChange(of: selectedRunID) { _, _ in Task { await load() } }
                 }
                 if !report.summary.isEmpty {
                     reportSection("Summary") {
@@ -124,7 +128,7 @@ struct SandboxStoredReportNativePanel: View {
                 NativeEmptyState(title: "No report loaded", message: "Refresh to retrieve the saved Sandbox report.")
             }
         }
-        .task(id: routeKey) { await load() }
+        .task(id: requestID) { await load() }
     }
 
     private func reportHeader(_ report: SandboxStoredReport) -> some View {
@@ -142,14 +146,17 @@ struct SandboxStoredReportNativePanel: View {
 
     @MainActor
     private func exportReport(_ report: SandboxStoredReport) {
-        guard !report.exportData.isEmpty else { return }
+        guard !isLoading, !report.exportData.isEmpty else { return }
+        let identity = model.desktopPreviewIdentity
+        let current = requestID
         let panel = NSSavePanel()
         let fileID = report.id.range(of: "^[A-Za-z0-9._-]{1,128}$", options: .regularExpression) != nil ? report.id : "report"
         panel.nameFieldStringValue = "browser-sandbox-\(fileID).json"
         panel.allowedContentTypes = [.json]
         panel.canCreateDirectories = true
         panel.begin { response in
-            guard response == .OK, let url = panel.url else { return }
+            guard response == .OK, let url = panel.url,
+                  current == requestID, identity == model.desktopPreviewIdentity else { return }
             do {
                 try report.exportData.write(to: url, options: .atomic)
                 Task { @MainActor in message = "Report exported to \(url.lastPathComponent)." }
@@ -210,10 +217,12 @@ struct SandboxStoredReportNativePanel: View {
     }
 
     @MainActor private func load() async {
-        guard !isLoading else { return }
+        let identity = model.desktopPreviewIdentity
+        let current = requestID
+        guard !Task.isCancelled else { return }
         isLoading = true
         message = "Loading report…"
-        defer { isLoading = false }
+        defer { if current == requestID { isLoading = false } }
         do {
             let client = try SandboxStoredReportClient(
                 userID: model.userIDForRequests,
@@ -221,15 +230,16 @@ struct SandboxStoredReportNativePanel: View {
                 impersonationToken: model.settings.impersonationToken,
                 impersonatingUserID: model.settings.impersonatingUserID
             )
-            let selectedRun = selectedRunID.isEmpty ? initialSelectedRunID : selectedRunID
             let loaded = try await client.load(resultID: resultID, runID: runID, reportToken: reportToken,
-                                               selectedRunID: selectedRun?.isEmpty == true ? nil : selectedRun)
+                                               selectedRunID: selectedRunID.isEmpty ? nil : selectedRunID)
+            guard !Task.isCancelled, current == requestID, identity == model.desktopPreviewIdentity else { return }
             report = loaded
             if selectedRunID.isEmpty, loaded.availableRuns.contains(where: { $0.id == loaded.id }) {
                 selectedRunID = loaded.id
             }
             message = "Report loaded."
         } catch {
+            guard !Task.isCancelled, current == requestID, identity == model.desktopPreviewIdentity else { return }
             report = nil
             message = (error as? LocalizedError)?.errorDescription ?? "The Sandbox report could not be loaded."
         }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ThreatRulesNativePanel: View {
     @EnvironmentObject private var model: DesktopAgentModel
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.desktopTheme) private var theme
     let category: String
     var initialRuleID: String? = nil
@@ -89,7 +90,10 @@ struct ThreatRulesNativePanel: View {
             else { NativeEmptyState(title: model.hasHanasandAuth ? "Select an organization" : "Sign in required", message: model.hasHanasandAuth ? "Choose an active organization in Organizations to review its rules." : "Sign in to review organization rules.") }
         }
         .task(id: "\(organizationID):\(category):\(initialRuleID ?? ""):\(model.userIDForRequests)") { await load() }
-        .task(id: "\(organizationID):\(selected?.id ?? "")") { await refreshSelectedRuleMetrics() }
+        .task(id: scenePhase == .active && !showingEditor ? [organizationID, selected?.id ?? ""] : nil) {
+            guard scenePhase == .active, !model.isVisualFixture else { return }
+            await refreshSelectedRuleMetrics()
+        }
         .confirmationDialog("Save rule changes?", isPresented: $confirmSave, titleVisibility: .visible) {
             Button(LocalizedStringKey(selected == nil ? "Create rule" : "Save changes"), role: draftAction == "drop" ? .destructive : nil) { Task { await save() } }
             Button("Cancel", role: .cancel) { }
@@ -411,14 +415,14 @@ struct ThreatRulesNativePanel: View {
         let client = ThreatRulesClient(settings: model.settings)
         do {
             let hitCount = try await client.loadRuleHitCount(id: selected.id, organizationID: organizationID)
-            guard selected.id == self.selected?.id, organizationID == model.selectedOrganizationID else { return }
+            guard !Task.isCancelled, selected.id == self.selected?.id, organizationID == model.selectedOrganizationID else { return }
             ruleHitCount = hitCount
             if selectedDetail?.isHistorical == true {
                 storageEstimate = nil
                 storageEstimateStatus = "Unavailable for historical versions"
             } else if selected.stage == "analyze" && selected.action == "drop" {
                 let estimateValue = try await client.loadRuleStorageEstimate(id: selected.id, organizationID: organizationID)
-                guard selected.id == self.selected?.id, organizationID == model.selectedOrganizationID else { return }
+                guard !Task.isCancelled, selected.id == self.selected?.id, organizationID == model.selectedOrganizationID else { return }
                 storageEstimate = estimateValue
                 storageEstimateStatus = estimateValue == nil ? "Pending" : "Available"
             } else {
@@ -429,7 +433,7 @@ struct ThreatRulesNativePanel: View {
                 selectedDetail = RuleDetailEnvelope(organizationId: current.organizationId, canEdit: current.canEdit, isHistorical: current.isHistorical, rule: current.rule, triggerCount: hitCount, audit: current.audit, nextOffset: current.nextOffset)
             }
         } catch {
-            guard selected.id == self.selected?.id else { return }
+            guard !Task.isCancelled, selected.id == self.selected?.id else { return }
             storageEstimate = nil
             storageEstimateStatus = "Unavailable"
         }

@@ -31,6 +31,7 @@ enum NativeAutomationRoute: Equatable {
 
 struct NativeDashboardDetail: View {
     @EnvironmentObject var model: DesktopAgentModel
+    @Environment(\.locale) var locale
     @Environment(\.desktopTheme) var theme
 
     static let routeRegistry: [String] = [
@@ -63,7 +64,7 @@ struct NativeDashboardDetail: View {
 
     var body: some View {
         FeatureWorkspace(
-            title: isPublicInfoPage || model.selectedDashboardPath == "/api/openapi" ? "" : model.selectedDashboardTitle,
+            title: isPublicInfoPage || compactHeader || model.selectedDashboardPath == "/api/openapi" ? "" : model.selectedDashboardTitle,
             subtitle: isPublicInfoPage ? "" : statusSubtitle,
             contentMaxWidth: NativePublicInfoPage.resolve(model.selectedDashboardPath ?? "") == nil ? 1040 : 1280,
             initialScrollTarget: model.selectedDashboardPath == "/profile" ? model.selectedNativeDashboardQuery["section"] : nil
@@ -90,7 +91,7 @@ struct NativeDashboardDetail: View {
             let ownedByPanel = ["/activity", "/ai/workspace", "/sandbox/result", "/sandbox/report", "/images/library", "/cdn/files", "/shared/album", "/db", "/db/backups", "/db/restore", "/automation/cron", "/logs/realtime", "/logs/search", "/logs/errors"].contains(path)
                 || (path == "/s" && !model.selectedNativeDashboardDetailID.isEmpty)
                 || path == "/public-articles" || path == "/public-article"
-            guard !ownedByPanel else { return }
+            guard !model.isVisualFixture, !ownedByPanel else { return }
             await model.loadNativeDashboardData()
         }
     }
@@ -99,8 +100,12 @@ struct NativeDashboardDetail: View {
         NativePublicInfoPage.resolve(model.selectedDashboardPath ?? "") != nil
     }
 
+    private var compactHeader: Bool {
+        ["/system", "/system/ai", "/notes", "/logs", "/logs/realtime", "/traffic/recent", "/system/rates", "/vms/console"].contains(model.selectedDashboardPath ?? "")
+    }
+
     private var hasPanelRefresh: Bool {
-        ["/dashboard", "/dashboard/automations", "/dashboard/automation", "/automation/health", "/automation/cron", "/dashboard/tests", "/system/cron", "/api", "/api/openapi", "/sandbox", "/sandbox/result", "/sandbox/report", "/activity", "/ai/workspace", "/monitor", "/pwned", "/support", "/thesis", "/tools", "/mail", "/traffic", "/traffic/map", "/traffic/blocklist", "/system/containers", "/images/library", "/cdn/files", "/shared/album", "/organization-api-keys", "/organization-privacy", "/organizations", "/organization-workspace", "/organizations/team", "/organizations/settings", "/organizations/events", "/organizations/activity", "/cases", "/cases/intelligence", "/documents/scanner", "/scan", "/status", "/watchlists", "/dashboard/delivery-history", "/traffic/recent", "/subscription", "/system", "/system/hosts", "/system/updates", "/system/rates", "/vms", "/vms/console", "/logs", "/logs/realtime", "/logs/search", "/logs/errors", "/findings", "/rules/match", "/rules/detail", "/rules/analysis", "/rules/detection", "/rules/tuning", "/integrations", "/dashboard/management/service-accounts", "/scanner", "/dashboard/scanner", "/load-testing", "/test", "/role", "/content/articles", "/content/thoughts", "/public-articles", "/public-article", "/s", "/repositories", "/ti/overview", "/ti/workbench", "/ti/enrichment", "/ti/activity", "/ti/profiles", "/ti/sources", "/ti/runs", "/ti/captures", "/ti/timeliness", "/vulnerability-findings", "/db", "/db/backups", "/db/restore"].contains(model.selectedDashboardPath ?? "")
+        ["/system/ai", "/dashboard", "/dashboard/automations", "/dashboard/automation", "/automation/health", "/automation/cron", "/dashboard/tests", "/system/cron", "/api", "/api/openapi", "/sandbox", "/sandbox/result", "/sandbox/report", "/activity", "/ai/workspace", "/monitor", "/pwned", "/support", "/thesis", "/tools", "/mail", "/traffic", "/traffic/map", "/traffic/blocklist", "/system/containers", "/images/library", "/cdn/files", "/shared/album", "/organization-api-keys", "/organization-privacy", "/organizations", "/organization-workspace", "/organizations/team", "/organizations/settings", "/organizations/events", "/organizations/activity", "/cases", "/cases/intelligence", "/documents/scanner", "/scan", "/status", "/watchlists", "/dashboard/delivery-history", "/traffic/recent", "/subscription", "/system", "/system/hosts", "/system/updates", "/system/rates", "/vms", "/vms/console", "/logs", "/logs/realtime", "/logs/search", "/logs/errors", "/findings", "/rules/match", "/rules/detail", "/rules/analysis", "/rules/detection", "/rules/tuning", "/integrations", "/dashboard/management/service-accounts", "/scanner", "/dashboard/scanner", "/load-testing", "/test", "/role", "/content/articles", "/content/thoughts", "/public-articles", "/public-article", "/s", "/repositories", "/ti/overview", "/ti/workbench", "/ti/enrichment", "/ti/activity", "/ti/profiles", "/ti/sources", "/ti/runs", "/ti/captures", "/ti/timeliness", "/vulnerability-findings", "/db", "/db/backups", "/db/restore"].contains(model.selectedDashboardPath ?? "")
     }
 
     private var statusSubtitle: String {
@@ -128,7 +133,7 @@ struct NativeDashboardDetail: View {
 
     private func detailToolbarButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(LocalizedStringKey(title), systemImage: icon)
+            Label(locale.desktopText(title), systemImage: icon)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(theme.textSecondary)
                 .padding(.horizontal, 10)
@@ -136,6 +141,7 @@ struct NativeDashboardDetail: View {
                 .background(theme.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
+        .help(LocalizedStringKey(title))
     }
 
     @ViewBuilder
@@ -244,6 +250,7 @@ struct NativeDashboardDetail: View {
             NativeDeveloperOnboardingPanel()
         case "/public-profile":
             NativePublicProfilePanel(userID: model.selectedNativeDashboardDetailID)
+                .id(model.desktopPreviewIdentity)
         case "/sandbox":
             VStack(alignment: .leading, spacing: 14) {
                 SandboxLiveWorkspaceNativePanel()
@@ -251,8 +258,10 @@ struct NativeDashboardDetail: View {
             }
         case "/sandbox/result":
             SandboxStoredReportNativePanel(resultID: model.selectedNativeDashboardDetailID, reportToken: model.selectedNativeDashboardQuery["token"], selectedRunID: model.selectedNativeDashboardQuery["run"])
+                .id(model.desktopPreviewIdentity)
         case "/sandbox/report":
             SandboxStoredReportNativePanel(runID: model.selectedNativeDashboardDetailID, reportToken: model.selectedNativeDashboardQuery["token"])
+                .id(model.desktopPreviewIdentity)
         case "/pwned":
             PasswordCheckNativePanel()
         case "/support":
@@ -269,8 +278,10 @@ struct NativeDashboardDetail: View {
             ImagesJourneyNativePanel()
         case "/cdn/files":
             NativeCDNFilePreviewPanel(fileID: model.selectedNativeDashboardDetailID)
+                .id(model.desktopPreviewIdentity)
         case "/shared/album":
             NativePublicAlbumPanel(token: model.selectedNativeDashboardDetailID)
+                .id(model.desktopPreviewIdentity)
         case "/scanner", "/dashboard/scanner":
             SecurityScannerNativePanel()
         case "/organization-privacy":
@@ -360,6 +371,7 @@ struct NativeDashboardDetail: View {
                 ProfileNativePanel()
             case let .publicProfile(userID):
                 NativePublicProfilePanel(userID: userID)
+                    .id(model.desktopPreviewIdentity)
             }
         case "/management", "/users":
             UsersNativePanel()

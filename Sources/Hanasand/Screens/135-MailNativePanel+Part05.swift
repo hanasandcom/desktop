@@ -12,8 +12,22 @@ import WebKit
 
 extension MailNativePanel {
 
+    @MainActor static func discardDraft(_ model: DesktopAgentModel) {
+        guard !model.mailSendIsInFlight else { return }
+        model.mailComposeTo = ""
+        model.mailComposeCc = ""
+        model.mailComposeBcc = ""
+        model.mailComposeReplyTo = ""
+        model.mailComposeSubject = ""
+        model.mailComposeBody = ""
+        model.mailDraftAttachments = []
+        model.beginNewMailDraft()
+        model.mailComposerExpanded = false
+    }
+
     func composeSheet(_ overview: MailOverviewEnvelope) -> some View {
-        NativeGroupPanel(title: "Compose", subtitle: overview.settings?.smtpHost ?? overview.mailboxAddress ?? "SMTP") {
+        VStack(alignment: .leading, spacing: 10) {
+            if let address = overview.mailboxAddress { HStack { Text("From").frame(width: 86, alignment: .leading); Text(address) } }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 10)], spacing: 10) {
                 mailField("To", text: $model.mailComposeTo, placeholder: "name@example.com")
                 mailField("Cc", text: $model.mailComposeCc, placeholder: "optional")
@@ -22,24 +36,11 @@ extension MailNativePanel {
             }
             mailField("Subject", text: $model.mailComposeSubject, placeholder: "Subject")
             if let recipients = overview.recentRecipients, !recipients.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(recipients.prefix(12)) { recipient in
-                            Button {
-                                model.addRecentRecipientToCompose(recipient)
-                            } label: {
-                                Label(recipient.displayName, systemImage: "person.crop.circle.badge.plus")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(theme.textSecondary)
-                                    .padding(.horizontal, 10)
-                                    .frame(height: 30)
-                                    .background(theme.cardRaised)
-                                    .clipShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-                        }
+                Menu("Recent recipients") {
+                    ForEach(recipients.prefix(12)) { recipient in
+                        Button(recipient.displayName) { model.addRecentRecipientToCompose(recipient) }
                     }
-                }
+                }.fixedSize()
             }
             TextField("Message", text: $model.mailComposeBody, axis: .vertical)
                 .textFieldStyle(.plain)
@@ -76,66 +77,46 @@ extension MailNativePanel {
                 }
             }
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 126), spacing: 8)], alignment: .leading, spacing: 8) {
-                ActionButton(title: "Attach", icon: "paperclip") {
-                    model.addMailAttachment()
+            HStack {
+                Button("Attach", systemImage: "paperclip") { model.addMailAttachment() }
+                Spacer()
+                Button("Discard", role: .destructive) { confirmDiscard = true }
+                    .confirmationDialog("Discard draft?", isPresented: $confirmDiscard) {
+                        Button("Discard", role: .destructive) {
+                            Self.discardDraft(model)
+                        }
+                    }
+                Button("Send", systemImage: "paperplane.fill") {
+                    sendError = ""
+                    Task {
+                        await model.sendComposedMail()
+                        if model.mailComposerExpanded { sendError = model.mailSummary }
+                    }
                 }
-                ActionButton(title: model.mailSendIsInFlight ? "Sending…" : "Send", icon: "paperplane.fill") {
-                    Task { await model.sendComposedMail() }
-                }
-                .disabled(model.mailSendIsInFlight || !overview.canSend)
-                ActionButton(title: "Discard", icon: "xmark.circle", tone: .danger) {
-                    model.mailComposerExpanded = false
-                    model.mailDraftAttachments = []
-                    model.beginNewMailDraft()
-                }
-                Text(overview.settings.map { "\($0.smtpHost ?? "SMTP"):\($0.smtpPort ?? 0)" } ?? "Ready")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(theme.textTertiary)
+                .buttonStyle(.borderedProminent)
+                .disabled(!overview.canSend)
             }
+            if !sendError.isEmpty { Text(sendError).foregroundStyle(theme.danger) }
         }
+        .onDisappear { sendError = "" }
         .disabled(model.mailSendIsInFlight)
     }
 
     func mailField(_ label: String, text: Binding<String>, placeholder: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(LocalizedStringKey(label))
-                .font(.system(size: 11, weight: .black))
-                .foregroundStyle(theme.textTertiary)
-            TextField(placeholder, text: text)
-                .textFieldStyle(.plain)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(theme.text)
-                .padding(11)
-                .background(theme.field)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        HStack {
+            Text(LocalizedStringKey(label)).frame(width: 86, alignment: .leading)
+            TextField(LocalizedStringKey(placeholder), text: text).textFieldStyle(.roundedBorder)
+                .accessibilityLabel(LocalizedStringKey(label))
         }
     }
 
-    func mailboxTools(_ overview: MailOverviewEnvelope) -> some View {
-        NativeGroupPanel(title: "Folders", subtitle: "Create and move quickly") {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 8)], alignment: .leading, spacing: 8) {
-                TextField("New mailbox", text: $model.mailNewMailboxName)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(theme.text)
-                    .padding(10)
-                    .background(theme.field)
-                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-                ActionButton(title: "Create", icon: "folder.badge.plus") {
-                    Task { await model.createMailMailbox() }
-                }
+    var mailboxTools: some View {
+        HStack {
+            TextField("New mailbox", text: $model.mailNewMailboxName)
+            Button("Create", systemImage: "folder.badge.plus") {
+                Task { await model.createMailMailbox() }
             }
-            Menu {
-                ForEach(overview.mailboxes) { mailbox in
-                    Button(mailbox.displayName) {
-                        Task { await model.moveSelectedMail(to: mailbox) }
-                    }
-                }
-            } label: {
-                Label("Move selected", systemImage: "folder")
-            }
-            .disabled(model.selectedMailMessageIDs.isEmpty)
+            .disabled(model.mailNewMailboxName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
     }
 }

@@ -75,6 +75,7 @@ struct NotesNativePanel: View {
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.desktopTheme) var theme
     @State private var searchQuery = ""
+    @State private var showNotes = false
     @State private var isConfirmingDelete = false
     @State private var isSyncingDrafts = false
     @State private var noteSyncStatus: DashboardNoteDraftSyncStatus = .idle
@@ -109,49 +110,36 @@ struct NotesNativePanel: View {
     }
 
     private var hasSavedLocalDraft: Bool {
+        guard !model.isVisualFixture else { return false }
         let draftID = model.selectedNoteID.isEmpty ? DashboardNoteDraftStore.newNoteID : model.selectedNoteID
         return DashboardNoteDraftStore().draft(noteID: draftID, for: model.userIDForRequests) != nil
     }
 
     private var hasPendingNoteDrafts: Bool {
-        !DashboardNoteDraftStore().drafts(for: model.userIDForRequests).isEmpty
+        !model.isVisualFixture && !DashboardNoteDraftStore().drafts(for: model.userIDForRequests).isEmpty
     }
 
     var body: some View {
         GeometryReader { geometry in
-            Group {
-                if geometry.size.width >= NotesNativePanelLayout.analyticsColumnBreakpoint {
-                    HStack(alignment: .top, spacing: 16) {
+            let compact = NotesNativePanelLayout.usesStackedLayout(contentWidth: geometry.size.width)
+            VStack(alignment: .leading, spacing: 10) {
+                toolbar(compact: compact)
+                if hasPendingNoteDrafts || hasSavedLocalDraft {
+                    syncStatus
+                }
+                HStack(alignment: .top, spacing: 16) {
+                    if !compact && !model.notes.isEmpty {
                         notesSidebar
-                            .frame(width: NotesNativePanelLayout.sidebarWidth(contentWidth: geometry.size.width), alignment: .topLeading)
-                        noteEditor
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
-                        notesAnalytics(compact: false)
-                            .frame(width: NotesNativePanelLayout.analyticsSidebarWidth, alignment: .topLeading)
+                            .frame(width: NotesNativePanelLayout.sidebarWidth(contentWidth: geometry.size.width))
+                        Divider()
                     }
-                } else if !NotesNativePanelLayout.usesStackedLayout(contentWidth: geometry.size.width) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        HStack(alignment: .top, spacing: 16) {
-                            notesSidebar
-                                .frame(width: NotesNativePanelLayout.sidebarWidth(contentWidth: geometry.size.width), alignment: .topLeading)
-                            noteEditor
-                                .frame(maxWidth: .infinity, alignment: .topLeading)
-                        }
-                        notesAnalytics(compact: true)
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 16) {
-                        notesSidebar
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
-                        noteEditor
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
-                        notesAnalytics(compact: true)
-                    }
+                    noteEditor
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(minHeight: 460)
+        .containerRelativeFrame(.vertical) { height, _ in
+            max(model.noteSaveConflict ? 650 : 380, height - 110)
+        }
         .alert("Delete this note?", isPresented: $isConfirmingDelete) {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
@@ -161,7 +149,7 @@ struct NotesNativePanel: View {
             Text("This permanently deletes the shared note. Any unsaved local draft for it will also be removed.")
         }
         .task(id: noteDraftSyncKey) {
-            guard hasPendingNoteDrafts, !model.noteSaveConflict else { return }
+            guard !model.isVisualFixture, hasPendingNoteDrafts, !model.noteSaveConflict else { return }
             do {
                 try await Task.sleep(nanoseconds: 1_200_000_000)
             } catch {
@@ -174,71 +162,103 @@ struct NotesNativePanel: View {
         }
     }
 
-    private var notesSidebar: some View {
-        VStack(alignment: .leading, spacing: 10) {
-                ActionButton(title: "New note", icon: "plus") {
-                    model.newNoteDraft()
-                }
-                if hasPendingNoteDrafts {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(noteSyncStatusLabel)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(noteSyncStatusIsFailure ? theme.danger : theme.textTertiary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        if !model.noteSaveConflict && !isSyncingDrafts {
-                            Button("Retry sync") {
-                                Task {
-                                    isSyncingDrafts = true
-                                    noteSyncStatus = await model.syncPendingNoteDrafts()
-                                    isSyncingDrafts = false
-                                }
+    private func toolbar(compact: Bool) -> some View {
+        HStack(spacing: 12) {
+            if compact && !model.notes.isEmpty {
+                Button("Browse notes", systemImage: "sidebar.left") { showNotes.toggle() }
+                    .labelStyle(.iconOnly)
+                    .help("Browse notes")
+                    .popover(isPresented: $showNotes) { notesSidebar.padding().frame(width: 300, height: 380) }
+            }
+            Button("New note", systemImage: "square.and.pencil") { model.newNoteDraft() }
+                .help("New note")
+            Spacer(minLength: 0)
+            if !model.noteDraftContent.isEmpty || !model.notes.isEmpty {
+                Menu {
+                    if !model.noteDraftContent.isEmpty {
+                        Text("Words: \(NotesAnalyticsPresentation.wordCount(model.noteDraftContent))")
+                    }
+                    if let selected = model.notes.first(where: { $0.id == model.selectedNoteID }) {
+                        Text("Updated: \(NotesAnalyticsPresentation.updatedLabel(for: selected))")
+                    }
+                    if !model.notes.isEmpty {
+                        Section("Recent") {
+                            ForEach(NotesAnalyticsPresentation.recentNotes(model.notes, query: searchQuery)) { note in
+                                Button(note.title.isEmpty ? "Untitled" : note.title) { model.selectNote(note) }
                             }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(theme.accent)
                         }
                     }
-                    .padding(.horizontal, 2)
-                }
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(theme.textTertiary)
-                    TextField("Search title or content", text: $searchQuery)
-                        .textFieldStyle(.plain)
-                        .accessibilityLabel("Search notes")
-                }
-                .padding(10)
-                .background(theme.field)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                } label: { Label("Note details", systemImage: "info.circle") }
+                .labelStyle(.iconOnly).menuStyle(.borderlessButton).fixedSize().help("Note details")
+            }
+            if !model.selectedNoteID.isEmpty {
+                Button("Delete", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
+                    .labelStyle(.iconOnly)
+                    .help("Delete")
+            }
+            Button("Save", systemImage: "checkmark") { Task { await model.saveNoteDraft() } }
+                .keyboardShortcut("s", modifiers: .command)
+                .disabled(model.noteSaveConflict || (model.selectedNoteID.isEmpty &&
+                    model.noteDraftTitle.isEmpty && model.noteDraftContent.isEmpty))
+        }
+        .controlSize(.small)
+    }
 
-                ForEach(visibleNotes) { note in
-                    Button {
-                        model.selectNote(note)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(note.title.isEmpty ? "Untitled" : note.title)
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(theme.text)
-                                .lineLimit(1)
-                            Text(formatDateText(note.updatedAt, fallback: note.source))
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(theme.textTertiary)
-                                .lineLimit(1)
-                        }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(model.selectedNoteID == note.id ? theme.sidebarSelected : theme.cardRaised)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    private var syncStatus: some View {
+        HStack {
+            if hasSavedLocalDraft && !noteSyncStatusIsFailure {
+                Text("Draft saved on this Mac")
+            }
+            Text(noteSyncStatusLabel)
+                .foregroundStyle(noteSyncStatusIsFailure ? theme.danger : theme.textSecondary)
+            if !model.noteSaveConflict && !isSyncingDrafts {
+                Button("Retry sync") {
+                    Task {
+                        isSyncingDrafts = true
+                        noteSyncStatus = await model.syncPendingNoteDrafts()
+                        isSyncingDrafts = false
                     }
-                    .buttonStyle(.plain)
-                }
-                if visibleNotes.isEmpty {
-                    CompactInfoCard(
-                        title: model.notes.isEmpty ? "No notes" : "No matching notes",
-                        lines: [model.notes.isEmpty ? "Create the first shared desktop note." : "Try another title or content search."]
-                    )
                 }
             }
+        }
+        .font(.caption)
+        .foregroundStyle(theme.textSecondary)
+    }
+
+    private var notesSidebar: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextField("Search notes", text: $searchQuery)
+                .textFieldStyle(.roundedBorder)
+            let notes = visibleNotes
+            if notes.isEmpty {
+                Text("No matching notes").foregroundStyle(theme.textSecondary)
+            }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    ForEach(notes) { note in
+                        Button {
+                            model.selectNote(note)
+                            showNotes = false
+                        } label: {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(note.title.isEmpty ? "Untitled" : note.title)
+                                    .font(.headline).foregroundStyle(theme.text)
+                                Text(formatDateText(note.updatedAt, fallback: note.source))
+                                    .font(.caption).foregroundStyle(theme.textSecondary)
+                            }
+                            .lineLimit(1)
+                            .padding(8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .background(model.selectedNoteID == note.id ? theme.sidebarSelected : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 6))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(model.selectedNoteID == note.id ? .isSelected : [])
+                    }
+                }
+            }
+        }
     }
 
     private var noteEditor: some View {
@@ -299,119 +319,14 @@ struct NotesNativePanel: View {
                     get: { model.noteDraftContent },
                     set: { model.updateNoteDraftContent($0) }
                 ))
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 14))
                     .foregroundStyle(theme.text)
                     .scrollContentBackground(.hidden)
                     .padding(10)
-                    .frame(minHeight: 360)
+                    .frame(minHeight: 140, maxHeight: .infinity)
+                    .accessibilityLabel("Note content")
                     .background(theme.field)
                     .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(LocalizedStringKey(model.selectedNoteID.isEmpty ? "New note" : "Editing note"))
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(theme.textTertiary)
-                        if hasSavedLocalDraft {
-                            Text("Draft saved on this Mac")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(theme.textTertiary)
-                        }
-                    }
-                    Spacer()
-                    if !model.selectedNoteID.isEmpty {
-                        ActionButton(title: "Delete", icon: "trash", tone: .danger) {
-                            isConfirmingDelete = true
-                        }
-                    }
-                    ActionButton(title: "Save", icon: "checkmark") {
-                        Task { await model.saveNoteDraft() }
-                    }
-                    .disabled(model.noteSaveConflict)
-                }
-                if hasSavedLocalDraft {
-                    Text(noteSyncStatusLabel)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(noteSyncStatusIsFailure ? theme.danger : theme.textTertiary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
             }
-    }
-
-    private func notesAnalytics(compact: Bool) -> some View {
-        let selected = model.notes.first { $0.id == model.selectedNoteID }
-        let recent = NotesAnalyticsPresentation.recentNotes(model.notes, query: searchQuery)
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("Notes")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(theme.text)
-            if compact {
-                HStack(alignment: .top, spacing: 10) {
-                    analyticsFact(label: "Notes", value: String(model.notes.count))
-                    analyticsFact(label: "Words", value: String(NotesAnalyticsPresentation.wordCount(model.noteDraftContent)))
-                    analyticsFact(label: "Updated", value: NotesAnalyticsPresentation.updatedLabel(for: selected))
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    analyticsFact(label: "Notes", value: String(model.notes.count))
-                    analyticsFact(label: "Words", value: String(NotesAnalyticsPresentation.wordCount(model.noteDraftContent)))
-                    analyticsFact(label: "Updated", value: NotesAnalyticsPresentation.updatedLabel(for: selected))
-                }
-            }
-            VStack(alignment: .leading, spacing: 7) {
-                Text("Recent")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(theme.textTertiary)
-                ForEach(recent) { note in
-                    Button {
-                        model.selectNote(note)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(note.title.isEmpty ? "Untitled" : note.title)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(theme.text)
-                                .lineLimit(1)
-                            Text(formatDateText(note.updatedAt, fallback: note.source))
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(theme.textTertiary)
-                                .lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-                if recent.isEmpty, !model.notes.isEmpty {
-                    Text("Search has no matches.")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(theme.textTertiary)
-                }
-            }
-            .padding(10)
-            .background(theme.cardRaised)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(theme.field)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-
-    private func analyticsFact(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(theme.textTertiary)
-            Text(value)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(theme.text)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .help(value)
-        }
-        .padding(9)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(theme.cardRaised)
-        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 }

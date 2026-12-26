@@ -313,8 +313,7 @@ struct LogsSearchNativePanel: View {
       guard requestID == request, !Task.isCancelled else { return }
       summarize = page.summarize
       summaryRows = page.summaryRows
-      var seen = Set(events.map(\.id))
-      events = (events + page.rows).filter { seen.insert($0.id).inserted }.prefix(600).map { $0 }
+      events = LogEventWindow.older(page.rows, after: events, limit: LogsRealtimeClient.retainedLimit)
       nextCursor = page.nextCursor
       loadedFilters = activeFilters
       hasLoaded = true

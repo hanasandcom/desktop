@@ -5081,3 +5081,11 @@
 "Loading usage…" = "Loading usage…";
 "Usage unavailable" = "Usage unavailable";
 "Usage is unlimited during Beta testing." = "Usage is unlimited during Beta testing.";
+"All methods" = "All methods";
+"High and critical events" = "High and critical events";
+"Realtime" = "Realtime";
+"1 hour" = "1 hour";
+"24 hours" = "24 hours";
+"7 days" = "7 days";
+"30 days" = "30 days";
+"90 days" = "90 days";

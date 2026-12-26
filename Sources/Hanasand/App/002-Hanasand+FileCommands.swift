@@ -29,13 +29,14 @@ extension Hanasand {
         model.openNativeDashboard(path: "/dashboard/files", label: "Files")
         model.chooseUploadFile()
         }
-        .keyboardShortcut("u", modifiers: [.command, .option])
+        .keyboardShortcut("u", modifiers: [.command, .control])
         
         Button(model.selectedLanguage.locale.desktopText("Export Document PDF...")) {
         model.selectedSection = .documents
         model.exportDocumentPDF()
         }
         .keyboardShortcut("e", modifiers: [.command, .option])
+        .disabled(model.documentPages.isEmpty)
         }
     }
 }

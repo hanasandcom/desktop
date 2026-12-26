@@ -46,7 +46,7 @@ enum NativeToolsCatalog {
         }
     }
 
-    private static func searchAliases(for action: DesktopAction) -> [String] {
+    static func searchAliases(for action: DesktopAction) -> [String] {
         switch action.routePath {
         case "/ti": ["Threat Search"]
         case "/ti/profiles": ["Actors"]

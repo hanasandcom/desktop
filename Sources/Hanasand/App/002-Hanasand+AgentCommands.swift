@@ -16,7 +16,7 @@ extension Hanasand {
         Button(model.selectedLanguage.locale.desktopText("Run Status")) {
         model.runStatusCommand()
         }
-        .keyboardShortcut("r", modifiers: [.command])
+        .keyboardShortcut("r", modifiers: [.command, .control])
 
         Button(model.selectedLanguage.locale.desktopText("Search or Ask Hanasand AI")) {
             model.routeSearchPresented = true

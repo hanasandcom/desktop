@@ -11,11 +11,25 @@ import UniformTypeIdentifiers
 import WebKit
 
 struct MailNativePanel: View {
+    #if DEBUG
+    enum ReviewSurface: String { case setup, compose, folders }
+    var reviewSurface: ReviewSurface? = nil
+    #endif
+
     @EnvironmentObject var model: DesktopAgentModel
 
     @Environment(\.desktopTheme) var theme
 
-    @State var searchText = ""; @State var showAccountSetup = false; @State var now = Date(); @State var quickFilter = MailQuickFilter.all; @FocusState var searchFocused: Bool
+    @Environment(\.scenePhase) var scenePhase
+    @State var searchText = ""
+    @State var showSearch = false
+    @State var confirmDiscard = false
+    @State var sendError = ""
+    @State var showAccountSetup = false
+    @State var quickFilter = MailQuickFilter.all
+    @FocusState var searchFocused: Bool
+    @FocusState var listFocused: Bool
+    @State var keyboardMessageID: String?
     @State var messageReputation: MailMessageReputationEnvelope?
     @State var messageReputationError = ""
     @State var messageReputationPending = false
@@ -24,7 +38,7 @@ struct MailNativePanel: View {
     @State var inlineImageTokensByCID: [String: String] = [:]
     @State var showsMailReminders = false
     var showsMessageReader: Bool {
-        get { model.mailReaderVisible }
+        get { model.mailReaderVisible && overview != nil }
         nonmutating set { model.mailReaderVisible = newValue }
     }
     @State var showsMailboxNavigation = false

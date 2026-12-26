@@ -5081,3 +5081,11 @@
 "Loading usage…" = "Henter bruk…";
 "Usage unavailable" = "Bruksdata er utilgjengelige";
 "Usage is unlimited during Beta testing." = "Bruken er ubegrenset under betatestingen.";
+"All methods" = "Alle metoder";
+"High and critical events" = "Alvorlige og kritiske hendelser";
+"Realtime" = "Sanntid";
+"1 hour" = "1 time";
+"24 hours" = "24 timer";
+"7 days" = "7 dager";
+"30 days" = "30 dager";
+"90 days" = "90 dager";

@@ -1,12 +1,27 @@
 import CryptoKit
 import Foundation
 import Security
+import OSLog
 
 enum DesktopDeviceProofError: LocalizedError, Equatable {
     case invalidRequest
     case untrustedTarget
     case invalidSessionCredential
     case keyUnavailable
+    case keychain(OSStatus)
+
+    var isTemporaryAccessFailure: Bool {
+        switch self {
+        case .keychain(errSecInteractionNotAllowed), .keychain(errSecNotAvailable): true
+        default: false
+        }
+    }
+
+    static func accessError(_ operation: String, _ status: OSStatus) -> Self {
+        Logger(subsystem: "com.hanasand.desktop", category: "DeviceProof")
+            .error("Keychain \(operation, privacy: .public) status \(status, privacy: .public)")
+        return status == errSecSuccess ? .keyUnavailable : .keychain(status)
+    }
     case signingFailed
 
     var errorDescription: String? {
@@ -14,7 +29,9 @@ enum DesktopDeviceProofError: LocalizedError, Equatable {
         case .invalidRequest: "The sign-in request could not be signed."
         case .untrustedTarget: "Device proof is blocked for this untrusted sign-in address."
         case .invalidSessionCredential: "The saved sign-in session is invalid. Sign in again."
-        case .keyUnavailable: "This Mac could not access its secure sign-in key. Unlock the login Keychain and try again."
+        case .keychain(errSecInteractionNotAllowed): "Allow Keychain access when prompted to resume sync."
+        case .keychain(errSecNotAvailable): "Keychain is unavailable. Sync will retry automatically."
+        case .keyUnavailable, .keychain: "This Mac could not access its sign-in key. Check Keychain access."
         case .signingFailed: "This Mac could not sign the device proof. Try again."
         }
     }
@@ -43,13 +60,15 @@ struct KeychainDesktopDeviceProofSigner: DesktopDeviceProofSigning {
     }
 
     static func persistent() throws -> KeychainDesktopDeviceProofSigner {
-        do {
-            let signer = KeychainDesktopDeviceProofSigner(privateKey: try loadOrCreate())
-            _ = try signer.publicJWK
-            return signer
-        } catch {
-            return try loadOrCreateKeychainFallback()
+        if let existing = try lookup() {
+            return KeychainDesktopDeviceProofSigner(privateKey: existing)
         }
+        if let stored = try fallback(create: false) { return stored }
+        if let created = try createKey() {
+            return KeychainDesktopDeviceProofSigner(privateKey: created)
+        }
+        guard let stored = try fallback(create: true) else { throw DesktopDeviceProofError.keyUnavailable }
+        return stored
     }
 
     var publicJWK: [String: String] {
@@ -88,7 +107,7 @@ struct KeychainDesktopDeviceProofSigner: DesktopDeviceProofSigning {
         return jose
     }
 
-    private static func loadOrCreate() throws -> SecKey {
+    private static func lookup() throws -> SecKey? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassKey,
             kSecAttrKeyClass as String: kSecAttrKeyClassPrivate,
@@ -100,8 +119,11 @@ struct KeychainDesktopDeviceProofSigner: DesktopDeviceProofSigning {
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecSuccess, let key = key(from: result) { return key }
-        guard status == errSecItemNotFound else { throw DesktopDeviceProofError.keyUnavailable }
+        guard status == errSecItemNotFound else { throw DesktopDeviceProofError.accessError("read key", status) }
+        return nil
+    }
 
+    private static func createKey() throws -> SecKey? {
         var accessError: Unmanaged<CFError>?
         guard let access = SecAccessControlCreateWithFlags(
             kCFAllocatorDefault,
@@ -126,24 +148,26 @@ struct KeychainDesktopDeviceProofSigner: DesktopDeviceProofSigning {
 
         // Macs without a usable Secure Enclave retain the same device-only Keychain policy.
         attributes.removeValue(forKey: kSecAttrTokenID as String)
+        _ = generationError?.takeRetainedValue()
         generationError = nil
         if let key = SecKeyCreateRandomKey(attributes as CFDictionary, &generationError) {
             return key
         }
-        // A concurrent creator may have inserted the permanent key after our first lookup.
-        result = nil
-        if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-           let key = key(from: result) {
-            return key
+        if let failure = generationError?.takeRetainedValue() {
+            let status = OSStatus(truncatingIfNeeded: CFErrorGetCode(failure))
+            let error = DesktopDeviceProofError.accessError("create key", status)
+            if error.isTemporaryAccessFailure || status == errSecAuthFailed || status == errSecUserCanceled {
+                throw error
+            }
         }
-        throw DesktopDeviceProofError.keyUnavailable
+        return try lookup()
     }
 
     /// Some macOS Keychain configurations reject permanent EC SecKey creation even
     /// though generic password items remain available. Store the P-256 scalar in the
     /// login Keychain as a device-local fallback so sign-in still gets a persistent
     /// device binding instead of falling back to an unbound token.
-    private static func loadOrCreateKeychainFallback() throws -> KeychainDesktopDeviceProofSigner {
+    private static func fallback(create: Bool) throws -> KeychainDesktopDeviceProofSigner? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: fallbackService,
@@ -157,7 +181,8 @@ struct KeychainDesktopDeviceProofSigner: DesktopDeviceProofSigning {
            let key = try? P256.Signing.PrivateKey(rawRepresentation: data) {
             return KeychainDesktopDeviceProofSigner(fallbackPrivateKey: key)
         }
-        guard status == errSecItemNotFound else { throw DesktopDeviceProofError.keyUnavailable }
+        guard status == errSecItemNotFound else { throw DesktopDeviceProofError.accessError("read stored signer", status) }
+        guard create else { return nil }
 
         let key = P256.Signing.PrivateKey()
         var attributes = query
@@ -169,15 +194,8 @@ struct KeychainDesktopDeviceProofSigner: DesktopDeviceProofSigning {
             return KeychainDesktopDeviceProofSigner(fallbackPrivateKey: key)
         }
         // Another app launch may have created the fallback key concurrently.
-        if addStatus == errSecDuplicateItem {
-            result = nil
-            if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-               let data = result as? Data,
-               let existing = try? P256.Signing.PrivateKey(rawRepresentation: data) {
-                return KeychainDesktopDeviceProofSigner(fallbackPrivateKey: existing)
-            }
-        }
-        throw DesktopDeviceProofError.keyUnavailable
+        if addStatus == errSecDuplicateItem { return try fallback(create: false) }
+        throw DesktopDeviceProofError.accessError("store signer", addStatus)
     }
 
     private static func key(from result: CFTypeRef?) -> SecKey? {

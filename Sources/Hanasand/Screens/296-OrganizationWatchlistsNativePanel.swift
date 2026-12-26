@@ -109,9 +109,12 @@ struct OrganizationWatchlistsNativePanel: View {
                 return
             }
             initialOrganizationResolved = true
-            await model.loadOrganizationWatchlists()
         }
-        .onChange(of: model.selectedOrganizationID) { _, _ in Task { await model.loadOrganizationWatchlists() } }
+        .onChange(of: model.selectedOrganizationID) { _, _ in
+            pending = nil
+            cleanupSelection.removeAll()
+            Task { await model.loadOrganizationWatchlists() }
+        }
         .confirmationDialog(pending?.action == "archive" ? "Archive watch term?" : "Pause watch term?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), titleVisibility: .visible) {
             Button(LocalizedStringKey(pending?.action == "archive" ? "Archive" : "Pause"), role: .destructive) {
                 guard let change = pending else { return }

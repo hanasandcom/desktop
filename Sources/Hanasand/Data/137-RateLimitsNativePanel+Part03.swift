@@ -21,7 +21,7 @@ extension RateLimitsNativePanel {
                     .foregroundStyle(theme.textSecondary)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 8)], alignment: .leading, spacing: 8) {
-                    ForEach(routes.prefix(80)) { route in
+                    ForEach(routes) { route in
                         HStack(spacing: 8) {
                             Text(route.method)
                                 .font(.system(size: 10, weight: .black, design: .monospaced))

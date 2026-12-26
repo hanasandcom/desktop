@@ -2,7 +2,9 @@ import SwiftUI
 
 struct TrafficRecentNativePanel: View {
     @EnvironmentObject private var model: DesktopAgentModel
+    @Environment(\.locale) var locale
     @Environment(\.desktopTheme) private var theme
+    @Environment(\.scenePhase) private var scenePhase
     @State private var domains: [String] = []
     @State private var selectedDomain = ""
     @State private var records: [TrafficRecentRecord] = []
@@ -17,16 +19,16 @@ struct TrafficRecentNativePanel: View {
     @State private var isLoading = false
     @State private var requestGeneration = UUID()
 
-    private let pageSize = TrafficRecentClient.pageSize
+    init(initialRecords: [TrafficRecentRecord] = []) {
+        _records = State(initialValue: initialRecords)
+        _total = State(initialValue: initialRecords.count)
+        _domains = State(initialValue: Array(Set(initialRecords.map(\.domain))).sorted())
+    }
+
+    private var scope: [String] { [model.infrastructureIdentity, model.settings.impersonatingUserID] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 12)], alignment: .leading, spacing: 12) {
-                FeatureCard(title: "Retained requests", value: total.formatted(), icon: "arrow.left.arrow.right")
-                FeatureCard(title: "Loaded", value: "\(records.count)", icon: "doc.text.magnifyingglass")
-                FeatureCard(title: "Domains", value: "\(domains.count)", icon: "globe")
-            }
-
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 10) {
                     SearchFieldRow(placeholder: "Search domain, path, or user agent", text: $query)
@@ -42,29 +44,18 @@ struct TrafficRecentNativePanel: View {
                 filterControls
                 stackedFilterControls
             }
+            .help("Search, method, and status filters apply to this loaded page only. Domain filtering is applied by the Traffic API.")
 
-            Label("Search, method, and status filters apply to this loaded page only. Domain filtering is applied by the Traffic API.", systemImage: "info.circle")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(theme.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Text(status)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(status.hasPrefix("Could not") || status.contains("unavailable") ? theme.danger : theme.textSecondary)
-                .textSelection(.enabled)
-
-            Text(refreshStatus)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(theme.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-
+            if status.hasPrefix("Could not") {
+                Text(status).font(.callout).foregroundStyle(theme.danger).textSelection(.enabled)
+            }
             if isLoading && records.isEmpty {
-                NativeEmptyState(title: "Loading recent requests", message: "Fetching the latest traffic records.")
+                ProgressView().controlSize(.small)
             } else if filteredRecords.isEmpty {
-                NativeEmptyState(
-                    title: records.isEmpty && status.hasPrefix("Could not") ? "Recent traffic unavailable" : (records.isEmpty ? "No traffic records loaded" : "No matching requests"),
-                    message: records.isEmpty && status.hasPrefix("Could not") ? "\(status) Refresh to try again." : (records.isEmpty ? "Refresh to load recent requests from the Traffic API." : "Change the search or filters to see matching requests.")
-                )
+                if !records.isEmpty || !status.hasPrefix("Could not") {
+                    Text(locale.desktopText(records.isEmpty ? "No traffic records loaded" : "No matching requests"))
+                        .foregroundStyle(theme.textSecondary)
+                }
             } else {
                 LazyVStack(alignment: .leading, spacing: 9) {
                     ForEach(filteredRecords) { record in
@@ -73,35 +64,48 @@ struct TrafficRecentNativePanel: View {
                 }
             }
 
-            ViewThatFits(in: .horizontal) {
-                paginationControls
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Page \(page) · \(total.formatted()) retained requests")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(theme.textSecondary)
-                    HStack { Spacer(minLength: 0); previousPageButton; nextPageButton }
+            if page > 1 || TrafficRecentClient.lastPage(total: total) > 1 {
+                ViewThatFits(in: .horizontal) {
+                    paginationControls
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Page \(page) · \(total.formatted()) retained requests")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(theme.textSecondary)
+                        HStack { Spacer(minLength: 0); previousPageButton; nextPageButton }
+                    }
                 }
             }
+
         }
-        .task {
-            await load()
+        .task(id: scenePhase == .active ? scope + [selectedDomain] : nil) {
+            guard scenePhase == .active, !Task.isCancelled else { return }
+            if page == 1 { await load() }
             await refreshWhileVisible()
+        }
+        .onChange(of: scope) { _, _ in
+            requestGeneration = UUID()
+            isLoading = false
+            domains = []
+            selectedDomain = ""
+            resetPage()
         }
         .onAppear {
             if selectedDomain.isEmpty, let initial = model.selectedNativeDashboardQuery["domain"], !initial.isEmpty {
                 selectedDomain = initial
             }
         }
-        .onDisappear { requestGeneration = UUID() }
+        .onChange(of: selectedDomain) { _, _ in resetPage() }
+        .onDisappear { requestGeneration = UUID(); isLoading = false }
     }
 
     private var refreshButton: some View {
         Button {
-            page = 1
             Task { await load() }
         } label: {
             Label(LocalizedStringKey(isLoading ? "Loading" : "Refresh"), systemImage: "arrow.clockwise")
         }
+        .labelStyle(.iconOnly)
+        .help(refreshStatus)
         .buttonStyle(.bordered)
         .disabled(isLoading)
     }
@@ -120,19 +124,17 @@ struct TrafficRecentNativePanel: View {
     private var previousPageButton: some View {
         Button("Previous") {
             guard page > 1 else { return }
-            page -= 1
-            Task { await loadRecordsOnly() }
+            Task { await loadRecordsOnly(requestedPage: page - 1) }
         }
         .disabled(page <= 1 || isLoading)
     }
 
     private var nextPageButton: some View {
         Button("Next") {
-            guard page < max(1, (total + pageSize - 1) / pageSize) else { return }
-            page += 1
-            Task { await loadRecordsOnly() }
+            guard page < TrafficRecentClient.lastPage(total: total) else { return }
+            Task { await loadRecordsOnly(requestedPage: page + 1) }
         }
-        .disabled(page >= max(1, (total + pageSize - 1) / pageSize) || isLoading)
+        .disabled(page >= TrafficRecentClient.lastPage(total: total) || isLoading)
     }
 
     @ViewBuilder
@@ -158,27 +160,23 @@ struct TrafficRecentNativePanel: View {
     }
 
     private var domainPicker: some View {
-        Picker("Domain", selection: $selectedDomain) {
-            Text("All domains").tag("")
+        Picker(locale.desktopText("Domain"), selection: $selectedDomain) {
+            Text(locale.desktopText("All domains")).tag("")
             ForEach(domains, id: \.self) { Text($0).tag($0) }
         }
         .frame(minWidth: 190, maxWidth: 330)
-        .onChange(of: selectedDomain) { _, _ in
-            page = 1
-            Task { await loadRecordsOnly() }
-        }
     }
 
     private var methodPicker: some View {
-        Picker("Method", selection: $selectedMethod) {
-            ForEach(methodOptions, id: \.self) { Text($0).tag($0) }
+        Picker(locale.desktopText("Method"), selection: $selectedMethod) {
+            ForEach(methodOptions, id: \.self) { Text($0 == "All methods" ? locale.desktopText($0) : $0).tag($0) }
         }
         .frame(width: 145)
     }
 
     private var statusPicker: some View {
-        Picker("Status", selection: $statusPrefix) {
-            ForEach(statusOptions, id: \.self) { Text($0).tag($0) }
+        Picker(locale.desktopText("Status"), selection: $statusPrefix) {
+            ForEach(statusOptions, id: \.self) { Text($0 == "All statuses" ? locale.desktopText($0) : $0).tag($0) }
         }
         .frame(width: 145)
     }
@@ -255,8 +253,25 @@ struct TrafficRecentNativePanel: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    private func resetPage() {
+        page = 1
+        records = []
+        expandedRecordID = nil
+        total = 0
+        lastUpdatedAt = nil
+        status = ""
+    }
+
+    private func apply(_ result: TrafficRecentPage, page requestedPage: Int) {
+        page = requestedPage
+        records = result.result
+        total = result.total
+        if !records.contains(where: { $0.id == expandedRecordID }) { expandedRecordID = nil }
+    }
+
     @MainActor
     private func load() async {
+        let key = scope + [selectedDomain]
         let generation = UUID()
         requestGeneration = generation
         isLoading = true
@@ -264,14 +279,13 @@ struct TrafficRecentNativePanel: View {
         async let loadedDomains = capture { try await fetchDomains() }
         async let loadedPage = capture { try await fetchRecords(page: page) }
         let (domainResult, pageResult) = await (loadedDomains, loadedPage)
-        guard !Task.isCancelled, requestGeneration == generation else { return }
+        guard !Task.isCancelled, key == scope + [selectedDomain], requestGeneration == generation else { return }
 
         var failures: [String] = []
         if case let .success(value) = domainResult { domains = value }
         else if case let .failure(error) = domainResult { failures.append("Domains: \(error.localizedDescription)") }
         if case let .success(value) = pageResult {
-            records = value.result
-            total = value.total
+            apply(value, page: page)
         } else if case let .failure(error) = pageResult {
             failures.append("Requests: \(error.localizedDescription)")
         }
@@ -284,20 +298,20 @@ struct TrafficRecentNativePanel: View {
     }
 
     @MainActor
-    private func loadRecordsOnly() async {
+    private func loadRecordsOnly(requestedPage: Int = 1) async {
+        let key = scope + [selectedDomain]
         let generation = UUID()
         requestGeneration = generation
         isLoading = true
         defer { if requestGeneration == generation { isLoading = false } }
         do {
-            let result = try await fetchRecords(page: page)
-            guard requestGeneration == generation else { return }
-            records = result.result
-            total = result.total
+            let result = try await fetchRecords(page: requestedPage)
+            guard !Task.isCancelled, key == scope + [selectedDomain], requestGeneration == generation else { return }
+            apply(result, page: requestedPage)
             lastUpdatedAt = .now
             status = "Loaded \(records.count) recent requests."
         } catch {
-            guard requestGeneration == generation else { return }
+            guard !Task.isCancelled, key == scope + [selectedDomain], requestGeneration == generation else { return }
             status = "Could not load recent traffic: \(error.localizedDescription)"
         }
     }

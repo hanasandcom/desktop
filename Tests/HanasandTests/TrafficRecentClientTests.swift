@@ -3,6 +3,13 @@ import XCTest
 @testable import Hanasand
 
 final class TrafficRecentClientTests: XCTestCase {
+    func testLastPageHandlesEmptyExactPartialAndMaximumCounts() {
+        XCTAssertEqual(TrafficRecentClient.lastPage(total: 0), 1)
+        XCTAssertEqual(TrafficRecentClient.lastPage(total: 50), 1)
+        XCTAssertEqual(TrafficRecentClient.lastPage(total: 51), 2)
+        XCTAssertEqual(TrafficRecentClient.lastPage(total: Int.max), Int.max / 50 + 1)
+    }
+
     func testAutomaticRefreshOnlyRunsOnLatestPageWhenIdle() {
         XCTAssertTrue(TrafficRecentClient.shouldAutoRefresh(page: 1, isLoading: false))
         XCTAssertFalse(TrafficRecentClient.shouldAutoRefresh(page: 2, isLoading: false))

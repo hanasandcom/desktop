@@ -74,7 +74,7 @@ extension RateLimitsNativePanel {
                     .foregroundStyle(theme.textSecondary)
             } else {
                 LazyVStack(alignment: .leading, spacing: 8) {
-                    ForEach(overview.settings.overrides.prefix(12)) { override in
+                    ForEach(overview.settings.overrides) { override in
                         overrideRow(override)
                     }
                 }

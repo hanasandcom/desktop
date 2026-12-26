@@ -74,6 +74,7 @@ struct NativeCDNFilePreviewPanel: View {
 
     @MainActor private func load() async {
         guard !isLoading else { return }
+        let identity = model.desktopPreviewIdentity
         isLoading = true
         defer { isLoading = false }
         do {
@@ -84,10 +85,12 @@ struct NativeCDNFilePreviewPanel: View {
                                                        userID: canSendAccountCookie ? settings.userID : "",
                                                        token: canSendAccountCookie ? settings.authToken : "")
             let loaded = try await client.load(id: fileID)
+            guard !Task.isCancelled, identity == model.desktopPreviewIdentity else { return }
             file = loaded
             pdfDocument = loaded.isPDF ? PDFDocument(data: loaded.data) : nil
             error = ""
         } catch {
+            guard !Task.isCancelled, identity == model.desktopPreviewIdentity else { return }
             file = nil
             pdfDocument = nil
             self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
@@ -96,10 +99,11 @@ struct NativeCDNFilePreviewPanel: View {
 
     @MainActor private func saveCopy() {
         guard let file else { return }
+        let identity = model.desktopPreviewIdentity
         let panel = NSSavePanel()
         panel.nameFieldStringValue = file.fileName
         panel.canCreateDirectories = true
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard panel.runModal() == .OK, identity == model.desktopPreviewIdentity, let url = panel.url else { return }
         isSaving = true
         defer { isSaving = false }
         do { try file.data.write(to: url, options: .atomic) }

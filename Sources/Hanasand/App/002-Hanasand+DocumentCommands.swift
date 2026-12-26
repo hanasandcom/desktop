@@ -40,8 +40,9 @@ extension Hanasand {
         
         Button(model.selectedLanguage.locale.desktopText("Clear Pages...")) {
         model.requestClearDocumentsApproval()
+        model.selectedSection = .control
         }
-        .disabled(model.documentPages.isEmpty)
+        .disabled(model.selectedSection != .documents || model.routeSearchPresented || model.pendingApproval != nil || model.documentPages.isEmpty)
         }
     }
 }

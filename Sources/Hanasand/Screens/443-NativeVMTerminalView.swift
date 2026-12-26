@@ -13,6 +13,7 @@ extension EnvironmentValues {
 }
 
 struct NativeVMTerminalView: View {
+    @Environment(\.locale) private var locale
     @Environment(\.desktopTheme) private var theme
     @Environment(\.nativeTerminalCompactChrome) private var compactChrome
     let rows: [NativeTerminalRow]
@@ -118,7 +119,7 @@ struct NativeVMTerminalView: View {
             inputError = ""
         }
         .overlay(alignment: .topTrailing) {
-            if !compactChrome {
+            if !compactChrome && isConnected {
                 Button("Paste") {
                     guard let paste = NSPasteboard.general.string(forType: .string), !paste.isEmpty else { return }
                     let safe = paste.replacingOccurrences(of: "\u{1b}", with: "")
@@ -130,8 +131,8 @@ struct NativeVMTerminalView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if !compactChrome {
-                VStack(alignment: .leading, spacing: 8) {
+            if !compactChrome && isConnected {
+                HStack(spacing: 8) {
                     Group {
                         if inputHidden { SecureField("Type terminal input", text: $draft) }
                         else { TextField("Type terminal input", text: $draft) }
@@ -140,13 +141,21 @@ struct NativeVMTerminalView: View {
                     .font(.system(size: 12, design: .monospaced))
                     .onSubmit { sendDraft(asPaste: false) }
                     .onChange(of: draft) { _, next in if next.utf16.count > 16_384 { draft = limitedInput(next) } }
-                    HStack(spacing: 8) {
-                        Button("Send + Enter") { sendDraft(asPaste: false) }.disabled(!isConnected || draft.isEmpty)
-                        Button("Send Ctrl") { sendControlDraft() }.disabled(!isConnected || draft.count != 1)
-                        Button("Paste text") { sendDraft(asPaste: true) }.disabled(!isConnected || draft.isEmpty)
-                        Button(LocalizedStringKey(inputHidden ? "Show input" : "Hide input")) { inputHidden.toggle() }
-                        Button("Clear input") { draft = "" }.disabled(draft.isEmpty)
+                    Button(locale.desktopText("Send + Enter"), systemImage: "return") { sendDraft(asPaste: false) }
+                        .labelStyle(.iconOnly)
+                        .help(locale.desktopText("Send + Enter"))
+                        .disabled(draft.isEmpty)
+                    Menu {
+                        Button(locale.desktopText("Send Ctrl")) { sendControlDraft() }.disabled(draft.count != 1)
+                        Button(locale.desktopText("Paste text")) { sendDraft(asPaste: true) }.disabled(draft.isEmpty)
+                        Button(locale.desktopText(inputHidden ? "Show input" : "Hide input")) { inputHidden.toggle() }
+                        Button(locale.desktopText("Clear input")) { draft = "" }.disabled(draft.isEmpty)
+                    } label: {
+                        Label(locale.desktopText("More"), systemImage: "ellipsis")
                     }
+                    .labelStyle(.iconOnly)
+                    .help(locale.desktopText("More"))
+                    .fixedSize()
                 }
                 .padding(10)
                 .background(.ultraThinMaterial)

@@ -137,6 +137,10 @@ final class DesktopAgentModel: ObservableObject {
     @Published var mailNewMailboxName = ""; @Published var mailFilterName = ""; @Published var mailFilterContains = ""; @Published var mailFilterTargetMailbox = ""
     @Published var mailFilterField = MailFilterPayload.CriteriaField.subject; @Published var mailFilterMarkRead = false
 
+    var mailRefreshID: UUID?
+    var mailForegroundRefreshID: UUID?
+    var mailKeyFailureCount = 0
+    var mailHasOlderPages = false
     @Published var mailLastSuccessAt: Date?; @Published var mailBackgroundIssue = ""; @Published var mailAutoRefreshEnabled = true; @Published var shares: [DashboardShare] = []
     @Published var mailSearchResults: [MailOverviewEnvelope.Message] = []
     @Published var mailSearchCursor: String?
@@ -200,6 +204,7 @@ final class DesktopAgentModel: ObservableObject {
 
     @Published var isUploadingFile = false; @Published var isCheckingUploadPath = false; @Published var uploadPathAvailable: Bool?; @Published var documentPages: [DesktopDocumentPage] = []
 
+    @Published var reviewingLocalImages = false
     @Published var documentStatus = ""; @Published var exportedDocumentPath = ""; @Published var imageReviewItems: [DesktopImageReviewItem] = []; @Published var imageReviewIndex = 0
 
     @Published var imageReviewDecisions: [UUID: ImageReviewDecision] = [:]; @Published var imageReviewHistory: [UUID] = []; @Published var imageReviewStatus = "Import images to start a deferred delete review."

@@ -35,10 +35,11 @@ extension DesktopAgentModel {
             guard let image = NSImage(contentsOf: url) else { return nil }
             return DesktopImageReviewItem(url: url, image: image)
         }
+        reviewingLocalImages = !imageReviewItems.isEmpty
         imageReviewIndex = 0
         imageReviewDecisions = [:]
         imageReviewHistory = []
-        imageReviewStatus = imageReviewItems.isEmpty ? "No images imported." : "Imported \(imageReviewItems.count) images."
+        imageReviewStatus = imageReviewItems.isEmpty ? "No images imported." : "Imported \(imageReviewItems.count) image\(imageReviewItems.count == 1 ? "" : "s")."
     }
 
     func importImageProviders(_ providers: [NSItemProvider]) -> Bool {

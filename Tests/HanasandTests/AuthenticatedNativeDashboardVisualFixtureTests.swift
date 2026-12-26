@@ -3,6 +3,19 @@ import SwiftUI
 import XCTest
 @testable import Hanasand
 
+// A text field may request focus when the view tree attaches. Never allow
+// AppKit to promote a snapshot host into a desktop window.
+@MainActor final class DesktopSnapshotWindow: NSPanel {
+    override var canBecomeMain: Bool { false }
+    override func orderFrontRegardless() {}
+    override func makeKeyAndOrderFront(_ sender: Any?) {}
+    override func orderFront(_ sender: Any?) {}
+    override var canBecomeKey: Bool { false }
+    override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
+        if place == .out { super.order(place, relativeTo: otherWin) }
+    }
+}
+
 private struct DashboardVisualFixtureRoute: Hashable {
     let path: String
     var detailID = ""
@@ -129,6 +142,49 @@ final class AuthenticatedNativeDashboardVisualFixtureTests: XCTestCase {
             XCTAssertTrue(NativeDashboardDetail.hasNativePanel(for: route.path), "No safe native renderer is registered for \(route.path).")
         }
 
+        try capture(routes, output: output)
+
+        let screenshots = try FileManager.default.contentsOfDirectory(at: output, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "png" }
+        XCTAssertEqual(screenshots.count, routes.count * 2)
+        XCTAssertEqual(Set(screenshots.map(\.lastPathComponent)).count, routes.count * 2)
+        let representativeImages = try ["dashboard", "traffic-map", "logs-realtime", "cases"].map { label in
+            try Data(contentsOf: output.appendingPathComponent("\(label)-1080.png"))
+        }
+        XCTAssertEqual(Set(representativeImages).count, representativeImages.count,
+                       "The offscreen renderer must include each route's distinct panel content.")
+    }
+
+    func testOperationalPanelsAtBothWidths() throws {
+        let selected = routes.filter { ["/system/rates", "/traffic/recent", "/logs", "/logs/realtime", "/vms/console"].contains($0.path) }
+        XCTAssertEqual(selected.count, 7)
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("hanasand-ops-review", isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        try capture(selected, output: output)
+        for width in [1080, 1512] {
+            let model = DesktopAgentModel(visualFixture: ())
+            model.selectedSection = .dashboard
+            model.selectedDashboardPath = "/system/rates"
+            model.selectedDashboardTitle = "Rate limits"
+            model.rateLimitOverview = DashboardRateLimitOverview(
+                settings: .init(enabled: true, defaults: ["api": .init(windowMs: 60000, maxRequests: 100)],
+                                overrides: [], updatedAt: nil, updatedBy: nil),
+                routes: [.init(method: "GET", route: "/api/status")], tierPresets: nil)
+            try render(AnyView(NativeDashboardDetail()), label: "system-rates-populated",
+                       width: width, output: output, model: model)
+            let records = try JSONDecoder().decode([TrafficRecentRecord].self, from: Data("""
+                [{"id":1,"user_agent":"Example","domain":"example.test","path":"/status","method":"GET",
+                  "referer":"","request_time":0.025,"status":200,"timestamp":780000000}]
+                """.utf8))
+            model.selectedDashboardPath = "/traffic/recent"
+            model.selectedDashboardTitle = "Recent traffic"
+            try render(AnyView(FeatureWorkspace(title: "", subtitle: "") {
+                TrafficRecentNativePanel(initialRecords: records)
+            }), label: "traffic-recent-populated", width: width, output: output, model: model)
+        }
+    }
+
+    private func capture(_ routes: [DashboardVisualFixtureRoute], output: URL) throws {
         for width in [1080, 1512] {
             for route in routes {
                 let model = DesktopAgentModel(visualFixture: ())
@@ -149,16 +205,6 @@ final class AuthenticatedNativeDashboardVisualFixtureTests: XCTestCase {
                 try render(view, label: route.fileLabel, width: width, output: output, model: model)
             }
         }
-
-        let screenshots = try FileManager.default.contentsOfDirectory(at: output, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "png" }
-        XCTAssertEqual(screenshots.count, routes.count * 2)
-        XCTAssertEqual(Set(screenshots.map(\.lastPathComponent)).count, routes.count * 2)
-        let representativeImages = try ["dashboard", "traffic-map", "logs-realtime", "cases"].map { label in
-            try Data(contentsOf: output.appendingPathComponent("\(label)-1080.png"))
-        }
-        XCTAssertEqual(Set(representativeImages).count, representativeImages.count,
-                       "The offscreen renderer must include each route's distinct panel content.")
     }
 
     private func fixtureView(for route: DashboardVisualFixtureRoute, model: DesktopAgentModel) throws -> AnyView {
@@ -211,13 +257,14 @@ final class AuthenticatedNativeDashboardVisualFixtureTests: XCTestCase {
         // checked invisible and cannot cover or activate over the user's app.
         let hosting = NSHostingView(rootView: root)
         hosting.frame = NSRect(x: 0, y: 0, width: width, height: 900)
-        let window = NSWindow(contentRect: hosting.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        let window = DesktopSnapshotWindow(contentRect: hosting.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
         window.contentView = hosting
         window.displayIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         hosting.layoutSubtreeIfNeeded()
         hosting.displayIfNeeded()
-        XCTAssertFalse(window.isVisible, "Visual review must never order a window on screen.")
+        XCTAssertFalse(window.isVisible, "Visual review must never order a window on screen (\(label), \(width)).")
         let rect = NSRect(x: 0, y: 0, width: width, height: 900)
         guard let bitmap = hosting.bitmapImageRepForCachingDisplay(in: rect) else {
             window.close()
@@ -225,6 +272,7 @@ final class AuthenticatedNativeDashboardVisualFixtureTests: XCTestCase {
             return
         }
         hosting.cacheDisplay(in: rect, to: bitmap)
+        window.contentView = nil
         window.close()
         let normalized = try XCTUnwrap(normalizedBitmap(bitmap, width: width, height: 900))
         let png = try XCTUnwrap(normalized.representation(using: .png, properties: [:]))

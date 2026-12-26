@@ -25,7 +25,7 @@ struct ImageReviewWorkspace: View {
             if embedded {
                 reviewContent
             } else {
-                FeatureWorkspace(title: "Images", subtitle: model.imageReviewStatus) {
+                FeatureWorkspace(title: "", subtitle: "") {
                     reviewContent
                 }
             }
@@ -34,18 +34,26 @@ struct ImageReviewWorkspace: View {
 
     private var reviewContent: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                ActionButton(title: "Import images", icon: "photo.stack") { model.importImagesForReview() }
-                ActionButton(title: "Library", icon: "photo.on.rectangle.angled") { model.selectedSection = .images }
-                ActionButton(title: "Undo", icon: "arrow.uturn.backward") { model.undoImageDecision() }
-                ActionButton(title: "Restart", icon: "arrow.counterclockwise") { model.restartImageReview() }
-                ActionButton(title: "Trash marked (\(discardCount))", icon: "trash", tone: .danger) { confirmTrash = true }
-                    .disabled(discardCount == 0)
-            }
             HStack(spacing: 12) {
-                FeatureCard(title: "Remaining", value: "\(remaining)", icon: "rectangle.stack")
-                FeatureCard(title: "Keep", value: "\(model.imageReviewDecisions.values.filter { $0 == .keep }.count)", icon: "checkmark.circle")
-                FeatureCard(title: "Discard later", value: "\(discardCount)", icon: "trash")
+                Button("Library", systemImage: "chevron.left") { model.reviewingLocalImages = false }
+                Text("\(remaining)").monospacedDigit().help("Remaining")
+                Label("\(model.imageReviewDecisions.values.filter { $0 == .keep }.count)", systemImage: "checkmark")
+                    .help("Keep")
+                Label("\(discardCount)", systemImage: "xmark").help("Discard later")
+                Spacer()
+                Group {
+                    Button("Import images", systemImage: "photo.stack") { model.importImagesForReview() }.help("Import images")
+                    Button("Undo", systemImage: "arrow.uturn.backward") { model.undoImageDecision() }
+                        .disabled(model.imageReviewHistory.isEmpty).help("Undo")
+                    Button("Restart", systemImage: "arrow.counterclockwise") { model.restartImageReview() }.help("Restart")
+                    if discardCount > 0 {
+                        Button("Trash marked", systemImage: "trash", role: .destructive) { confirmTrash = true }
+                            .help("Trash marked")
+                    }
+                }.labelStyle(.iconOnly)
+            }
+            if !model.imageReviewStatus.isEmpty {
+                Text(model.imageReviewStatus).font(.caption).foregroundStyle(theme.textSecondary)
             }
             if let current = model.currentImageReviewItem {
                 NativeGroupPanel(title: current.title, subtitle: current.sizeLabel) {
@@ -87,6 +95,7 @@ struct ImageReviewWorkspace: View {
                 NativeEmptyState(title: model.imageReviewItems.isEmpty ? (isDropTargeted ? "Drop to import" : "No images") : "Batch sorted", message: model.imageReviewItems.isEmpty ? "Drop images. Mark keep/discard; trash only when done." : "Review complete. Undo or trash marked files.")
             }
         }
+        .focusedSceneValue(\.imageReviewVisible, true)
         .onDrop(of: [UTType.fileURL.identifier], isTargeted: $isDropTargeted) { providers in
             model.importImageProviders(providers)
         }

@@ -13,7 +13,10 @@ import WebKit
 
 struct LogsNativePanel: View {
     @EnvironmentObject var model: DesktopAgentModel
+    @Environment(\.locale) var locale
     @Environment(\.desktopTheme) var theme
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var analyticsGeneration = UUID()
     @State var searchText = ""
     @State var selectedService = "all"
     @State var selectedLevel = "all"
@@ -48,11 +51,13 @@ struct LogsNativePanel: View {
                     }
                 }
             }
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-                FeatureCard(title: "Logs", value: "\(model.logs.count)", icon: "doc.text.magnifyingglass")
-                FeatureCard(title: "Errors", value: "\(model.logs.filter(\.isError).count)", icon: "exclamationmark.triangle")
-                FeatureCard(title: "Services", value: "\(services.count)", icon: "server.rack")
-                FeatureCard(title: "Native", value: "\(model.logs.filter { $0.source == "native" }.count)", icon: "lock.shield")
+            if !model.logs.isEmpty {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+                    FeatureCard(title: "Logs", value: "\(model.logs.count)", icon: "doc.text.magnifyingglass")
+                    FeatureCard(title: "Errors", value: "\(model.logs.filter(\.isError).count)", icon: "exclamationmark.triangle")
+                    FeatureCard(title: "Services", value: "\(services.count)", icon: "server.rack")
+                    FeatureCard(title: "Native", value: "\(model.logs.filter { $0.source == "native" }.count)", icon: "lock.shield")
+                }
             }
 
             HStack(spacing: 10) {
@@ -65,64 +70,63 @@ struct LogsNativePanel: View {
                 }
             }
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+            HStack(spacing: 10) {
+                Picker(locale.desktopText("Time range"), selection: $selectedHours) {
                     ForEach([24, 168, 720, 2160], id: \.self) { hours in
-                        FilterChip(title: hours == 24 ? "24 hours" : "\(hours / 24) days", active: selectedHours == hours) {
-                            selectedHours = hours
-                        }
+                        Text(locale.desktopText(hours == 24 ? "24 hours" : "\(hours / 24) days")).tag(hours)
                     }
                 }
-            }
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    FilterChip(title: "All services", active: selectedService == "all") {
-                        selectedService = "all"
-                    }
-                    ForEach(displayedServices, id: \.self) { service in
-                        FilterChip(title: service, active: selectedService == service) {
-                            selectedService = service
-                        }
+                if !displayedServices.isEmpty {
+                    Picker(locale.desktopText("Service"), selection: $selectedService) {
+                        Text(locale.desktopText("All services")).tag("all")
+                        ForEach(displayedServices, id: \.self) { Text(verbatim: $0).tag($0) }
                     }
                 }
-            }
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                Picker(locale.desktopText("Severity"), selection: $selectedLevel) {
                     ForEach(DashboardLogLevelFilter.options, id: \.self) { level in
-                        FilterChip(title: level == "high" ? "High severity" : level.capitalized, active: selectedLevel == level) {
-                            selectedLevel = level
-                        }
+                        Text(locale.desktopText(level == "high" ? "High severity" : level.capitalized)).tag(level)
                     }
                 }
             }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .controlSize(.small)
+            .frame(maxWidth: 540, alignment: .leading)
 
-            if let dashboardData, !dashboardData.rows.isEmpty {
+            if !filteredSearchLogs.isEmpty {
                 LazyVStack(alignment: .leading, spacing: 10) {
-                    ForEach(filteredSearchLogs.prefix(200)) { log in
+                    ForEach(filteredSearchLogs) { log in
                         searchLogRow(log)
                     }
                 }
             } else if dashboardData != nil {
                 NativeEmptyState(title: "No matching logs", message: "Adjust service, level, search, or time filters.")
             } else if model.logs.isEmpty {
-                NativeEmptyState(title: "No logs loaded", message: "Use Refresh to load application logs. Try the Logs dashboard after configuring auth in Settings.")
-            } else if filteredLogs.isEmpty {
-                NativeGroupPanel(title: "No matching logs", subtitle: "Adjust service, level, or search filters.") {
-                    Text("The native log viewer has data loaded, but none of the entries match the active filters.")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(theme.textSecondary)
+                if dashboardLoadError.isEmpty && !model.isLoadingNativeDashboard {
+                    Text(locale.desktopText("No logs loaded")).foregroundStyle(theme.textSecondary)
                 }
+            } else if filteredLogs.isEmpty {
+                Text(locale.desktopText("No matching logs")).foregroundStyle(theme.textSecondary)
             } else {
                 LazyVStack(alignment: .leading, spacing: 10) {
-                    ForEach(filteredLogs.prefix(120)) { log in
+                    ForEach(filteredLogs) { log in
                         logRow(log)
                     }
                 }
             }
         }
-        .task(id: "\(model.settings.apiBaseURL)|\(model.userIDForRequests)|\(selectedHours)|\(selectedService)|\(selectedLevel)|\(searchText)") {
+        .onChange(of: analyticsScope) { _, _ in
+            analyticsGeneration = UUID()
+            dashboardData = nil
+            dashboardSummary = nil
+            throughput = nil
+            expandedIDs.removeAll()
+            dashboardLoadError = ""
+            summaryLoadError = ""
+            throughputLoadError = ""
+        }
+        .task(id: scenePhase == .active ? analyticsKey : nil) {
+            guard scenePhase == .active else { return }
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
                 await refreshDashboardAnalytics()
@@ -241,8 +245,17 @@ struct LogsNativePanel: View {
         }
     }
 
+    private var analyticsScope: [String] { [model.infrastructureIdentity, model.settings.impersonatingUserID] }
+
+    private var analyticsKey: [String] {
+        analyticsScope + [String(selectedHours), selectedService, selectedLevel, searchText]
+    }
+
     @MainActor
     private func refreshDashboardAnalytics() async {
+        let key = analyticsKey
+        let generation = UUID()
+        analyticsGeneration = generation
         do {
             let accountID = model.userIDForRequests
             let accountToken = model.authTokenForRequests
@@ -268,7 +281,8 @@ struct LogsNativePanel: View {
             let dashboardResult = await dashboard
             let summaryResult = await summary
             let metricsResult = await metrics
-            guard !Task.isCancelled, accountID == model.userIDForRequests,
+            guard !Task.isCancelled, generation == analyticsGeneration, key == analyticsKey,
+                  accountID == model.userIDForRequests,
                   accountToken == model.authTokenForRequests, apiAddress == model.settings.apiBaseURL
             else { return }
             switch dashboardResult {
@@ -297,7 +311,7 @@ struct LogsNativePanel: View {
     }
 
     private var displayedServices: [String] {
-        let visible = Array(services.prefix(12))
+        let visible = services
         guard selectedService != "all", !visible.contains(selectedService) else { return visible }
         return [selectedService] + visible
     }

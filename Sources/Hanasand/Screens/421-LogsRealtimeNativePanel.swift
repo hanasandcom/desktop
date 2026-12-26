@@ -2,7 +2,9 @@ import AppKit
 import SwiftUI
 
 struct LogsRealtimeNativePanel: View {
+  @Environment(\.scenePhase) private var scenePhase
   @EnvironmentObject private var model: DesktopAgentModel
+  @Environment(\.locale) var locale
   @Environment(\.desktopTheme) private var theme
   @State private var events: [LogsRealtimeEvent] = []
   @State private var summaryRows: [LogsSearchSummaryRow] = []
@@ -19,20 +21,15 @@ struct LogsRealtimeNativePanel: View {
   @State private var requestID = UUID()
   @State private var copiedEventID = ""
   @State private var pollGeneration = 0
+  @State private var initializedScope: [String]?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       HStack(alignment: .top, spacing: 12) {
-        VStack(alignment: .leading, spacing: 4) {
-          Text("Realtime logs")
-            .font(.system(size: 18, weight: .bold))
-            .foregroundStyle(theme.text)
-          Text("High and critical events · refreshes every 10 seconds")
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(theme.textSecondary)
-        }
+        Text(locale.desktopText(browsingOlder ? "Paused" : "High and critical events"))
+          .font(.headline)
         Spacer(minLength: 8)
-        ActionButton(title: isRefreshing ? "Refreshing" : "Refresh", icon: "arrow.clockwise") {
+        ActionButton(title: isRefreshing ? "Refreshing" : (browsingOlder ? "Resume" : "Refresh"), icon: "arrow.clockwise") {
           Task { await refresh() }
         }
         .disabled(isRefreshing)
@@ -42,7 +39,7 @@ struct LogsRealtimeNativePanel: View {
         HStack(spacing: 8) { timeRangePicker; tablePicker; serviceField; searchField; applyFiltersButton }
         VStack(alignment: .leading, spacing: 8) { timeRangePicker; tablePicker; serviceField; searchField; applyFiltersButton }
       }
-      Toggle("Advanced HQL query", isOn: $filters.advanced)
+      Toggle(locale.desktopText("Advanced HQL query"), isOn: $filters.advanced)
         .toggleStyle(.checkbox)
       if filters.advanced {
         TextEditor(text: $filters.hql)
@@ -57,17 +54,19 @@ struct LogsRealtimeNativePanel: View {
 
       HStack(spacing: 8) {
         Circle()
-          .fill(errorMessage.isEmpty ? theme.green : theme.accent)
+          .fill(!errorMessage.isEmpty ? theme.accent : (lastUpdated == nil || browsingOlder ? theme.textTertiary : theme.green))
           .frame(width: 8, height: 8)
-        Text(statusText)
+        Text(locale.desktopText(statusText))
           .font(.system(size: 12, weight: .semibold))
           .foregroundStyle(theme.textSecondary)
           .lineLimit(2)
           .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 0)
-        Text("\(events.count)\(totalEvents.map { " / \($0)" } ?? "")")
-          .font(.system(size: 11, weight: .semibold, design: .monospaced))
-          .foregroundStyle(theme.textTertiary)
+        if !events.isEmpty {
+          Text("\(events.count)\(totalEvents.map { " / \($0)" } ?? "")")
+            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+            .foregroundStyle(theme.textTertiary)
+        }
       }
 
       if !errorMessage.isEmpty {
@@ -97,18 +96,10 @@ struct LogsRealtimeNativePanel: View {
             }
           }
         }
-      } else if events.isEmpty && !errorMessage.isEmpty {
-        NativeEmptyState(
-          title: "Events unavailable",
-          message: "Refresh to try loading high or critical events again."
-        )
       } else if events.isEmpty {
-        NativeEmptyState(
-          title: isRefreshing ? "Loading recent events" : "No high severity events",
-          message: isRefreshing
-            ? "The log service is checking the last 24 hours."
-            : "No high or critical log events were returned in the last 24 hours."
-        )
+        if !isRefreshing && lastUpdated != nil && errorMessage.isEmpty {
+          Text(locale.desktopText("No high severity events")).foregroundStyle(theme.textSecondary)
+        }
       } else {
         LazyVStack(alignment: .leading, spacing: 9) {
           ForEach(events) { event in eventRow(event) }
@@ -126,29 +117,24 @@ struct LogsRealtimeNativePanel: View {
       }
     }
     .task(id: taskScope) {
-      requestID = UUID()
-      isRefreshing = false
-      events = []
-      summaryRows = []
-      summarize = nil
-      nextCursor = nil
-      totalEvents = nil
-      browsingOlder = false
-      lastUpdated = nil
-      errorMessage = ""
-      filters = LogsRealtimeFilters.fromRouteQuery(model.selectedNativeDashboardQuery)
-      appliedFilters = filters
+      let scope = [sessionScope, routeFilterScope]
+      if initializedScope != scope {
+        initializedScope = scope
+        filters = LogsRealtimeFilters.fromRouteQuery(model.selectedNativeDashboardQuery)
+        resetResults()
+      }
+      guard scenePhase == .active, !Task.isCancelled, !model.isVisualFixture else { return }
       await poll()
     }
   }
 
   private var timeRangePicker: some View {
-    Picker("Time range", selection: $filters.hours) {
-      Text("1 hour").tag(1)
-      Text("24 hours").tag(24)
-      Text("7 days").tag(168)
-      Text("30 days").tag(720)
-      Text("90 days").tag(2_160)
+    Picker(locale.desktopText("Time range"), selection: $filters.hours) {
+      Text(locale.desktopText("1 hour")).tag(1)
+      Text(locale.desktopText("24 hours")).tag(24)
+      Text(locale.desktopText("7 days")).tag(168)
+      Text(locale.desktopText("30 days")).tag(720)
+      Text(locale.desktopText("90 days")).tag(2_160)
     }
     .pickerStyle(.menu)
     .tint(theme.textSecondary)
@@ -156,8 +142,8 @@ struct LogsRealtimeNativePanel: View {
   }
 
   private var tablePicker: some View {
-    Picker("Log type", selection: $filters.table) {
-      Text("All log types").tag("Logs")
+    Picker(locale.desktopText("Log type"), selection: $filters.table) {
+      Text(locale.desktopText("All log types")).tag("Logs")
       ForEach(LogsSearchClient.tables.dropFirst(), id: \.self) { table in
         Text(table).tag(table)
       }
@@ -169,13 +155,13 @@ struct LogsRealtimeNativePanel: View {
   }
 
   private var serviceField: some View {
-    TextField("Service (optional)", text: $filters.service)
+    TextField(locale.desktopText("Service (optional)"), text: $filters.service)
       .textFieldStyle(.roundedBorder)
       .frame(minWidth: 150, maxWidth: 240)
   }
 
   private var searchField: some View {
-    TextField("Search messages", text: $filters.search)
+    TextField(locale.desktopText("Search messages"), text: $filters.search)
       .textFieldStyle(.roundedBorder)
       .disabled(filters.advanced)
       .onSubmit { applyFilters() }
@@ -188,6 +174,15 @@ struct LogsRealtimeNativePanel: View {
   }
 
   private func applyFilters() {
+    resetResults()
+    pollGeneration += 1
+  }
+
+  private func resetResults() {
+    requestID = UUID()
+    isRefreshing = false
+    lastUpdated = nil
+    connectionStatus = "Connecting"
     events = []
     summaryRows = []
     summarize = nil
@@ -196,7 +191,6 @@ struct LogsRealtimeNativePanel: View {
     browsingOlder = false
     errorMessage = ""
     appliedFilters = filters
-    pollGeneration += 1
   }
 
   private var statusText: String {
@@ -288,7 +282,8 @@ struct LogsRealtimeNativePanel: View {
     }
 
     while !Task.isCancelled {
-      await refresh(using: client, filters: appliedFilters)
+      // Updating the head while paging would evict older rows and invalidate the cursor.
+      if !browsingOlder { await refresh(using: client, filters: appliedFilters) }
       do { try await Task.sleep(for: LogsRealtimeClient.refreshInterval) } catch { return }
     }
   }
@@ -323,11 +318,11 @@ struct LogsRealtimeNativePanel: View {
     do {
       let page = try await client.load(filters: filters)
       guard requestID == request, !Task.isCancelled else { return }
-      var seen = Set<String>()
-      events = (page.rows + events).filter { seen.insert($0.id).inserted }.prefix(LogsRealtimeClient.retainedLimit).map { $0 }
+      events = LogEventWindow.latest(page.rows, before: browsingOlder ? [] : events, limit: LogsRealtimeClient.retainedLimit)
+      browsingOlder = false
       summarize = page.summarize
       summaryRows = page.summaryRows
-      if !browsingOlder { nextCursor = page.nextCursor }
+      nextCursor = page.nextCursor
       totalEvents = page.totalEvents
       lastUpdated = Date()
       errorMessage = ""
@@ -362,8 +357,7 @@ struct LogsRealtimeNativePanel: View {
     do {
       let page = try await client.load(filters: appliedFilters, cursor: cursor)
       guard requestID == request, !Task.isCancelled else { return }
-      var seen = Set(events.map(\.id))
-      events = (events + page.rows).filter { seen.insert($0.id).inserted }.prefix(LogsRealtimeClient.retainedLimit).map { $0 }
+      events = LogEventWindow.older(page.rows, after: events, limit: LogsRealtimeClient.retainedLimit)
       nextCursor = page.nextCursor
       browsingOlder = true
       totalEvents = page.totalEvents ?? totalEvents
@@ -379,8 +373,8 @@ struct LogsRealtimeNativePanel: View {
     "\(model.settings.apiBaseURL)|\(model.settings.userID)|\(model.settings.authToken.hashValue)|\(model.settings.impersonationToken.hashValue)|\(model.settings.impersonatingUserID)"
   }
 
-  private var taskScope: String {
-    "\(sessionScope)|\(routeFilterScope)|\(pollGeneration)"
+  private var taskScope: [String] {
+    [sessionScope, routeFilterScope, String(pollGeneration), scenePhase == .active ? "active" : "paused"]
   }
 
   private var routeFilterScope: String {

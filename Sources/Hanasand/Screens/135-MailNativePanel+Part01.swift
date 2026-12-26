@@ -43,93 +43,104 @@ extension MailNativePanel {
 
     var selectedMessage: MailOverviewEnvelope.Message? { model.selectedMailMessage }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if !showsMessageReader { headerBar }
-
-            if let overview {
-                GeometryReader { _ in
-                    Group {
-                        if showsMessageReader {
-                            messageReader(overview)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        } else {
-                            VStack(alignment: .leading, spacing: 12) {
-                                ActionButton(
-                                    title: showsMailboxNavigation ? "Hide mailboxes and filters" : "Mailboxes and filters",
-                                    icon: showsMailboxNavigation ? "chevron.up" : "line.3.horizontal.decrease"
-                                ) {
-                                    withAnimation(.easeInOut(duration: 0.16)) {
-                                        showsMailboxNavigation.toggle()
-                                    }
-                                }
-                                if showsMailboxNavigation {
-                                    mailboxSidebar(overview)
-                                }
-                                threadedMessageList(overview)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    @ViewBuilder var body: some View {
+        #if DEBUG
+        if let reviewSurface, let overview {
+            Group {
+                switch reviewSurface {
+                case .setup: setupContent
+                case .compose: ScrollView { composeSheet(overview).padding() }
+                case .folders: mailboxSidebar(overview)
                 }
-                .frame(minHeight: 590)
-
-                if !showsMessageReader { mailSyncBanner }
-
-                if model.mailComposerExpanded && !showsMessageReader { composeSheet(overview) }
+            }.background(theme.background)
         } else {
-            NativeGroupPanel(title: "Connect Mail", subtitle: "Inbox, compose, accounts") {
-                    HStack(spacing: 10) {
-                        ActionButton(title: "Load inbox", icon: "tray.full") {
-                            Task { await model.loadMailOverview() }
-                        }
-                        ActionButton(title: "Setup", icon: "gearshape") {
-                            showAccountSetup.toggle()
-                        }
-                    }
-                    NativeEmptyState(title: "No mailbox", message: "Add API settings, then Load inbox.")
+            inbox
+        }
+        #else
+        inbox
+        #endif
+    }
+
+    private var setupContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                accountSetupPanel
+                if let overview {
+                    Divider()
+                    mailboxTools
+                    filtersPanel(overview)
                 }
+            }.padding()
+        }
+    }
+
+    private var inbox: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            headerBar
+            if !model.mailBackgroundIssue.isEmpty {
+                Label(model.mailBackgroundIssue, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(theme.danger)
             }
+            if let overview {
+                threadedMessageList(overview)
+            } else if model.mailBackgroundIssue.isEmpty {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                Spacer()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .opacity(showsMessageReader ? 0 : 1)
+        .allowsHitTesting(!showsMessageReader)
+        .accessibilityHidden(showsMessageReader)
+        .overlay {
+            if showsMessageReader, let overview {
+                messageReader(overview)
+            }
+        }
+        .sheet(isPresented: $showAccountSetup) {
+            VStack(alignment: .trailing) {
+                Button("Done") { showAccountSetup = false }.keyboardShortcut(.cancelAction)
+                setupContent
+            }.padding().frame(width: 480, height: 500)
         }
         .sheet(isPresented: $showsMailReminders) {
             MailRemindersView(mailboxUser: overview?.mailboxUser ?? "")
         }
-        .sheet(isPresented: Binding(
-            get: { showsMessageReader && model.mailComposerExpanded },
-            set: { if !$0 { model.mailComposerExpanded = false } }
-        )) {
+        .sheet(isPresented: $model.mailComposerExpanded) {
             if let overview {
                 VStack(alignment: .trailing) {
                     Button("Close") { model.mailComposerExpanded = false }
+                        .keyboardShortcut(.cancelAction)
                     ScrollView { composeSheet(overview) }
-                }.padding().frame(minWidth: 560, minHeight: 480)
+                }.padding().frame(minWidth: 480, minHeight: 440)
+            } else {
+                Button("Close") { model.mailComposerExpanded = false }.padding()
             }
         }
-        .focusable()
-        .onKeyPress(.downArrow) {
-            Task { await model.selectNextMailMessage(offset: 1) }
-            return .handled
-        }
-        .onKeyPress(.upArrow) {
-            Task { await model.selectNextMailMessage(offset: -1) }
-            return .handled
-        }
-        .task {
-            if model.mailOverview == nil {
-                await model.loadMailOverview()
+        .task(id: scenePhase) {
+            guard !model.isVisualFixture, scenePhase == .active else { return }
+            while !Task.isCancelled {
+                await model.loadMailOverview(silent: true)
+                do { try await Task.sleep(for: .seconds(10)) } catch { return }
             }
         }
         .task(id: "\(overview?.mailboxUser ?? "")|\(overview?.selectedMessage?.id ?? "")") {
+            guard !model.isVisualFixture else { return }
             await loadSelectedMessageReputation()
         }
         .task(id: "\(overview?.mailboxUser ?? "")|\(selectedMessage?.id ?? "")") {
+            guard !model.isVisualFixture else { return }
             await loadSelectedMessageReactions()
         }
-        .task(id: "\(searchText)|\(model.selectedMailboxID)") {
+        .task(id: "\(searchText)|\(model.selectedMailAccountUser)|\(model.selectedMailboxID)") {
+            guard !model.isVisualFixture else { return }
             let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !query.isEmpty else {
-                model.resetMailSearch()
+                if !model.mailSearchQuery.isEmpty || model.mailSearchPending || !model.mailSearchError.isEmpty {
+                    model.resetMailSearch()
+                }
                 return
             }
             model.resetMailSearch()
@@ -141,138 +152,75 @@ extension MailNativePanel {
             }
             await model.searchMail(query)
         }
-        .task {
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 10_000_000_000)
-                now = Date()
-                guard model.mailAutoRefreshEnabled, model.mailOverview != nil else { continue }
-                await model.loadMailOverview(silent: true)
-            }
-        }
     }
 
     var headerBar: some View {
-        NativeGroupPanel(title: "", subtitle: "", showsTitle: false) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 125), spacing: 8)], alignment: .leading, spacing: 8) {
-                Label("\(overview?.messages.count ?? 0) messages", systemImage: "envelope")
-                Label("\(overview?.messages.filter { $0.isRead != true }.count ?? 0) unread", systemImage: "envelope.badge")
-                Label("\(model.selectedMailMessageIDs.count) selected", systemImage: "checkmark.circle")
-                if let health = overview?.health, health.status.lowercased() != "healthy" {
-                    Label(health.status.capitalized, systemImage: connectionIcon)
-                        .foregroundStyle(theme.danger)
-                }
-            }
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(theme.textSecondary)
-
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 8)], alignment: .leading, spacing: 8) {
-                SearchFieldRow(placeholder: "Search mail", text: $searchText)
-                    .focused($searchFocused)
-                    .frame(minWidth: 132)
-                ActionButton(title: "Reminders", icon: "checklist") { showsMailReminders = true }
-                ActionButton(title: "Refresh", icon: "arrow.clockwise") {
-                    Task { await model.loadMailOverview() }
-                }
-                ActionButton(title: "Create", icon: "square.and.pencil") {
-                    guard !model.mailSendIsInFlight else { return }
-                    if model.mailComposerExpanded {
-                        model.mailComposerExpanded = false
-                    } else {
-                        model.beginNewMailDraft()
-                        model.mailComposerExpanded = true
+        HStack(spacing: 8) {
+            mailIcon("Mailboxes", "sidebar.left") { showsMailboxNavigation.toggle() }
+                .disabled(overview == nil)
+                .popover(isPresented: $showsMailboxNavigation) {
+                    if let overview {
+                        mailboxSidebar(overview)
                     }
                 }
-                .disabled(model.mailSendIsInFlight)
-                Button {
-                    model.mailAutoRefreshEnabled.toggle()
-                } label: {
-                    Label(LocalizedStringKey(model.mailAutoRefreshEnabled ? "Live" : "Paused"), systemImage: model.mailAutoRefreshEnabled ? "arrow.triangle.2.circlepath" : "pause.circle")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(model.mailAutoRefreshEnabled ? theme.green : theme.textSecondary)
-                        .padding(.horizontal, 12)
-                        .frame(height: 38)
-                        .background(theme.cardRaised)
-                        .clipShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                ActionButton(title: "Setup", icon: "gearshape") {
-                    showAccountSetup.toggle()
-                }
-            }
-
-            if showAccountSetup {
-                accountSetupPanel
-            }
-        }
-    }
-
-    @ViewBuilder
-
-    var mailSyncBanner: some View {
-        if let last = model.mailLastSuccessAt {
-            let age = now.timeIntervalSince(last)
-            if age > 300 || !model.mailBackgroundIssue.isEmpty {
-                NativeGroupPanel(title: "Mail sync", subtitle: model.mailAutoRefreshEnabled ? "Background refresh" : "Paused") {
-                    HStack(spacing: 10) {
-                        Image(systemName: model.mailBackgroundIssue.isEmpty ? "clock.badge.exclamationmark" : "exclamationmark.triangle")
-                            .foregroundStyle(model.mailBackgroundIssue.isEmpty ? theme.accent : theme.danger)
-                        (model.mailBackgroundIssue.isEmpty ? Text("Last refreshed \(relativeAge(age)) ago.") : Text("Background sync issue: \(model.mailBackgroundIssue)"))
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(theme.textSecondary)
-                        Spacer()
-                        ActionButton(title: "Refresh now", icon: "arrow.clockwise") {
-                            Task { await model.loadMailOverview() }
-                        }
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    if let box = overview?.mailboxes.first(where: { $0.id == model.selectedMailboxID }) {
+                        Text(box.displayName).font(.headline).lineLimit(1)
                     }
-                }
+                    filterPicker.pickerStyle(.segmented)
+                }.fixedSize()
+                filterPicker.pickerStyle(.segmented).fixedSize()
+                filterPicker.pickerStyle(.menu)
+            }
+            Spacer(minLength: 0)
+            mailIcon("Reminders", "bell") { showsMailReminders = true }
+                .disabled(overview == nil)
+            mailIcon(showSearch ? "Close search" : "Search mail", "magnifyingglass") {
+                showSearch.toggle()
+                if !showSearch { searchText = "" }
+            }
+            .keyboardShortcut("f", modifiers: .command)
+            .disabled(overview == nil)
+            mailIcon("Compose", "square.and.pencil") {
+                model.mailComposerExpanded = true
+            }
+            .keyboardShortcut("n", modifiers: .command)
+            .disabled(model.mailSendIsInFlight || overview?.canSend != true)
+            Menu {
+                Button("Setup", systemImage: "gearshape") { showAccountSetup = true }
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
+            }
+            .labelStyle(.iconOnly)
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("More")
+        }
+        .controlSize(.small)
+        .disabled(showsMessageReader)
+        .padding(.vertical, 3)
+    }
+
+    private var filterPicker: some View {
+        Picker("Filter messages", selection: $quickFilter) {
+            ForEach(MailQuickFilter.allCases.filter { $0 != .attachments }) { filter in
+                Text(LocalizedStringKey(filter.title)).tag(filter)
             }
         }
+        .labelsHidden()
     }
 
-    func relativeAge(_ seconds: TimeInterval) -> String {
-        if seconds < 60 { return "\(max(0, Int(seconds)))s" }
-        if seconds < 3600 { return "\(Int(seconds / 60))m" }
-        return "\(Int(seconds / 3600))h"
-    }
-
-    var connectionIcon: String {
-        switch overview?.health?.status.lowercased() {
-        case "healthy": return "checkmark.icloud"
-        case "warning": return "exclamationmark.icloud"
-        case "error": return "xmark.icloud"
-        default: return "icloud.slash"
-        }
-    }
-
-    var mailToolbarActionColumns: [GridItem] {
-        [GridItem(.adaptive(minimum: 88), spacing: 8)]
-    }
-
-    func mailToolbarActionLabel(title: String, icon: String, tone: ActionTone = .normal) -> some View {
-        Label(LocalizedStringKey(title), systemImage: icon)
-            .font(.system(size: 12, weight: .bold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.86)
-            .foregroundStyle(tone == .danger ? theme.danger : theme.text)
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, minHeight: 34)
-            .background(tone == .danger ? theme.danger.opacity(0.12) : theme.cardRaised)
-            .overlay(
-                Capsule()
-                    .stroke(tone == .danger ? theme.danger.opacity(0.28) : theme.divider.opacity(0.8), lineWidth: 1)
-            )
-            .clipShape(Capsule())
-    }
-
-    func mailToolbarActionButton(
-        title: String,
-        icon: String,
-        tone: ActionTone = .normal,
-        action: @escaping () -> Void
-    ) -> some View {
+    func mailIcon(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            mailToolbarActionLabel(title: title, icon: icon, tone: tone)
+            Image(systemName: icon)
+                .font(.system(size: 15))
+                .frame(width: 24, height: 24)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(LocalizedStringKey(title))
+        .accessibilityLabel(LocalizedStringKey(title))
     }
 }

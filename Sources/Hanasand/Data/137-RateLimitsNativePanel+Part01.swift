@@ -18,44 +18,17 @@ extension RateLimitsNativePanel {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-                FeatureCard(title: "Runtime", value: overview?.settings.enabled == true ? "Enabled" : "Paused", icon: "gauge.with.needle")
-                FeatureCard(title: "Routes", value: "\(overview?.routes.count ?? 0)", icon: "point.3.connected.trianglepath.dotted")
-                FeatureCard(title: "Overrides", value: "\(overview?.settings.overrides.count ?? 0)", icon: "slider.horizontal.3")
-                FeatureCard(title: "API keys", value: "\(model.apiKeys.count)", icon: "key.horizontal")
-            }
-
-            HStack(spacing: 10) {
-                SearchFieldRow(placeholder: "Search keys, routes, owners, or scopes", text: $searchText)
-                ActionButton(title: "Refresh", icon: "arrow.clockwise") {
-                    Task { await model.loadNativeDashboardData() }
-                }
-            }
-
             if let overview {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-                    defaultsPanel(overview)
-                    overridesPanel(overview)
-                    presetsPanel(overview)
-                }
-
-                apiKeysPanel
-                issueKeyPanel(overview)
-                routesPanel(overview)
+                loadedSettings(overview)
             } else {
-                NativeGroupPanel(title: "Load rate limits", subtitle: "This native panel reads /rate-limit/settings and /rate-limit/keys.") {
-                    HStack(spacing: 10) {
+                if !model.isLoadingNativeDashboard {
+                    HStack {
+                        Text(locale.desktopText("Rate limits not loaded")).foregroundStyle(theme.textSecondary)
                         ActionButton(title: "Load settings", icon: "gauge.with.needle") {
                             Task { await model.loadNativeDashboardData() }
                         }
                     }
-                    NativeEmptyState(title: "Rate limits not loaded", message: "Use Load settings to fetch rate-limit settings and API keys.")
                 }
-            }
-        }
-        .task {
-            if model.rateLimitOverview == nil {
-                await model.loadNativeDashboardData()
             }
         }
         .alert("Delete API key?", isPresented: Binding(
@@ -74,6 +47,31 @@ extension RateLimitsNativePanel {
         } message: {
             Text(deletingApiKey.map { "\($0.name) will stop working immediately." } ?? "This key will stop working immediately.")
         }
+    }
+
+    @ViewBuilder
+    private func loadedSettings(_ overview: DashboardRateLimitOverview) -> some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+            FeatureCard(title: "Runtime", value: overview.settings.enabled ? "Enabled" : "Paused", icon: "gauge.with.needle")
+            FeatureCard(title: "Routes", value: "\(overview.routes.count)", icon: "point.3.connected.trianglepath.dotted")
+            FeatureCard(title: "Overrides", value: "\(overview.settings.overrides.count)", icon: "slider.horizontal.3")
+            FeatureCard(title: "API keys", value: "\(model.apiKeys.count)", icon: "key.horizontal")
+        }
+        HStack(spacing: 10) {
+            SearchFieldRow(placeholder: "Search keys, routes, owners, or scopes", text: $searchText)
+            ActionButton(title: "Refresh", icon: "arrow.clockwise") {
+                Task { await model.loadNativeDashboardData() }
+            }
+        }
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+            defaultsPanel(overview)
+            overridesPanel(overview)
+            presetsPanel(overview)
+        }
+
+        apiKeysPanel
+        issueKeyPanel(overview)
+        routesPanel(overview)
     }
 
     var overview: DashboardRateLimitOverview? {

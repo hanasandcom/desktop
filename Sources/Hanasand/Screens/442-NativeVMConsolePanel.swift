@@ -4,6 +4,8 @@ struct NativeVMConsolePanel: View {
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
     @StateObject private var session: NativeVMConsoleSession
+    @Environment(\.locale) private var locale
+    @State private var showingHelp = false
     @State private var reviewConsole = false
     private let vmName: String
     private let provisioningFlow: Bool
@@ -36,14 +38,37 @@ struct NativeVMConsolePanel: View {
                     .frame(maxHeight: 180)
                 }
             }
-            NativeGroupPanel(title: "VM console", subtitle: "Interactive console session · \(vmName)") {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Text(LocalizedStringKey(session.status)).font(.system(size: 12, weight: .medium)).foregroundStyle(session.isConnected ? theme.green : theme.textSecondary)
+                    if !vmName.isEmpty {
+                        Text(verbatim: vmName).font(.headline).lineLimit(1)
+                    }
+                    Text(locale.desktopText(session.status)).font(.callout)
+                        .foregroundStyle(session.isConnected ? theme.green : theme.textSecondary)
                     Spacer()
-                    NativeVMSudoPasswordButton(vmName: vmName)
-                    ActionButton(title: session.isConnected ? "Connected" : session.isPreparing ? "Preparing…" : "Reconnect", icon: session.isConnected ? "checkmark.circle" : "terminal") { reviewConsole = true }.disabled(session.isConnected || session.isPreparing)
-                    ActionButton(title: "Back to VMs", icon: "chevron.left") { model.openNativeDashboard(path: "/vms", label: "VMs") }
+                    if canRequestConsole {
+                        NativeVMSudoPasswordButton(vmName: vmName)
+                        if !session.isConnected {
+                            Button(locale.desktopText("Reconnect"), systemImage: "terminal") { reviewConsole = true }
+                                .disabled(session.isPreparing)
+                        } else {
+                            Button("Ctrl-C") { session.sendControlC() }
+                        }
+                    }
+                    Button(locale.desktopText("Back to VMs"), systemImage: "server.rack") {
+                        model.openNativeDashboard(path: "/vms", label: "VMs")
+                    }
+                    .labelStyle(.iconOnly)
+                    .help(locale.desktopText("Back to VMs"))
+                    Button(locale.desktopText("Help"), systemImage: "info.circle") { showingHelp.toggle() }
+                        .labelStyle(.iconOnly)
+                        .help(locale.desktopText("Help"))
+                        .popover(isPresented: $showingHelp) {
+                            Text(locale.desktopText("Click terminal to type · Paste button for clipboard"))
+                                .padding().frame(width: 280)
+                        }
                 }
+                .controlSize(.small)
                 NativeVMTerminalView(rows: session.terminal.historyRows, isConnected: session.isConnected, generation: session.generation,
                     cursorRow: session.terminal.cursorHistoryRow, cursorColumn: session.terminal.cursorColumnPosition,
                     cursorVisible: session.terminal.cursorVisible, cursorBlink: session.terminal.cursorBlink,
@@ -55,18 +80,8 @@ struct NativeVMConsolePanel: View {
                     onInput: session.sendInput,
                     onResize: session.resize)
                     .frame(minHeight: 280)
-                if !session.isConnected {
-                    Text("The terminal accepts keyboard input after connection. ANSI color, cursor movement, erase, and alternate-screen controls are supported; advanced terminal modes may differ from a full xterm.")
-                        .font(.system(size: 11)).foregroundStyle(theme.textSecondary)
-                }
-                HStack(spacing: 8) {
-                    ActionButton(title: "Ctrl-C", icon: "stop.fill") { session.sendControlC() }.disabled(!session.isConnected)
-                    Text("Click terminal to type · Paste button for clipboard")
-                        .font(.system(size: 11)).foregroundStyle(theme.textSecondary)
-                }
             }
         }
-        .padding(16)
         .task(id: credentialScope) {
             session.updateCredentials(
                 apiBaseURL: model.settings.apiBaseURL,
@@ -76,7 +91,7 @@ struct NativeVMConsolePanel: View {
                 provisioningFlow: model.selectedNativeDashboardQuery["provisioning"] == "1",
                 organizationID: model.selectedOrganizationID
             )
-            reviewConsole = true
+            reviewConsole = canRequestConsole
         }
         .confirmationDialog(
             "Open VM console?",
@@ -89,6 +104,13 @@ struct NativeVMConsolePanel: View {
             Text("This opens a server shell for \(vmName). If the VM is stopped, opening the console may start it.")
         }
         .onDisappear { session.disconnect() }
+    }
+
+    private var canRequestConsole: Bool {
+        !model.userIDForRequests.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !model.authTokenForRequests.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && model.settings.impersonationToken.isEmpty && model.settings.impersonatingUserID.isEmpty
+            && nativeVMConsoleWebSocketURL(apiBaseURL: model.settings.apiBaseURL, vmName: vmName) != nil
     }
 
     private var credentialScope: String {

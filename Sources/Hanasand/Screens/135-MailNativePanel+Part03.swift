@@ -1,207 +1,168 @@
-import AppKit
-import ApplicationServices
-import Combine
-import CryptoKit
-import Darwin
-import Foundation
-import Network
-import PDFKit
 import SwiftUI
-import UniformTypeIdentifiers
-import WebKit
 
 extension MailNativePanel {
-
     func threadedMessageList(_ overview: MailOverviewEnvelope) -> some View {
-        NativeGroupPanel(title: "Messages", subtitle: "\(filteredMessages.count) visible · \(threadCount) threads") {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: MailNativePanelLayout.quickFilterMinimumColumnWidth), spacing: 6)], alignment: .leading, spacing: 6) {
-                ForEach(MailQuickFilter.allCases.filter { $0 != .attachments }) { filter in
-                    let selected = quickFilter == filter
-                    Button {
-                        quickFilter = filter
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: filter.symbol)
-                            Text(LocalizedStringKey(filter.title))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                            Text("\(quickFilterCounts[filter, default: 0])")
-                                .monospacedDigit()
-                        }
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(selected ? theme.accent : theme.textSecondary)
-                        .padding(.horizontal, 9)
-                        .frame(maxWidth: .infinity, minHeight: 30)
-                        .background(selected ? theme.accentSoft : theme.cardRaised)
-                        .clipShape(Capsule())
-                        .overlay(Capsule().stroke(selected ? theme.accent.opacity(0.35) : theme.divider, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
+        let messages = filteredMessages
+        let ids = messages.map(\.id)
+        return VStack(alignment: .leading, spacing: 4) {
+            if showSearch {
+                TextField("Search mail", text: $searchText)
+                    .focused($searchFocused)
+                    .onAppear { searchFocused = true }
+                    .onExitCommand { searchText = ""; showSearch = false }
             }
-            .padding(.vertical, 1)
-
-            LazyVGrid(columns: mailToolbarActionColumns, alignment: .leading, spacing: 8) {
-                mailToolbarActionButton(title: "All", icon: "checkmark.circle") {
-                    model.selectAllVisibleMailMessages(filteredMessages)
-                }
-                mailToolbarActionButton(title: "Clear", icon: "xmark.circle") {
-                    model.clearMailSelection()
-                }
-                mailToolbarActionButton(title: "Archive", icon: "archivebox") {
-                    Task { await model.runBulkMailAction("archive") }
-                }
-                mailToolbarActionButton(title: "Read", icon: "envelope.open") {
-                    Task { await model.runBulkMailAction("read") }
-                }
-                mailToolbarActionButton(title: "Unread", icon: "envelope.badge") {
-                    Task { await model.runBulkMailAction("unread") }
-                }
-                mailToolbarActionButton(title: "Trash", icon: "trash", tone: .danger) {
-                    Task { await model.runBulkMailAction("trash") }
-                }
-            }
-
+            if !model.selectedMailMessageIDs.isEmpty { selectionActions(overview) }
             if !model.mailSearchError.isEmpty {
-                HStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(theme.danger)
-                    Text(model.mailSearchError)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(theme.textSecondary)
-                    Spacer()
-                    if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Button("Retry") { Task { await model.searchMail(searchText) } }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 11, weight: .bold))
+                HStack {
+                    Text(model.mailSearchError).font(.callout).foregroundStyle(theme.danger)
+                    Button("Retry") { Task { await model.searchMail(searchText) } }
+                }
+            }
+            Divider()
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(messages) { message in
+                            messageRow(message).id(message.id)
+                            Divider()
+                        }
+                        if !messages.isEmpty { pagingControls(overview) }
                     }
                 }
-                .padding(10)
-                .background(theme.danger.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            }
-
-            if filteredMessages.isEmpty {
-                if model.mailSearchPending {
-                    NativeEmptyState(title: "Searching mailbox", message: "Looking for messages in this folder.")
-                } else if model.mailSearchError.isEmpty {
-                    NativeEmptyState(title: searchText.isEmpty ? "No messages" : "No matching mail", message: searchText.isEmpty ? "This folder is empty." : "Try another mailbox or search term.")
-                }
-            } else {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 7) {
-                            ForEach(filteredMessages) { message in
-                                messageRow(message)
-                                    .id(message.id)
+                .overlay {
+                    if messages.isEmpty && model.mailSearchError.isEmpty {
+                        if model.mailSearchPending {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            VStack(spacing: 8) {
+                                Image(systemName: "tray").font(.title2).accessibilityHidden(true)
+                                Text(searchText.isEmpty && quickFilter == .all ? "No messages" : "No matching mail")
                             }
-                        }
-                    }
-                    .frame(minHeight: 470)
-                    .onChange(of: model.selectedMailMessageID) { _, id in
-                        withAnimation(.easeInOut(duration: 0.18)) {
-                            proxy.scrollTo(id, anchor: .center)
+                            .foregroundStyle(theme.textSecondary)
                         }
                     }
                 }
-            }
-
-            if model.mailSearchCursor != nil {
-                ActionButton(title: model.mailSearchPending ? "Loading…" : "Load more results", icon: "arrow.down.circle") {
-                    guard let cursor = model.mailSearchCursor else { return }
-                    Task { await model.searchMail(searchText, after: cursor) }
+                .overlay(alignment: .bottom) {
+                    if messages.isEmpty { pagingControls(overview) }
                 }
-                .disabled(model.mailSearchPending)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            let mailboxID = overview.selectedMailboxId ?? model.selectedMailboxID
-            let inboxScope = "\(overview.mailboxUser ?? model.userIDForRequests)|\(mailboxID)"
-            if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, overview.nextCursor != nil {
-                let loadingOlderMessages = MailInboxPaginationState.shared.isLoading(scope: inboxScope)
-                ActionButton(title: loadingOlderMessages ? "Loading older messages…" : "Load older messages", icon: "arrow.down.circle") {
-                    Task { await model.loadMoreMailOverview() }
+                .focusable()
+                .focused($listFocused)
+                .focusEffectDisabled()
+                .disabled(showsMessageReader)
+                .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+                    guard !ids.isEmpty else { return .ignored }
+                    let offset = press.key == .downArrow ? 1 : -1
+                    let id = MailListNavigation.target(in: ids, current: keyboardMessageID, offset: offset)
+                    keyboardMessageID = id
+                    if let id { proxy.scrollTo(id) }
+                    return .handled
                 }
-                .disabled(loadingOlderMessages)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .onKeyPress(.return) {
+                    guard let message = messages.first(where: { $0.id == keyboardMessageID }) else { return .ignored }
+                    openMessage(message)
+                    return .handled
+                }
+                .onKeyPress("a", phases: .down) { press in
+                    guard press.modifiers == .command else { return .ignored }
+                    model.selectAllVisibleMailMessages(messages)
+                    return .handled
+                }
+                .onKeyPress(.space) {
+                    guard let message = messages.first(where: { $0.id == keyboardMessageID }) else { return .ignored }
+                    model.toggleMailSelection(message)
+                    return .handled
+                }
+                .onChange(of: showsMessageReader) { _, reading in
+                    if !reading { listFocused = true }
+                }
+                .onChange(of: ids, initial: true) { _, visible in
+                    if let keyboardMessageID, !visible.contains(keyboardMessageID) { self.keyboardMessageID = nil }
+                    let selection = model.selectedMailMessageIDs.intersection(visible)
+                    if selection != model.selectedMailMessageIDs { model.selectedMailMessageIDs = selection }
+                }
             }
         }
     }
 
-    var threadCount: Int {
-        Set(filteredMessages.map { $0.threadId ?? $0.id }).count
+    @ViewBuilder
+    private func pagingControls(_ overview: MailOverviewEnvelope) -> some View {
+        if let cursor = model.mailSearchCursor, !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            Button("Load more results") { Task { await model.searchMail(searchText, after: cursor) } }
+                .disabled(model.mailSearchPending)
+                .padding(8)
+        } else if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, overview.nextCursor != nil {
+            let mailboxID = overview.selectedMailboxId ?? model.selectedMailboxID
+            let scope = "\(overview.mailboxUser ?? model.userIDForRequests)|\(mailboxID)"
+            Button("Load older messages") { Task { await model.loadMoreMailOverview() } }
+                .disabled(MailInboxPaginationState.shared.isLoading(scope: scope))
+                .padding(8)
+        }
+    }
+
+    private func selectionActions(_ overview: MailOverviewEnvelope) -> some View {
+        HStack(spacing: 6) {
+            mailIcon("Select all", "checkmark.circle") { model.selectAllVisibleMailMessages(filteredMessages) }
+            mailIcon("Clear selection", "xmark.circle") { model.clearMailSelection() }
+            Spacer(minLength: 0)
+            mailIcon("Archive", "archivebox") { Task { await model.runBulkMailAction("archive") } }
+            mailIcon("Mark read", "envelope.open") { Task { await model.runBulkMailAction("read") } }
+            mailIcon("Mark unread", "envelope.badge") { Task { await model.runBulkMailAction("unread") } }
+            Menu {
+                ForEach(overview.mailboxes) { mailbox in
+                    Button(mailbox.displayName) { Task { await model.moveSelectedMail(to: mailbox) } }
+                }
+            } label: { Label("Move selected", systemImage: "folder") }
+            .labelStyle(.iconOnly).menuStyle(.borderlessButton).fixedSize().help("Move selected")
+            mailIcon("Move to trash", "trash") { Task { await model.runBulkMailAction("trash") } }
+        }
+    }
+
+    private func openMessage(_ message: MailOverviewEnvelope.Message) {
+        keyboardMessageID = message.id
+        showsMessageReader = true
+        Task { await model.selectMailMessage(message) }
     }
 
     func messageRow(_ message: MailOverviewEnvelope.Message) -> some View {
-        let isSelected = message.id == selectedMessage?.id
-        let isChecked = model.selectedMailMessageIDs.contains(message.id)
-        return HStack(alignment: .top, spacing: 4) {
-            Button {
+        let checked = model.selectedMailMessageIDs.contains(message.id)
+        let unread = message.isRead != true
+        return HStack(spacing: 6) {
+            mailIcon(checked ? "Deselect message" : "Select message", checked ? "checkmark.square.fill" : "square") {
+                keyboardMessageID = message.id
+                listFocused = true
                 model.toggleMailSelection(message)
-            } label: {
-                Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(isChecked ? theme.accent : theme.textTertiary)
-                    .frame(width: 30)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(isChecked ? "Deselect \(message.subjectLabel)" : "Select \(message.subjectLabel)")
-
-            Button {
-                showsMessageReader = true
-                Task { await model.selectMailMessage(message) }
-            } label: {
-                HStack(alignment: .top, spacing: 9) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 7) {
-                            Circle()
-                                .fill(message.isRead == true ? theme.textTertiary.opacity(0.35) : theme.accent)
-                                .frame(width: 7, height: 7)
-                            Text(message.fromLabel)
-                                .font(.system(size: 12, weight: .black))
-                                .foregroundStyle(theme.text)
-                                .lineLimit(1)
+            .foregroundStyle(checked ? theme.accent : theme.textTertiary)
+            Button { openMessage(message) } label: {
+                HStack(alignment: .top, spacing: 7) {
+                    Circle().fill(unread ? theme.accent : Color.clear).frame(width: 7, height: 7).padding(.top, 5)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(message.fromLabel).fontWeight(unread ? .bold : .medium)
                             if message.hasAttachment == true || !(message.attachments ?? []).isEmpty {
-                                Image(systemName: "paperclip")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(theme.textTertiary)
+                                Image(systemName: "paperclip").accessibilityLabel("Attachments")
                             }
                             if message.isFlagged == true {
-                                Image(systemName: "flag.fill")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(theme.accent)
+                                Image(systemName: "star.fill").foregroundStyle(theme.accent).accessibilityLabel("Starred")
                             }
-                            Spacer(minLength: 4)
-                            Text(message.dateLabel)
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(theme.textTertiary)
+                            Spacer(minLength: 2)
+                            Text(message.dateLabel).font(.caption).foregroundStyle(theme.textSecondary).layoutPriority(1)
                         }
-                        Text(message.subjectLabel)
-                            .font(.system(size: 13, weight: message.isRead == true ? .semibold : .black))
-                            .foregroundStyle(theme.text)
-                            .lineLimit(1)
-                        Text(message.preview ?? "")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(theme.textSecondary)
-                            .lineLimit(2)
+                        Text(message.subjectLabel).fontWeight(unread ? .semibold : .regular)
+                        if let preview = message.preview, !preview.isEmpty {
+                            Text(preview).font(.callout).foregroundStyle(theme.textSecondary)
+                        }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .lineLimit(1)
                 }
-                .padding(11)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(isSelected ? theme.accentSoft : (isChecked ? theme.card.opacity(0.95) : theme.cardRaised))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(isSelected ? theme.accent.opacity(0.55) : Color.clear, lineWidth: 1)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(.vertical, 7)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Open \(message.subjectLabel) from \(message.fromLabel)")
+            .accessibilityValue(unread ? "Unread" : "Read")
         }
+        .padding(.horizontal, 4)
+        .background(checked || (listFocused && keyboardMessageID == message.id) ? theme.accentSoft : Color.clear)
         .contextMenu {
             Button(LocalizedStringKey(message.isRead == true ? "Mark unread" : "Mark read")) {
                 Task { await model.runMailAction(message.isRead == true ? "unread" : "read", message: message) }
@@ -224,5 +185,14 @@ extension MailNativePanel {
                 Task { await model.runMailAction("trash", message: message) }
             }
         }
+    }
+}
+
+enum MailListNavigation {
+    static func target(in ids: [String], current: String?, offset: Int) -> String? {
+        guard let current, let index = ids.firstIndex(of: current) else {
+            return offset < 0 ? ids.last : ids.first
+        }
+        return ids[min(max(index + offset, 0), ids.count - 1)]
     }
 }

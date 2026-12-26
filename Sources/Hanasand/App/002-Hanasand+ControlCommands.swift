@@ -23,19 +23,19 @@ extension Hanasand {
         model.submitPrompt()
         }
         .keyboardShortcut(.return, modifiers: [.command])
-        .disabled(model.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.isRunning)
+        .disabled(model.selectedSection != .control || model.routeSearchPresented || model.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.isRunning)
         
         Button(model.selectedLanguage.locale.desktopText("Approve Pending Action")) {
         model.approvePendingAction()
         }
         .keyboardShortcut(.return, modifiers: [.command, .shift])
-        .disabled(model.pendingApproval == nil || model.pendingApproval?.kind == .blocked)
+        .disabled(model.selectedSection != .control || model.routeSearchPresented || model.pendingApproval == nil || model.pendingApproval?.kind == .blocked)
         
         Button(model.selectedLanguage.locale.desktopText("Cancel Pending Action")) {
         model.cancelPendingApproval()
         }
         .keyboardShortcut(.escape, modifiers: [.command])
-        .disabled(model.pendingApproval == nil)
+        .disabled(model.selectedSection != .control || model.routeSearchPresented || model.pendingApproval == nil)
         
         Divider()
         
@@ -47,7 +47,7 @@ extension Hanasand {
         Button(model.selectedLanguage.locale.desktopText("Server Logs")) {
         Task { await model.checkServerLogs() }
         }
-        .keyboardShortcut("l", modifiers: [.command, .shift])
+        .keyboardShortcut("l", modifiers: [.command, .control])
         
         Button(model.selectedLanguage.locale.desktopText("Health Check")) {
         Task { await model.checkServerReachability() }
@@ -65,7 +65,9 @@ extension Hanasand {
         
         Button(model.selectedLanguage.locale.desktopText("Stop Server...")) {
         model.requestStopServerApproval()
+        model.selectedSection = .control
         }
+        .disabled(model.routeSearchPresented || model.pendingApproval != nil)
         
         Divider()
         

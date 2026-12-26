@@ -16,36 +16,33 @@ struct SystemNativePanel: View {
     @State var searchText = ""
     @State var restartCandidate: DashboardDockerContainer?
 
-    let columns = [
-        GridItem(.adaptive(minimum: 250), spacing: 12, alignment: .top),
-    ]
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-                FeatureCard(title: "Containers", value: "\(model.dockerContainers.count)", icon: "shippingbox")
-                FeatureCard(title: "Running", value: "\(model.dockerContainers.filter(\.isRunning).count)", icon: "play.circle")
-                FeatureCard(title: "Stopped", value: "\(model.dockerContainers.filter { !$0.isRunning }.count)", icon: "pause.circle")
-            }
-
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
                 SearchFieldRow(placeholder: "Search containers by name, status, or id", text: $searchText)
-                ActionButton(title: "Refresh", icon: "arrow.clockwise") {
-                    Task { await model.loadNativeDashboardData() }
-                }
+                Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.loadNativeDashboardData() } }
+                    .labelStyle(.iconOnly)
+                    .help("Refresh")
+                    .disabled(model.isLoadingNativeDashboard)
             }
-
-            if model.dockerContainers.isEmpty {
-                NativeEmptyState(title: "No containers loaded", message: "Use Refresh to load Docker metrics from the API. Configure auth in Settings if this stays empty.")
-            } else if filteredContainers.isEmpty {
-                NativeGroupPanel(title: "No matching containers", subtitle: "Adjust the search field.") {
-                    Text("Docker data is loaded, but none of the containers match the active search.")
-                        .font(.system(size: 13, weight: .semibold))
+            if !model.dockerContainers.isEmpty {
+                let running = model.dockerContainers.filter(\.isRunning).count
+                HStack(spacing: 12) {
+                    Text("Containers") + Text("  \(model.dockerContainers.count)")
+                    Text("Running") + Text("  \(running)")
+                    Text("Stopped") + Text("  \(model.dockerContainers.count - running)")
+                }.font(.callout).foregroundStyle(theme.textSecondary)
+            }
+            if filteredContainers.isEmpty {
+                if !model.isLoadingNativeDashboard {
+                    Text(model.dockerContainers.isEmpty ? "No containers loaded" : "No matching containers")
                         .foregroundStyle(theme.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 120)
                 }
             } else {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+                LazyVStack(spacing: 10) {
                     ForEach(filteredContainers) { container in
+                        Divider()
                         dockerContainerCard(container)
                     }
                 }
@@ -86,25 +83,31 @@ struct SystemNativePanel: View {
     }
 
     func dockerContainerCard(_ container: DashboardDockerContainer) -> some View {
-        NativeGroupPanel(title: container.displayName, subtitle: String(container.id.prefix(18))) {
-            HStack(spacing: 10) {
-                FeatureCard(title: "Status", value: container.statusLabel, icon: container.isRunning ? "checkmark.circle" : "pause.circle")
-                FeatureCard(title: "CPU", value: container.cpuLabel, icon: "cpu")
-                FeatureCard(title: "Memory", value: container.memoryLabel, icon: "memorychip")
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(container.displayName).font(.headline).lineLimit(1).truncationMode(.middle)
+                Text(String(container.id.prefix(18))).textSelection(.enabled)
+                if container.createdAt != nil { Text(container.createdLabel) }
             }
-
-            HStack(spacing: 8) {
-                Image(systemName: "clock")
-                Text(container.createdLabel)
-                Spacer()
-                if !container.isProtectedLogsContainer {
-                    ActionButton(title: "Restart", icon: "arrow.clockwise") {
-                        restartCandidate = container
-                    }
+            Spacer()
+            Label(container.statusLabel, systemImage: container.isRunning ? "checkmark.circle" : "pause.circle")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("CPU  \(container.cpuLabel)")
+                Text("RAM  \(container.memoryLabel)")
+            }.monospacedDigit()
+            if !container.isProtectedLogsContainer {
+                Menu {
+                    Button("Restart \(container.displayName)") { restartCandidate = container }
+                } label: {
+                    Label(container.displayName, systemImage: "ellipsis").labelStyle(.iconOnly)
                 }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help(container.displayName)
             }
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(theme.textSecondary)
         }
+        .font(.callout)
+        .foregroundStyle(theme.text)
     }
 }

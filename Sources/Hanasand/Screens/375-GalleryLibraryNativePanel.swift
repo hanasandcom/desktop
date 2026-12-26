@@ -278,7 +278,7 @@ struct GalleryLibraryNativePanel: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .task(id: sessionIdentity) { await loadAlbums() }
+        .task(id: sessionIdentity) { if !model.isVisualFixture { await loadAlbums() } }
         .onChange(of: sessionIdentity) { _, _ in
             collection = "all"
             search = ""
@@ -331,6 +331,7 @@ struct GalleryLibraryNativePanel: View {
             albumTimeline = []
         }
         .task(id: queryKey) {
+            guard !model.isVisualFixture else { return }
             sessionRevision += 1
             let request = UUID()
             activeRequest = request

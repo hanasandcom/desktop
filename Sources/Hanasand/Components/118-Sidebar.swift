@@ -1,14 +1,4 @@
-import AppKit
-import ApplicationServices
-import Combine
-import CryptoKit
-import Darwin
-import Foundation
-import Network
-import PDFKit
 import SwiftUI
-import UniformTypeIdentifiers
-import WebKit
 
 struct Sidebar: View {
     @EnvironmentObject var model: DesktopAgentModel
@@ -17,7 +7,7 @@ struct Sidebar: View {
 
     @State private var showsChats = true
     @State private var search = ""
-    @State private var collapsed: Set<String> = []
+    @State private var expandedGroups: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -51,7 +41,7 @@ struct Sidebar: View {
             }
             .padding(.horizontal, model.sidebarVisible ? 18 : 20)
             .padding(.top, 16)
-            .padding(.bottom, 20)
+            .padding(.bottom, 12)
 
             if !model.sidebarVisible {
                 Button {
@@ -123,22 +113,27 @@ struct Sidebar: View {
         .help(locale.desktopText(title))
     }
 
-    private func select(_ section: DesktopSection) {
+    private func select(_ entry: SidebarCatalog.Entry) {
         search = ""
-        if section == .command {
-            showsChats = true
-            model.sidebarVisible = true
+        switch entry {
+        case .section(let section):
+            if section == .command {
+                showsChats = true
+                model.sidebarVisible = true
+            }
+            model.selectedSection = section
+        case .action(let action):
+            action.perform(with: model)
         }
-        model.selectedSection = section
+    }
+
+    private func selected(_ entry: SidebarCatalog.Entry) -> Bool {
+        entry.isSelected(section: model.selectedSection, path: model.selectedDashboardPath)
     }
 
     private var navigation: some View {
         let query = model.sidebarVisible ? search.trimmingCharacters(in: .whitespacesAndNewlines) : ""
         let groups = SidebarCatalog.groups(model, query: query, locale: locale)
-        let sections = (SidebarCatalog.primary + SidebarCatalog.secondary).filter { section in
-            query.isEmpty || section.title.localizedStandardContains(query)
-                || locale.desktopText(section.title).localizedStandardContains(query)
-        }
         return VStack(spacing: 6) {
             if model.sidebarVisible {
                 HStack(spacing: 6) {
@@ -147,8 +142,7 @@ struct Sidebar: View {
                         .textFieldStyle(.plain)
                         .onSubmit {
                             guard !query.isEmpty else { return }
-                            if let first = sections.first { select(first) }
-                            else { groups.first?.actions.first?.perform(with: model) }
+                            if let first = groups.first?.entries.first { select(first) }
                         }
                         .onExitCommand { search = "" }
                     if !search.isEmpty {
@@ -163,45 +157,88 @@ struct Sidebar: View {
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 3) {
-                    ForEach(sections) { section in
-                        if section == .control && query.isEmpty { Divider().padding(.vertical, 4) }
-                        row(section.title, icon: section.icon, selected: model.selectedSection == section) {
-                            select(section)
-                        }
-                    }
                     ForEach(groups) { group in
-                        let expanded = !model.sidebarVisible || !query.isEmpty || !collapsed.contains(group.id)
-                        if model.sidebarVisible {
-                            Button {
-                                if expanded { collapsed.insert(group.id) } else { collapsed.remove(group.id) }
-                            } label: {
-                                HStack {
-                                    Text(locale.desktopText(group.title))
-                                    Spacer(minLength: 2)
-                                    if query.isEmpty { Image(systemName: expanded ? "chevron.down" : "chevron.right") }
-                                }
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(theme.textTertiary)
-                                .padding(.horizontal, 10).frame(minHeight: 26).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain).disabled(!query.isEmpty).padding(.top, 8)
-                        } else { Divider().padding(.vertical, 4) }
-                        if expanded {
-                            ForEach(group.actions, id: \.sidebarID) { action in
-                                let selected = model.selectedSection == .dashboard && model.selectedDashboardPath == action.sidebarID
-                                row(action.title, icon: action.icon, selected: selected) { action.perform(with: model) }
-                            }
+                        if group.title.isEmpty {
+                            entries(group.entries)
+                        } else if model.sidebarVisible {
+                            disclosure(group)
+                        } else if let active = group.entries.first(where: selected) {
+                            entries([active])
                         }
                     }
-                    if groups.isEmpty && sections.isEmpty {
+                    if !model.sidebarVisible { moreMenu(groups) }
+                    if groups.isEmpty {
                         Text("No matching tools").foregroundStyle(theme.textSecondary).padding(8)
                     }
                 }
                 .padding(.horizontal, model.sidebarVisible ? 16 : 8)
                 .padding(.bottom, 8)
             }
-            .scrollIndicators(.hidden)
+            .onChange(of: model.selectedSection, initial: true) { _, _ in revealSelection() }
+            .onChange(of: model.selectedDashboardPath) { _, _ in revealSelection() }
         }
+    }
+
+    private func revealSelection() {
+        let all = SidebarCatalog.groups(model, query: "", locale: locale)
+        if let group = all.first(where: { !$0.title.isEmpty && $0.entries.contains(where: selected) }) {
+            expandedGroups.insert(group.id)
+        }
+    }
+
+    private func entries(_ items: [SidebarCatalog.Entry]) -> some View {
+        ForEach(items) { entry in
+            row(entry.title, icon: entry.icon, selected: selected(entry)) { select(entry) }
+        }
+    }
+
+    @ViewBuilder private func disclosure(_ group: SidebarCatalog.Group) -> some View {
+        let expanded = expandedGroups.contains(group.id)
+        let active = group.entries.contains(where: selected)
+        Button {
+            if expanded { expandedGroups.remove(group.id) } else { expandedGroups.insert(group.id) }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                    .font(.system(size: 10, weight: .medium))
+                    .frame(width: 14)
+                Text(verbatim: locale.desktopText(group.title))
+                    .font(.system(size: 12, weight: .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(active && !expanded ? theme.accent : theme.textSecondary)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 25, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(locale.desktopText(expanded ? "Collapse" : "Expand"))
+        .accessibilityLabel(locale.desktopText(group.title))
+        .accessibilityValue(locale.desktopText(expanded ? "Collapse" : "Expand"))
+        if expanded { entries(group.entries) }
+    }
+
+    private func moreMenu(_ groups: [SidebarCatalog.Group]) -> some View {
+        Menu {
+            ForEach(groups.filter { !$0.title.isEmpty }) { group in
+                Menu(locale.desktopText(group.title)) {
+                    ForEach(group.entries) { entry in
+                        Button { select(entry) } label: {
+                            Label(locale.desktopText(entry.title), systemImage: entry.icon)
+                        }
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .foregroundStyle(theme.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: 30)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .help(locale.desktopText("More"))
+        .accessibilityLabel(locale.desktopText("More"))
     }
 
     private func row(_ title: String, icon: String, selected: Bool, open: @escaping () -> Void) -> some View {
@@ -220,7 +257,7 @@ struct Sidebar: View {
                 }
             }
             .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, minHeight: 34, alignment: model.sidebarVisible ? .leading : .center)
+            .frame(maxWidth: .infinity, minHeight: 30, alignment: model.sidebarVisible ? .leading : .center)
             .background(selected ? theme.sidebarSelected : Color.clear, in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
         }

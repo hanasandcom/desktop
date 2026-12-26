@@ -299,10 +299,40 @@ extension DesktopAgentModel {
             return
         }
 
+        await refreshMail(silent: silent, openRequestedMessage: openRequestedMessage) { url in
+            try await self.requestJSON(url, authenticated: true)
+        }
+    }
+
+    func resetMailRefreshState() {
+        mailRefreshID = nil
+        mailForegroundRefreshID = nil
+        mailHasOlderPages = false
+        mailKeyFailureCount = 0
+        mailBackgroundIssue = ""
+        mailLastSuccessAt = nil
+    }
+
+    func refreshMail(silent: Bool, openRequestedMessage: Bool = false,
+                     fetch: (URL) async throws -> MailOverviewEnvelope) async {
+        let foreground = !silent || openRequestedMessage
+        guard foreground || mailForegroundRefreshID == nil else { return }
+        let id = UUID()
+        mailRefreshID = id
+        if foreground { mailForegroundRefreshID = id }
+        defer {
+            if mailForegroundRefreshID == id { mailForegroundRefreshID = nil }
+        }
         let requestedURL = mailOverviewURL()
+        let user = settings.userID
+        let token = settings.authToken
+        func current() -> Bool {
+            !Task.isCancelled && id == mailRefreshID && requestedURL == mailOverviewURL()
+                && user == settings.userID && token == settings.authToken
+        }
         do {
-            let overview: MailOverviewEnvelope = try await requestJSON(requestedURL, authenticated: true)
-            guard !Task.isCancelled, requestedURL == mailOverviewURL() else { return }
+            var overview = try await fetch(requestedURL)
+            guard current() else { return }
             if openRequestedMessage {
                 guard selectedSection == .mail else { return }
                 guard selectedMailAccountUser.isEmpty || overview.mailboxUser == selectedMailAccountUser,
@@ -313,6 +343,16 @@ extension DesktopAgentModel {
                 }
                 mailReaderVisible = true
             }
+            if mailHasOlderPages, let old = mailOverview,
+               old.mailboxUser == overview.mailboxUser, old.selectedMailboxId == overview.selectedMailboxId,
+               overview.nextCursor != nil, let last = overview.messages.last,
+               let index = old.messages.firstIndex(where: { $0.id == last.id }) {
+                overview.messages = MailOverviewPageMerge.appending(Array(old.messages.dropFirst(index + 1)), to: overview.messages)
+                overview.nextCursor = old.nextCursor
+            } else {
+                mailHasOlderPages = false
+            }
+            mailKeyFailureCount = 0
             mailOverview = overview
             selectedMailAccountUser = overview.mailboxUser ?? selectedMailAccountUser
             selectedMailboxID = overview.selectedMailboxId ?? selectedMailboxID
@@ -325,11 +365,15 @@ extension DesktopAgentModel {
             mailLastSuccessAt = Date()
             mailBackgroundIssue = ""
             mailSummary = ""
-            if !silent {
-                append(meta: "Mail", body: mailSummary, kind: .command)
-            }
         } catch {
+            guard current(), !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return }
             if silent {
+                if let proof = error as? DesktopDeviceProofError, proof.isTemporaryAccessFailure {
+                    mailKeyFailureCount += 1
+                    if mailKeyFailureCount < 2 { return }
+                } else {
+                    mailKeyFailureCount = 0
+                }
                 mailBackgroundIssue = error.localizedDescription
             } else {
                 mailSummary = error.localizedDescription
@@ -373,9 +417,12 @@ extension DesktopAgentModel {
             var updated = current
             updated.messages = MailOverviewPageMerge.appending(page.messages, to: current.messages)
             updated.nextCursor = page.nextCursor
+            mailHasOlderPages = true
             mailOverview = updated
             mailSummary = ""
         } catch {
+            guard !Task.isCancelled, requestGeneration == mailSearchRequestGeneration,
+                  selectedMailAccountUser == mailboxUser, selectedMailboxID == mailboxID else { return }
             mailSummary = "Could not load older messages: \(error.localizedDescription)"
         }
     }
@@ -383,6 +430,7 @@ extension DesktopAgentModel {
     func selectMailbox(_ mailbox: MailOverviewEnvelope.Mailbox) async {
         guard !mailSendIsInFlight else { return }
         resetMailSearch()
+        resetMailRefreshState()
         selectedMailboxID = mailbox.id
         selectedMailMessageID = ""
         selectedMailMessageIDs = []
@@ -393,6 +441,7 @@ extension DesktopAgentModel {
     func selectMailAccount(_ account: MailOverviewEnvelope.Account) async {
         guard !mailSendIsInFlight else { return }
         resetMailSearch()
+        resetMailRefreshState()
         selectedMailAccountUser = account.id
         selectedMailboxID = ""
         selectedMailMessageID = ""

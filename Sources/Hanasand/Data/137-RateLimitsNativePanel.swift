@@ -13,6 +13,7 @@ import WebKit
 struct RateLimitsNativePanel: View {
     @EnvironmentObject var model: DesktopAgentModel
 
+    @Environment(\.locale) var locale
     @Environment(\.desktopTheme) var theme
 
     @State var searchText = ""; @State var deletingApiKey: DashboardApiKeySummary?
