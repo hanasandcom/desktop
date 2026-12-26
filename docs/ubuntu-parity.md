@@ -16,7 +16,7 @@ Release on hold. The Flutter shell has seventeen destinations. The Mac [route re
 - [x] Entitled host options and switching to the current standby with a fresh permission check. Isolated simulated writes only.
 - [x] Host overview, details, scoped telemetry, updates, SSH key counts and interactive host console with simulated transport. Workspace change disposes the host dialogs and socket.
 - [x] Personal SSH key list, reviewed addition and removal with identity recheck. Simulated transport only.
-- [ ] Verify telemetry, SSH and console on a populated disposable workspace before release. Add provisioning recovery. Stopped VMs use the separate Start action.
+- [ ] Verify telemetry, SSH and console on a populated disposable workspace before release. Verify resume-only provisioning against the coordinated API release. Simulated checks passed for owner, scope, disappearance, replacement, host changes, new details, permission loss and invalid receipts. Stopped VMs use the separate Start action.
 - [x] Mail setup, scoped move rules, removal confirmation and transient inbox read recovery with simulated lifecycle changes.
 - [x] Select all visible, move to folder, junk, restore, star, read, archive and trash. Simulated partial move, reader and right click.
 - [ ] Authenticated background recovery. Verify private attachments and translations with a disposable mailbox.

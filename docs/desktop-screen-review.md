@@ -599,3 +599,5 @@ This index covers all screen files and named SwiftUI views, modifiers and AppKit
 Logs pass 47. Internal workspace fixture at 860 and 1340, including the sidebar, event search, expanded message, errors and realtime feed. Sent for visual review. No production events were requested.
 
 Shared Flutter styling review, superseding the previous Flutter visual approvals pending recheck. Settings and Logs were sent for review at 860 and 1340, with an additional Settings pair at 1511×948. Pass 54 uses local AppKit symbol renders and system fonts. Native56 separately captured the macOS release engine using an isolated demo session in Personal. Programmatic navigation into a collapsed category is covered by a widget test. Verify all outstanding states after sign-off.
+
+VM setup recovery pass 60. Empty details before and after plus the new form and typed confirmation were sent at 860 and 1340, both 1x and 2x. Synthetic data only. Review pending.

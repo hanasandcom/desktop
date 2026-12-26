@@ -1,3 +1,4 @@
+import 'vm_resume.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../destinations.dart';
@@ -10,11 +11,13 @@ part 'vm_create_fields.dart';
 class VmCreate extends StatefulWidget {
   const VmCreate(
       {super.key,
+      this.resume,
       required this.post,
       required this.authorize,
       required this.load,
       required this.active,
       required this.organization});
+  final ResumeTarget? resume;
   final HostWrite post;
   final Future<void> Function() authorize;
   final Future<Object?> Function() load;
@@ -27,7 +30,8 @@ class VmCreate extends StatefulWidget {
 class _VmCreateState extends State<VmCreate> {
   final scroll = ScrollController();
   final prompt = TextEditingController();
-  final name = TextEditingController();
+  late final name = TextEditingController(text: widget.resume?.name);
+  final confirm = TextEditingController();
   final packages = TextEditingController();
   String os = 'ubuntu-24.04', applied = '', error = '';
   VmSetup setup = VmSetup();
@@ -45,6 +49,7 @@ class _VmCreateState extends State<VmCreate> {
     scroll.dispose();
     prompt.dispose();
     name.dispose();
+    confirm.dispose();
     packages.dispose();
     super.dispose();
   }
@@ -52,6 +57,7 @@ class _VmCreateState extends State<VmCreate> {
   Future<bool> allowed() async {
     await widget.authorize();
     if (!current) return false;
+    if (widget.resume != null) return name.text == widget.resume!.name;
     final items = Machine.parse(await widget.load());
     if (!current) return false;
     if (name.text.isNotEmpty &&
@@ -163,7 +169,9 @@ class _VmCreateState extends State<VmCreate> {
       });
       return;
     }
-    final body = payload();
+    final target = widget.resume;
+    if (target != null && confirm.text != target.name) return;
+    final body = target == null ? payload() : resumeBody(target, payload());
     setState(() {
       working = true;
       error = '';
@@ -172,12 +180,14 @@ class _VmCreateState extends State<VmCreate> {
     try {
       if (!await allowed()) return;
       sent = true;
-      final receipt = await widget.post('vm', body);
+      final receipt =
+          await widget.post(target == null ? 'vm' : 'vm/resume-setup', body);
       if (!current) return;
       if (receipt is! Map ||
           receipt['name'] != body['name'] ||
-          receipt['organization_id'] != body['organization_id'])
-        throw const FormatException();
+          (target == null
+              ? receipt['organization_id'] != body['organization_id']
+              : receipt['queued'] != true)) throw const FormatException();
       Navigator.pop(context, true);
     } catch (e) {
       if (!current) return;
@@ -205,9 +215,11 @@ class _VmCreateState extends State<VmCreate> {
   Widget build(BuildContext context) => PopScope(
       canPop: !working,
       child: AlertDialog(
-          title: Text(review
-              ? tr('Review VM', 'Se over VM', 'Revisar VM')
-              : tr('Create VM', 'Opprett VM', 'Crear VM')),
+          title: Text(widget.resume != null
+              ? tr('Resume setup', 'Fortsett oppsett', 'Reanudar configuración')
+              : review
+                  ? tr('Review VM', 'Se over VM', 'Revisar VM')
+                  : tr('Create VM', 'Opprett VM', 'Crear VM')),
           content: SizedBox(
               width: 730,
               child: Scrollbar(
@@ -226,6 +238,16 @@ class _VmCreateState extends State<VmCreate> {
                                 child: ExcludeFocus(
                                     excluding: working,
                                     child: review ? summaryView() : fields())),
+                            if (review && widget.resume != null && !uncertain)
+                              TextField(
+                                  controller: confirm,
+                                  enabled: !working,
+                                  onChanged: (_) => edit(() {}),
+                                  decoration: InputDecoration(
+                                      labelText: tr(
+                                          'Type ${name.text} to confirm',
+                                          'Skriv ${name.text} for å bekrefte',
+                                          'Escribe ${name.text} para confirmar'))),
                             if (error.isNotEmpty)
                               Padding(
                                   padding: const EdgeInsets.only(top: 10),
@@ -243,6 +265,7 @@ class _VmCreateState extends State<VmCreate> {
                         if (review && !uncertain) {
                           setState(() {
                             review = false;
+                            confirm.clear();
                             error = '';
                           });
                         } else {
@@ -256,10 +279,17 @@ class _VmCreateState extends State<VmCreate> {
                         : tr('Cancel', 'Avbryt', 'Cancelar'))),
             if (!uncertain)
               FilledButton(
-                  onPressed:
-                      working || name.text.trim().isEmpty ? null : submit,
+                  onPressed: working ||
+                          name.text.trim().isEmpty ||
+                          (review &&
+                              widget.resume != null &&
+                              confirm.text != widget.resume!.name)
+                      ? null
+                      : submit,
                   child: Text(review
-                      ? tr('Create', 'Opprett', 'Crear')
+                      ? widget.resume != null
+                          ? tr('Resume', 'Fortsett', 'Reanudar')
+                          : tr('Create', 'Opprett', 'Crear')
                       : tr('Review', 'Se over', 'Revisar')))
           ]));
 }

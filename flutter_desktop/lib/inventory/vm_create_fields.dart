@@ -52,7 +52,8 @@ extension _Fields on _VmCreateState {
     final basics = [
       TextField(
           controller: name,
-          autofocus: true,
+          readOnly: widget.resume != null,
+          autofocus: widget.resume == null,
           onChanged: (_) => edit(() {}),
           decoration: InputDecoration(
               labelText: tr('VM name', 'VM-navn', 'Nombre de VM'))),

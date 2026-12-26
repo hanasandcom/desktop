@@ -407,8 +407,10 @@ class DesktopSession {
       final hostPower = method == 'POST' &&
           RegExp(r'^/api/host-overview/[^/]+/power$').hasMatch(uri.path);
       final createVm = method == 'POST' && uri.path == '/api/vm';
+      final resumeVm = method == 'POST' && uri.path == '/api/vm/resume-setup';
       final planVm = method == 'POST' && uri.path == '/api/vm/setup-plan';
-      final power = hostPower ||
+      final power = resumeVm ||
+          hostPower ||
           hostSwitch ||
           createVm ||
           (method == 'DELETE' && uri.path.startsWith('/api/vm/')) ||
@@ -429,7 +431,8 @@ class DesktopSession {
                           : 20));
       if ((createVm && response.statusCode != 201) ||
           (planVm && response.statusCode != 200) ||
-          ((hostPower || hostSwitch) && response.statusCode != 202) ||
+          ((resumeVm || hostPower || hostSwitch) &&
+              response.statusCode != 202) ||
           response.statusCode < 200 ||
           response.statusCode >= 300) throw SessionFailure(response.statusCode);
       if (binary) {

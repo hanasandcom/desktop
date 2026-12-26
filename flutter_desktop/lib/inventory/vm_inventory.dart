@@ -1,3 +1,4 @@
+import 'vm_resume.dart';
 import 'host_dialogs.dart';
 import 'vm_create.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,7 @@ class VmInventory extends StatefulWidget {
   const VmInventory(
       {super.key,
       required this.load,
+      this.userId,
       this.authorizeCreation,
       this.hostConsole,
       this.updates,
@@ -32,6 +34,7 @@ class VmInventory extends StatefulWidget {
   final ConsoleOpen? hostConsole;
   final HostRead? updates;
   final Future<void> Function()? authorizeCreation;
+  final String? userId;
   final String organization;
   final Listenable? changes;
   final HostRead? get;
@@ -46,7 +49,7 @@ class _VmInventoryState extends State<VmInventory> {
   final search = TextEditingController();
   final hostDialogs = HostDialogs();
   DialogRoute<bool>? creation;
-  Future<void> create() async {
+  Future<void> create([ResumeTarget? resume]) async {
     if (creation != null) return;
     final target = widget;
     late final DialogRoute<bool> route;
@@ -54,7 +57,12 @@ class _VmInventoryState extends State<VmInventory> {
         context: context,
         barrierDismissible: false,
         builder: (_) => VmCreate(
-            authorize: target.authorizeCreation!,
+            resume: resume,
+            authorize: () async {
+              await target.authorizeCreation!();
+              if (resume != null && mounted && route.isCurrent)
+                await verifyResume(target.get!, resume);
+            },
             load: target.load,
             post: target.post!,
             organization: target.organization,
@@ -315,6 +323,20 @@ class _VmInventoryState extends State<VmInventory> {
                             return _MachineRow(
                                 key: ValueKey(vm.id),
                                 machine: vm,
+                                resume: widget.userId != null &&
+                                        vm.owner == widget.userId &&
+                                        vm.organizationId ==
+                                            (widget.organization ==
+                                                        'personal' ||
+                                                    widget.organization.isEmpty
+                                                ? null
+                                                : widget.organization) &&
+                                        widget.post != null &&
+                                        widget.authorizeCreation != null &&
+                                        !sending &&
+                                        !busy
+                                    ? create
+                                    : null,
                                 sample: latest[vm.id],
                                 services: widget.services,
                                 console: widget.console,
@@ -353,8 +375,10 @@ class _VmInventoryState extends State<VmInventory> {
 }
 
 class _MachineRow extends StatelessWidget {
+  final ValueChanged<ResumeTarget>? resume;
   const _MachineRow(
       {super.key,
+      this.resume,
       required this.machine,
       required this.services,
       this.post,
@@ -451,6 +475,7 @@ class _MachineRow extends StatelessWidget {
         if (read != null &&
             RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$').hasMatch(m.id))
           VmDetails(
+              resume: resume,
               key:
                   ValueKey((m.id, generation, Localizations.localeOf(context))),
               machine: m,

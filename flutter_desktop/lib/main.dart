@@ -592,6 +592,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                             load: () => s.getJson('vms'),
                                             authorizeCreation:
                                                 s.authorizeVmCreation,
+                                            userId: s.userId,
                                             organization: s.organization,
                                             get: s.getJson,
                                             post: s.postJson,

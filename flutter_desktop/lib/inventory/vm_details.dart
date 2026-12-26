@@ -1,3 +1,4 @@
+import 'vm_resume.dart';
 import 'sample_time.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
@@ -62,8 +63,10 @@ class VmSample {
 }
 
 class VmDetails extends StatefulWidget {
+  final ValueChanged<ResumeTarget>? resume;
   const VmDetails(
       {super.key,
+      this.resume,
       this.services,
       this.console,
       this.post,
@@ -146,6 +149,16 @@ class _VmDetailsState extends State<VmDetails> {
               post: widget.post!)
         ];
       case _Page.details:
+        ResumeTarget? target;
+        if (raw is List && raw.isEmpty && widget.resume != null) {
+          try {
+            target = await resumeTarget(
+                widget.read, m.id, m.owner, m.organizationId ?? 'personal');
+          } catch (_) {
+            /* Keep the inventory readable when eligibility is unavailable. */
+          }
+          if (!mounted || page != requested) return [];
+        }
         final row =
             raw is List ? (raw.isEmpty ? {'name': m.id} : raw.single) : raw;
         if (row is! Map || row['name'] != m.id) throw const FormatException();
@@ -176,7 +189,14 @@ class _VmDetailsState extends State<VmDetails> {
         };
         return [
           for (final field in fields.entries)
-            if (field.value.isNotEmpty) pair(field.key, field.value)
+            if (field.value.isNotEmpty) pair(field.key, field.value),
+          if (target != null)
+            Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                    onPressed: () => widget.resume?.call(target!),
+                    child: Text(context.tr('Resume setup', 'Fortsett oppsett',
+                        'Reanudar configuración'))))
         ];
       case _Page.access:
         if (raw is! Map ||
