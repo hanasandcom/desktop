@@ -1,0 +1,28 @@
+name: Native Flutter macOS checks
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: flutter_desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Flutter SDK
+        run: |
+          sdk="$RUNNER_TEMP/flutter"
+          git clone --branch 3.50.4 --depth 1 https://github.com/flutter/flutter.git "$sdk"
+          test "$(git -C "$sdk" rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+          echo "$sdk/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - name: Build without distribution credentials
+        run: flutter build macos --release --no-pub
