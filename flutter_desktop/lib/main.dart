@@ -327,6 +327,9 @@ class _DesktopShellState extends State<DesktopShell> {
                                             changes:
                                                 ChatVmActions.of(s!).revision,
                                             load: () => s.getJson('vms'),
+                                            authorizeCreation:
+                                                s.authorizeVmCreation,
+                                            organization: s.organization,
                                             get: s.getJson,
                                             post: s.postJson,
                                             put: s.putJson,

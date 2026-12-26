@@ -162,15 +162,29 @@ class DesktopSession {
         method: 'GET');
   }
 
-  Future<Map<String, String>> memberships() async {
+  Future<List> _organizations() async {
     final uri = Uri.https('identity.hanasand.com', '/api/organizations');
     final response = await _send(
         uri, {..._device.headers(uri, 'GET', _token), 'id': userId}, null,
         method: 'GET');
     if (response is! Map || response['organizations'] is! List)
       throw const SessionFailure(502);
+    return response['organizations'] as List;
+  }
+
+  Future<void> authorizeVmCreation() async {
+    if (organization.isEmpty || organization == 'personal') return;
+    final rows = await _organizations();
+    if (!rows.whereType<Map>().any((row) =>
+        row['id'] == organization &&
+        (row['lifecycleStatus'] ?? row['lifecycle_status']) == 'active' &&
+        const {'owner', 'admin'}.contains(row['role'])))
+      throw const SessionFailure(403);
+  }
+
+  Future<Map<String, String>> memberships() async {
     return {
-      for (final org in (response['organizations'] as List).whereType<Map>())
+      for (final org in (await _organizations()).whereType<Map>())
         if (org['name'] is String &&
             org['id'] is String &&
             RegExp(r'^[a-zA-Z0-9_-]{1,128}$').hasMatch(org['id']) &&
@@ -359,7 +373,10 @@ class DesktopSession {
       }
       final hostPower = method == 'POST' &&
           RegExp(r'^/api/host-overview/[^/]+/power$').hasMatch(uri.path);
+      final createVm = method == 'POST' && uri.path == '/api/vm';
+      final planVm = method == 'POST' && uri.path == '/api/vm/setup-plan';
       final power = hostPower ||
+          createVm ||
           (method == 'DELETE' && uri.path.startsWith('/api/vm/')) ||
           method == 'POST' &&
               RegExp(r'^/api/vm/[^/]+/(start|stop|restart)$')
@@ -373,8 +390,12 @@ class DesktopSession {
                   ? 180
                   : upload != null
                       ? 90
-                      : 20));
-      if ((hostPower && response.statusCode != 202) ||
+                      : planVm
+                          ? 30
+                          : 20));
+      if ((createVm && response.statusCode != 201) ||
+          (planVm && response.statusCode != 200) ||
+          (hostPower && response.statusCode != 202) ||
           response.statusCode < 200 ||
           response.statusCode >= 300) throw SessionFailure(response.statusCode);
       if (binary) {

@@ -12,7 +12,8 @@ Release on hold. The Flutter shell has nine destinations. The Mac [route review]
 - [x] Publish and remove VM public services with fresh permission checks and simulated writes. The public routing backend was not changed.
 - [x] VM access details, SSH command copy, running VM console and read-only boot log in isolated fixtures. Verified fresh permission checks, input gating, resize, Ctrl+C, workspace ticket renewal and disconnect on lost access.
 - [x] Time-limited sudo display after server reauthentication. Synthetic responses and simulated lifecycle only. Dismissed after 30 seconds or on losing app focus.
-- [ ] Verify telemetry, SSH and console on a populated disposable workspace before release. Add profile SSH key management, host details, failover and VM creation. Stopped VMs use the separate Start action.
+- [x] VM creation with setup-plan review, resource validation, manual services and explicit Minecraft license acceptance. Fixture responses only, no live provisioning.
+- [ ] Verify telemetry, SSH and console on a populated disposable workspace before release. Add profile SSH key management, host details, failover and provisioning recovery. Stopped VMs use the separate Start action.
 - [ ] Mail setup, rules and authenticated background recovery. Compare bulk actions beyond read, unread, archive and trash. Verify private attachments and translations with a disposable mailbox.
 - [ ] Gallery upload and album management, local review and scanner workflows beyond existing gallery browsing and document import/export.
 - [ ] Project workspace beyond the organization switcher, Control, IDE, Notes, monitoring, logs, public and administration routes. Check organization and role gating against [routes 1–57](review-routes-a.md) and [58–113](review-routes-b.md).

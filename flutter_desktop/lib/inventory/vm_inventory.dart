@@ -1,3 +1,4 @@
+import 'vm_create.dart';
 import 'package:material_ui/material_ui.dart';
 import 'machine.dart';
 import '../destinations.dart';
@@ -14,6 +15,8 @@ class VmInventory extends StatefulWidget {
   const VmInventory(
       {super.key,
       required this.load,
+      this.authorizeCreation,
+      this.organization = "personal",
       this.services,
       this.console,
       this.changes,
@@ -23,6 +26,8 @@ class VmInventory extends StatefulWidget {
       this.remove});
   final ServiceControls? services;
   final ConsoleTransport? console;
+  final Future<void> Function()? authorizeCreation;
+  final String organization;
   final Listenable? changes;
   final HostRead? get;
   final VmWrite? post, put, remove;
@@ -34,6 +39,26 @@ class VmInventory extends StatefulWidget {
 
 class _VmInventoryState extends State<VmInventory> {
   final search = TextEditingController();
+  DialogRoute<bool>? creation;
+  Future<void> create() async {
+    if (creation != null) return;
+    final target = widget;
+    late final DialogRoute<bool> route;
+    route = DialogRoute(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => VmCreate(
+            authorize: target.authorizeCreation!,
+            load: target.load,
+            post: target.post!,
+            organization: target.organization,
+            active: () => mounted && creation == route && route.isCurrent));
+    creation = route;
+    final changed = await Navigator.of(context).push(route);
+    creation = null;
+    if (mounted && changed == true) _refresh();
+  }
+
   MachineFilter filter = MachineFilter.all;
   bool sending = false;
 
@@ -134,6 +159,11 @@ class _VmInventoryState extends State<VmInventory> {
   @override
   void dispose() {
     widget.changes?.removeListener(_refresh);
+    final route = creation;
+    if (route != null)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (route.isActive) route.navigator?.removeRoute(route);
+      });
     search.dispose();
     super.dispose();
   }
@@ -171,6 +201,12 @@ class _VmInventoryState extends State<VmInventory> {
                           icon: const Icon(Icons.close)),
                 ),
               )),
+              if (widget.post != null && widget.authorizeCreation != null)
+                IconButton(
+                    tooltip: context.tr('Create VM', 'Opprett VM', 'Crear VM'),
+                    icon: const Icon(Icons.add),
+                    onPressed:
+                        busy || sending || snapshot.hasError ? null : create),
               if (widget.get != null)
                 IconButton(
                     tooltip: 'Hosts',
