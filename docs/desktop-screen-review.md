@@ -609,3 +609,5 @@ Pass 62 overview review found no new overlaps. Full parity remains open. Pass 64
 Pass 70. Reader and Reply all with visible CC sent for review at both widths. Narrow toolbar tests cover 320 and 330. Pass 71. Organization Team, sidebar and Explore sent for review with a simulated admin, three members and an invitation. No organization writes or real mail.
 
 Pass 73. Organization Team action, empty invitation form and review sent at 860 and 1340. Synthetic recipients only. Pending approval.
+
+Pass 74. IDE title and shortcut search before/after at 860 and 1340 shared for review. Disabled icon checks use the Swift textSoft color in all three palettes. Local AppKit generated each added symbol. Former IDE labels remain accepted in search.

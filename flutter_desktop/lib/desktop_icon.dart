@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'desktop_theme.dart';
+import 'module_symbols.dart';
 
 // Native names from 005-DesktopSection, 118-Sidebar, 250-SettingsWorkspace
 // and the feature panels. Material identifiers remain portable semantic keys.
@@ -14,6 +15,7 @@ class DesktopIcon extends StatelessWidget {
   final String? semanticLabel;
   static final symbols = <IconData, String>{
     Icons.tune: 'slider.horizontal.3',
+    ...moduleSymbols,
     Icons.view_sidebar_outlined: 'sidebar.left',
     Icons.chat_bubble_outline: 'sparkles',
     Icons.mail_outline: 'envelope',
@@ -172,8 +174,14 @@ class DesktopIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = _images[symbols[icon]];
-    final side = size ?? IconTheme.of(context).size ?? 18;
-    final tint = color ?? DesktopTheme.of(context).textMuted;
+    final inherited = IconTheme.of(context);
+    final theme = DesktopTheme.of(context);
+    final side = size ?? inherited.size ?? 18;
+    // Resolve disabled controls before explicit action colors, on both
+    // the AppKit image path and the portable outline path.
+    final tint = inherited.color == theme.textSoft
+        ? theme.textSoft
+        : color ?? theme.textMuted;
     if (data != null)
       return Image.memory(data,
           width: side,

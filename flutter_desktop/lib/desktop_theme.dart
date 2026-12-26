@@ -171,7 +171,15 @@ class DesktopTheme {
         inverseSurface: text,
         onInverseSurface: background,
         inversePrimary: accent);
+    final controlIcons = ButtonStyle(
+        iconColor: WidgetStateProperty.resolveWith<Color?>((states) =>
+            states.contains(WidgetState.disabled) ? textSoft : null));
     return ThemeData(
+        iconButtonTheme: IconButtonThemeData(style: controlIcons),
+        textButtonTheme: TextButtonThemeData(style: controlIcons),
+        filledButtonTheme: FilledButtonThemeData(style: controlIcons),
+        elevatedButtonTheme: ElevatedButtonThemeData(style: controlIcons),
+        outlinedButtonTheme: OutlinedButtonThemeData(style: controlIcons),
         colorScheme: scheme,
         visualDensity: VisualDensity.compact,
         dividerColor: divider,

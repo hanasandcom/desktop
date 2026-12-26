@@ -220,9 +220,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                       child: Text(
                                           account && s != null
                                               ? s.userId
-                                              : page == Destination.projects
-                                                  ? "IDE"
-                                                  : item.$2,
+                                              : item.$2,
                                           style: TextStyle(
                                               fontSize: 13,
                                               letterSpacing: 0,

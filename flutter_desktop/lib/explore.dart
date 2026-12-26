@@ -112,10 +112,7 @@ class _ExploreState extends State<_Explore> {
                                     DesktopIcon(page.icon,
                                         size: 16, color: t.textMuted),
                                     const SizedBox(width: 8),
-                                    Text(
-                                        page == Destination.projects
-                                            ? 'IDE'
-                                            : page.title(context),
+                                    Text(page.title(context),
                                         style: TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,

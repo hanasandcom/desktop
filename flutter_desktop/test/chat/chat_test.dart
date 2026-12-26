@@ -190,7 +190,9 @@ void main() {
     await t.pumpAndSettle();
     await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pumpAndSettle();
-    expect(find.text('Projects'), findsOneWidget);
+    expect(find.text('Projects'), findsNothing);
+    expect(find.text('IDE').hitTestable(), findsNWidgets(2));
+    expect(find.byTooltip('IDE'), findsOneWidget);
     ChatStore.endSession(session);
     await t.pumpWidget(const SizedBox());
   });

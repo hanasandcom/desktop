@@ -117,8 +117,7 @@ class _ControlState extends State<ControlPane> {
             ]));
     List<Widget> links(List<Destination> options) => [
           for (final d in options.where(widget.allowed.contains))
-            action(d.icon, d == Destination.projects ? 'IDE' : d.title(context),
-                () => widget.open(d))
+            action(d.icon, d.title(context), () => widget.open(d))
         ];
     final local = panel(
         Platform.isMacOS

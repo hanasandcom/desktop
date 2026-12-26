@@ -42,8 +42,8 @@ enum Destination {
   repositories(
       Icons.source_outlined, 'Repositories', 'Kodelagre', 'Repositorios',
       aliases: ['repos', 'repositories'], requiresSession: true),
-  projects(Icons.code, 'Projects', 'Prosjekter', 'Proyectos',
-      aliases: ['ide', 'code', 'editor']),
+  projects(Icons.code, 'IDE', 'IDE', 'IDE',
+      aliases: ['projects', 'prosjekter', 'proyectos', 'code', 'editor']),
   notes(Icons.notes, 'Notes', 'Notater', 'Notas', requiresSession: true),
   documents(
       Icons.description_outlined, 'Documents', 'Dokumenter', 'Documentos'),
