@@ -7,6 +7,7 @@ import 'project_files.dart';
 import 'project_tab.dart';
 import 'project_search.dart';
 import 'project_terminal.dart';
+import 'disk_review.dart';
 
 class ProjectsPane extends StatefulWidget {
   const ProjectsPane(
@@ -161,6 +162,53 @@ class _ProjectsPaneState extends State<ProjectsPane> {
           baseOffset: hit.offset, extentOffset: hit.offset + hit.match.length);
     });
   }
+
+  Future<void> compare(ProjectTab tab) => guard(() async {
+        final path = tab.file.path!;
+        final disk = await ProjectFile.read(path);
+        if (!mounted || disk.path != path) return;
+        List<Change>? rows;
+        try {
+          rows = compareLines(disk.text, tab.editor.text);
+        } on FormatException {
+          rows = null;
+        }
+        final reload = await showDialog<bool>(
+            context: context,
+            builder: (_) => DiskReview(
+                name: disk.name,
+                changes: rows,
+                external: disk.original != tab.file.original ||
+                    disk.bom != tab.file.bom));
+        if (!mounted || reload != true) return;
+        if (tab.dirty) {
+          final ok = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                      title: Text(tr('Discard changes?', 'Forkaste endringer?',
+                          '¿Descartar cambios?')),
+                      content: Text(disk.name),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.pop(ctx, false),
+                            child: Text(MaterialLocalizations.of(ctx)
+                                .cancelButtonLabel)),
+                        TextButton(
+                            onPressed: () => Navigator.pop(ctx, true),
+                            child: Text(tr('Discard', 'Forkast', 'Descartar')))
+                      ]));
+          if (ok != true || !mounted) return;
+        }
+        final latest = await ProjectFile.read(path);
+        if (!mounted) return;
+        if (latest.path != path ||
+            latest.original != disk.original ||
+            latest.bom != disk.bom) throw const FileChanged();
+        tab.file = latest;
+        tab.editor.value = TextEditingValue(
+            text: latest.text,
+            selection: const TextSelection.collapsed(offset: 0));
+      });
 
   Future<void> save({bool copy = false}) => guard(() async {
         final tab = current;
@@ -452,6 +500,9 @@ class _ProjectsPaneState extends State<ProjectsPane> {
             enabled: !busy,
             onSelected: (key) {
               switch (key) {
+                case 'review':
+                  compare(t);
+                  break;
                 case 'copy':
                   save(copy: true);
                   break;
@@ -468,6 +519,11 @@ class _ProjectsPaneState extends State<ProjectsPane> {
               }
             },
             itemBuilder: (_) => [
+                  if (t.file.path != null)
+                    PopupMenuItem(
+                        value: 'review',
+                        child: Text(tr('Compare with disk',
+                            'Sammenlign med disk', 'Comparar con disco'))),
                   PopupMenuItem(
                       value: 'copy',
                       child: Text(tr('Save a copy', 'Lagre en kopi',
