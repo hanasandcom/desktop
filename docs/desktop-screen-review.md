@@ -639,3 +639,9 @@ Pass 83–84. SidebarAccount.swift and SidebarUsageButton.swift supply the 24 pt
 ### Organization Team, passes 86 and 87
 
 Swift 298 and DesktopAgentModel+OrganizationMembers define invitation actions and role restrictions. Flutter uses the API role content for Editor, hides protected controls, and asks for confirmation even on resend. Pending invitation links are not copied. The synthetic 860 and 1340 captures with 1× and 2× output went to App review. The menus and confirmations are new states. Visual review is pending. No live changes were made.
+
+### Inbox keyboard navigation, pass 88
+
+Swift 135 Part03 defines Up and Down, Enter, Space and select all. The list takes focus on navigation and returns it after reading. Editing search keeps the keys. Arrow movement and checked messages use the accentSoft background. The interactive shell fixture initially moved to Repositories. After fixing focus, the 860 and 1340 fixtures reached selection using Down and Space. App received before and revised inbox captures plus focused and selected states at both scales. Visual approval pending. These checks used synthetic data.
+
+Native CI for 66b3732 passed on Ubuntu 51960239465 (X11 relaunch at 860 and 1340), Windows 51960242514 (860 by 600 relaunch, installer and test MSIX), and macOS 51960245641 (unsigned build and tests). These runs predate the Team, Support and Mail changes.

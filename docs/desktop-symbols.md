@@ -28,7 +28,7 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `camera` | `camera_alt_outlined` | scan_camera | 421-DocumentScannerNativePanel.swift L36
 `xmark.circle` | `cancel_outlined` | pending_invites | 421-DocumentScannerNativePanel.swift L157
 `sparkles` | `chat_bubble_outline` | destinations | 005-DesktopSection.swift L46
-`checkmark` | `check` | gallery_pane, local_review, logs, mail_extras, mail_pane, main, notes_pane | 299-OrganizationApiKeysNativePanel.swift L148
+`checkmark` | `check` | gallery_pane, local_review, logs, mail_extras, mail_pane, main, notes_pane, support_pane | 299-OrganizationApiKeysNativePanel.swift L148
 `checkmark.circle.fill` | `check_circle` | status_pane | MailAttachmentStrip.swift L66
 `chevron.left` | `chevron_left` | document_review, gallery_pane | MailAttachmentStrip.swift L115
 `chevron.right` | `chevron_right` | chat_mail, document_review, explore, gallery_pane, host_panel, main, api_pane, help_pane, support_pane | 298-HostsNativePanel.swift L192
@@ -54,13 +54,13 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `square.and.pencil` | `edit_note` | notes_pane | 151-NotesNativePanel.swift L173
 `pencil` | `edit_outlined` | chat_queue, gallery_toolbar | 302-InfrastructureViewsNativePanel.swift L351
 `square.and.pencil` | `edit_square` | chat_history, chat_pane, mail_pane | 151-NotesNativePanel.swift L173
-`chevron.down` | `expand_more` | explore, album_dialog, main | MailAttachmentStrip.swift L38
+`chevron.down` | `expand_more` | explore, album_dialog, main, support_filters | MailAttachmentStrip.swift L38
 `heart.fill` | `favorite` | gallery_pane | 375-GalleryLibraryNativePanel.swift L860
 `heart` | `favorite_border` | gallery_pane | 375-GalleryLibraryNativePanel.swift L125
 `square.and.arrow.down` | `file_download_outlined` | documents_pane | 423-SandboxStoredReportNativePanel.swift L40
 `doc` | `file_open_outlined` | projects_pane | 302-RepositoryWorkspaceNativePanel.swift L222
 `line.3.horizontal.decrease.circle` | `filter_alt` | gallery_pane | 421-LogsRealtimeNativePanel.swift L171
-`line.3.horizontal.decrease` | `filter_list` | mail_pane | 141-VMsNativePanel.swift L184
+`line.3.horizontal.decrease` | `filter_list` | mail_pane, support_pane | 141-VMsNativePanel.swift L184
 `magnifyingglass` | `find_replace` | projects_pane | 446-CasesDevelopmentNativePanel.swift L195
 `arrow.up.left.and.arrow.down.right` | `fit_screen_outlined` | document_review | 298-HostConsoleView.swift L67
 `folder.fill` | `folder` | repositories_pane | 302-RepositoryWorkspaceNativePanel.swift L157
@@ -128,8 +128,8 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `gearshape` | `settings_outlined` | mail_pane | 005-DesktopSection.swift L56
 `chart.xyaxis.line` | `show_chart` | chat_visual | 141-VMsNativePanel.swift L465
 `folder` | `source_outlined` | destinations | 435-NativeSharePreview.swift L41
-`star.fill` | `star` | mail_pane | MailReaderView.swift L52
-`star` | `star_border` | mail_pane | MailReaderView.swift L52
+`star.fill` | `star` | mail_pane, support_pane | MailReaderView.swift L52
+`star` | `star_border` | mail_pane, support_pane | MailReaderView.swift L52
 `stop.fill` | `stop` | project_terminal | 210-IDEWorkspace+Part09.swift L26
 `stop.circle` | `stop_circle_outlined` | vm_console | 447-VMAdministrationNativePanel.swift L29
 `stop` | `stop_outlined` | chat_vm | 034-DashboardVM.swift L80
@@ -142,7 +142,7 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `hand.thumbsup` | `thumb_up_outlined` | help_pane | 440-NativePublicInfoPanel.swift L785
 `translate` | `translate` | mail_pane | Review required
 `slider.horizontal.3` | `tune` | destinations | 005-DesktopSection.swift L47
-`arrow.uturn.backward` | `undo` | local_review | 151-NotesNativePanel.swift L294
+`arrow.uturn.backward` | `undo` | local_review, support_pane | 151-NotesNativePanel.swift L294
 `chevron.up.chevron.down` | `unfold_more_rounded` | logs | Review required
 `arrow.triangle.2.circlepath` | `update` | destinations | 005-DesktopSection.swift L55
 `square.and.arrow.up` | `upload_outlined` | gallery_toolbar | 421-DocumentScannerNativePanel.swift L169

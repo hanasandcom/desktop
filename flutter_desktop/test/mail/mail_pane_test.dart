@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -162,6 +163,70 @@ Widget inbox(MailFixture session,
     );
 
 void main() {
+  testWidgets(
+      'Inbox navigation takes focus from sidebar but leaves search editing alone',
+      (t) async {
+    final s = MailFixture();
+    bool opened = false;
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: StatefulBuilder(
+                builder: (context, set) => Row(children: [
+                      TextButton(
+                          autofocus: true,
+                          onPressed: () => set(() => opened = true),
+                          child: const Text('Mail')),
+                      if (opened) Expanded(child: MailPane(session: s))
+                    ])))));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Mail'));
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Clear selection'), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Search mail'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'test');
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Clear selection'), findsNothing);
+    expect(s.posts, isEmpty);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('List keys move, select visible mail, open and return',
+      (t) async {
+    final s = MailFixture();
+    await t.pumpWidget(inbox(s));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Load older messages'));
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(s.calls.any((call) => call.$2['messageId'] == 'b'), isTrue);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await t.pumpAndSettle();
+    expect(find.text('1'), findsOneWidget);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await t.pumpAndSettle();
+    expect(find.text('2'), findsOneWidget);
+    expect(s.posts, isEmpty);
+  });
+
   testWidgets(
       'pending and unmatched search stay distinct from an empty mailbox',
       (t) async {

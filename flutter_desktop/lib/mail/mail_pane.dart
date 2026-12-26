@@ -1,4 +1,5 @@
 import '../desktop_icon.dart';
+import '../desktop_theme.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -96,6 +97,9 @@ enum _Filter { all, unread, starred }
 
 class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   final _search = TextEditingController();
+  final _listFocus = FocusNode(debugLabel: 'Mail list');
+  bool _firstFocus = true;
+  String? _keyboardId;
   final _searchFocus = FocusNode();
   final _scroll = ScrollController();
   final _draft = {
@@ -208,6 +212,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     _folder = folder;
     _folders = [];
     _accounts = [];
+    _keyboardId = null;
     _messages = [];
     _selected.clear();
     _cursor = '';
@@ -225,6 +230,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _debounce?.cancel();
     _search.dispose();
+    _listFocus.dispose();
     _searchFocus.dispose();
     _scroll.dispose();
     for (final controller in _draft.values) {
@@ -239,6 +245,21 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     final wasActive = _active;
     _active = TickerMode.valuesOf(context).enabled;
     if (!_active) _cancelRetry();
+    if (_active && (_firstFocus || !wasActive)) {
+      _firstFocus = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            _active &&
+            !_composing &&
+            !_setup &&
+            !_showReminders &&
+            _reading == null &&
+            !_showSearch &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          _listFocus.requestFocus();
+        }
+      });
+    }
     if (!wasActive && _active && _foreground) _resume();
   }
 
@@ -346,7 +367,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
       if (!retainOlder)
         _cursor = next == after || next.length > 1024 ? '' : next;
       if (!retainOlder) _paged = older;
-      _selected.retainAll(seen);
+      _retainVisible();
       if (messageId != null) {
         final details = data['selectedMessage'];
         if (details is! _Json || details['id'] != messageId)
@@ -401,6 +422,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
       _showReminders = false;
       _reading = null;
       _cursor = '';
+      _keyboardId = null;
       _messages = [];
       _paged = false;
       _selected.clear();
@@ -429,6 +451,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   }
 
   Future<void> _open(_Json row) async {
+    _keyboardId = row['id'] as String;
     final ticket = ++_readerID;
     setState(() => _beginReading(row));
     try {
@@ -464,6 +487,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
       } else if (_reading != null) {
         _readerID++;
         _reading = null;
+        _listFocus.requestFocus();
       } else if (_showReminders) {
         _showReminders = false;
       } else {
@@ -525,6 +549,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     } finally {
       if (mounted)
         setState(() {
+          _retainVisible();
           _writing = false;
         });
     }
@@ -905,6 +930,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
           if (_scroll.hasClients) _scroll.jumpTo(0);
           setState(() {
             _filter = value;
+            _retainVisible();
           });
         },
         itemBuilder: (context) => [
@@ -935,6 +961,8 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   void _select(String id) {
     if (_writing) return;
     setState(() {
+      _keyboardId = id;
+      _listFocus.requestFocus();
       if (!_selected.add(id)) _selected.remove(id);
     });
   }
@@ -973,8 +1001,9 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     ]);
     return Material(
         key: ValueKey(id),
-        color: _selected.contains(id)
-            ? colors.secondaryContainer
+        color: _selected.contains(id) ||
+                (_listFocus.hasPrimaryFocus && id == _keyboardId)
+            ? DesktopTheme.of(context).accentSoft
             : Colors.transparent,
         child: InkWell(
             onTap: _writing
@@ -1019,14 +1048,81 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                 ]))));
   }
 
+  List<_Json> get _visibleRows => _messages
+      .where((m) => switch (_filter) {
+            _Filter.all => true,
+            _Filter.unread => m['isRead'] != true,
+            _Filter.starred => m['isFlagged'] == true,
+          })
+      .toList();
+
+  void _retainVisible() {
+    final ids = _visibleRows.map((row) => row['id']).toSet();
+    _selected.retainAll(ids);
+    if (!ids.contains(_keyboardId)) _keyboardId = null;
+  }
+
+  // Swift 135 Part03 keeps keyboard position separate from bulk selection.
+  KeyEventResult _listKey(FocusNode node, KeyEvent event) {
+    if (!node.hasPrimaryFocus ||
+        !_active ||
+        !_foreground ||
+        _writing ||
+        _setup ||
+        _reading != null ||
+        _composing ||
+        _showReminders ||
+        event is KeyUpEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isAltPressed || keyboard.isShiftPressed)
+      return KeyEventResult.ignored;
+    final rows = _visibleRows;
+    if (rows.isEmpty) return KeyEventResult.ignored;
+    if (keyboard.isControlPressed || keyboard.isMetaPressed) {
+      if (key != LogicalKeyboardKey.keyA) return KeyEventResult.ignored;
+      setState(() {
+        _selected
+          ..clear()
+          ..addAll(rows.map((r) => r['id'] as String));
+      });
+      return KeyEventResult.handled;
+    }
+    final index = rows.indexWhere((r) => r['id'] == _keyboardId);
+    final down = key == LogicalKeyboardKey.arrowDown;
+    if (down || key == LogicalKeyboardKey.arrowUp) {
+      final last = rows.length - 1;
+      final next = index < 0
+          ? (down ? 0 : last)
+          : (index + (down ? 1 : -1)).clamp(0, last);
+      setState(() => _keyboardId = rows[next]['id'] as String);
+      if (index < 0 && _scroll.hasClients)
+        _scroll.jumpTo(down ? 0 : _scroll.position.maxScrollExtent);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = GlobalObjectKey(rows[next]).currentContext;
+        if (mounted && target != null && _listFocus.hasPrimaryFocus) {
+          Scrollable.ensureVisible(target,
+              alignmentPolicy: down
+                  ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+                  : ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+        }
+      });
+      return KeyEventResult.handled;
+    }
+    if (index < 0 || event is KeyRepeatEvent) return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.space) {
+      _select(_keyboardId!);
+    } else if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      _open(rows[index]);
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
   Widget _inbox() {
-    final rows = _messages
-        .where((m) => switch (_filter) {
-              _Filter.all => true,
-              _Filter.unread => m['isRead'] != true,
-              _Filter.starred => m['isFlagged'] == true,
-            })
-        .toList();
+    final rows = _visibleRows;
     return Column(children: [
       _toolbar(rows),
       if (_showSearch)
@@ -1063,7 +1159,9 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
             separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (_, index) => index == rows.length
                 ? Center(child: _olderButton())
-                : _row(rows[index])),
+                : KeyedSubtree(
+                    key: GlobalObjectKey(rows[index]),
+                    child: _row(rows[index]))),
         if (rows.isEmpty && !_failed)
           Center(
               child: _loading
@@ -1145,6 +1243,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     } finally {
       if (mounted)
         setState(() {
+          _retainVisible();
           _writing = false;
         });
     }
@@ -1234,6 +1333,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     } finally {
       if (mounted)
         setState(() {
+          _retainVisible();
           _writing = false;
         });
     }
@@ -1592,6 +1692,11 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
           },
         },
         child: Focus(
+            focusNode: _listFocus,
+            onKeyEvent: _listKey,
+            onFocusChange: (_) {
+              if (mounted) setState(() {});
+            },
             autofocus: true,
             child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
