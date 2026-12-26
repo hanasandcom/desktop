@@ -2,6 +2,19 @@
 
 Native macOS client for Hanasand account, content, security, infrastructure, organization, and developer workflows. It also runs an embedded Swift command bridge that the signed-in mobile app can discover over the local network.
 
+## Shared Flutter client
+
+The native Windows, Linux and macOS client in [flutter_desktop](flutter_desktop) is under development. The existing Swift macOS release and its update channel remain separate. Use the Flutter revision pinned in [the Windows build](.github/workflows/desktop-windows.yml).
+
+```sh
+cd flutter_desktop
+flutter pub get --enforce-lockfile
+flutter analyze --no-pub
+flutter test --no-pub
+```
+
+The native PDF round-trip test needs a built PDFium library. Set `PDFIUM_PATH` to its absolute path before testing. On Linux, build with `flutter build linux --release --no-pub` and use `build/native_assets/linux/libpdfium.so`. For Windows, see [Store preparation](docs/windows-store.md). Build artifacts with test identities are for verification only.
+
 ## Run the macOS app
 
 From the repository root:

@@ -38,8 +38,20 @@ class DeviceIdentity {
 
   Map<String, dynamic> get publicKey {
     final key = _key.toJson();
+    // Identity expects fixed-width P-256 coordinates, without base64 padding.
+    // Preserve the secure-store representation and normalize only the public wire key.
+    String coordinate(String name) {
+      final bytes = base64Url.decode(base64Url.normalize(key[name] as String));
+      if (bytes.isEmpty || bytes.length > 32)
+        throw const FormatException('Invalid device coordinate');
+      return _encode([...List<int>.filled(32 - bytes.length, 0), ...bytes]);
+    }
+
     return {
-      for (final field in ['kty', 'crv', 'x', 'y']) field: key[field]
+      'kty': key['kty'],
+      'crv': key['crv'],
+      'x': coordinate('x'),
+      'y': coordinate('y')
     };
   }
 
@@ -372,7 +384,9 @@ class _SocketClient implements HttpClient {
 
 String desktopApiHost(String path, {required bool cdn}) {
   if (cdn) return 'cdn.hanasand.com';
-  if (RegExp(r'^mail/(reminders(/[0-9]{1,18})?|message/[^/]+/reactions)$')
+  if (RegExp(
+          r'^mail/(overview|search|send|mailboxes|filters(/[^/]+)?|reminders(/[0-9]{1,18})?|'
+          r'message/[^/]+/(action|reputation|reactions)|(blob|image-preview)/[^/]+/[^/]+/[^/]+)$')
       .hasMatch(path)) {
     return 'mail.hanasand.com';
   }

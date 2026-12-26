@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../session.dart';
 import 'chat_data.dart';
 import 'chat_images.dart';
+import 'chat_markdown.dart';
 import 'chat_store.dart';
 
 extension _Copy on BuildContext {
@@ -273,7 +274,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (line.images.isNotEmpty) ChatImages(line.images, store.library),
-          if (line.content.isNotEmpty) SelectableText(line.content),
+          if (line.content.isNotEmpty) ChatMarkdown(line.content),
           if (line.pending)
             _Shimmer(line.label.isNotEmpty
                 ? line.label

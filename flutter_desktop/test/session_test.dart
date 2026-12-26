@@ -5,6 +5,26 @@ import 'package:hanasand_desktop/session.dart';
 import 'package:jose/jose.dart';
 
 void main() {
+  test(
+      'Mailbox reads and writes use the Mail service, keeping translation on the main API',
+      () {
+    for (final route in [
+      'overview',
+      'send',
+      'search',
+      'message/m/action',
+      'message/m/reputation',
+      'blob/me/blob/file.pdf',
+      'image-preview/me/blob/file.png',
+      'filters',
+      'mailboxes'
+    ]) {
+      expect(desktopApiHost('mail/$route', cdn: false), 'mail.hanasand.com');
+    }
+    expect(desktopApiHost('mail/message/m/translate', cdn: false),
+        'api.hanasand.com');
+    expect(desktopApiHost('mail/send', cdn: true), 'cdn.hanasand.com');
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('concurrent sign-ins share one device key and subsequent reads reuse it',
@@ -44,6 +64,12 @@ void main() {
     expect(jsonDecode(headers['x-device-public-jwk']!).keys,
         unorderedEquals(['x', 'y', 'kty', 'crv']));
     expect(parts.length, 3);
+    final header = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts.first))));
+    expect(header['jwk'], jsonDecode(headers['x-device-public-jwk']!));
+    for (final name in ['x', 'y']) {
+      expect(header['jwk'][name], matches(RegExp(r'^[A-Za-z0-9_-]{43}$')));
+    }
     final claims = jsonDecode(
         utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
     expect(claims['htu'], headers['x-device-proof-url']);

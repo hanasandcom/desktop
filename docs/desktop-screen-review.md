@@ -17,6 +17,7 @@ The following decisions are from the Hanasand App reviewer. Pass names refer to 
 | Sidebar categories collapsed | 860, 1340 | pass2b |
 | Sidebar Files expanded with selected destination | 860, 1340 | pass3 |
 | Settings | 860, 1340 | pass3 |
+| Flutter transcript Markdown, table and list fixtures | 860, 1340 | chatmd-after |
 | Flutter Settings, signed out in Obsidian (widget fixtures only) | 860, 1340 | signin-after |
 | Documents, empty and one page | 860, 1340 | pass5 |
 | System containers, populated and empty | 860, 1340 | pass8 |
@@ -28,7 +29,7 @@ The following decisions are from the Hanasand App reviewer. Pass names refer to 
 | VM console, standalone and provisioning | 1080, 1512 | ops4 |
 | Recent traffic and Rate limits, empty and populated | 1080, 1512 | ops6 |
 
-The signed Mac Keychain failure remains unconfirmed on a real mailbox. Tests inject transient Keychain failures, check stale refresh suppression and exercise recovery. The staging service harness verified sign-in, organization and VM reads and logout with disposable credentials. It did not exercise the operating system credential stores or Mail. User sessions are excluded from these tests.
+The signed Mac Keychain failure remains unconfirmed on a real mailbox. Tests inject transient Keychain failures, check stale refresh suppression and exercise recovery. The Flutter session client completed sign-in, organization and VM reads and logout against isolated staging through a test transport with in-memory key storage. The disposable account had no organizations or machines and was removed after logout. It did not exercise the operating system credential stores or Mail. User sessions are excluded from these tests.
 
 ## Baseline issues for verification
 

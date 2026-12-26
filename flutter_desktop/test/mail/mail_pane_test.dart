@@ -36,7 +36,9 @@ class MailFixture extends Fake implements DesktopSession {
   final completed = <String>[];
   final mine = <String>[];
   Completer<Object?>? pendingReaction;
-  bool wrongScope = false;
+  bool wrongScope = false, rejectAction = false;
+  List<String> messageIds = ['<fixture@example.invalid>'];
+  List<Json> replyTo = [];
 
   MailFixture({this.userId = 'demo', this.allowSend = true});
 
@@ -69,6 +71,7 @@ class MailFixture extends Fake implements DesktopSession {
     if (path != 'mail/overview') throw StateError('Unexpected fixture path');
     if (query['after'] == 'page2')
       return {
+        if (wrongScope) 'mailboxUser': 'other',
         'messages': [message('a', 'Duplicate'), message('b', 'Older message')]
       };
     final folder = query['mailboxId'] ?? 'inbox';
@@ -89,6 +92,8 @@ class MailFixture extends Fake implements DesktopSession {
       if (id != null)
         'selectedMessage': {
           ...message(id, 'Full message'),
+          'messageId': messageIds,
+          'replyTo': replyTo,
           'htmlBody':
               '<script>hidden()</script><p>Safe text</p><img src="https://example.invalid/pixel">',
           'attachments': [
@@ -123,7 +128,16 @@ class MailFixture extends Fake implements DesktopSession {
       if (pendingReaction != null) return pendingReaction!.future;
       return {'ok': true, 'sent': true, 'emoji': body['emoji']};
     }
-    if (path == 'mail/send' && pendingSend != null) return pendingSend!.future;
+    if (path == 'mail/send') {
+      if (pendingSend != null) return pendingSend!.future;
+      return {
+        'ok': true,
+        'mailboxUser': body['mailboxUser'],
+        'sentMailboxId': null,
+        'sentMessageId': null,
+      };
+    }
+    if (path.endsWith('/action')) return {'ok': !rejectAction};
     return {'ok': true};
   }
 }
@@ -383,6 +397,96 @@ void main() {
     await reader(tester, session);
     await action(tester, 'React by email');
     expect(find.byKey(const ValueKey('reaction-👍')), findsNothing);
+    expect(session.posts, isEmpty);
+  });
+
+  testWidgets('initial and paged responses must match the requested owner',
+      (tester) async {
+    final session = MailFixture()..wrongScope = true;
+    await tester.pumpWidget(inbox(session));
+    await tester.pumpAndSettle();
+    expect(find.text('First demo'), findsNothing);
+    session.wrongScope = false;
+    await tester.tap(find.text('Could not load mail. Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('First demo'), findsOneWidget);
+    session.wrongScope = true;
+    await tester.tap(find.text('Load older messages'));
+    await tester.pumpAndSettle();
+    expect(find.text('Older message'), findsNothing);
+    expect(find.text('First demo'), findsOneWidget);
+    expect(find.text('Could not load mail. Retry'), findsOneWidget);
+  });
+
+  testWidgets('failed archive receipt retains the message and selection',
+      (tester) async {
+    final session = MailFixture()..rejectAction = true;
+    await tester.pumpWidget(inbox(session));
+    await tester.pumpAndSettle();
+    await action(tester, 'Select');
+    await action(tester, 'Archive');
+    expect(find.text('Mail action failed'), findsOneWidget);
+    expect(find.text('First demo'), findsOneWidget);
+    expect(find.byTooltip('Clear selection'), findsOneWidget);
+  });
+
+  testWidgets('send requires an affirmative receipt for this mailbox',
+      (tester) async {
+    final session = MailFixture()..pendingSend = Completer<Object?>();
+    await tester.pumpWidget(inbox(session));
+    await tester.pumpAndSettle();
+    await action(tester, 'Compose');
+    await tester.enterText(
+        find.byKey(const ValueKey('to')), 'qa@example.invalid');
+    await tester.enterText(find.byKey(const ValueKey('subject')), 'Keep me');
+    for (final receipt in [
+      {'ok': true, 'mailboxUser': 'other'},
+      {'ok': false, 'mailboxUser': 'demo'},
+    ]) {
+      await tester.tap(find.text('Send'));
+      session.pendingSend!.complete(receipt);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Delivery not confirmed'), findsOneWidget);
+      expect(find.text('Keep me'), findsOneWidget);
+      session.pendingSend = Completer<Object?>();
+    }
+    expect(session.posts.first.$3, session.posts.last.$3);
+    expect(session.posts.first.$2, {
+      'mailboxUser': 'demo',
+      'to': 'qa@example.invalid',
+      'subject': 'Keep me',
+      'cc': '',
+      'bcc': '',
+      'textBody': '',
+      'attachments': [],
+    });
+  });
+
+  testWidgets('a reaction needs the original Internet Message-ID',
+      (tester) async {
+    final session = MailFixture()..messageIds = [];
+    await reader(tester, session);
+    await action(tester, 'React by email');
+    expect(find.byKey(const ValueKey('reaction-👍')), findsNothing);
+    expect(session.calls.last.$1, 'mail/overview');
+    expect(session.posts, isEmpty);
+  });
+
+  testWidgets('reply disclosure uses only the first server reply destination',
+      (tester) async {
+    final session = MailFixture()
+      ..messageIds = ['bare@example.invalid']
+      ..replyTo = [
+        {'email': 'first@example.invalid'},
+        {'email': 'second@example.invalid'},
+      ];
+    await reader(tester, session);
+    await action(tester, 'React by email');
+    expect(
+        find.text(
+            'Choosing an emoji sends an email reply to first@example.invalid.'),
+        findsOneWidget);
+    expect(find.textContaining('second@example.invalid'), findsNothing);
     expect(session.posts, isEmpty);
   });
 }

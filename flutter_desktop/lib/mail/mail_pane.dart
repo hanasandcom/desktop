@@ -156,13 +156,19 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         if (_folder.isNotEmpty) 'mailboxId': _folder,
       };
 
-  void _validate(_Json response) {
+  // A missing mailboxUser in the request means the signed-in user's inbox.
+  // Cursor/search pages normally omit actor and scope. If supplied, they
+  // must still agree with the account and folder that requested the page.
+  void _validate(_Json response, {bool page = false}) {
     final actor = response['actor'];
-    if (actor is! Map ||
-        actor['id'] != widget.session.userId ||
-        (_account.isNotEmpty && _field(response, 'mailboxUser') != _account) ||
-        (_folder.isNotEmpty &&
-            _field(response, 'selectedMailboxId') != _folder)) {
+    final owner = _account.isEmpty ? widget.session.userId : _account;
+    if ((!page || response.containsKey('actor')) &&
+            (actor is! Map || actor['id'] != widget.session.userId) ||
+        (!page || response.containsKey('mailboxUser')) &&
+            response['mailboxUser'] != owner ||
+        _folder.isNotEmpty &&
+            (!page || response.containsKey('selectedMailboxId')) &&
+            response['selectedMailboxId'] != _folder) {
       throw const FormatException('Mailbox changed');
     }
   }
@@ -185,8 +191,9 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
       if (!mounted || ticket != _generation) return;
       if (data is! _Json || data['messages'] is! List)
         throw const FormatException();
-      if (_query.isEmpty && !older) {
-        _validate(data);
+      final page = _query.isNotEmpty || older;
+      _validate(data, page: page);
+      if (!page) {
         final account = _field(data, 'mailboxUser');
         final folder = _field(data, 'selectedMailboxId');
         final folders = _rows(data['mailboxes']);
@@ -325,8 +332,11 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         if (!mounted || account != _account || folder != _folder) return;
         if (id.isEmpty || id.contains('/') || id == '.' || id == '..')
           throw const FormatException();
-        await widget.session.postJson('mail/message/$id/action',
+        final receipt = await widget.session.postJson('mail/message/$id/action',
             {'action': action, 'mailboxUser': account});
+        if (receipt is! _Json || receipt['ok'] != true) {
+          throw const FormatException();
+        }
         if (!mounted || account != _account || folder != _folder) return;
         _selected.remove(id);
         if (action == 'archive' || action == 'trash') {
@@ -502,7 +512,14 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     final body = <String, dynamic>{
       'mailboxUser': _account,
       ...fields,
-      'attachments': _files.toList()
+      'attachments': [
+        for (final file in _files)
+          {
+            'name': file['name'],
+            'type': file['type'],
+            'contentBase64': file['contentBase64'],
+          }
+      ]
     };
     final bytes = utf8.encode(jsonEncode(body));
     if (bytes.length > 25 * 1024 * 1024) {
@@ -520,8 +537,15 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
       _sending = true;
     });
     try {
-      await widget.session.postJson('mail/send', body, idempotencyKey: key);
+      final receipt =
+          await widget.session.postJson('mail/send', body, idempotencyKey: key);
       if (!mounted) return;
+      // SMTP can succeed even if filing a Sent copy fails. Its IDs are optional.
+      if (receipt is! _Json ||
+          receipt['ok'] != true ||
+          receipt['mailboxUser'] != body['mailboxUser']) {
+        throw const FormatException();
+      }
       _clearDraft();
       setState(() {
         _composing = false;
@@ -890,6 +914,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   bool _validReactionTarget(String id) =>
       _active &&
       _reading?['id'] == id &&
+      _reactionDestination(_reading!).isNotEmpty &&
       !_readerFailed &&
       !_readerBusy &&
       !_composing &&
@@ -1010,14 +1035,26 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     ]);
   }
 
+  // Mirror the reaction handler's first Message-ID and single reply target.
+  // The server loads the original again and supplies the actual recipient.
+  String _reactionDestination(_Json row) {
+    final ids = row['messageId'];
+    if (ids is! List || ids.isEmpty || ids.first is! String) return '';
+    final raw = ids.first as String;
+    if (raw.contains(RegExp(r'[\r\n]'))) return '';
+    if (!RegExp(r'^(?:<[^\s<>]+>|[^\s<>]+)$').hasMatch(raw.trim())) return '';
+    final reply = row['replyTo'];
+    final recipients = reply is List && reply.isNotEmpty ? reply : row['from'];
+    if (recipients is! List || recipients.isEmpty) return '';
+    final first = recipients.first;
+    if (first is! _Json) return '';
+    final destination = _field(first, 'email');
+    return destination.contains(RegExp(r'[\r\n]')) ? '' : destination;
+  }
+
   Widget _reader(_Json row) {
-    final replyTo = _rows(row['replyTo']);
-    final recipients = replyTo.isNotEmpty ? replyTo : _rows(row['from']);
-    final destination =
-        recipients.isEmpty ? '' : _field(recipients.first, 'email');
-    final canReact = _canSend &&
-        destination.isNotEmpty &&
-        !destination.contains(RegExp(r'[\r\n]'));
+    final destination = _reactionDestination(row);
+    final canReact = _canSend && destination.isNotEmpty;
     final busy = _readerBusy || _readerFailed || _writing;
     final id = row['id'] as String;
     final read = row['isRead'] == true;
@@ -1155,7 +1192,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                     }
                   }),
         TextButton.icon(
-            onPressed: _sending || _picking ? null : _send,
+            onPressed: _sending || _picking || !_canSend ? null : _send,
             icon: const Icon(Icons.send_outlined, size: 18),
             label: Text(tr('Send', 'Send', 'Enviar'))),
       ]),
