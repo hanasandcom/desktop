@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import '../desktop_icon.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -14,9 +15,14 @@ class GalleryImage extends StatefulWidget {
     required this.photo,
     required this.library,
     this.original = false,
-  });
-  final GalleryPhoto photo;
-  final GalleryLibrary library;
+  }) : source = null;
+  const GalleryImage.fromBytes(
+      {super.key, required this.source, this.original = false})
+      : photo = null,
+        library = null;
+  final Future<Uint8List> Function()? source;
+  final GalleryPhoto? photo;
+  final GalleryLibrary? library;
   final bool original;
 
   @override
@@ -41,11 +47,13 @@ class _GalleryImageState extends State<GalleryImage> {
   Future<void> _load() async {
     _loading = true;
     try {
-      final bytes = await widget.library.read(
-        widget.photo,
-        original: widget.original,
-        current: () => mounted && _active,
-      );
+      final bytes = widget.source != null
+          ? await widget.source!()
+          : await widget.library!.read(
+              widget.photo!,
+              original: widget.original,
+              current: () => mounted && _active,
+            );
       if (!mounted || bytes == null) return;
       final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
       try {

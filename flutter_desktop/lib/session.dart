@@ -1,3 +1,4 @@
+import 'gallery/cdn_preview.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -267,6 +268,18 @@ class DesktopSession {
     } finally {
       client.close(force: true);
     }
+  }
+
+  Future<CdnPreview> previewFile(String id) async {
+    final uri = fileUri(id);
+    final result = await fetchCdn(uri, fileLimit, headers: {
+      ..._device.headers(uri, 'GET', _token),
+      'id': userId,
+      'Origin': 'https://cdn.hanasand.com',
+      'Cookie':
+          'id=${Uri.encodeComponent(userId)}; access_token=${Uri.encodeComponent(_token)}',
+    });
+    return CdnPreview.decode(id, result);
   }
 
   Future<Object?> getCdnJson(String path,
