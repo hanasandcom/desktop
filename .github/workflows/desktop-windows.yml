@@ -1,0 +1,40 @@
+name: Native Windows desktop checks
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: flutter_desktop
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Flutter SDK
+        run: |
+          $sdk = Join-Path $env:RUNNER_TEMP 'flutter'
+          git clone --branch 3.50.4 --depth 1 https://github.com/flutter/flutter.git $sdk
+          if ((git -C $sdk rev-parse HEAD) -ne 'fd84ba6db81a704a5cc59ea539c3ecc244c930b3') { throw 'Unexpected Flutter revision' }
+          "$sdk\bin" >> $env:GITHUB_PATH
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - run: flutter build windows --release --no-pub
+      - name: Build unsigned test installer
+        run: |
+          $version = ((Select-String -Path pubspec.yaml -Pattern '^version: ([0-9.]+)').Matches[0].Groups[1].Value)
+          if (!$version) { throw 'Missing version' }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$version" packaging\windows.iss
+          if ($LASTEXITCODE) { throw 'Installer failed' }
+          Get-FileHash build\Hanasand-Desktop-x64.exe -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-test
+          path: flutter_desktop/build/Hanasand-Desktop-x64.exe
+          if-no-files-found: error
+          retention-days: 3

@@ -1,0 +1,147 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
+import 'package:pdf/pdf.dart' show PdfPageFormat;
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdfrx/pdfrx.dart';
+
+const _types = XTypeGroup(
+  label: 'PDF, JPEG, PNG',
+  extensions: ['pdf', 'jpg', 'jpeg', 'png'],
+  uniformTypeIdentifiers: ['com.adobe.pdf', 'public.jpeg', 'public.png'],
+);
+
+/// Source documents stay alive until their final page leaves the draft.
+class DocumentPage {
+  DocumentPage(this.name, this.source, this.index);
+
+  final String name;
+  final PdfDocument source;
+  final int index;
+  int turns = 0;
+
+  PdfPage get original => source.pages[index];
+  PdfPage get output => original.rotatedBy(PdfPageRotation.values[turns]);
+
+  Future<ui.Image?> thumbnail() {
+    final page = original;
+    final scale = 440 / math.max(page.width, page.height);
+    return page.renderForDisplay(
+      fullWidth: math.max(1.0, page.width * scale),
+      fullHeight: math.max(1.0, page.height * scale),
+      backgroundColor: 0xffffffff,
+    );
+  }
+}
+
+Future<List<XFile>> chooseDocuments() =>
+    openFiles(acceptedTypeGroups: [_types]);
+
+Future<Uint8List> _read(XFile file) async {
+  final bookmark = file is DropItem ? file.extraAppleBookmark : null;
+  final scoped = bookmark != null &&
+      bookmark.isNotEmpty &&
+      Platform.isMacOS &&
+      await DesktopDrop.instance
+          .startAccessingSecurityScopedResource(bookmark: bookmark);
+  try {
+    return await file.readAsBytes();
+  } finally {
+    if (scoped) {
+      await DesktopDrop.instance
+          .stopAccessingSecurityScopedResource(bookmark: bookmark);
+    }
+  }
+}
+
+/// Embed original pixels on a proportional page with an A4-length long edge.
+Future<Uint8List> imageToPdf(Uint8List bytes) async {
+  final image = pw.MemoryImage(bytes);
+  final width = image.width!;
+  final height = image.height!;
+  final scale = PdfPageFormat.a4.height / math.max(width, height);
+  final pdf = pw.Document();
+  pdf.addPage(pw.Page(
+    pageFormat: PdfPageFormat(width * scale, height * scale),
+    margin: pw.EdgeInsets.zero,
+    build: (_) => pw.Image(image, fit: pw.BoxFit.contain),
+  ));
+  return pdf.save();
+}
+
+Future<List<DocumentPage>> readDocument(XFile file) async {
+  final extension = file.name.split('.').last.toLowerCase();
+  if (!_types.extensions!.contains(extension)) throw const FormatException();
+  await pdfrxFlutterInitialize();
+  final bytes = await _read(file);
+  final source = await PdfDocument.openData(
+    extension == 'pdf' ? bytes : await compute(imageToPdf, bytes),
+  );
+  try {
+    if (source.isEncrypted ||
+        source.pages.isEmpty ||
+        source.permissions?.allowsDocumentAssembly == false) {
+      throw const FormatException();
+    }
+    return List.generate(
+        source.pages.length, (i) => DocumentPage(file.name, source, i));
+  } catch (_) {
+    await source.dispose();
+    rethrow;
+  }
+}
+
+Future<void> releaseDocuments(Iterable<DocumentPage> pages) async {
+  final sources = pages.map((page) => page.source).toSet();
+  await Future.wait(sources.map((source) => source.dispose()));
+}
+
+Future<Uint8List> assemblePdf(List<DocumentPage> pages) async {
+  if (pages.isEmpty) throw StateError('Empty document');
+  final output = await PdfDocument.createNew(
+      sourceName: 'draft-${DateTime.now().microsecondsSinceEpoch}');
+  try {
+    output.pages = [for (final page in pages) page.output];
+    final bytes = await output.encodePdf();
+    if (bytes.isEmpty || output.pages.length != pages.length)
+      throw const FormatException();
+    return bytes;
+  } finally {
+    await output.dispose();
+  }
+}
+
+Future<bool> saveDocument(List<DocumentPage> pages) async {
+  final destination = await getSaveLocation(
+    suggestedName: 'Hanasand.pdf',
+    acceptedTypeGroups: const [
+      XTypeGroup(
+        label: 'PDF',
+        extensions: ['pdf'],
+        uniformTypeIdentifiers: ['com.adobe.pdf'],
+      )
+    ],
+  );
+  if (destination == null) return false;
+  final bytes = await assemblePdf(pages);
+  final file = File(destination.path);
+  // Do not truncate an existing file before a replacement has been written.
+  if (await file.exists()) {
+    final folder = await file.parent.createTemp('.hanasand-');
+    try {
+      final temp = File('${folder.path}${Platform.pathSeparator}draft.pdf');
+      await temp.writeAsBytes(bytes, flush: true);
+      await temp.rename(file.path);
+    } finally {
+      await folder.delete(recursive: true);
+    }
+  } else {
+    await file.create(exclusive: true);
+    await file.writeAsBytes(bytes, flush: true);
+  }
+  return true;
+}

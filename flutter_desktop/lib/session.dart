@@ -1,0 +1,301 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:jose/jose.dart';
+
+String _encode(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
+String _part(Object data) => _encode(utf8.encode(jsonEncode(data)));
+
+class DeviceIdentity {
+  final JsonWebKey _key;
+  DeviceIdentity(this._key);
+
+  static Future<DeviceIdentity> open() async {
+    const storage = FlutterSecureStorage();
+    const name = 'hanasand.desktop.device.v1';
+    var saved = await storage.read(key: name);
+    if (saved == null) {
+      final created = JsonWebKey.generate('ES256');
+      await storage.write(key: name, value: jsonEncode(created.toJson()));
+      saved = await storage.read(key: name);
+      if (saved == null) throw StateError('Key storage unavailable');
+    }
+    return DeviceIdentity(JsonWebKey.fromJson(jsonDecode(saved)));
+  }
+
+  Map<String, dynamic> get publicKey {
+    final key = _key.toJson();
+    return {
+      for (final field in ['kty', 'crv', 'x', 'y']) field: key[field]
+    };
+  }
+
+  Map<String, String> headers(Uri uri, String method, String token) {
+    if (!const {
+          'https://api.hanasand.com',
+          'https://cdn.hanasand.com',
+          'https://identity.hanasand.com'
+        }.contains(uri.origin) ||
+        uri.userInfo.isNotEmpty ||
+        !uri.path.startsWith('/api/') ||
+        token.isEmpty ||
+        token.trim() != token) {
+      throw ArgumentError('Invalid authenticated request');
+    }
+    final target = uri
+        .toString()
+        .split(RegExp('[?#]'))
+        .first
+        .replaceFirst(RegExp(r'/+$'), '');
+    final random = Random.secure();
+    final header = _part({'typ': 'dpop+jwt', 'alg': 'ES256', 'jwk': publicKey});
+    final claims = _part({
+      'htm': method,
+      'htu': target,
+      'iat': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'jti': _encode(List.generate(24, (_) => random.nextInt(256))),
+      'ath': _encode(sha256.convert(utf8.encode(token)).bytes),
+    });
+    final input = '$header.$claims';
+    final signature = _key.sign(ascii.encode(input), algorithm: 'ES256');
+    if (signature.length != 64) throw StateError('Invalid device signature');
+    return {
+      'x-device-public-jwk': jsonEncode(publicKey),
+      'dpop': '$input.${_encode(signature)}',
+      'x-device-proof-url': target,
+      'x-device-proof-method': method,
+      'Authorization': 'Bearer $token',
+    };
+  }
+}
+
+class SessionFailure implements Exception {
+  final int status;
+  const SessionFailure(this.status);
+}
+
+class DesktopSession {
+  final DeviceIdentity _device;
+  final String userId;
+  final String _token;
+  final String organization;
+  DesktopSession._(this._device, this.userId, this._token, this.organization);
+
+  DesktopSession forOrganization(String id) =>
+      DesktopSession._(_device, userId, _token, id);
+
+  static Future<DesktopSession> login(String username, String password) async {
+    final name = username.trim();
+    if (name.isEmpty ||
+        name == '.' ||
+        name == '..' ||
+        name.contains('/') ||
+        password.isEmpty) {
+      throw const SessionFailure(400);
+    }
+    final identity = await DeviceIdentity.open();
+    final uri = Uri(
+        scheme: 'https',
+        host: 'api.hanasand.com',
+        pathSegments: ['api', 'auth', 'login', name]);
+    final data = await _send(
+        uri,
+        {'x-device-public-jwk': jsonEncode(identity.publicKey)},
+        {'password': password});
+    if (data is! Map ||
+        data['token'] is! String ||
+        data['id'] is! String ||
+        data['token'].isEmpty ||
+        data['id'].isEmpty) throw const SessionFailure(401);
+    return DesktopSession._(identity, data['id'], data['token'], 'personal');
+  }
+
+  Future<Map<String, String>> memberships() async {
+    final uri = Uri.https('identity.hanasand.com', '/api/organizations');
+    final response = await _send(
+        uri, {..._device.headers(uri, 'GET', _token), 'id': userId}, null,
+        method: 'GET');
+    if (response is! Map || response['organizations'] is! List)
+      throw const SessionFailure(502);
+    return {
+      for (final org in (response['organizations'] as List).whereType<Map>())
+        if (org['name'] is String &&
+            org['id'] is String &&
+            RegExp(r'^[a-zA-Z0-9_-]{1,128}$').hasMatch(org['id']) &&
+            org['id'] != 'personal' &&
+            (org['lifecycleStatus'] ?? org['lifecycle_status']) == 'active')
+          org['id'] as String: org['name'] as String
+    };
+  }
+
+  Future<WebSocket> openChatSocket() async {
+    final uri = Uri.https('api.hanasand.com', '/api/client/ws/gpt');
+    final headers = {
+      ..._device.headers(uri, 'GET', _token),
+      'id': userId,
+      if (organization.isNotEmpty && organization != 'personal')
+        'x-organization-id': organization,
+    };
+    final client = _SocketClient(uri);
+    try {
+      final socket = await WebSocket.connect(
+              uri.replace(scheme: 'wss').toString(),
+              headers: headers,
+              customClient: client)
+          .timeout(const Duration(seconds: 25));
+      socket.pingInterval = const Duration(seconds: 20);
+      socket.add(jsonEncode({
+        'type': 'auth',
+        'token': _token,
+        'id': userId,
+        'dpop': headers['dpop']
+      }));
+      return socket;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<Object?> getCdnJson(String path,
+          {Map<String, String> query = const {}}) =>
+      _request(path, query, null, null, 'GET', false, true);
+
+  Future<Uint8List> getCdnBytes(String path,
+          {Map<String, String> query = const {}}) async =>
+      await _request(path, query, null, null, 'GET', true, true) as Uint8List;
+
+  Future<Object?> getJson(String path,
+          {Map<String, String> query = const {}}) =>
+      _request(path, query, null);
+
+  Future<Object?> postJson(String path, Map<String, dynamic> body,
+          {String? idempotencyKey}) =>
+      _request(path, const {}, body, idempotencyKey);
+
+  Future<Object?> putJson(String path, Map<String, dynamic> body) =>
+      _request(path, const {}, body, null, 'PUT');
+
+  Future<Uint8List> getBytes(String path,
+          {Map<String, String> query = const {}}) async =>
+      await _request(path, query, null, null, 'GET', true) as Uint8List;
+
+  Future<Object?> deleteJson(String path,
+          {Map<String, String> query = const {}}) =>
+      _request(path, query, null, null, 'DELETE');
+
+  Future<Object?> _request(
+      String path, Map<String, String> query, Map<String, dynamic>? body,
+      [String? idempotencyKey,
+      String? verb,
+      bool binary = false,
+      bool cdn = false]) {
+    final method = verb ?? (body == null ? 'GET' : 'POST');
+    final parts = path.replaceFirst(RegExp('^/'), '').split('/');
+    if (parts.any((p) => p == '..' || p == '.' || p.isEmpty))
+      throw ArgumentError('Invalid API path');
+    final uri = Uri(
+        scheme: 'https',
+        host: cdn ? 'cdn.hanasand.com' : 'api.hanasand.com',
+        pathSegments: ['api', ...parts],
+        queryParameters: query.isEmpty ? null : query);
+    return _send(
+        uri,
+        {
+          ..._device.headers(uri, method, _token),
+          'id': userId,
+          if (cdn) 'Origin': 'https://cdn.hanasand.com',
+          if (cdn) 'Cache-Control': 'no-store',
+          if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
+          if (!cdn && organization.isNotEmpty && organization != 'personal')
+            'x-organization-id': organization,
+        },
+        body,
+        method: method,
+        binary: binary);
+  }
+
+  static Future<Object?> _send(
+      Uri uri, Map<String, String> headers, Map<String, dynamic>? body,
+      {String method = "POST", bool binary = false}) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final req = await client.openUrl(method, uri);
+      req.followRedirects = false;
+      final image = binary && uri.host == 'cdn.hanasand.com';
+      req.headers.set(
+          'Accept',
+          image
+              ? 'image/*'
+              : binary
+                  ? '*/*'
+                  : 'application/json');
+      headers.forEach((key, value) => req.headers.set(key, value));
+      if (body != null) {
+        req.headers.contentType = ContentType.json;
+        req.add(utf8.encode(jsonEncode(body)));
+      }
+      final power = method == 'POST' &&
+          RegExp(r'^/api/vm/[^/]+/(start|stop|restart)$').hasMatch(uri.path);
+      final response =
+          await req.close().timeout(Duration(seconds: power ? 180 : 20));
+      if (response.statusCode < 200 || response.statusCode >= 300)
+        throw SessionFailure(response.statusCode);
+      if (binary) {
+        if (image &&
+            !const {
+              'image/jpeg',
+              'image/png',
+              'image/webp',
+              'image/gif',
+              'image/bmp',
+              'image/avif',
+              'image/heic',
+              'image/heif'
+            }.contains(response.headers.contentType?.mimeType))
+          throw const SessionFailure(415);
+        final limitMb = image
+            ? (uri.queryParameters['variant'] == 'thumbnail' ? 5 : 50)
+            : 100;
+        final bytes = BytesBuilder(copy: false);
+        await for (final chunk
+            in response.timeout(const Duration(seconds: 20))) {
+          if (bytes.length + chunk.length > limitMb * 1024 * 1024)
+            throw const SessionFailure(413);
+          bytes.add(chunk);
+        }
+        return bytes.takeBytes();
+      }
+      final text = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 20));
+      return text.isEmpty ? null : jsonDecode(text);
+    } finally {
+      client.close(force: true);
+    }
+  }
+}
+
+// The WebSocket upgrade must never forward authenticated headers to a redirect.
+class _SocketClient implements HttpClient {
+  final Uri endpoint;
+  final HttpClient _client = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 15);
+  _SocketClient(this.endpoint);
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async {
+    if (method != 'GET' || url != endpoint) throw const SessionFailure(403);
+    return await _client.openUrl(method, url)
+      ..followRedirects = false;
+  }
+
+  @override
+  void close({bool force = false}) => _client.close(force: force);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

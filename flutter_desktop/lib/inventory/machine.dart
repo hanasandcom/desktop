@@ -1,0 +1,103 @@
+enum MachineFilter { all, running, stopped, other }
+
+class Machine {
+  const Machine(
+      this.id,
+      this.name,
+      this.status,
+      this.address,
+      this.host,
+      this.owner,
+      this.organization,
+      this.cpu,
+      this.memory,
+      this.system,
+      this.reason,
+      this.actions);
+  final List<String> actions;
+
+  final String id,
+      name,
+      status,
+      address,
+      host,
+      owner,
+      organization,
+      cpu,
+      memory,
+      system,
+      reason;
+
+  MachineFilter get state => switch (status.toLowerCase()) {
+        'running' => MachineFilter.running,
+        'stopped' || 'shut off' || 'offline' => MachineFilter.stopped,
+        _ => MachineFilter.other,
+      };
+
+  bool matches(String query, MachineFilter filter) {
+    if (filter != MachineFilter.all && state != filter) return false;
+    final haystack = [
+      name,
+      id,
+      address,
+      host,
+      owner,
+      organization,
+      system,
+      status
+    ].join(' ').toLowerCase();
+    return query
+        .toLowerCase()
+        .trim()
+        .split(RegExp(r'\s+'))
+        .every(haystack.contains);
+  }
+
+  static List<Machine> parse(Object? body) {
+    if (body is! List) throw const FormatException('Expected inventory');
+    final result = <Machine>[];
+    for (final row in body) {
+      if (row is! Map<String, dynamic>)
+        throw const FormatException('Invalid machine');
+      if (row['deleted_at'] != null) continue;
+      String field(String key) => row[key]?.toString().trim() ?? '';
+      final id = field('name');
+      if (id.isEmpty) throw const FormatException('Missing machine name');
+      final display = field('display_name');
+      final status = field('status');
+      result.add(Machine(
+          id,
+          display.isEmpty ? id : display,
+          row['delete_after'] != null
+              ? 'Scheduled for deletion'
+              : status.isEmpty
+                  ? 'Unknown'
+                  : status,
+          field('device_eth0_ipv4_address'),
+          field('primary_host'),
+          field('owner'),
+          field('organization_name'),
+          field('limits_cpu'),
+          field('limits_memory'),
+          [field('config_image_os'), field('config_image_version')]
+              .join(' ')
+              .trim(),
+          field('status_reason'),
+          [
+            if (row['instance_missing'] != true &&
+                row['delete_after'] == null &&
+                RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$').hasMatch(id)) ...[
+              if (row['can_rename'] == true) 'Rename',
+              if (row['can_manage'] == true) ...[
+                if (['stopped', 'offline', 'shut off']
+                    .contains(status.toLowerCase()))
+                  'Start',
+                if (status.toLowerCase() == 'running') ...['Restart', 'Stop']
+              ]
+            ]
+          ]));
+    }
+    return result
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+}

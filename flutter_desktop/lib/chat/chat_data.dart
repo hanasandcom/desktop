@@ -1,0 +1,162 @@
+import 'dart:math';
+
+typedef ChatJson = Map<String, dynamic>;
+
+String text(Object? value) => value is String ? value : '';
+Iterable<ChatJson> rows(Object? data) =>
+    data is List ? data.whereType<ChatJson>() : const [];
+String chatId(Object? value) {
+  final id = text(value);
+  return RegExp(r'^[a-zA-Z0-9_-]{1,160}$').hasMatch(id) ? id : '';
+}
+
+String freshId() {
+  final random = Random.secure();
+  final bytes = List.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  return [
+    for (var i = 0; i < 16; i++) ...[
+      if ([4, 6, 8, 10].contains(i)) '-',
+      bytes[i].toRadixString(16).padLeft(2, '0')
+    ]
+  ].join();
+}
+
+// Apply the same public transcript boundary to history and accumulated deltas.
+// Never use tool results, errors, labels from internal fields or raw JSON as text.
+String publicAnswer(String raw) {
+  final content = raw
+      .replaceAll(
+          RegExp(
+              r'<(tool_call|function|think|tool_response)\b[^>]*>[\s\S]*?(?:</\1>|$)',
+              caseSensitive: false),
+          '')
+      .split(RegExp(
+          r'\*\*Tool Call:|<(?:tool_call|function=|think|tool_response)|\b(?:toolDetail|toolLabel|toolTargets|stdout|stderr)\s*["' +
+              "'" +
+              r']?\s*:',
+          caseSensitive: false))
+      .first
+      .replaceFirst(
+          RegExp(
+              r'<[a-z_]*$|\*\*(?:T(?:o(?:o(?:l(?: C(?:a(?:ll?)?)?)?)?)?)?)?$',
+              caseSensitive: false),
+          '');
+  if (RegExp(r'^\s*(?:\x60{3}(?:json)?\s*)?\[?\s*\{').hasMatch(content))
+    return '';
+  return content.trim();
+}
+
+String progressText(Object? value) {
+  final label = text(value).trim().replaceFirst(RegExp(r'^✨\s*'), '');
+  if (label.isEmpty ||
+      label.length > 120 ||
+      RegExp(r'[\x00-\x1f\x7f<>{}\[\]\x60$|;\\=_]|://|(?:bearer|token|stdout|stderr|password|secret|command|arguments)\b',
+              caseSensitive: false)
+          .hasMatch(label)) return '';
+  return label;
+}
+
+class ChatLine {
+  ChatLine(this.id, this.user, this.content, this.createdAt,
+      {this.pending = false, this.failed = false, this.label = ''});
+  final String id, createdAt;
+  final bool user;
+  String content, label;
+  bool pending, failed;
+  final activities = <String, ChatJson>{};
+
+  static ChatLine? read(ChatJson row) {
+    final id = chatId(row['id']);
+    if (id.isEmpty || !['user', 'assistant'].contains(row['role'])) return null;
+    final user = row['role'] == 'user';
+    final failed = !user && row['error'] == true;
+    final pending = !user && !failed && row['pending'] == true;
+    final meta = row['metadata'];
+    final content = text(row['content']);
+    return ChatLine(
+        id,
+        user,
+        user
+            ? content
+            : failed
+                ? ''
+                : publicAnswer(content),
+        text(row['createdAt']),
+        pending: pending,
+        failed: failed,
+        label: pending && meta is Map
+            ? progressText(meta['toolProgressLabel'])
+            : '');
+  }
+
+  void tool(ChatJson event) {
+    final id = chatId(event['toolId']);
+    final state = switch (event['toolState']) {
+      'completed' => 'completed',
+      'error' => 'error',
+      _ => 'running'
+    };
+    final safe = progressText(event['toolProgressLabel']);
+    label = state == 'running' ? safe : '';
+    if (id.isEmpty || (!activities.containsKey(id) && activities.length >= 80))
+      return;
+    activities[id] = {
+      'id': id,
+      'label': safe.isEmpty ? 'Working' : safe,
+      'state': state
+    };
+  }
+
+  ChatJson toJson() => {
+        'id': id,
+        'role': user ? 'user' : 'assistant',
+        'content': content,
+        'createdAt': createdAt,
+        'pending': pending,
+        'error': failed,
+        'metadata': {
+          if (pending && label.isNotEmpty) 'toolProgressLabel': label,
+          if (activities.isNotEmpty)
+            'toolActivities': activities.values.toList(),
+        },
+      };
+}
+
+class ChatThread {
+  ChatThread(this.id, this.title, {this.writable = true, this.pinned = false});
+  final String id;
+  String title;
+  final bool writable;
+  bool pinned;
+  final lines = <String, ChatLine>{};
+
+  static List<ChatThread> history(Object? workspace, String userId) {
+    if (workspace is! Map || workspace['conversations'] is! List)
+      throw const FormatException();
+    final list = rows(workspace['conversations'])
+        .where(
+            (c) => chatId(c['id']).isNotEmpty && text(c['archivedAt']).isEmpty)
+        .toList();
+    bool pinned(ChatJson c) =>
+        c['workspaceMeta'] is Map &&
+        text(c['workspaceMeta']['sidebarPinnedAt']).isNotEmpty;
+    list.sort((a, b) => pinned(a) != pinned(b)
+        ? (pinned(a) ? -1 : 1)
+        : text(b['updatedAt']).compareTo(text(a['updatedAt'])));
+    return list.map((c) {
+      final collab = c['collaboration'];
+      final writable = collab is Map
+          ? ['owner', 'editor'].contains(collab['role'])
+          : c['ownerId'] == userId;
+      final thread = ChatThread(c['id'], text(c['title']),
+          writable: writable, pinned: pinned(c));
+      for (final row in rows(c['messages'])) {
+        final line = ChatLine.read(row);
+        if (line != null) thread.lines[line.id] = line;
+      }
+      return thread;
+    }).toList();
+  }
+}

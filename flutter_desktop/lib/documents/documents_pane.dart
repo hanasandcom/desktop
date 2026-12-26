@@ -1,0 +1,326 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'document_files.dart';
+
+class DocumentsPane extends StatefulWidget {
+  const DocumentsPane({
+    super.key,
+    this.pick = chooseDocuments,
+    this.read = readDocument,
+    this.save = saveDocument,
+  });
+
+  final Future<List<XFile>> Function() pick;
+  final Future<List<DocumentPage>> Function(XFile file) read;
+  final Future<bool> Function(List<DocumentPage> pages) save;
+
+  @override
+  State<DocumentsPane> createState() => _DocumentsPaneState();
+}
+
+class _DocumentsPaneState extends State<DocumentsPane> {
+  final _pages = <DocumentPage>[];
+  bool _busy = false;
+  bool _hover = false;
+
+  String _text(String en, String nb, String es) =>
+      switch (Localizations.localeOf(context).languageCode) {
+        'nb' || 'no' => nb,
+        'es' => es,
+        _ => en,
+      };
+
+  @override
+  void dispose() {
+    unawaited(releaseDocuments(_pages));
+    super.dispose();
+  }
+
+  void _notify(String text) {
+    if (!TickerMode.valuesOf(context).enabled) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _import([List<XFile>? dropped]) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _hover = false;
+    });
+    bool failed = false;
+    try {
+      final files = dropped ?? await widget.pick();
+      for (final file in files) {
+        if (!mounted) break;
+        try {
+          final incoming = await widget.read(file);
+          if (!mounted) {
+            await releaseDocuments(incoming);
+            break;
+          }
+          setState(() => _pages.addAll(incoming));
+        } catch (_) {
+          failed = true;
+        }
+      }
+    } catch (_) {
+      failed = true;
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        if (failed) {
+          _notify(_text(
+            'Some files could not be opened. Choose unprotected PDFs, PNGs or JPEGs.',
+            'Noen filer kunne ikke åpnes. Velg ubeskyttede PDF-, PNG- eller JPEG-filer.',
+            'No se pudieron abrir algunos archivos. Elige PDF sin protección, PNG o JPEG.',
+          ));
+        }
+      }
+    }
+  }
+
+  Future<void> _export() async {
+    if (_busy || _pages.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      final saved = await widget.save(List.unmodifiable(_pages));
+      if (mounted && saved)
+        _notify(_text('PDF saved', 'PDF lagret', 'PDF guardado'));
+    } catch (_) {
+      if (mounted) {
+        _notify(_text('Could not save the PDF.', 'Kunne ikke lagre PDF-filen.',
+            'No se pudo guardar el PDF.'));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _clear() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(_text('Clear all pages?', 'Fjerne alle sidene?',
+            '¿Quitar todas las páginas?')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(_text('Clear', 'Fjern', 'Quitar')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirm != true) return;
+    final old = List.of(_pages);
+    setState(_pages.clear);
+    await releaseDocuments(old);
+  }
+
+  void _remove(DocumentPage page) {
+    setState(() => _pages.remove(page));
+    if (!_pages.any((other) => identical(other.source, page.source))) {
+      unawaited(page.source.dispose());
+    }
+  }
+
+  void _move(DocumentPage page, int delta) {
+    final from = _pages.indexOf(page);
+    final to = from + delta;
+    if (from < 0 || to < 0 || to >= _pages.length) return;
+    setState(() => _pages.insert(to, _pages.removeAt(from)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final active = TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.isCurrentOf(context) ?? true);
+    return DropTarget(
+      enable: active && !_busy,
+      onDragEntered: (_) => setState(() => _hover = true),
+      onDragExited: (_) => setState(() => _hover = false),
+      onDragDone: (details) => _import(details.files),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: _hover ? Border.all(width: 2, color: colors.primary) : null,
+        ),
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(children: [
+              IconButton(
+                tooltip: _text(
+                    'Import files', 'Importer filer', 'Importar archivos'),
+                icon: const Icon(Icons.note_add_outlined),
+                onPressed: _busy ? null : () => _import(),
+              ),
+              const Spacer(),
+              if (_pages.isNotEmpty) ...[
+                IconButton(
+                  tooltip: _text('Clear pages', 'Fjern alle sider',
+                      'Quitar todas las páginas'),
+                  icon: const Icon(Icons.delete_sweep_outlined),
+                  onPressed: _busy ? null : _clear,
+                ),
+                IconButton(
+                  tooltip: _text('Export PDF', 'Eksporter PDF', 'Exportar PDF'),
+                  icon: const Icon(Icons.save_alt),
+                  onPressed: _busy ? null : _export,
+                ),
+              ],
+            ]),
+          ),
+          if (_busy) const LinearProgressIndicator(minHeight: 2),
+          Expanded(
+              child: _pages.isEmpty
+                  ? Center(
+                      child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        _text(
+                            'Drop PDF, JPEG or PNG files here',
+                            'Slipp PDF-, JPEG- eller PNG-filer her',
+                            'Suelta archivos PDF, JPEG o PNG aquí'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: colors.onSurfaceVariant),
+                      ),
+                    ))
+                  : GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 306,
+                        mainAxisExtent: 294,
+                        mainAxisSpacing: 16,
+                        crossAxisSpacing: 12,
+                      ),
+                      itemCount: _pages.length,
+                      findChildIndexCallback: (key) {
+                        final index = _pages
+                            .indexOf((key as ObjectKey).value as DocumentPage);
+                        return index < 0 ? null : index;
+                      },
+                      itemBuilder: (_, i) => _tile(_pages[i], i),
+                    )),
+        ]),
+      ),
+    );
+  }
+
+  Widget _tile(DocumentPage page, int i) {
+    final number = i + 1;
+    final label = _text('Page $number', 'Side $number', 'Página $number');
+    final many = _pages.length > 1;
+    return Column(key: ObjectKey(page), children: [
+      Expanded(
+          child: RotatedBox(
+        quarterTurns: page.turns,
+        child: _Thumbnail(
+            page: page,
+            unavailable: _text(
+              'Preview unavailable',
+              'Forhåndsvisning utilgjengelig',
+              'Vista previa no disponible',
+            )),
+      )),
+      const SizedBox(height: 6),
+      Tooltip(
+        message: page.name,
+        child: Text('$label · ${page.name}',
+            overflow: TextOverflow.ellipsis, maxLines: 1),
+      ),
+      Wrap(alignment: WrapAlignment.center, children: [
+        if (many)
+          _action(
+              Icons.arrow_back,
+              _text('Move earlier', 'Flytt frem', 'Mover antes'),
+              i > 0 ? () => _move(page, -1) : null),
+        _action(
+            Icons.rotate_right,
+            _text('Rotate right', 'Roter til høyre', 'Girar a la derecha'),
+            () => setState(() => page.turns = (page.turns + 1) % 4)),
+        if (many) ...[
+          _action(
+              Icons.arrow_forward,
+              _text('Move later', 'Flytt bakover', 'Mover después'),
+              i < _pages.length - 1 ? () => _move(page, 1) : null),
+          _action(
+              Icons.delete_outline,
+              _text('Remove page', 'Fjern side', 'Quitar página'),
+              () => _remove(page)),
+        ],
+      ]),
+    ]);
+  }
+
+  Widget _action(IconData icon, String label, VoidCallback? callback) =>
+      IconButton(
+        visualDensity: VisualDensity.compact,
+        tooltip: label,
+        iconSize: 18,
+        icon: Icon(icon),
+        onPressed: _busy ? null : callback,
+      );
+}
+
+class _Thumbnail extends StatefulWidget {
+  const _Thumbnail({required this.page, required this.unavailable});
+  final DocumentPage page;
+  final String unavailable;
+
+  @override
+  State<_Thumbnail> createState() => _ThumbnailState();
+}
+
+class _ThumbnailState extends State<_Thumbnail> {
+  ui.Image? _image;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _render();
+  }
+
+  Future<void> _render() async {
+    ui.Image? image;
+    try {
+      image = await widget.page.thumbnail();
+    } catch (_) {
+      // A page with an unavailable preview can still be exported.
+    }
+    if (!mounted) {
+      image?.dispose();
+      return;
+    }
+    setState(() {
+      _loaded = true;
+      _image = image;
+    });
+  }
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_loaded)
+      return const Center(child: CircularProgressIndicator.adaptive());
+    if (_image == null) return Center(child: Text(widget.unavailable));
+    return RawImage(image: _image, fit: BoxFit.contain);
+  }
+}

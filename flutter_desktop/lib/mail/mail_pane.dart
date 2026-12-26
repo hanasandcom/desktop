@@ -1,0 +1,1017 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+
+import '../session.dart';
+
+typedef _Json = Map<String, dynamic>;
+
+String _field(_Json data, String key) =>
+    data[key] is String ? (data[key] as String).trim() : '';
+List<_Json> _rows(Object? data) =>
+    data is List ? data.whereType<_Json>().toList() : [];
+String _address(_Json message, String key, {bool name = false}) =>
+    _rows(message[key])
+        .map((row) {
+          final display = _field(row, 'name');
+          return name && display.isNotEmpty ? display : _field(row, 'email');
+        })
+        .where((s) => s.isNotEmpty)
+        .join(', ');
+
+String _body(_Json message) {
+  final text = _field(message, 'textBody');
+  if (text.isNotEmpty) return text;
+  // Render only text. No embedded browser, remote images or external resources.
+  final html = _field(message, 'htmlBody');
+  if (html.isEmpty) return _field(message, 'preview');
+  return html
+      .replaceAll(
+          RegExp(r'<(style|script|head)\b[^>]*>.*?</\1\s*>',
+              caseSensitive: false, dotAll: true),
+          '')
+      .replaceAll(
+          RegExp(r'<(?:br\b[^>]*|/p|/div|/li)>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'<[^>]+>'), '')
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&amp;', '&')
+      .trim();
+}
+
+class MailPane extends StatelessWidget {
+  const MailPane({super.key, required this.session});
+  final DesktopSession session;
+
+  @override
+  Widget build(BuildContext context) =>
+      _Mailbox(key: ObjectKey(session), session: session);
+}
+
+class _Mailbox extends StatefulWidget {
+  const _Mailbox({super.key, required this.session});
+  final DesktopSession session;
+
+  @override
+  State<_Mailbox> createState() => _MailboxState();
+}
+
+enum _Filter { all, unread, starred }
+
+class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  final _scroll = ScrollController();
+  final _draft = {
+    for (final field in ['to', 'cc', 'bcc', 'subject', 'textBody'])
+      field: TextEditingController()
+  };
+  final _files = <_Json>[];
+  bool _picking = false, _saving = false;
+  final _keys = <String, String>{};
+  final _selected = <String>{};
+  List<_Json> _folders = [], _accounts = [], _messages = [];
+  _Json? _reading;
+  String _account = '', _folder = '', _cursor = '', _query = '';
+  bool _loading = false, _failed = false, _showSearch = false, _canSend = false;
+  bool _composing = false,
+      _sending = false,
+      _uncertain = false,
+      _writing = false;
+  _Filter _filter = _Filter.all;
+  bool _active = true,
+      _paged = false,
+      _readerBusy = false,
+      _readerFailed = false;
+  int _generation = 0, _readerID = 0;
+  Timer? _debounce;
+
+  String tr(String en, String nb, String es) =>
+      switch (Localizations.localeOf(context).languageCode) {
+        'nb' || 'no' => nb,
+        'es' => es,
+        _ => en,
+      };
+
+  String _subject(_Json row) => _field(row, 'subject').isEmpty
+      ? tr('No subject', 'Uten emne', 'Sin asunto')
+      : _field(row, 'subject');
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _debounce?.cancel();
+    _search.dispose();
+    _searchFocus.dispose();
+    _scroll.dispose();
+    for (final controller in _draft.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final wasActive = _active;
+    _active = TickerMode.valuesOf(context).enabled;
+    if (!wasActive && _active) _resume();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _active) _resume();
+  }
+
+  void _resume() {
+    if (!_loading &&
+        !_writing &&
+        !_composing &&
+        _reading == null &&
+        _debounce?.isActive != true) {
+      _load(quiet: true);
+    }
+  }
+
+  Map<String, String> get _scope => {
+        if (_account.isNotEmpty) 'mailboxUser': _account,
+        if (_folder.isNotEmpty) 'mailboxId': _folder,
+      };
+
+  void _validate(_Json response) {
+    final actor = response['actor'];
+    if (actor is! Map ||
+        actor['id'] != widget.session.userId ||
+        (_account.isNotEmpty && _field(response, 'mailboxUser') != _account) ||
+        (_folder.isNotEmpty &&
+            _field(response, 'selectedMailboxId') != _folder)) {
+      throw const FormatException('Mailbox changed');
+    }
+  }
+
+  Future<void> _load({bool older = false, bool quiet = false}) async {
+    if (older && (_loading || _cursor.isEmpty)) return;
+    final ticket = ++_generation;
+    final after = older ? _cursor : '';
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final data = await widget.session
+          .getJson(_query.isEmpty ? 'mail/overview' : 'mail/search', query: {
+        ..._scope,
+        if (_query.isNotEmpty) 'query': _query,
+        if (older) 'after': after
+      });
+      if (!mounted || ticket != _generation) return;
+      if (data is! _Json || data['messages'] is! List)
+        throw const FormatException();
+      if (_query.isEmpty && !older) {
+        _validate(data);
+        final account = _field(data, 'mailboxUser');
+        final folder = _field(data, 'selectedMailboxId');
+        final folders = _rows(data['mailboxes']);
+        if (account.isEmpty ||
+            folder.isEmpty ||
+            !folders.any((f) => f['id'] == folder)) {
+          throw const FormatException('Mailbox unavailable');
+        }
+        _account = account;
+        _folder = folder;
+        _folders = folders;
+        _accounts = _rows(data['accessibleAccounts']);
+        _canSend = data['actor'] is Map && data['actor']['canSend'] == true;
+      }
+      final next = _field(data, 'nextCursor');
+      final incoming = _rows(data['messages'])
+          .where((row) => _field(row, 'id').isNotEmpty)
+          .map((row) => Map<String, dynamic>.of(row));
+      final seen = <String>{};
+      final retainOlder = quiet && _messages.isNotEmpty && _paged;
+      _messages = [
+        if (older) ..._messages,
+        ...incoming,
+        if (retainOlder) ..._messages,
+      ].where((row) => seen.add(row['id'] as String)).toList();
+      if (!retainOlder)
+        _cursor = next == after || next.length > 1024 ? '' : next;
+      if (!retainOlder) _paged = older;
+      _selected.retainAll(seen);
+    } catch (_) {
+      if (mounted && ticket == _generation) _failed = true;
+    } finally {
+      if (mounted && ticket == _generation)
+        setState(() {
+          _loading = false;
+        });
+    }
+  }
+
+  void _reset({String? account, String? folder, String query = ''}) {
+    _debounce?.cancel();
+    _generation++;
+    _readerID++;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() {
+      if (account != null) {
+        _account = account;
+        _folder = '';
+        _canSend = false;
+        _folders = [];
+        _clearDraft();
+      }
+      if (folder != null) _folder = folder;
+      if (folder != null || account != null) {
+        _search.clear();
+        _showSearch = false;
+        _filter = _Filter.all;
+      }
+      _query = query.trim();
+      _reading = null;
+      _cursor = '';
+      _messages = [];
+      _paged = false;
+      _selected.clear();
+      _loading = true;
+      _failed = false;
+    });
+    if (_query.isEmpty) {
+      _load();
+    } else {
+      _debounce = Timer(const Duration(milliseconds: 280), _load);
+    }
+  }
+
+  Future<void> _open(_Json row) async {
+    final ticket = ++_readerID;
+    setState(() {
+      _reading = row;
+      _readerBusy = true;
+      _readerFailed = false;
+    });
+    try {
+      final data = await widget.session.getJson('mail/overview',
+          query: {..._scope, 'messageId': row['id'] as String});
+      if (!mounted || ticket != _readerID) return;
+      if (data is! _Json) throw const FormatException();
+      _validate(data);
+      final details = data['selectedMessage'];
+      if (details is! _Json || details['id'] != row['id'])
+        throw const FormatException();
+      _reading = Map<String, dynamic>.of(details);
+      _canSend = data['actor']['canSend'] == true;
+    } catch (_) {
+      if (mounted && ticket == _readerID) _readerFailed = true;
+    } finally {
+      if (mounted && ticket == _readerID)
+        setState(() {
+          _readerBusy = false;
+        });
+    }
+  }
+
+  void _back() {
+    if (_writing || _sending || _picking) return;
+    setState(() {
+      if (_composing) {
+        _composing = false;
+      } else if (_reading != null) {
+        _readerID++;
+        _reading = null;
+      } else {
+        _selected.clear();
+      }
+    });
+  }
+
+  Future<void> _act(String action, Iterable<String> ids) async {
+    if (!_active || _writing || _composing) return;
+    final targets = ids.toList();
+    final account = _account;
+    final folder = _folder;
+    ++_generation;
+    setState(() {
+      _writing = true;
+      _loading = false;
+    });
+    try {
+      for (final id in targets) {
+        if (!mounted || account != _account || folder != _folder) return;
+        if (id.isEmpty || id.contains('/') || id == '.' || id == '..')
+          throw const FormatException();
+        await widget.session.postJson('mail/message/$id/action',
+            {'action': action, 'mailboxUser': account});
+        if (!mounted || account != _account || folder != _folder) return;
+        _selected.remove(id);
+        if (action == 'archive' || action == 'trash') {
+          _messages.removeWhere((row) => row['id'] == id);
+          if (_reading?['id'] == id) {
+            _readerID++;
+            _reading = null;
+          }
+        } else {
+          final field =
+              ['flag', 'unflag'].contains(action) ? 'isFlagged' : 'isRead';
+          final value = ['flag', 'read'].contains(action);
+          for (final row in _messages.where((m) => m['id'] == id)) {
+            row[field] = value;
+          }
+          if (_reading?['id'] == id) _reading![field] = value;
+        }
+      }
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr('Mail action failed', 'Kunne ikke endre e-posten',
+                'No se pudo actualizar el correo'))));
+    } finally {
+      if (mounted)
+        setState(() {
+          _writing = false;
+        });
+    }
+  }
+
+  bool get _draftExists =>
+      _files.isNotEmpty || _draft.values.any((field) => field.text.isNotEmpty);
+
+  Future<void> _attach() async {
+    if (_picking || _sending) return;
+    setState(() {
+      _picking = true;
+    });
+    try {
+      final file = await openFile();
+      if (!mounted || file == null || !_composing) return;
+      final length = await file.length();
+      final size =
+          _files.fold<int>(0, (sum, item) => sum + (item['size'] as int));
+      if (size + length > 25 * 1024 * 1024 * 3 ~/ 4)
+        throw const FormatException();
+      final bytes = await file.readAsBytes();
+      if (!mounted || !_composing || bytes.length != length) return;
+      _files.add({
+        'name': file.name,
+        'size': bytes.length,
+        'type': file.mimeType ?? 'application/octet-stream',
+        'contentBase64': base64Encode(bytes)
+      });
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr(
+                'Cannot attach file. Check its size.',
+                'Kan ikke legge ved filen. Sjekk størrelsen.',
+                'No se pudo adjuntar. Comprueba el tamaño.'))));
+    } finally {
+      if (mounted)
+        setState(() {
+          _picking = false;
+        });
+    }
+  }
+
+  Future<void> _saveAttachment(String id, _Json file) async {
+    if (_saving || _reading?['id'] != id) return;
+    final ticket = _readerID;
+    final blob = _field(file, 'blobId');
+    final name =
+        _field(file, 'name').replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    setState(() {
+      _saving = true;
+    });
+    try {
+      if ([id, _account, blob, name]
+          .any((s) => s.isEmpty || s == '.' || s == '..' || s.contains('/')))
+        throw const FormatException();
+      final result = await widget.session.getJson('mail/message/$id/reputation',
+          query: {'mailboxUser': _account});
+      if (!mounted || ticket != _readerID) return;
+      if (result is! _Json || result['messageId'] != id)
+        throw const FormatException();
+      final reputation = _rows(result['attachments'])
+          .where((a) => a['blobId'] == blob)
+          .firstOrNull?['reputation'];
+      if (reputation is! Map ||
+          reputation['provider'] != 'virustotal' ||
+          reputation['status'] != 'known' ||
+          reputation['flagged'] != 0) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr(
+                'Attachment did not pass safety checks.',
+                'Vedlegget besto ikke sikkerhetssjekken.',
+                'El adjunto no pasó los controles de seguridad.'))));
+        return;
+      }
+      final target = await getSaveLocation(suggestedName: name);
+      if (!mounted || target == null || ticket != _readerID) return;
+      final bytes =
+          await widget.session.getBytes('mail/blob/$_account/$blob/$name');
+      if (!mounted || ticket != _readerID) return;
+      await XFile.fromData(bytes, name: name).saveTo(target.path);
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr(
+                'Cannot save attachment',
+                'Kunne ikke lagre vedlegget',
+                'No se pudo guardar el adjunto'))));
+    } finally {
+      if (mounted)
+        setState(() {
+          _saving = false;
+        });
+    }
+  }
+
+  void _clearDraft() {
+    _files.clear();
+    for (final field in _draft.values) {
+      field.clear();
+    }
+    _keys.clear();
+    _uncertain = false;
+  }
+
+  void _compose({bool reply = false, bool forward = false}) {
+    if (!_active || !_canSend || _sending || _writing || _composing) return;
+    final row = _reading;
+    if (row != null && (reply || forward)) {
+      if (_draftExists) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr('Finish your draft first',
+                'Fullfør utkastet først', 'Termina primero tu borrador'))));
+        return;
+      }
+      final to = _address(row, 'replyTo');
+      if (reply) _draft['to']!.text = to.isEmpty ? _address(row, 'from') : to;
+      _draft['subject']!.text = '${reply ? "Re" : "Fwd"}: ${_subject(row)}';
+      _draft['textBody']!.text =
+          '\n\n${_body(row).split("\n").map((s) => "> $s").join("\n")}';
+    }
+    setState(() {
+      _composing = true;
+    });
+  }
+
+  Future<void> _send() async {
+    if (!_active ||
+        _sending ||
+        _picking ||
+        !_composing ||
+        !_canSend ||
+        _account.isEmpty) return;
+    final fields = _draft.map((key, value) => MapEntry(key, value.text.trim()));
+    if (fields['to']!.isEmpty ||
+        (fields['subject']!.isEmpty &&
+            fields['textBody']!.isEmpty &&
+            _files.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr(
+              'Add a recipient and a subject or message',
+              'Legg til en mottaker og et emne eller en melding',
+              'Añade destinatario y asunto o mensaje'))));
+      return;
+    }
+    final body = <String, dynamic>{
+      'mailboxUser': _account,
+      ...fields,
+      'attachments': _files.toList()
+    };
+    final bytes = utf8.encode(jsonEncode(body));
+    if (bytes.length > 25 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Message too large', 'Meldingen er for stor',
+              'Mensaje demasiado grande'))));
+      return;
+    }
+    final fingerprint = sha256.convert(bytes).toString();
+    final key = _keys.putIfAbsent(fingerprint, () {
+      final random = Random.secure();
+      return base64Url.encode(List.generate(24, (_) => random.nextInt(256)));
+    });
+    setState(() {
+      _sending = true;
+    });
+    try {
+      await widget.session.postJson('mail/send', body, idempotencyKey: key);
+      if (!mounted) return;
+      _clearDraft();
+      setState(() {
+        _composing = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Sent', 'Sendt', 'Enviado'))));
+      if (_reading == null) _load(quiet: true);
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          _uncertain = true;
+        });
+    } finally {
+      if (mounted)
+        setState(() {
+          _sending = false;
+        });
+    }
+  }
+
+  IconButton _icon(IconData icon, String label, VoidCallback? action) =>
+      IconButton(
+          icon: Icon(icon, size: 19),
+          tooltip: label,
+          onPressed: action,
+          visualDensity: VisualDensity.compact);
+
+  String _stamp(_Json row) {
+    final time = DateTime.tryParse(_field(row, 'receivedAt'))?.toLocal();
+    if (time == null) return '';
+    final locale = MaterialLocalizations.of(context);
+    return DateUtils.isSameDay(time, DateTime.now())
+        ? locale.formatTimeOfDay(TimeOfDay.fromDateTime(time))
+        : locale.formatShortDate(time);
+  }
+
+  Widget _error(VoidCallback retry) => Center(
+      child: TextButton.icon(
+          icon: const Icon(Icons.refresh),
+          onPressed: retry,
+          label: Text(tr(
+              'Could not load mail. Retry',
+              'Kunne ikke laste e-post. Prøv igjen',
+              'No se pudo cargar el correo. Reintentar'))));
+
+  void _toggleSearch() {
+    if (!_active ||
+        _writing ||
+        _account.isEmpty ||
+        _composing ||
+        _reading != null) return;
+    if (_showSearch) {
+      _search.clear();
+      if (_query.isNotEmpty) _reset();
+    } else {
+      _searchFocus.requestFocus();
+    }
+    setState(() {
+      _showSearch = !_showSearch;
+    });
+  }
+
+  Widget _folderMenu() => PopupMenuButton<(bool, String)>(
+        icon: const Icon(Icons.view_sidebar_outlined, size: 20),
+        tooltip: tr('Mailboxes', 'Postkasser', 'Buzones'),
+        enabled: !_writing && (_folders.isNotEmpty || _accounts.isNotEmpty),
+        itemBuilder: (context) => [
+          if (_accounts.length > 1) ...[
+            for (final account in _accounts)
+              CheckedPopupMenuItem(
+                  value: (true, _field(account, 'id')),
+                  checked: account['id'] == _account,
+                  child: Text(_field(account, 'address').isEmpty
+                      ? _field(account, 'id')
+                      : _field(account, 'address'))),
+            const PopupMenuDivider(),
+          ],
+          for (final folder in _folders)
+            CheckedPopupMenuItem(
+                value: (false, _field(folder, 'id')),
+                checked: folder['id'] == _folder,
+                child: Text(_field(folder, 'name'))),
+        ],
+        onSelected: (entry) {
+          if (!mounted || _writing) return;
+          if (entry.$1) {
+            if (entry.$2 == _account) return;
+            if (_draftExists) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(tr(
+                      'Finish or discard your draft before switching accounts.',
+                      'Fullfør eller forkast utkastet før du bytter konto.',
+                      'Termina o descarta el borrador antes de cambiar de cuenta.'))));
+              _compose();
+              return;
+            }
+            _reset(account: entry.$2);
+          } else if (entry.$2 != _folder) {
+            _reset(folder: entry.$2);
+          }
+        },
+      );
+
+  Widget _toolbar() {
+    final box = _folders.where((f) => f['id'] == _folder).firstOrNull;
+    final label = box == null || box['role'] == 'inbox'
+        ? tr('Inbox', 'Innboks', 'Recibidos')
+        : _field(box, 'name');
+    final filters = [
+      tr('All', 'Alle', 'Todos'),
+      tr('Unread', 'Ulest', 'No leídos'),
+      tr('Starred', 'Stjernemerket', 'Destacados')
+    ];
+    if (_selected.isNotEmpty) {
+      return Row(children: [
+        _icon(Icons.close,
+            tr('Clear selection', 'Fjern utvalg', 'Quitar selección'), _back),
+        Expanded(child: Text('${_selected.length}')),
+        _icon(
+            Icons.mark_email_read_outlined,
+            tr('Mark read', 'Merk som lest', 'Marcar como leído'),
+            _writing ? null : () => _act('read', _selected)),
+        _icon(
+            Icons.mark_email_unread_outlined,
+            tr('Mark unread', 'Merk som ulest', 'Marcar como no leído'),
+            _writing ? null : () => _act('unread', _selected)),
+        _icon(Icons.archive_outlined, tr('Archive', 'Arkiver', 'Archivar'),
+            _writing ? null : () => _act('archive', _selected)),
+        _icon(
+            Icons.delete_outline,
+            tr('Move to trash', 'Flytt til papirkurv', 'Mover a la papelera'),
+            _writing ? null : () => _act('trash', _selected)),
+      ]);
+    }
+    return Row(children: [
+      _folderMenu(),
+      Expanded(
+          child: Tooltip(
+              message: _account,
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium))),
+      PopupMenuButton<_Filter>(
+        tooltip: tr('Filter', 'Filtrer', 'Filtrar'),
+        icon: Icon(_filter == _Filter.all
+            ? Icons.filter_list
+            : _filter == _Filter.unread
+                ? Icons.mark_email_unread_outlined
+                : Icons.star),
+        onSelected: (value) {
+          if (_scroll.hasClients) _scroll.jumpTo(0);
+          setState(() {
+            _filter = value;
+          });
+        },
+        itemBuilder: (context) => [
+          for (final value in _Filter.values)
+            CheckedPopupMenuItem(
+                value: value,
+                checked: _filter == value,
+                child: Text(filters[value.index]))
+        ],
+      ),
+      _icon(
+          _showSearch ? Icons.search_off : Icons.search,
+          tr('Search mail', 'Søk i e-post', 'Buscar correo'),
+          _folder.isEmpty || _writing ? null : _toggleSearch),
+      _icon(Icons.edit_outlined, tr('Compose', 'Skriv e-post', 'Redactar'),
+          _canSend && !_writing ? _compose : null),
+    ]);
+  }
+
+  void _select(String id) {
+    if (_writing) return;
+    setState(() {
+      if (!_selected.add(id)) _selected.remove(id);
+    });
+  }
+
+  Widget _row(_Json row) {
+    final id = row['id'] as String;
+    final unread = row['isRead'] != true;
+    final starred = row['isFlagged'] == true;
+    final sender = _address(row, 'from', name: true);
+    final colors = Theme.of(context).colorScheme;
+    final content =
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(
+            child: Text(sender.isEmpty ? '—' : sender,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontWeight: unread ? FontWeight.bold : FontWeight.w500))),
+        if (row['hasAttachment'] == true)
+          const Padding(
+              padding: EdgeInsets.only(right: 6),
+              child: Icon(Icons.attach_file, size: 14)),
+        Text(_stamp(row), style: Theme.of(context).textTheme.bodySmall),
+      ]),
+      Text(_subject(row),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              fontWeight: unread ? FontWeight.w600 : FontWeight.normal)),
+      if (_field(row, 'preview').isNotEmpty)
+        Text(_field(row, 'preview'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+    ]);
+    return Material(
+        key: ValueKey(id),
+        color: _selected.contains(id)
+            ? colors.secondaryContainer
+            : Colors.transparent,
+        child: InkWell(
+            onTap: _writing
+                ? null
+                : () {
+                    if (_selected.isEmpty) {
+                      _open(row);
+                    } else {
+                      _select(id);
+                    }
+                  },
+            onLongPress: () => _select(id),
+            child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(children: [
+                  SizedBox(
+                      width: 36,
+                      child: _selected.isNotEmpty
+                          ? Checkbox(
+                              value: _selected.contains(id),
+                              onChanged: (_) => _select(id))
+                          : IconButton(
+                              icon: Icon(
+                                  unread
+                                      ? Icons.circle
+                                      : Icons.radio_button_unchecked,
+                                  size: unread ? 9 : 12),
+                              tooltip: tr('Select', 'Velg', 'Seleccionar'),
+                              onPressed: () => _select(id))),
+                  Expanded(child: content),
+                  _icon(
+                      starred ? Icons.star : Icons.star_border,
+                      starred
+                          ? tr('Unstar', 'Fjern stjerne', 'Quitar estrella')
+                          : tr('Star', 'Merk med stjerne', 'Destacar'),
+                      _writing
+                          ? null
+                          : () => _act(starred ? 'unflag' : 'flag', [id])),
+                ]))));
+  }
+
+  Widget _inbox() {
+    final rows = _messages
+        .where((m) => switch (_filter) {
+              _Filter.all => true,
+              _Filter.unread => m['isRead'] != true,
+              _Filter.starred => m['isFlagged'] == true,
+            })
+        .toList();
+    return Column(children: [
+      _toolbar(),
+      if (_showSearch)
+        TextField(
+          controller: _search,
+          focusNode: _searchFocus,
+          maxLength: 200,
+          enabled: !_writing,
+          decoration: InputDecoration(
+              hintText: tr('Search mail', 'Søk i e-post', 'Buscar correo'),
+              counterText: '',
+              suffixIcon: _icon(Icons.clear, tr('Clear', 'Tøm', 'Borrar'), () {
+                _search.clear();
+                _reset();
+              })),
+          onChanged: (value) => _reset(query: value),
+          onSubmitted: (value) {
+            _debounce?.cancel();
+            if (value.trim() == _query) _load();
+          },
+        ),
+      if (_loading || _writing)
+        const LinearProgressIndicator(minHeight: 2)
+      else
+        const Divider(height: 2),
+      if (_failed)
+        _error(() => _load(older: _cursor.isNotEmpty && _messages.isNotEmpty)),
+      if (!_loading && !_failed && rows.isEmpty)
+        Padding(
+            padding: const EdgeInsets.only(top: 24),
+            child: Text(tr('No messages', 'Ingen meldinger', 'Sin mensajes'))),
+      Expanded(
+          child: ListView.separated(
+        controller: _scroll,
+        itemCount: rows.length + (_cursor.isNotEmpty && !_failed ? 1 : 0),
+        separatorBuilder: (_, __) => const Divider(height: 1),
+        itemBuilder: (_, index) => index == rows.length
+            ? Center(
+                child: TextButton(
+                    onPressed:
+                        _loading || _writing ? null : () => _load(older: true),
+                    child: Text(tr(
+                        'Load older messages',
+                        'Last inn eldre meldinger',
+                        'Cargar mensajes anteriores'))))
+            : _row(rows[index]),
+      )),
+    ]);
+  }
+
+  Widget _reader(_Json row) {
+    final busy = _readerBusy || _readerFailed || _writing;
+    final id = row['id'] as String;
+    final read = row['isRead'] == true;
+    return Column(children: [
+      Row(children: [
+        _icon(Icons.arrow_back, tr('Back', 'Tilbake', 'Volver'),
+            _writing ? null : _back),
+        const Spacer(),
+        _icon(Icons.archive_outlined, tr('Archive', 'Arkiver', 'Archivar'),
+            busy ? null : () => _act('archive', [id])),
+        _icon(
+            Icons.delete_outline,
+            tr('Move to trash', 'Flytt til papirkurv', 'Mover a la papelera'),
+            busy ? null : () => _act('trash', [id])),
+        _icon(
+            read
+                ? Icons.mark_email_unread_outlined
+                : Icons.mark_email_read_outlined,
+            read
+                ? tr('Mark unread', 'Merk som ulest', 'Marcar como no leído')
+                : tr('Mark read', 'Merk som lest', 'Marcar como leído'),
+            busy ? null : () => _act(read ? 'unread' : 'read', [id])),
+        _icon(Icons.reply, tr('Reply', 'Svar', 'Responder'),
+            busy || !_canSend ? null : () => _compose(reply: true)),
+        _icon(Icons.forward, tr('Forward', 'Videresend', 'Reenviar'),
+            busy || !_canSend ? null : () => _compose(forward: true)),
+      ]),
+      if (_readerBusy || _writing) const LinearProgressIndicator(minHeight: 2),
+      if (_readerFailed) _error(() => _open(row)),
+      Expanded(
+          child: ListView(
+              key: ValueKey(id),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              children: [
+            SelectableText(_subject(row),
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            SelectableText(_address(row, 'from', name: true),
+                style: Theme.of(context).textTheme.titleMedium),
+            SelectableText([_address(row, 'from'), _stamp(row)]
+                .where((s) => s.isNotEmpty)
+                .join(' · ')),
+            if (_address(row, 'to').isNotEmpty)
+              SelectableText(
+                  '${tr("To", "Til", "Para")} ${_address(row, "to")}'),
+            const Divider(height: 24),
+            SelectableText(_body(row)),
+            for (final file in _rows(row['attachments']))
+              ListTile(
+                  leading: const Icon(Icons.attachment),
+                  title: Text(_field(file, 'name')),
+                  dense: true,
+                  trailing: _icon(
+                      Icons.download_outlined,
+                      tr('Download', 'Last ned', 'Descargar'),
+                      busy || _saving
+                          ? null
+                          : () => _saveAttachment(id, file))),
+          ])),
+    ]);
+  }
+
+  Widget _editor() {
+    final labels = <String, String>{
+      'to': tr('To', 'Til', 'Para'),
+      'cc': tr('Cc', 'Kopi', 'Cc'),
+      'bcc': tr('Bcc', 'Blindkopi', 'Cco'),
+      'subject': tr('Subject', 'Emne', 'Asunto'),
+      'textBody': tr('Message', 'Melding', 'Mensaje')
+    };
+    return Column(children: [
+      Row(children: [
+        _icon(
+            Icons.arrow_back,
+            tr('Save draft', 'Behold utkast', 'Guardar borrador'),
+            _sending ? null : _back),
+        Expanded(
+            child:
+                Text(_account, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        _icon(
+            Icons.attach_file,
+            tr('Attach file', 'Legg ved fil', 'Adjuntar archivo'),
+            _sending || _picking ? null : _attach),
+        _icon(
+            Icons.delete_outline,
+            tr('Discard draft', 'Forkast utkast', 'Descartar borrador'),
+            _sending || _picking
+                ? null
+                : () async {
+                    final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (d) => AlertDialog(
+                                title: Text(tr(
+                                    'Discard draft?',
+                                    'Forkaste utkast?',
+                                    '¿Descartar borrador?')),
+                                actions: [
+                                  TextButton(
+                                      onPressed: () => Navigator.pop(d, false),
+                                      child: Text(MaterialLocalizations.of(d)
+                                          .cancelButtonLabel)),
+                                  TextButton(
+                                      onPressed: () => Navigator.pop(d, true),
+                                      child: Text(tr(
+                                          'Discard', 'Forkast', 'Descartar'))),
+                                ]));
+                    if (mounted && ok == true && !_sending) {
+                      _clearDraft();
+                      _back();
+                    }
+                  }),
+        TextButton.icon(
+            onPressed: _sending || _picking ? null : _send,
+            icon: const Icon(Icons.send_outlined, size: 18),
+            label: Text(tr('Send', 'Send', 'Enviar'))),
+      ]),
+      if (_sending) const LinearProgressIndicator(),
+      if (_uncertain)
+        Text(tr(
+            'Delivery not confirmed. Check Sent before retrying.',
+            'Sending ikke bekreftet. Sjekk Sendt før nytt forsøk.',
+            'Envío sin confirmar. Revisa Enviados antes de reintentar.')),
+      Expanded(
+          child: ListView(children: [
+        for (final file in _files)
+          ListTile(
+              dense: true,
+              title: Text(file['name'] as String),
+              trailing: _icon(
+                  Icons.close,
+                  tr('Remove', 'Fjern', 'Quitar'),
+                  _sending
+                      ? null
+                      : () => setState(() {
+                            _files.remove(file);
+                          }))),
+        for (final field in labels.entries)
+          TextField(
+              key: ValueKey(field.key),
+              controller: _draft[field.key],
+              enabled: !_sending,
+              maxLines: field.key == 'textBody' ? null : 1,
+              minLines: field.key == 'textBody' ? 8 : 1,
+              decoration: InputDecoration(
+                  labelText: field.value, alignLabelWithHint: true)),
+      ])),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          for (final meta in [true, false]) ...{
+            SingleActivator(LogicalKeyboardKey.keyF,
+                meta: meta, control: !meta): _toggleSearch,
+            SingleActivator(LogicalKeyboardKey.keyN,
+                meta: meta, control: !meta): _compose,
+          },
+          SingleActivator(LogicalKeyboardKey.escape): () {
+            if (_composing || _reading != null || _selected.isNotEmpty) {
+              _back();
+            } else if (_showSearch) {
+              _toggleSearch();
+            }
+          },
+        },
+        child: Focus(
+            autofocus: true,
+            child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: IndexedStack(
+                    index: _composing
+                        ? 2
+                        : _reading != null
+                            ? 1
+                            : 0,
+                    children: [
+                      _inbox(),
+                      if (_reading != null)
+                        _reader(_reading!)
+                      else
+                        const SizedBox.shrink(),
+                      if (_composing) _editor() else const SizedBox.shrink(),
+                    ]))));
+  }
+}

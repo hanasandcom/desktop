@@ -1,0 +1,126 @@
+import 'dart:convert';
+import 'dart:ui' as ui;
+
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hanasand_desktop/documents/document_files.dart';
+import 'package:hanasand_desktop/documents/documents_pane.dart';
+import 'package:pdfrx/pdfrx.dart' show PdfDocument;
+
+class _Source extends Fake implements PdfDocument {
+  int releases = 0;
+  @override
+  Future<void> dispose() async {
+    releases++;
+  }
+}
+
+class _Page extends DocumentPage {
+  _Page(super.name, super.source, super.index);
+  @override
+  Future<ui.Image?> thumbnail() async => null;
+}
+
+Widget _app(DocumentsPane pane, {String language = 'en', bool active = true}) =>
+    MaterialApp(
+      locale: Locale(language),
+      supportedLocales: const [Locale('en'), Locale('nb'), Locale('es')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: Scaffold(body: TickerMode(enabled: active, child: pane)),
+    );
+
+Future<void> _tap(WidgetTester tester, String tooltip) async {
+  await tester.tap(find.byTooltip(tooltip).first);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  test('synthetic PNG becomes a PDF', () async {
+    final bytes = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    );
+    final pdf = await imageToPdf(bytes);
+    expect(ascii.decode(pdf.take(5).toList()), '%PDF-');
+    expect(latin1.decode(pdf), contains('%%EOF'));
+  });
+
+  testWidgets('compact empty state uses locale and ignores hidden drops',
+      (tester) async {
+    tester.view.physicalSize = const Size(340, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final label in {
+      'en': 'Import files',
+      'es': 'Importar archivos',
+      'nb': 'Importer filer'
+    }.entries) {
+      await tester.pumpWidget(_app(const DocumentsPane(), language: label.key));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(label.value), findsOneWidget);
+      expect(find.byIcon(Icons.save_alt), findsNothing);
+      expect(find.byIcon(Icons.delete_sweep_outlined), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpWidget(_app(const DocumentsPane(), active: false));
+    await tester.pumpAndSettle();
+    expect(tester.widget<DropTarget>(find.byType(DropTarget)).enable, isFalse);
+  });
+
+  testWidgets('single page keeps only rotate and confirmed clear',
+      (tester) async {
+    final source = _Source();
+    final page = _Page('one.pdf', source, 0);
+    await tester.pumpWidget(_app(DocumentsPane(
+      pick: () async => [XFile('one.pdf')],
+      read: (_) async => [page],
+    )));
+    await _tap(tester, 'Import files');
+    expect(find.byTooltip('Move earlier'), findsNothing);
+    expect(find.byTooltip('Move later'), findsNothing);
+    expect(find.byTooltip('Remove page'), findsNothing);
+    await _tap(tester, 'Rotate right');
+    expect(page.turns, 1);
+    await _tap(tester, 'Clear pages');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(source.releases, 0);
+    await _tap(tester, 'Clear pages');
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    expect(source.releases, 1);
+    expect(find.byTooltip('Export PDF'), findsNothing);
+  });
+
+  testWidgets(
+      'pages retain rotation when reordered and share one source lifetime',
+      (tester) async {
+    final source = _Source();
+    final pages = [
+      _Page('batch.pdf', source, 0),
+      _Page('batch.pdf', source, 1)
+    ];
+    List<DocumentPage>? exported;
+    await tester.pumpWidget(_app(DocumentsPane(
+      pick: () async => [XFile('batch.pdf')],
+      read: (_) async => pages,
+      save: (draft) async {
+        exported = draft;
+        return false;
+      },
+    )));
+    await _tap(tester, 'Import files');
+    await _tap(tester, 'Rotate right');
+    await _tap(tester, 'Move later');
+    await _tap(tester, 'Export PDF');
+    expect(exported!.map((page) => page.index), [1, 0]);
+    expect(exported!.map((page) => page.turns), [0, 1]);
+    await _tap(tester, 'Remove page');
+    expect(source.releases, 0);
+    expect(find.byTooltip('Remove page'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(source.releases, 1);
+  });
+}

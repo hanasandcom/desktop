@@ -1,0 +1,191 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hanasand_desktop/gallery/gallery_image.dart';
+import 'package:hanasand_desktop/gallery/gallery_library.dart';
+import 'package:hanasand_desktop/gallery/gallery_pane.dart';
+import 'package:hanasand_desktop/session.dart';
+import 'package:material_ui/material_ui.dart';
+
+class _Session extends Fake implements DesktopSession {
+  _Session(this.rows, {this.userId = 'demo'});
+
+  final Future<Object?> Function(int offset) rows;
+  @override
+  final String userId;
+  final pages = <Map<String, String>>[];
+  final files = <String>[];
+  int? thumbnailFailure;
+  bool returnBytes = false;
+
+  @override
+  Future<Object?> getCdnJson(String path,
+      {Map<String, String> query = const {}}) {
+    expect(path, 'files/user/$userId');
+    pages.add(query);
+    return rows(int.parse(query['offset']!));
+  }
+
+  @override
+  Future<Uint8List> getCdnBytes(String path,
+      {Map<String, String> query = const {}}) async {
+    files.add([path, if (query.isNotEmpty) query['variant']].join('?'));
+    if (query.isNotEmpty && thumbnailFailure != null)
+      throw SessionFailure(thumbnailFailure!);
+    if (!returnBytes) throw const SessionFailure(503);
+    return Uint8List.fromList([1, 2, 3]);
+  }
+}
+
+Map<String, String> _photo(int n) => {
+      'id': 'photo-$n',
+      'type': 'image/jpeg',
+      'name': 'Image $n',
+      'path': 'https://untrusted.invalid/not-used.jpg',
+    };
+
+Widget _app(_Session session, {String lang = 'en'}) => MaterialApp(
+      home: Scaffold(body: GalleryPane(session: session)),
+      locale: Locale(lang),
+      supportedLocales: const [Locale('en'), Locale('nb'), Locale('es')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    );
+
+void main() {
+  test(
+      'uses owner-scoped image list, default capture date order and native date fallback',
+      () async {
+    final session = _Session((_) async => [
+          {
+            ..._photo(1),
+            'uploaded_at': '2026-10-12',
+            'source_modified_at': '2025-04-10',
+            'photo_taken_at': '2023-07-01'
+          },
+          {
+            ..._photo(2),
+            'uploadedAt': '2026-03-02',
+            'sourceModifiedAt': '2024-06-01'
+          },
+          {..._photo(3), 'uploaded_at': '2026-10-12'},
+        ]);
+    final page = await GalleryLibrary(session).load(60, ' fjord ', true);
+    expect(session.pages.single, {
+      'media': 'images',
+      'limit': '60',
+      'offset': '60',
+      'search': 'fjord',
+      'favorites': 'true',
+    });
+    expect(page.map((photo) => photo.date?.year), [2023, 2024, 2026]);
+  });
+
+  test('rejects other owners, non-images and paths instead of file IDs',
+      () async {
+    for (final row in [
+      {..._photo(1), 'owner': 'other'},
+      {..._photo(1), 'type': 'text/html'},
+      for (final id in [
+        '..',
+        'one/two',
+        '%2f',
+        'https://other.invalid',
+        'abc?x=1'
+      ])
+        {..._photo(1), 'id': id},
+    ]) {
+      final session = _Session((_) async => [row]);
+      await expectLater(
+          GalleryLibrary(session).load(0, '', false), throwsFormatException);
+      expect(session.files, isEmpty);
+    }
+  });
+
+  test(
+      'only a missing or oversized thumbnail retries the authenticated original',
+      () async {
+    final session = _Session((_) async => [_photo(1)])..returnBytes = true;
+    final library = GalleryLibrary(session);
+    final photo = (await library.load(0, '', false)).single;
+    for (final status in [404, 413, 401, 403]) {
+      session.files.clear();
+      session.thumbnailFailure = status;
+      final request = library.read(photo, original: false, current: () => true);
+      if (status == 404 || status == 413) {
+        expect(await request, [1, 2, 3]);
+        expect(session.files, ['files/photo-1?thumbnail', 'files/photo-1']);
+      } else {
+        await expectLater(request, throwsA(isA<SessionFailure>()));
+        expect(session.files, ['files/photo-1?thumbnail']);
+      }
+    }
+    session.files.clear();
+    expect(await library.read(photo, original: true, current: () => false),
+        isNull);
+    expect(session.files, isEmpty);
+  });
+
+  testWidgets('scrolling upward loads older pages without duplicates',
+      (tester) async {
+    final session = _Session((offset) async =>
+        offset == 0 ? List.generate(60, _photo) : [_photo(59), _photo(60)]);
+    await tester.pumpWidget(_app(session));
+    await tester.pumpAndSettle();
+    final scroll =
+        tester.widget<CustomScrollView>(find.byType(CustomScrollView));
+    expect(scroll.reverse, isTrue);
+    expect(scroll.controller!.offset, 0);
+    expect(session.pages.length, 1);
+    expect(find.byTooltip('Image 0'), findsOneWidget);
+    scroll.controller!.jumpTo(scroll.controller!.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(session.pages.map((q) => q['offset']), ['0', '60']);
+    expect(find.byTooltip('Image 59'), findsOneWidget);
+    expect(find.byTooltip('Image 60'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'inline thumbnail opens original with keyboard navigation and Escape',
+      (tester) async {
+    final session = _Session((_) async => [_photo(0), _photo(1)]);
+    await tester.pumpWidget(_app(session));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Image 0'));
+    await tester.pumpAndSettle();
+    expect(session.files.last, 'files/photo-0');
+    expect(find.text('Image 0'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(session.files.last, 'files/photo-1');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(GalleryImage), findsNWidgets(2));
+    expect(find.byTooltip('Close'), findsNothing);
+  });
+
+  testWidgets(
+      'account replacement drops late private results and localizes empty states',
+      (tester) async {
+    final old = Completer<Object?>();
+    final first = _Session((_) => old.future);
+    final other = _Session((_) async => [], userId: 'second');
+    await tester.pumpWidget(_app(first));
+    await tester.pump();
+    await tester.pumpWidget(_app(other, lang: 'nb'));
+    old.complete([_photo(1)]);
+    await tester.pumpAndSettle();
+    expect(first.files, isEmpty);
+    expect(find.text('Ingen bilder'), findsOneWidget);
+    expect(find.byType(GalleryImage), findsNothing);
+    await tester.pumpWidget(_app(other, lang: 'es'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin fotos'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'nieve');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(other.pages.last['search'], 'nieve');
+    expect(find.text('No hay fotos coincidentes'), findsOneWidget);
+  });
+}
