@@ -1,5 +1,6 @@
 import Cocoa
 import FlutterMacOS
+import ScreenCaptureKit
 
 class MainFlutterWindow: NSWindow {
   private let restoration = WindowFrameRestorer.Coordinator(storageKey: "hanasand.desktop.windowFrame")
@@ -53,6 +54,30 @@ class MainFlutterWindow: NSWindow {
       }
     }
 
+    let capture = FlutterMethodChannel(name: "com.hanasand.desktop/capture",
+                                       binaryMessenger: flutterViewController.engine.binaryMessenger)
+    capture.setMethodCallHandler { [weak self] call, result in
+      switch call.method {
+      case "captureScreen":
+        guard let self else {
+          result(FlutterError(code: "capture_unavailable", message: nil, details: nil))
+          return
+        }
+        self.captureDisplay(result)
+      case "copyPng":
+        guard let bytes = call.arguments as? FlutterStandardTypedData,
+              bytes.data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]) else {
+          result(FlutterError(code: "invalid_png", message: nil, details: nil))
+          return
+        }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        result(pasteboard.setData(bytes.data, forType: .png))
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+
     super.awakeFromNib()
     title = "Hanasand"
     titleVisibility = .hidden
@@ -60,6 +85,49 @@ class MainFlutterWindow: NSWindow {
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
       self.restoration.attach(to: self, enterFullScreen: !CommandLine.arguments.contains("--windowed"))
+    }
+  }
+  private func captureDisplay(_ result: @escaping FlutterResult) {
+    guard #available(macOS 14.0, *) else {
+      result(FlutterError(code: "capture_unsupported", message: "Screen capture requires macOS 14 or later.", details: nil))
+      return
+    }
+    let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
+      ?? self.screen ?? NSScreen.main
+    guard let screen,
+          let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
+      result(FlutterError(code: "display_unavailable", message: nil, details: nil))
+      return
+    }
+    // Request access only after the user invokes capture.
+    guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
+      result(FlutterError(code: "screen_permission_required",
+                          message: "Allow Hanasand in Screen Recording settings, then try again.",
+                          details: nil))
+      return
+    }
+
+    Task { @MainActor in
+      do {
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        guard let display = content.displays.first(where: { $0.displayID == displayID.uint32Value }) else {
+          result(FlutterError(code: "display_unavailable", message: nil, details: nil))
+          return
+        }
+        let filter = SCContentFilter(display: display, excludingWindows: [])
+        let configuration = SCStreamConfiguration()
+        configuration.width = Int((filter.contentRect.width * CGFloat(filter.pointPixelScale)).rounded())
+        configuration.height = Int((filter.contentRect.height * CGFloat(filter.pointPixelScale)).rounded())
+        configuration.showsCursor = false
+        let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+        guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+          result(FlutterError(code: "png_encoding_failed", message: nil, details: nil))
+          return
+        }
+        result(FlutterStandardTypedData(bytes: png))
+      } catch {
+        result(FlutterError(code: "capture_failed", message: "Could not capture this display.", details: nil))
+      }
     }
   }
 }
