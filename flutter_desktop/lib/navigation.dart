@@ -1,74 +1,5 @@
 part of 'main.dart';
 
-enum Destination {
-  chat(Icons.chat_bubble_outline, 'Chat', 'Samtaler', 'Chat',
-      aliases: ['ai', 'ki'], requiresSession: true),
-  mail(Icons.mail_outline, 'Mail', 'E-post', 'Correo',
-      aliases: ['email', 'epost'], requiresSession: true),
-  gallery(Icons.photo_library_outlined, 'Images', 'Bilder', 'Imágenes',
-      aliases: ['photos', 'fotos'], requiresSession: true),
-  infra(
-      Icons.dns_outlined, 'Infrastructure', 'Infrastruktur', 'Infraestructura',
-      aliases: [
-        'vm',
-        'vms',
-        'virtual machines',
-        'virtuelle maskiner',
-        'máquinas virtuales',
-        'dashboard/system/vms',
-        'dashboard/vms'
-      ],
-      requiresSession: true),
-  workspace(Icons.workspaces_outline, 'Workspace', 'Arbeidsområde',
-      'Espacio de trabajo',
-      requiresSession: true),
-  updates(Icons.update, 'Updates', 'Oppdateringer', 'Actualizaciones'),
-  documents(
-      Icons.description_outlined, 'Documents', 'Dokumenter', 'Documentos'),
-  status(Icons.monitor_heart_outlined, 'Service status', 'Tjenestestatus',
-      'Estado de servicios'),
-  settings(Icons.person_outline, 'Settings', 'Innstillinger', 'Ajustes',
-      aliases: ['preferences', 'ajustes']);
-
-  const Destination(this.icon, this.english, this.norwegian, this.spanish,
-      {this.requiresSession = false, this.aliases = const []});
-  final IconData icon;
-  final String english, norwegian, spanish;
-  final bool requiresSession;
-  final List<String> aliases;
-
-  String title(BuildContext context) => context.tr(english, norwegian, spanish);
-  Iterable<String> get names => [name, english, norwegian, spanish, ...aliases];
-
-  static String normalize(String value) => value
-      .trim()
-      .toLowerCase()
-      .replaceFirst(RegExp(r'^/?(dashboard/)?'), '')
-      .replaceFirst(RegExp(r'/+$'), '')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .replaceAll(RegExp('[áå]'), 'a')
-      .replaceAll('é', 'e')
-      .replaceAll('í', 'i')
-      .replaceAll(RegExp('[óø]'), 'o')
-      .replaceAll('ú', 'u')
-      .replaceAll('æ', 'ae');
-
-  static List<Destination> matches(
-      Iterable<Destination> permitted, String query) {
-    final q = normalize(query);
-    final exact = <Destination>[], partial = <Destination>[];
-    for (final page in permitted) {
-      final names = page.names.map(normalize).toSet();
-      if (names.contains(q)) {
-        exact.add(page);
-      } else if (names.any((name) => name.contains(q))) {
-        partial.add(page);
-      }
-    }
-    return [...exact, ...partial];
-  }
-}
-
 class CommandPalette extends StatefulWidget {
   const CommandPalette(
       {super.key,
@@ -91,7 +22,11 @@ class _CommandPaletteState extends State<CommandPalette> {
   Widget build(BuildContext context) {
     if (asking)
       return ChatPane(
-          session: widget.session!, autofocus: true, initialPrompt: query);
+          session: widget.session!,
+          destinations: widget.labels.keys.toSet(),
+          navigate: widget.select,
+          autofocus: true,
+          initialPrompt: query);
     final q = Destination.normalize(query);
     final options = Destination.matches(widget.labels.keys, query);
     final ask = widget.session != null && q.isNotEmpty;

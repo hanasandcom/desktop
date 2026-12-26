@@ -129,7 +129,137 @@ class _HistorySession extends _Session {
   }
 }
 
+Future<_Session> signIn(WidgetTester t, double width) async {
+  t.view.devicePixelRatio = 1;
+  t.view.physicalSize = Size(width, 620);
+  addTearDown(t.view.resetPhysicalSize);
+  addTearDown(t.view.resetDevicePixelRatio);
+  final session = _Session();
+  SharedPreferences.setMockInitialValues({});
+  await t.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+  await t.pumpAndSettle();
+  t.widget<Preferences>(find.byType(Preferences)).authenticate(session);
+  await t.pumpAndSettle();
+  session.sockets.single.emit({
+    'type': 'snapshot',
+    'clients': [
+      {'name': 'model'}
+    ]
+  });
+  session.sockets.single.emit({'type': 'auth_ok'});
+  await t.pumpAndSettle();
+  return session;
+}
+
 void main() {
+  const unsafeCard = {
+    'kind': 'app_navigation',
+    'data': {
+      'destination': 'settings',
+      'path': 'https://example.invalid/private',
+      'label': 'private'
+    },
+    'arguments': 'private'
+  };
+
+  test('navigation replay accepts only supported assistant destinations', () {
+    final record = {
+      'id': 'abc',
+      'role': 'assistant',
+      'metadata': {
+        'artifacts': [
+          unsafeCard,
+          unsafeCard,
+          for (final id in [
+            'logout',
+            'dashboard',
+            'ide',
+            'vms',
+            '/settings',
+            'mail/../settings',
+            'status',
+            null
+          ])
+            {
+              'kind': 'app_navigation',
+              'data': {'destination': id}
+            },
+          {
+            'kind': 'unknown',
+            'data': {'destination': 'mail'}
+          },
+        ]
+      }
+    };
+    final line = ChatLine.read(record)!;
+    expect(line.destinations, {Destination.settings});
+    final serialized = line.toJson();
+    expect(jsonEncode(serialized), isNot(contains('private')));
+    expect(serialized['metadata']['artifacts'].single['data']['path'],
+        '/settings');
+    expect(ChatLine.read(serialized)!.destinations, {Destination.settings});
+    for (final change in [
+      {'role': 'user'},
+      {'error': true},
+      {'pending': true}
+    ]) {
+      expect(ChatLine.read({...record, ...change})!.destinations, isEmpty);
+    }
+  });
+
+  for (final shortcut in [false, true]) {
+    testWidgets(
+        'safe action opens a permitted page only on click, shortcut=$shortcut',
+        (tester) async {
+      final session = await signIn(tester, 860);
+      final store = ChatStore.of(session);
+      store.draft.text = 'Find Settings';
+      await store.send();
+      final socket = session.sockets.single;
+      final request = socket.sent.single;
+      socket.emit({
+        'type': 'prompt_complete',
+        'conversationId': request['conversationId'],
+        'assistantMessageId': request['assistantMessageId'],
+        'artifacts': [unsafeCard],
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Open Settings'), findsOneWidget);
+      expect(find.text('No text response'), findsNothing);
+      expect(find.text('Log out'), findsNothing);
+      expect(jsonEncode(session.writes), isNot(contains('private')));
+      expect(
+          session.writes.last['metadata']['artifacts'].single['data']
+              ['destination'],
+          'settings');
+      if (shortcut) {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+            find.descendant(
+                of: find.byType(CommandPalette),
+                matching: find.byType(TextField)),
+            'my next question');
+        await tester.pump();
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.byType(CommandPalette), findsOneWidget);
+        await tester.tap(find.descendant(
+            of: find.byType(CommandPalette),
+            matching: find.text('Open Settings')));
+      } else {
+        await tester.tap(find.text('Open Settings'));
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(CommandPalette), findsNothing);
+      expect(find.text('Log out'), findsOneWidget);
+      expect(socket.sent, hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
   test(
       'every available destination round trips through localized titles and paths',
       () {
@@ -159,28 +289,6 @@ void main() {
       expect(Destination.matches(Destination.values, q), isEmpty);
     }
   });
-
-  Future<_Session> signIn(WidgetTester t, double width) async {
-    t.view.devicePixelRatio = 1;
-    t.view.physicalSize = Size(width, 620);
-    addTearDown(t.view.resetPhysicalSize);
-    addTearDown(t.view.resetDevicePixelRatio);
-    final session = _Session();
-    SharedPreferences.setMockInitialValues({});
-    await t.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
-    await t.pumpAndSettle();
-    t.widget<Preferences>(find.byType(Preferences)).authenticate(session);
-    await t.pumpAndSettle();
-    session.sockets.single.emit({
-      'type': 'snapshot',
-      'clients': [
-        {'name': 'model'}
-      ]
-    });
-    session.sockets.single.emit({'type': 'auth_ok'});
-    await t.pumpAndSettle();
-    return session;
-  }
 
   for (final width in [860.0, 1340.0]) {
     testWidgets('Chat sidebar keeps draft and conversation at $width',

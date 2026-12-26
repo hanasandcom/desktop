@@ -342,6 +342,10 @@ class ChatStore extends ChangeNotifier {
         line.content = publicAnswer(event['content']);
       }
       _buffers.remove(id);
+      if (type == 'prompt_complete') {
+        line.pending = false;
+        line.readNavigation(event['artifacts']);
+      }
       if (mine) {
         _finish(failed: type == 'prompt_error');
         return;

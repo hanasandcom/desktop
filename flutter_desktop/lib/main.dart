@@ -10,6 +10,9 @@ import 'releases/desktop_release_client.dart';
 import 'session.dart';
 import 'status.dart';
 
+import 'destinations.dart';
+export 'destinations.dart' show Destination;
+
 part 'navigation.dart';
 
 const version = '0.1.174';
@@ -72,15 +75,6 @@ class _DesktopAppState extends State<DesktopApp> {
       home: DesktopShell(palette, change),
     );
   }
-}
-
-extension Copy on BuildContext {
-  String tr(String en, String nb, String es) =>
-      switch (Localizations.localeOf(this).languageCode) {
-        'nb' => nb,
-        'es' => es,
-        _ => en
-      };
 }
 
 class DesktopShell extends StatefulWidget {
@@ -171,7 +165,9 @@ class _DesktopShellState extends State<DesktopShell> {
       if (ModalRoute.isCurrentOf(context) != true) return;
       showDialog<void>(
           context: context,
+          barrierColor: colors.surface.withValues(alpha: .94),
           builder: (dialogContext) => Dialog(
+              backgroundColor: colors.surfaceContainerLow,
               child: SizedBox(
                   width: 720,
                   height: 540,
@@ -284,6 +280,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                     : switch (page) {
                                         Destination.chat => ChatPane(
                                             inlineHistory: false,
+                                            destinations: labels.keys.toSet(),
+                                            navigate: select,
                                             key: ValueKey(scope),
                                             session: s!,
                                             active: current == page),

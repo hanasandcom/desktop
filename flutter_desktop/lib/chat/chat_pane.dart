@@ -3,6 +3,7 @@ import 'dart:math' show max;
 import 'package:material_ui/material_ui.dart';
 
 import '../session.dart';
+import '../destinations.dart';
 import 'chat_data.dart';
 import 'chat_images.dart';
 import 'chat_markdown.dart';
@@ -24,11 +25,15 @@ class ChatPane extends StatefulWidget {
       {super.key,
       required this.session,
       this.inlineHistory = true,
+      this.destinations = const {},
+      this.navigate,
       this.autofocus = false,
       this.active = true,
       this.initialPrompt = ''});
   final DesktopSession session;
   final bool autofocus, active, inlineHistory;
+  final Set<Destination> destinations;
+  final ValueChanged<Destination>? navigate;
   final String initialPrompt;
 
   static void endSession(DesktopSession session) =>
@@ -212,11 +217,27 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                     if (line.content.isNotEmpty) SelectableText(line.content),
                   ])));
     }
+    final pages = widget.navigate == null || line.pending || line.failed
+        ? <Destination>{}
+        : line.destinations.intersection(widget.destinations);
     return Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (line.images.isNotEmpty) ChatImages(line.images, store.library),
           if (line.content.isNotEmpty) ChatMarkdown(line.content),
+          if (pages.isNotEmpty)
+            Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final page in pages)
+                    OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                            foregroundColor: colors.onSurface),
+                        icon: Icon(page.icon, size: 17),
+                        label: Text(
+                            '${context.copy("Open", "Åpne", "Abrir")} ${page.title(context)}'),
+                        onPressed: () => widget.navigate!(page)),
+                ])),
           if (line.pending)
             _Shimmer(line.label.isNotEmpty
                 ? line.label
@@ -224,7 +245,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
           else if (line.failed)
             Text(context.copy('Response interrupted', 'Svaret ble avbrutt',
                 'Respuesta interrumpida'))
-          else if (line.content.isEmpty && line.images.isEmpty)
+          else if (line.content.isEmpty && line.images.isEmpty && pages.isEmpty)
             Text(context.copy('No text response', 'Ingen tekst i svaret',
                 'Sin respuesta de texto')),
         ]));

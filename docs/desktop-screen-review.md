@@ -18,6 +18,8 @@ The following decisions are from the Hanasand App reviewer. Pass names refer to 
 | Sidebar Files expanded with selected destination | 860, 1340 | pass3 |
 | Settings | 860, 1340 | pass3 |
 | Flutter Chat sidebar, Home and Previous chats (sample fixtures) | 860, 1340 | sidebar-revised |
+| Flutter Chat, Open Images navigation action | 860, 1340 | nav-chats-after |
+| Flutter Cmd+K, Open Images and dimmed background (macOS fixtures) | 860, 1340 | nav-shortcut-desktop |
 | Flutter transcript Markdown, table and list fixtures | 860, 1340 | chatmd-after |
 | Flutter Settings, signed out in Obsidian (widget fixtures only) | 860, 1340 | signin-after |
 | Documents, empty and one page | 860, 1340 | pass5 |
