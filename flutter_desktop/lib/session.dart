@@ -194,6 +194,9 @@ class DesktopSession {
     };
   }
 
+  Future<WebSocket> openSupportSocket(bool Function() active) =>
+      _supportSocket({'id': userId, 'token': _token}, active);
+
   Future<WebSocket> openChatSocket() =>
       _openSocket(Uri.https('api.hanasand.com', '/api/client/ws/gpt'));
 
@@ -554,3 +557,32 @@ String consoleWorkspaceCookie(String user, String token, String organization) =>
               "name": "Selected workspace"
             }))}'
     ].join('; ');
+
+Future<WebSocket> openGuestSupportSocket(
+    String ticket, bool Function() active) {
+  if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(ticket))
+    throw const FormatException();
+  return _supportSocket({'ticket': ticket}, active);
+}
+
+Future<WebSocket> _supportSocket(
+    Map<String, String> auth, bool Function() active) async {
+  if (!active()) throw StateError('Inactive');
+  final endpoint = Uri.https('support.hanasand.com', '/api/ws/support');
+  final client = _SocketClient(endpoint);
+  try {
+    final socket = await WebSocket.connect(chatSocketUri(endpoint).toString(),
+            headers: const {'Origin': 'https://hanasand.com'},
+            customClient: client)
+        .timeout(const Duration(seconds: 20));
+    if (!active()) {
+      await socket.close();
+      throw StateError('Inactive');
+    }
+    socket.pingInterval = const Duration(seconds: 20);
+    socket.add(jsonEncode({'type': 'auth', ...auth}));
+    return socket;
+  } finally {
+    client.close(force: true);
+  }
+}
