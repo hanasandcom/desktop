@@ -32,6 +32,8 @@ enum Destination {
       'Espacio de trabajo',
       requiresSession: true),
   updates(Icons.update, 'Updates', 'Oppdateringer', 'Actualizaciones'),
+  explore(Icons.search, 'Explore', 'Utforsk', 'Explorar',
+      aliases: ['tools'], requiresSession: true),
   repositories(
       Icons.source_outlined, 'Repositories', 'Kodelagre', 'Repositorios',
       aliases: ['repos', 'repositories'], requiresSession: true),
@@ -42,7 +44,8 @@ enum Destination {
       Icons.description_outlined, 'Documents', 'Dokumenter', 'Documentos'),
   cases(Icons.assignment_outlined, 'Monitoring cases', 'Overvåkingssaker',
       'Casos de monitoreo',
-      aliases: ['cases/monitoring', 'monitoring'], requiresSession: true),
+      aliases: ['cases', 'cases/monitoring', 'monitoring'],
+      requiresSession: true),
   logs(Icons.receipt_long_outlined, 'Logs', 'Logger', 'Registros',
       aliases: ['logs/search', 'logs/errors', 'logs/realtime'],
       requiresSession: true),
@@ -80,6 +83,7 @@ enum Destination {
   String? get wireId => switch (this) {
         Destination.gallery => 'images',
         Destination.infra => 'infrastructure',
+        Destination.explore ||
         Destination.logs ||
         Destination.cases ||
         Destination.help ||

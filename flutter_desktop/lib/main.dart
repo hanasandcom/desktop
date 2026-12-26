@@ -30,6 +30,7 @@ export 'destinations.dart' show Destination;
 
 part 'navigation.dart';
 part 'settings_view.dart';
+part 'explore.dart';
 
 const version = '0.1.174';
 const languages = {'en': 'English', 'es': 'Español', 'nb': 'Norsk'};
@@ -90,15 +91,6 @@ class _DesktopShellState extends State<DesktopShell> {
   final selectedRow = GlobalKey();
   final sidebarQuery = TextEditingController();
   String get filter => sidebarQuery.text;
-  static const groupedPages = {
-    'tools': [Destination.notes, Destination.apiReference, Destination.help],
-    'monitoring': [
-      Destination.cases,
-      Destination.logs,
-      Destination.status,
-      Destination.activity
-    ]
-  };
   @override
   void dispose() {
     sidebarQuery.dispose();
@@ -106,7 +98,7 @@ class _DesktopShellState extends State<DesktopShell> {
   }
 
   void reveal(Destination next) {
-    for (final group in groupedPages.entries) {
+    for (final group in _groups.entries) {
       if (group.value.contains(next)) collapsed.remove(group.key);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -223,7 +215,9 @@ class _DesktopShellState extends State<DesktopShell> {
                                       child: Text(
                                           account && s != null
                                               ? s.userId
-                                              : item.$2,
+                                              : page == Destination.projects
+                                                  ? "IDE"
+                                                  : item.$2,
                                           style: TextStyle(
                                               fontSize: 13,
                                               letterSpacing: 0,
@@ -244,19 +238,13 @@ class _DesktopShellState extends State<DesktopShell> {
       if (!expanded || filter.isNotEmpty || s == null)
         return items.map(destination).toList();
       final groups = {
-        'tools': (
-          context.tr('Tools', 'Verktøy', 'Herramientas'),
-          groupedPages['tools']!
-        ),
-        'monitoring': (
-          context.tr('Monitoring', 'Overvåking', 'Monitoreo'),
-          groupedPages['monitoring']!
-        )
+        for (final entry in _groups.entries)
+          entry.key: (_groupName(context, entry.key), entry.value)
       };
       final grouped = groups.values.expand((group) => group.$2).toSet();
       return [
         for (final page in items.where((p) => !grouped.contains(p))) ...[
-          if (page == Destination.repositories)
+          if (page == Destination.projects)
             const Divider(height: 16, indent: 16, endIndent: 16),
           destination(page)
         ],
@@ -537,6 +525,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                 child: !visited.contains(page)
                                     ? const SizedBox.shrink()
                                     : switch (page) {
+                                        Destination.explore =>
+                                          _Explore(labels.keys.toSet(), select),
                                         Destination.chat => ChatPane(
                                             inlineHistory: false,
                                             destinations: labels.keys.toSet(),

@@ -174,14 +174,34 @@ Future<_Session> signIn(WidgetTester t, double width) async {
 }
 
 void main() {
+  testWidgets(
+      'Explore limits search to authorized routes and opens an exact alias',
+      (t) async {
+    final session = await signIn(t, 860);
+    await t.tap(find.byTooltip('Home'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Explore'));
+    await t.pumpAndSettle();
+    final search = find.widgetWithText(TextField, 'Find a tool');
+    await t.enterText(search, 'logs');
+    await t.pumpAndSettle();
+    expect(find.text('No matching tools'), findsOneWidget);
+    await t.enterText(search, 'ide');
+    await t.pumpAndSettle();
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(find.text('Projects'), findsOneWidget);
+    ChatStore.endSession(session);
+    await t.pumpWidget(const SizedBox());
+  });
   testWidgets('shortcut reveals a selected child in a collapsed group',
       (t) async {
     final session = await signIn(t, 860);
     await t.tap(find.byTooltip('Home'));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Monitoring'));
+    await t.ensureVisible(find.text('Security & intelligence'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Monitoring'));
+    await t.tap(find.text('Security & intelligence'));
     await t.pumpAndSettle();
     expect(find.text('Monitoring cases'), findsNothing);
     await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -764,7 +784,7 @@ void main() {
       store.draft.text = 'Here is my draft';
       await t.tap(find.byTooltip('Home'));
       await t.pumpAndSettle();
-      expect(find.text('Infrastructure'), findsOneWidget);
+      expect(find.byTooltip('Infrastructure'), findsOneWidget);
       expect(find.text('Saved thread'), findsNothing);
       await t.tap(find.byTooltip('Usage'));
       await t.pumpAndSettle();
