@@ -12,6 +12,7 @@ import 'mail/mail_pane.dart';
 import 'releases/desktop_release_client.dart';
 import 'session.dart';
 import 'notes/notes_pane.dart';
+import 'projects/projects_pane.dart';
 import 'status.dart';
 
 import 'destinations.dart';
@@ -319,6 +320,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                             authenticate),
                                         Destination.status => const Services(),
                                         Destination.updates => const Updates(),
+                                        Destination.projects =>
+                                          const ProjectsPane(),
                                         Destination.documents =>
                                           const DocumentsPane(),
                                         Destination.mail => KeyedSubtree(
