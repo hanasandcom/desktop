@@ -12,11 +12,30 @@ class _Team extends Fake implements DesktopSession {
   final String userId = 'demo';
   final String role;
   final writes = <Map<String, dynamic>>[];
+  String inviteId = 'private';
   bool wrongReceipt = false;
   @override
   Future<Object?> postJson(String path, Map<String, dynamic> body,
       {String? idempotencyKey}) async {
     writes.add({...body, 'path': path});
+    if (path.endsWith('/actions')) {
+      final status = body['action'] == 'resend' ? 'pending' : 'revoked';
+      return {
+        'invite': {'id': inviteId, 'status': status},
+        'inviteAction': {
+          'inviteId': inviteId,
+          'status': status,
+          'previousStatus': 'pending',
+          'email': 'guest@example.invalid',
+          'role': 'reader',
+          'organizationId': organization,
+          'tenantId': organization,
+          'actorId': userId,
+          'action': body['action'],
+          'requestId': wrongReceipt ? 'other' : body['requestId']
+        }
+      };
+    }
     return {
       'organizationId': organization,
       'actorId': wrongReceipt ? 'other' : userId,
@@ -68,7 +87,7 @@ class _Team extends Fake implements DesktopSession {
             'tenantId': wrong == 'tenant' ? 'other' : organization,
             'status': 'pending',
             'email': 'guest@example.invalid',
-            'id': 'private',
+            'id': inviteId,
             'role': 'reader'
           }
         ]
@@ -116,6 +135,54 @@ void main() {
       home: Scaffold(
           body: TickerMode(
               enabled: visible, child: OrganizationTeam(session: s))));
+  for (final label in ['Resend', 'Revoke']) {
+    testWidgets(
+        '$label checks target, requires confirmation and verifies receipt',
+        (t) async {
+      final s = _Team('a', 'admin');
+      await t.pumpWidget(app(s));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip(label));
+      await t.pumpAndSettle();
+      expect(s.writes, isEmpty);
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(s.writes, isEmpty);
+      await t.tap(find.byTooltip(label));
+      await t.pumpAndSettle();
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+      expect(
+          s.writes.single['path'], 'organizations/a/invites/private/actions');
+      expect(s.writes.single['action'], label.toLowerCase());
+      expect(
+          find.text(
+              label == 'Resend' ? 'Invitation resent.' : 'Invitation revoked.'),
+          findsOneWidget);
+    });
+  }
+  for (final failure in ['denied', 'replaced', 'receipt', 'scope']) {
+    testWidgets('Invite action fails closed on $failure', (t) async {
+      final s = _Team('a', 'owner');
+      await t.pumpWidget(app(s));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Revoke'));
+      await t.pumpAndSettle();
+      if (failure == 'denied') s.denied = true;
+      if (failure == 'replaced') s.inviteId = 'replacement';
+      if (failure == 'receipt') s.wrongReceipt = true;
+      if (failure == 'scope') {
+        await t.pumpWidget(app(_Team('b', 'reader')));
+        await t.pumpAndSettle();
+      }
+      await t.tap(find.text('Revoke'));
+      await t.pumpAndSettle();
+      expect(s.writes, hasLength(failure == 'receipt' ? 1 : 0));
+      expect(find.text('Invitation revoked.'), findsNothing);
+      if (failure != 'scope')
+        expect(find.text('Invitation change unconfirmed.'), findsOneWidget);
+    });
+  }
   testWidgets('Late admin reads never replace a new workspace', (t) async {
     final first = _Team('a', 'admin')..wait = Completer<Object?>();
     final second = _Team('b', 'reader');

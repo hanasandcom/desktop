@@ -26,6 +26,7 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `building.2` | `business` | main | 299-OrganizationApiKeysNativePanel.swift L60
 `calendar` | `calendar_today_outlined` | gallery_pane | 442-PublicArticleNativePanel.swift L179
 `camera` | `camera_alt_outlined` | scan_camera | 421-DocumentScannerNativePanel.swift L36
+`xmark.circle` | `cancel_outlined` | pending_invites | 421-DocumentScannerNativePanel.swift L157
 `sparkles` | `chat_bubble_outline` | destinations | 005-DesktopSection.swift L46
 `checkmark` | `check` | gallery_pane, local_review, logs, mail_extras, mail_pane, main, notes_pane | 299-OrganizationApiKeysNativePanel.swift L148
 `checkmark.circle.fill` | `check_circle` | status_pane | MailAttachmentStrip.swift L66
@@ -121,7 +122,7 @@ AppKit | Portable glyph | Flutter files | Example Swift literal
 `magnifyingglass` | `search_off` | mail_pane | 446-CasesDevelopmentNativePanel.swift L195
 `magnifyingglass` | `search_rounded` | desktop_style | 446-CasesDevelopmentNativePanel.swift L195
 `checkmark.circle` | `select_all` | mail_pane | 138-RecentTestsNativePanel+Part02.swift L35
-`paperplane` | `send_outlined` | chat_queue, mail_pane | 310-ThreatDeliveryHistoryNativePanel.swift L140
+`paperplane` | `send_outlined` | chat_queue, mail_pane, pending_invites | 310-ThreatDeliveryHistoryNativePanel.swift L140
 `gearshape` | `settings_outlined` | mail_pane | 005-DesktopSection.swift L56
 `chart.xyaxis.line` | `show_chart` | chat_visual | 141-VMsNativePanel.swift L465
 `folder` | `source_outlined` | destinations | 435-NativeSharePreview.swift L41

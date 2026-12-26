@@ -78,6 +78,7 @@ class DesktopIcon extends StatelessWidget {
     Icons.light_mode_outlined: 'sun.max',
     Icons.more_horiz: 'ellipsis',
     Icons.expand_more: 'chevron.down',
+    Icons.cancel_outlined: 'xmark.circle',
     Icons.clear: 'xmark.circle.fill',
     Icons.business: 'building.2',
     Icons.chevron_right: 'chevron.right',

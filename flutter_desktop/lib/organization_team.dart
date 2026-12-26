@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'desktop_style.dart';
 import 'desktop_theme.dart';
@@ -6,11 +7,13 @@ import 'destinations.dart';
 import 'session.dart';
 
 part 'team_invites.dart';
+part 'pending_invites.dart';
 
 typedef TeamEntry = ({String name, String id, String role, bool invitation});
 const _roles = {'owner', 'admin', 'content', 'reader'};
 
-Future<List<TeamEntry>> loadTeam(DesktopSession session) async {
+Future<List<TeamEntry>> loadTeam(DesktopSession session,
+    {Map<TeamEntry, String>? targets}) async {
   final id = session.organization;
   if (id == 'personal' ||
       !RegExp(r'^[a-zA-Z0-9_-]{1,128}$').hasMatch(id) ||
@@ -56,13 +59,22 @@ Future<List<TeamEntry>> loadTeam(DesktopSession session) async {
       final email = invite['email'];
       if (email is! String || email.trim().isEmpty)
         throw const FormatException();
-      // Never retain invitation IDs, acceptance links, or tokens in the view.
-      rows.add((
+      // Keep the opaque mutation target separate from searchable display data.
+      final entry = (
         name: email,
         id: '',
         role: invite['role'] as String,
         invitation: true
-      ));
+      );
+      final target = invite['id'];
+      if (targets != null &&
+          target is String &&
+          RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(target)) {
+        if (targets.containsKey(entry) || !seen.add('invite:$target'))
+          throw const FormatException();
+        targets[entry] = target;
+      }
+      rows.add(entry);
     }
   }
   return rows;
@@ -81,6 +93,9 @@ class _TeamState extends State<OrganizationTeam> with WidgetsBindingObserver {
   int generation = 0;
   bool visible = false, active = true;
   List<TeamEntry>? rows;
+  Map<TeamEntry, String> targets = {};
+  bool managing = false;
+  void setManaging(bool value) => setState(() => managing = value);
   bool failed = false, inviting = false;
   @override
   void initState() {
@@ -111,6 +126,7 @@ class _TeamState extends State<OrganizationTeam> with WidgetsBindingObserver {
     if (old.session != widget.session) {
       draft = _InviteDraft();
       inviting = false;
+      managing = false;
       search.clear();
       refresh();
     }
@@ -129,12 +145,18 @@ class _TeamState extends State<OrganizationTeam> with WidgetsBindingObserver {
     final revision = ++generation;
     setState(() {
       rows = null;
+      targets = {};
       failed = false;
     });
     if (!visible || !active) return;
     try {
-      final next = await loadTeam(widget.session);
-      if (mounted && revision == generation) setState(() => rows = next);
+      final ids = <TeamEntry, String>{};
+      final next = await loadTeam(widget.session, targets: ids);
+      if (mounted && revision == generation)
+        setState(() {
+          rows = next;
+          targets = ids;
+        });
     } catch (_) {
       if (mounted && revision == generation) setState(() => failed = true);
     }
@@ -198,12 +220,16 @@ class _TeamState extends State<OrganizationTeam> with WidgetsBindingObserver {
                       IconButton(
                           tooltip: tr('Invite members', 'Inviter medlemmer',
                               'Invitar miembros'),
-                          onPressed: () => setState(() => inviting = true),
+                          onPressed: managing
+                              ? null
+                              : () => setState(() => inviting = true),
                           icon: const DesktopIcon(Icons.add, size: 17)),
                     IconButton(
                         tooltip: MaterialLocalizations.of(context)
                             .refreshIndicatorSemanticLabel,
-                        onPressed: rows == null && !failed ? null : refresh,
+                        onPressed: managing || rows == null && !failed
+                            ? null
+                            : refresh,
                         icon: const DesktopIcon(Icons.refresh, size: 17))
                   ]),
                   const SizedBox(height: 12),
@@ -285,7 +311,11 @@ class _TeamState extends State<OrganizationTeam> with WidgetsBindingObserver {
                                                         style: TextStyle(
                                                             color: palette
                                                                 .textSecondary,
-                                                            fontSize: 12))
+                                                            fontSize: 12)),
+                                                    if (manager &&
+                                                        targets
+                                                            .containsKey(entry))
+                                                      ...actions(entry, palette)
                                                   ])),
                                               Divider(
                                                   height: 1, color: style.rule)
