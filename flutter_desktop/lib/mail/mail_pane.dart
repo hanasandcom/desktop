@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -750,7 +751,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   }
 
   Widget _folderMenu() => PopupMenuButton<(bool, String)>(
-        icon: const Icon(Icons.view_sidebar_outlined, size: 20),
+        icon: const DesktopIcon(Icons.view_sidebar_outlined, size: 18),
         tooltip: tr('Mailboxes', 'Postkasser', 'Buzones'),
         enabled: !_writing && (_folders.isNotEmpty || _accounts.isNotEmpty),
         itemBuilder: (context) => [

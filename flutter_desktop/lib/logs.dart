@@ -1,25 +1,41 @@
+import 'desktop_icon.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'destinations.dart';
 import 'session.dart';
+import 'desktop_style.dart';
 import 'inventory/sample_time.dart';
 
 // Mirrors organizationPagePolicy. Every read still requires server authorization.
 const logsOrganization = '3e735e7b-4d7f-444d-9806-231fa26cfcec';
 
 class LogPane extends StatefulWidget {
-  const LogPane({super.key, required this.session});
+  const LogPane(
+      {super.key, required this.session, this.initialFeed = LogFeed.search});
   final DesktopSession session;
+  final LogFeed initialFeed;
   @override
   State<LogPane> createState() => _LogPaneState();
 }
 
-enum _Feed { search, realtime, errors }
+enum LogFeed {
+  search,
+  realtime,
+  errors;
+
+  static LogFeed? fromPath(String query) =>
+      switch (Destination.normalize(query)) {
+        'logs/realtime' => realtime,
+        'logs/errors' => errors,
+        'logs/search' => search,
+        _ => null
+      };
+}
 
 class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
   final search = TextEditingController();
   final scroll = ScrollController();
-  _Feed feed = _Feed.search;
+  late LogFeed feed = widget.initialFeed;
   final rows = <String, Map>{};
   int generation = 0;
   Timer? timer;
@@ -34,6 +50,7 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    scroll.addListener(more);
     WidgetsBinding.instance.addObserver(this);
     final state = WidgetsBinding.instance.lifecycleState;
     foreground = state == null || state == AppLifecycleState.resumed;
@@ -59,7 +76,19 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
     timer?.cancel();
     generation++;
     busy = false;
-    if (active) load();
+    if (active) load(background: true);
+  }
+
+  void more() {
+    if (mounted &&
+        active &&
+        !busy &&
+        !failed &&
+        cursor != null &&
+        scroll.hasClients &&
+        scroll.position.extentAfter < 140) {
+      load(older: true);
+    }
   }
 
   @override
@@ -72,7 +101,7 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  void reset(_Feed next) {
+  void reset(LogFeed next) {
     timer?.cancel();
     generation++;
     busy = false;
@@ -85,12 +114,12 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
     load();
   }
 
-  Future<void> load({bool older = false}) async {
+  Future<void> load({bool older = false, bool background = false}) async {
     if (!active || busy) return;
     timer?.cancel();
     final request = ++generation;
-    final errors = feed == _Feed.errors;
-    final live = feed == _Feed.realtime;
+    final errors = feed == LogFeed.errors;
+    final live = feed == LogFeed.realtime;
     setState(() {
       busy = true;
       failed = false;
@@ -105,7 +134,7 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
           'paginate': '1',
           'hql': 'Logs | take 100',
           'hours': live ? '1' : '24',
-          if (live) 'realtime': '1',
+          // realtime=1 on the server is a high/critical severity filter.
           if (older && cursor != null) 'cursor': cursor!,
         }
       });
@@ -118,6 +147,11 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
         page["${row['source'] ?? ''}:$id"] = row;
       }
       final next = response['next_cursor'];
+      // Revalidate access on return without displacing a reader in history.
+      if (background &&
+          rows.isNotEmpty &&
+          scroll.hasClients &&
+          scroll.offset > 0) return;
       if (!older) rows.clear();
       rows.addAll(page);
       expanded.retainAll(rows.keys);
@@ -137,8 +171,14 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
         setState(() {
           busy = false;
         });
-        if (live && active && !failed && !older) {
-          timer = Timer(const Duration(seconds: 10), () => load());
+        if (!failed && cursor != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && request == generation) more();
+          });
+        }
+        if (live && active && !failed) {
+          timer =
+              Timer(const Duration(seconds: 10), () => load(background: true));
         }
       }
     }
@@ -148,44 +188,75 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     if (widget.session.organization != logsOrganization)
       return const SizedBox.shrink();
+    final style = DesktopStyle(context);
     final labels = [
-      context.tr('Search', 'Søk', 'Buscar'),
+      context.tr('Events', 'Hendelser', 'Eventos'),
       context.tr('Realtime', 'Sanntid', 'Tiempo real'),
       context.tr('Errors', 'Feil', 'Errores')
     ];
     final entries = rows.entries.toList();
     return Column(children: [
       Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: Row(children: [
-            DropdownButton<_Feed>(
-                value: feed,
-                items: [
-                  for (final f in _Feed.values)
-                    DropdownMenuItem(value: f, child: Text(labels[f.index]))
-                ],
-                onChanged: (v) {
-                  if (v != null && v != feed) reset(v);
-                }),
-            const SizedBox(width: 16),
-            Expanded(
-                child: TextField(
-                    controller: search,
-                    onSubmitted: (_) => reset(feed),
-                    decoration: InputDecoration(
-                        hintText: context.tr(
-                            'Search logs', 'Søk i logger', 'Buscar registros'),
-                        isDense: true,
-                        prefixIcon: IconButton(
-                            tooltip: labels.first,
-                            onPressed: () => reset(feed),
-                            icon: const Icon(Icons.search))))),
-            IconButton(
-                tooltip: MaterialLocalizations.of(context)
-                    .refreshIndicatorSemanticLabel,
-                onPressed: busy ? null : () => load(),
-                icon: const Icon(Icons.refresh))
-          ])),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+          child: SizedBox(
+              height: 34,
+              child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    MenuAnchor(
+                        style: MenuStyle(
+                            backgroundColor: WidgetStatePropertyAll(
+                                style.colors.surfaceContainerLow),
+                            side: WidgetStatePropertyAll(
+                                BorderSide(color: style.rule)),
+                            shape: const WidgetStatePropertyAll(
+                                RoundedRectangleBorder(
+                                    borderRadius: DesktopStyle.radius))),
+                        menuChildren: [
+                          for (final item in LogFeed.values)
+                            MenuItemButton(
+                                leadingIcon: SizedBox(
+                                    width: 16,
+                                    child: item == feed
+                                        ? const DesktopIcon(Icons.check,
+                                            size: 15)
+                                        : null),
+                                onPressed: () {
+                                  if (item != feed) reset(item);
+                                },
+                                child: Text(labels[item.index],
+                                    style: DesktopStyle.label))
+                        ],
+                        builder: (context, controller, _) => TextButton(
+                            style: style.button,
+                            onPressed: () => controller.isOpen
+                                ? controller.close()
+                                : controller.open(),
+                            child: Row(children: [
+                              Text(labels[feed.index]),
+                              const SizedBox(width: 9),
+                              DesktopIcon(Icons.unfold_more_rounded,
+                                  size: 15, color: style.muted)
+                            ]))),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: TextField(
+                            controller: search,
+                            onSubmitted: (_) => reset(feed),
+                            style: DesktopStyle.label,
+                            textAlignVertical: TextAlignVertical.center,
+                            decoration: style.search(context.tr('Search logs',
+                                'Søk i logger', 'Buscar registros')))),
+                    const SizedBox(width: 8),
+                    IconButton(
+                        tooltip: MaterialLocalizations.of(context)
+                            .refreshIndicatorSemanticLabel,
+                        onPressed: busy ? null : () => load(),
+                        style: style.button,
+                        icon: DesktopIcon(Icons.refresh_rounded,
+                            size: 17, color: style.muted))
+                  ]))),
+      Divider(height: 1, thickness: .5, color: style.rule),
       if (busy) const LinearProgressIndicator(minHeight: 2),
       if (failed)
         TextButton(
@@ -207,13 +278,8 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
                 controller: scroll,
                 child: ListView.builder(
                     controller: scroll,
-                    itemCount: entries.length + (cursor == null ? 0 : 1),
+                    itemCount: entries.length,
                     itemBuilder: (context, i) {
-                      if (i == entries.length)
-                        return TextButton(
-                            onPressed: busy ? null : () => load(older: true),
-                            child: Text(context.tr('Older events',
-                                'Eldre hendelser', 'Eventos anteriores')));
                       final e = entries[i];
                       final row = e.value;
                       final event = row['normalized'] is Map
@@ -234,37 +300,89 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
                         event['host'],
                         event['severity'] ?? event['level'],
                         event['status_code'],
-                        stamp
                       ].whereType<Object>().join(' · ');
-                      return ExpansionTile(
+                      final open = expanded.contains(e.key);
+                      return Material(
                           key: ValueKey(e.key),
-                          dense: true,
-                          initiallyExpanded: expanded.contains(e.key),
-                          onExpansionChanged: (open) => setState(() {
-                                if (open) {
-                                  expanded.add(e.key);
-                                } else {
-                                  expanded.remove(e.key);
-                                }
-                              }),
-                          title: expanded.contains(e.key)
-                              ? SelectableText(message)
-                              : Text(message,
-                                  maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(details,
-                              maxLines: 1, overflow: TextOverflow.ellipsis),
-                          children: [
-                            Align(
-                                alignment: Alignment.centerLeft,
-                                child: Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                        16, 0, 16, 14),
-                                    child: SelectableText([
-                                      'ID ${row["id"]}',
-                                      event['error_code'],
-                                      event['request_id']
-                                    ].whereType<Object>().join(' · '))))
-                          ]);
+                          color: open
+                              ? style.colors.surfaceContainerLow
+                              : Colors.transparent,
+                          child: InkWell(
+                              hoverColor: style.theme.accentSoft,
+                              onTap: () => setState(() {
+                                    if (open) {
+                                      expanded.remove(e.key);
+                                    } else {
+                                      expanded.add(e.key);
+                                    }
+                                  }),
+                              child: Container(
+                                  margin: const EdgeInsets.symmetric(
+                                      horizontal: 18),
+                                  decoration: BoxDecoration(
+                                      border: Border(
+                                          bottom: BorderSide(
+                                              color: style.rule, width: .5))),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 11),
+                                  child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Padding(
+                                            padding: const EdgeInsets.only(
+                                                top: 1, right: 7),
+                                            child: DesktopIcon(
+                                                open
+                                                    ? Icons
+                                                        .keyboard_arrow_down_rounded
+                                                    : Icons
+                                                        .keyboard_arrow_right_rounded,
+                                                size: 16,
+                                                color: style.muted)),
+                                        Expanded(
+                                            child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                              if (open)
+                                                SelectableText(message,
+                                                    style: DesktopStyle.label)
+                                              else
+                                                Text(message,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: DesktopStyle.label),
+                                              if (details.isNotEmpty) ...[
+                                                const SizedBox(height: 3),
+                                                Text(details,
+                                                    style: style.secondary,
+                                                    maxLines: open ? null : 1,
+                                                    overflow: open
+                                                        ? null
+                                                        : TextOverflow.ellipsis)
+                                              ],
+                                              if (open) ...[
+                                                const SizedBox(height: 6),
+                                                SelectableText(
+                                                    [
+                                                      'ID ${row["id"]}',
+                                                      event['error_code'],
+                                                      event['request_id']
+                                                    ]
+                                                        .whereType<Object>()
+                                                        .join(' · '),
+                                                    style: style.secondary)
+                                              ]
+                                            ])),
+                                        const SizedBox(width: 12),
+                                        Text(stamp,
+                                            style: style.secondary.copyWith(
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures()
+                                                ]))
+                                      ]))));
                     })))
     ]);
   }

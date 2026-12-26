@@ -25,7 +25,8 @@ class DesktopStyle {
       hintStyle: label.copyWith(color: muted),
       filled: true,
       fillColor: theme.field,
-      prefixIcon: DesktopIcon(Icons.search_rounded, size: 18, color: muted),
+      prefixIcon: Center(
+          child: DesktopIcon(Icons.search_rounded, size: 18, color: muted)),
       prefixIconConstraints:
           const BoxConstraints.tightFor(width: 34, height: 32),
       isDense: true,

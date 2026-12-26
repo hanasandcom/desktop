@@ -1,3 +1,6 @@
+import 'desktop_style.dart';
+import 'desktop_theme.dart';
+import 'desktop_icon.dart';
 import 'logs.dart';
 import 'monitoring/cases.dart';
 import 'profile_ssh.dart';
@@ -24,17 +27,14 @@ import 'destinations.dart';
 export 'destinations.dart' show Destination;
 
 part 'navigation.dart';
+part 'settings_view.dart';
 
 const version = '0.1.174';
 const languages = {'en': 'English', 'es': 'Español', 'nb': 'Norsk'};
-const palettes = {
-  'Obsidian': [0xff0b0c0b, 0xff121311, 0xff20211f, 0xfff1f3ee, 0xff383a35],
-  'Graphite': [0xff101112, 0xff17181a, 0xff232528, 0xfff3f5f8, 0xff36393f],
-  'Light': [0xffe3e5e7, 0xffe9ebed, 0xfff5f5f4, 0xff24262a, 0xffd5d7da],
-};
-
+final palettes = DesktopTheme.palettes;
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await DesktopIcon.prepare();
   runApp(DesktopApp(await SharedPreferences.getInstance()));
 }
 
@@ -61,27 +61,13 @@ class _DesktopAppState extends State<DesktopApp> {
 
   @override
   Widget build(BuildContext context) {
-    final p =
-        (palettes[palette] ?? palettes.values.first).map(Color.new).toList();
-    final colors = ColorScheme.fromSeed(
-        seedColor: const Color(0xffe25b61),
-        brightness: palette == 'Light' ? Brightness.light : Brightness.dark,
-        primary: const Color(0xffe25b61),
-        surface: p[0],
-        onSurface: p[3],
-        surfaceContainer: p[2],
-        surfaceContainerLow: p[1],
-        outlineVariant: p[4]);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Hanasand',
       locale: Locale(language),
       supportedLocales: languages.keys.map((code) => Locale(code)),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(
-          colorScheme: colors,
-          visualDensity: VisualDensity.compact,
-          dividerColor: p[4]),
+      theme: (palettes[palette] ?? palettes.values.first).data,
       home: DesktopShell(palette, change),
     );
   }
@@ -96,6 +82,10 @@ class DesktopShell extends StatefulWidget {
 }
 
 class _DesktopShellState extends State<DesktopShell> {
+  LogFeed requestedFeed = LogFeed.search;
+  int feedRequest = 0;
+  final collapsed = <String>{};
+  String filter = "";
   Destination current = Destination.settings;
   Map<String, dynamic>? mailTarget;
 
@@ -113,14 +103,19 @@ class _DesktopShellState extends State<DesktopShell> {
       (page != Destination.logs || session?.organization == logsOrganization);
   void select(Destination next) => setState(() {
         if (!available(next)) return;
-        if (next == Destination.chat) showHistory = true;
+        if (next == Destination.chat) {
+          showHistory = true;
+          filter = "";
+        }
         visited.add(next);
         current = next;
       });
   void authenticate(DesktopSession? value) {
     if (session != null) ChatPane.endSession(session!);
     setState(() {
+      filter = "";
       showHistory = true;
+      requestedFeed = LogFeed.search;
       mailTarget = null;
       session = value;
       visited.removeWhere((page) => page.requiresSession);
@@ -138,43 +133,119 @@ class _DesktopShellState extends State<DesktopShell> {
     };
     final colors = Theme.of(context).colorScheme;
     final expanded = wide && MediaQuery.sizeOf(context).width >= 800;
+    final style = DesktopTheme.of(context);
     final scope = (s?.userId, s?.organization);
     Widget destination(Destination page) {
       final item = labels[page]!;
       final account = page == Destination.settings;
       final selected = current == page;
       return Padding(
-          padding: const EdgeInsets.all(5),
+          padding:
+              EdgeInsets.symmetric(horizontal: expanded ? 16 : 6, vertical: 2),
           child: Tooltip(
               message: item.$2,
               child: Material(
-                  color:
-                      selected ? colors.surfaceContainer : Colors.transparent,
+                  color: selected ? style.sidebarSelected : Colors.transparent,
                   borderRadius: BorderRadius.circular(8),
                   child: InkWell(
                       onTap: () => select(page),
                       child: SizedBox(
-                          height: 38,
+                          height: 32,
                           child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                if (expanded) const SizedBox(width: 12),
-                                Icon(item.$1,
-                                    size: 19,
-                                    color: selected && !account
-                                        ? colors.primary
-                                        : colors.onSurface),
+                                if (expanded) const SizedBox(width: 10),
+                                if (account && s != null && expanded)
+                                  SizedBox(
+                                      width: 18,
+                                      child: Center(
+                                          child: Text(
+                                              s.userId.characters
+                                                  .take(1)
+                                                  .toString()
+                                                  .toUpperCase(),
+                                              style: DesktopStyle.label
+                                                  .copyWith(
+                                                      fontSize: 11,
+                                                      color: style
+                                                          .textSecondary))))
+                                else
+                                  DesktopIcon(item.$1,
+                                      size: 20,
+                                      color: selected && !account
+                                          ? colors.primary
+                                          : style.textSecondary),
                                 if (expanded) ...[
-                                  const SizedBox(width: 12),
+                                  const SizedBox(width: 9),
                                   Expanded(
                                       child: Text(
                                           account && s != null
                                               ? s.userId
                                               : item.$2,
+                                          style: TextStyle(
+                                              fontSize: 13,
+                                              letterSpacing: 0,
+                                              fontWeight: selected
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w400,
+                                              color: selected
+                                                  ? style.text
+                                                  : style.textMuted),
                                           overflow: TextOverflow.ellipsis)),
-                                  if (account && s != null) const _BetaUsage(),
                                 ]
                               ]))))));
+    }
+
+    List<Widget> navigationRows() {
+      final items = Destination.matches(labels.keys, expanded ? filter : '')
+        ..remove(Destination.settings);
+      if (!expanded || filter.isNotEmpty || s == null)
+        return items.map(destination).toList();
+      final groups = {
+        'tools': (
+          context.tr('Tools', 'Verktøy', 'Herramientas'),
+          [Destination.notes, Destination.apiReference]
+        ),
+        'monitoring': (
+          context.tr('Monitoring', 'Overvåking', 'Monitoreo'),
+          [Destination.cases, Destination.logs, Destination.status]
+        )
+      };
+      final grouped = groups.values.expand((group) => group.$2).toSet();
+      return [
+        for (final page in items.where((p) => !grouped.contains(p))) ...[
+          if (page == Destination.repositories)
+            const Divider(height: 16, indent: 16, endIndent: 16),
+          destination(page)
+        ],
+        for (final entry in groups.entries)
+          if (entry.value.$2.any(items.contains)) ...[
+            InkWell(
+                onTap: () => setState(() {
+                      if (!collapsed.remove(entry.key))
+                        collapsed.add(entry.key);
+                    }),
+                child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
+                    child: Row(children: [
+                      Expanded(
+                          child: Text(entry.value.$1,
+                              style: DesktopStyle.label.copyWith(
+                                  fontSize: 11,
+                                  color: style.textSoft,
+                                  fontWeight: FontWeight.w600))),
+                      DesktopIcon(
+                          collapsed.contains(entry.key)
+                              ? Icons.chevron_right
+                              : Icons.expand_more,
+                          size: 14,
+                          color: style.textSoft)
+                    ]))),
+            if (!collapsed.contains(entry.key))
+              for (final page in entry.value.$2.where(items.contains))
+                destination(page)
+          ]
+      ];
     }
 
     void shortcut() {
@@ -189,6 +260,14 @@ class _DesktopShellState extends State<DesktopShell> {
                   height: 540,
                   child: CommandPalette(
                       labels: labels,
+                      openLogs: (feed) {
+                        Navigator.pop(dialogContext);
+                        if (s != session || !available(Destination.logs))
+                          return;
+                        requestedFeed = feed;
+                        feedRequest++;
+                        select(Destination.logs);
+                      },
                       openMail: (target) {
                         Navigator.pop(dialogContext);
                         if (s == session) openMail(target);
@@ -213,27 +292,38 @@ class _DesktopShellState extends State<DesktopShell> {
                     child: Row(children: [
               Container(
                   color: colors.surfaceContainerLow,
-                  width: expanded ? 210 : 54,
+                  width: expanded ? 228 : 54,
                   child: Column(children: [
                     SizedBox(
                         height: 56,
                         child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              if (expanded)
+                              if (expanded) ...[
+                                const SizedBox(width: 18),
+                                Image.asset('assets/hanasand-logo.png',
+                                    width: 28,
+                                    height: 28,
+                                    excludeFromSemantics: true),
+                                const SizedBox(width: 12),
                                 const Expanded(
-                                    child: Padding(
-                                        padding: EdgeInsets.only(left: 16),
-                                        child: Text('Hanasand',
-                                            style: TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 16)))),
+                                    child: Text('Hanasand',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 15,
+                                            letterSpacing: 0)))
+                              ],
                               IconButton(
-                                  icon: const Icon(Icons.view_sidebar_outlined),
+                                  constraints: const BoxConstraints.tightFor(
+                                      width: 28, height: 28),
+                                  padding: EdgeInsets.zero,
+                                  icon: DesktopIcon(Icons.view_sidebar_outlined,
+                                      size: 18, color: style.textSecondary),
                                   tooltip: context.tr(
                                       'Sidebar', 'Sidepanel', 'Barra lateral'),
                                   onPressed: () =>
                                       setState(() => wide = !wide)),
+                              if (expanded) const SizedBox(width: 18),
                             ])),
                     if (current == Destination.chat && s != null)
                       _ChatTabs(
@@ -257,6 +347,29 @@ class _DesktopShellState extends State<DesktopShell> {
                                             onOpen: () =>
                                                 Navigator.pop(ctx)))));
                           }),
+                    if (expanded && s != null && !(current == Destination.chat && showHistory))
+                      Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 7, 16, 4),
+                          child: SizedBox(
+                              height: 32,
+                              child: TextField(
+                                  key: ValueKey(scope),
+                                  style:
+                                      DesktopStyle.label.copyWith(fontSize: 12),
+                                  onChanged: (v) => setState(() => filter = v),
+                                  decoration: DesktopStyle(context).search(context.tr('Search tools and pages', 'Søk i verktøy og sider', 'Buscar herramientas y páginas')).copyWith(
+                                      hintStyle: DesktopStyle.label.copyWith(
+                                          fontSize: 12, color: style.textSoft),
+                                      prefixIcon: Center(
+                                          child: DesktopIcon(Icons.search,
+                                              size: 15, color: style.textSoft)),
+                                      prefixIconConstraints: const BoxConstraints.tightFor(
+                                          width: 26, height: 30),
+                                      filled: true,
+                                      fillColor: style.surface,
+                                      enabledBorder: OutlineInputBorder(
+                                          borderSide: BorderSide.none,
+                                          borderRadius: DesktopStyle.radius))))),
                     Expanded(
                         child: current == Destination.chat &&
                                 expanded &&
@@ -268,19 +381,103 @@ class _DesktopShellState extends State<DesktopShell> {
                                     key: ValueKey(scope),
                                     session: s,
                                     showNew: true))
-                            : ListView(padding: EdgeInsets.zero, children: [
-                                for (final item in labels.entries)
-                                  if (item.key != Destination.settings)
-                                    destination(item.key)
-                              ])),
-                    destination(Destination.settings),
+                            : ListView(
+                                padding: EdgeInsets.zero,
+                                children: navigationRows())),
+                    const Divider(height: 14, indent: 16, endIndent: 16),
+                    if (expanded && s != null)
+                      Row(children: [
+                        Expanded(child: destination(Destination.settings)),
+                        const _BetaUsage(),
+                        const SizedBox(width: 12)
+                      ])
+                    else
+                      destination(Destination.settings),
+                    const SizedBox(height: 10),
                   ])),
               const VerticalDivider(width: 1),
               Expanded(
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                    if (current != Destination.chat) ...[
+                    if (current == Destination.settings && s != null) ...[
+                      Container(
+                          height: 47,
+                          color: style.commandBar,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Row(children: [
+                            Text(labels[current]!.$2,
+                                style: DesktopStyle.label
+                                    .copyWith(fontWeight: FontWeight.w600)),
+                            const SizedBox(width: 16),
+                            TextButton.icon(
+                                onPressed: () => showDialog<void>(
+                                    context: context,
+                                    builder: (ctx) => Dialog(
+                                        child: ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                                maxWidth: 560),
+                                            child: SingleChildScrollView(
+                                                child: ProfileSsh(
+                                                    key: ObjectKey(s),
+                                                    session: s))))),
+                                icon: const DesktopIcon(
+                                    Icons.view_sidebar_outlined,
+                                    size: 17),
+                                label: Text(
+                                    context.tr(
+                                        'Tools', 'Verktøy', 'Herramientas'),
+                                    style: DesktopStyle.label
+                                        .copyWith(color: style.textSecondary))),
+                            ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 164),
+                                child: TextButton.icon(
+                                    onPressed: () =>
+                                        select(Destination.workspace),
+                                    icon: DesktopIcon(Icons.expand_more,
+                                        color: style.accent, size: 17),
+                                    label: Text(
+                                        s.organization.isEmpty ||
+                                                s.organization == 'personal'
+                                            ? context.tr('Personal',
+                                                'Personlig', 'Personal')
+                                            : labels[Destination.workspace]!.$2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: DesktopStyle.label))),
+                            const Spacer(),
+                            if (MediaQuery.sizeOf(context).width >= 800)
+                              MenuAnchor(
+                                  menuChildren: [
+                                    for (final lang in languages.entries)
+                                      MenuItemButton(
+                                          onPressed: () => widget.change(
+                                              'language', lang.key),
+                                          child: Text(lang.value))
+                                  ],
+                                  builder: (context, c, _) => IconButton(
+                                      tooltip: context.tr(
+                                          'Language', 'Språk', 'Idioma'),
+                                      onPressed: () =>
+                                          c.isOpen ? c.close() : c.open(),
+                                      icon: DesktopIcon(Icons.expand_more,
+                                          size: 15, color: style.accent))),
+                            IconButton(
+                                style: IconButton.styleFrom(
+                                    backgroundColor: style.card,
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(9))),
+                                tooltip: context.tr(
+                                    'Search tools and pages',
+                                    'Søk i verktøy og sider',
+                                    'Buscar herramientas y páginas'),
+                                onPressed: shortcut,
+                                icon: const DesktopIcon(Icons.more_horiz,
+                                    size: 18))
+                          ])),
+                      const Divider(height: 1)
+                    ] else if (current != Destination.chat) ...[
                       Padding(
                           padding: const EdgeInsets.all(16),
                           child: Text(labels[current]!.$2,
@@ -338,7 +535,9 @@ class _DesktopShellState extends State<DesktopShell> {
                                                 session: s!,
                                                 target: mailTarget)),
                                         Destination.logs => LogPane(
-                                            key: ValueKey(scope), session: s!),
+                                            key: ValueKey((scope, feedRequest)),
+                                            initialFeed: requestedFeed,
+                                            session: s!),
                                         Destination.cases => MonitoringCases(
                                             key: ValueKey(scope), session: s!),
                                         Destination.infra => VmInventory(
@@ -448,6 +647,9 @@ class _PreferencesState extends State<Preferences> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.session != null)
+      return _SignedInSettings(
+          widget.session!, widget.palette, widget.change, busy ? null : logout);
     final lang = Localizations.localeOf(context).languageCode;
     final colors = Theme.of(context).colorScheme;
     final form = Column(
@@ -495,16 +697,7 @@ class _PreferencesState extends State<Preferences> {
                     onPressed: busy ? null : login,
                     child: Text(
                         context.tr('Sign in', 'Logg inn', 'Iniciar sesión')))),
-          ] else
-            ListTile(
-                title: Text(widget.session!.userId),
-                trailing: TextButton(
-                    onPressed: busy ? null : logout,
-                    child: Text(
-                        context.tr('Log out', 'Logg ut', 'Cerrar sesión')))),
-          if (widget.session != null)
-            ProfileSsh(
-                key: ObjectKey(widget.session), session: widget.session!),
+          ],
           const Divider(height: 32),
           Text(context.tr('Language', 'Språk', 'Idioma')),
           const SizedBox(height: 6),

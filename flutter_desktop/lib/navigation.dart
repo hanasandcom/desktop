@@ -6,10 +6,12 @@ class CommandPalette extends StatefulWidget {
       required this.labels,
       required this.session,
       this.openMail,
+      this.openLogs,
       required this.select});
   final Map<Destination, (IconData, String)> labels;
   final DesktopSession? session;
   final ValueChanged<Destination> select;
+  final ValueChanged<LogFeed>? openLogs;
   final ValueChanged<Map<String, dynamic>>? openMail;
   @override
   State<CommandPalette> createState() => _CommandPaletteState();
@@ -36,7 +38,14 @@ class _CommandPaletteState extends State<CommandPalette> {
     final length = options.length + (ask ? 1 : 0);
     void activate(int i) {
       if (i < options.length) {
-        widget.select(options[i]);
+        final feed = LogFeed.fromPath(query);
+        if (options[i] == Destination.logs &&
+            feed != null &&
+            widget.openLogs != null) {
+          widget.openLogs!(feed);
+        } else {
+          widget.select(options[i]);
+        }
       } else if (ask) {
         setState(() => asking = true);
       }
@@ -76,7 +85,7 @@ class _CommandPaletteState extends State<CommandPalette> {
                       }),
                   onSubmitted: (_) => activate(index),
                   decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search),
+                      prefixIcon: const DesktopIcon(Icons.search),
                       hintText: context.tr('Search', 'Søk', 'Buscar'))))),
       Expanded(
           child: SingleChildScrollView(
@@ -85,14 +94,14 @@ class _CommandPaletteState extends State<CommandPalette> {
           ListTile(
               key: index == i ? _active : null,
               selected: index == i,
-              leading: Icon(widget.labels[options[i]]!.$1),
+              leading: DesktopIcon(widget.labels[options[i]]!.$1),
               title: Text(widget.labels[options[i]]!.$2),
               onTap: () => activate(i)),
         if (ask)
           ListTile(
               key: index == options.length ? _active : null,
               selected: index == options.length,
-              leading: const Icon(Icons.auto_awesome),
+              leading: const DesktopIcon(Icons.auto_awesome),
               title: Text(context.tr('Ask AI', 'Spør KI', 'Preguntar a la IA')),
               onTap: () => activate(options.length))
       ])))
@@ -126,7 +135,7 @@ class _ChatTabs extends StatelessWidget {
                       child: SizedBox(
                           height: 36,
                           width: expanded ? null : 42,
-                          child: Icon(icon,
+                          child: DesktopIcon(icon,
                               size: 19,
                               semanticLabel: title,
                               color: selected
@@ -178,6 +187,6 @@ class _BetaUsage extends StatelessWidget {
                 border: Border.all(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                     width: 1.5)),
-            child: const Icon(Icons.all_inclusive, size: 14)));
+            child: const DesktopIcon(Icons.all_inclusive, size: 14)));
   }
 }
