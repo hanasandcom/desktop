@@ -95,6 +95,44 @@ Future<void> _connect(WidgetTester tester, _Session session) async {
 }
 
 void main() {
+  testWidgets(
+      'Live metadata updates preserve the selected conversation and reject stale titles',
+      (tester) async {
+    final session = _Session();
+    await _connect(tester, session);
+    final store = ChatStore.of(session);
+    final thread = store.threads['read']!;
+    store.select(thread);
+    final event = {
+      'type': 'conversation_updated',
+      'conversationId': 'read',
+      'title': 'New title',
+      'updatedAt': '2026-01-02T00:00:00Z',
+      'archived': false,
+      'pinned': true,
+      'sidebarPinnedAt': '2026-01-02T00:00:00Z'
+    };
+    session.sockets.single.emit(event);
+    await tester.pump();
+    expect(store.selected, same(thread));
+    expect(thread.title, 'New title');
+    expect(thread.pinned, isTrue);
+    session.sockets.single.emit(
+        {...event, 'title': 'Stale', 'updatedAt': '2026-01-01T00:00:00Z'});
+    await tester.pump();
+    expect(thread.title, 'New title');
+    session.sockets.single.emit({
+      ...event,
+      'archived': true,
+      'archivedAt': '2026-01-03T00:00:00Z',
+      'updatedAt': '2026-01-03T00:00:00Z'
+    });
+    await tester.pump();
+    expect(store.threads, isEmpty);
+    expect(store.selected, isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('Only public prose survives stream cuts, history and malformed tools',
       () {
     const trace = '<tool_call>{"name":"private"}</tool_call>';

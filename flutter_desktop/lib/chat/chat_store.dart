@@ -186,7 +186,7 @@ class ChatStore extends ChangeNotifier {
     if (!_authenticated) return;
     final thread = selected;
     if (type == 'conversation_updated') {
-      if (pending == null) reload();
+      _updateHistory(event);
       return;
     }
     if (thread == null ||
@@ -243,6 +243,50 @@ class ChatStore extends ChangeNotifier {
         ..pending = false
         ..label = ''
         ..failed = type == 'prompt_error';
+    }
+    notifyListeners();
+  }
+
+  void _updateHistory(ChatJson event) {
+    final id = chatId(event['conversationId']);
+    final updatedAt = DateTime.tryParse(text(event['updatedAt']));
+    final pinned = event['pinned'];
+    final archived = event['archived'];
+    final title = event['title'];
+    if (id.isEmpty ||
+        updatedAt == null ||
+        title is! String ||
+        pinned is! bool ||
+        archived is! bool) return;
+    bool consistent(bool enabled, Object? date) =>
+        enabled ? DateTime.tryParse(text(date)) != null : date == null;
+    if (!consistent(pinned, event['sidebarPinnedAt']) ||
+        !consistent(archived, event['archivedAt'])) return;
+    final thread = threads[id];
+    if (thread == null) {
+      if (!archived && pending == null) reload();
+      return;
+    }
+    if (thread.updatedAt?.isAfter(updatedAt) == true) return;
+    // Reject older workspace responses without replacing the active turn.
+    ++_revision;
+    thread
+      ..title = title
+      ..pinned = pinned
+      ..updatedAt = updatedAt;
+    if (archived) {
+      threads.remove(id);
+      if (selected == thread && pending == null) select(null);
+    } else {
+      final ordered = threads.values.toList()
+        ..sort((a, b) {
+          if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+          return (b.updatedAt?.microsecondsSinceEpoch ?? 0)
+              .compareTo(a.updatedAt?.microsecondsSinceEpoch ?? 0);
+        });
+      threads
+        ..clear()
+        ..addEntries(ordered.map((t) => MapEntry(t.id, t)));
     }
     notifyListeners();
   }

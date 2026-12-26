@@ -130,6 +130,7 @@ class ChatThread {
   String title;
   final bool writable;
   bool pinned;
+  DateTime? updatedAt;
   final lines = <String, ChatLine>{};
 
   static List<ChatThread> history(Object? workspace, String userId) {
@@ -151,7 +152,8 @@ class ChatThread {
           ? ['owner', 'editor'].contains(collab['role'])
           : c['ownerId'] == userId;
       final thread = ChatThread(c['id'], text(c['title']),
-          writable: writable, pinned: pinned(c));
+          writable: writable, pinned: pinned(c))
+        ..updatedAt = DateTime.tryParse(text(c['updatedAt']));
       for (final row in rows(c['messages'])) {
         final line = ChatLine.read(row);
         if (line != null) thread.lines[line.id] = line;
