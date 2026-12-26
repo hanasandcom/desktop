@@ -152,6 +152,8 @@ void main() {
       await tap(find.text('README.md'));
       expect(find.text('A coastal project'), findsOneWidget);
       expect(find.textContaining('21.12.26'), findsOneWidget);
+      await tap(find.byTooltip('Refresh'));
+      expect(find.text('A coastal project'), findsOneWidget);
       await tap(find.byTooltip('Repository actions'));
       await tap(find.text('Delete repository coast'));
       await tap(find.text('Cancel'));
@@ -164,6 +166,22 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+  testWidgets('refresh drops a file when it disappears from the verified tree',
+      (t) async {
+    final session = RepoFixture();
+    await t.pumpWidget(
+        MaterialApp(home: Scaffold(body: RepositoriesPane(session: session))));
+    await t.pumpAndSettle();
+    for (final title in ['coast', 'README.md']) {
+      await t.tap(find.text(title).first);
+      await t.pumpAndSettle();
+    }
+    session.node = 'replacement';
+    await t.tap(find.byTooltip('Refresh'));
+    await t.pumpAndSettle();
+    expect(find.text('A coastal project'), findsNothing);
+    expect(find.text('README.md'), findsOneWidget);
+  });
   testWidgets('late list cannot cross sign-in boundaries', (t) async {
     final first = RepoFixture()..gate = Completer<void>();
     Future<void> mount(RepoFixture session) => t.pumpWidget(

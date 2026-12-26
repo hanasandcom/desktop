@@ -79,12 +79,42 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
     }
   }
 
-  Future<void> refresh() => load((api) async {
+  Future<void> refresh({bool preserve = false}) => load((api) async {
+        final previous = preserve ? selection : null;
+        final rootId = tree?.root.id;
+        final fileId = file?.id;
+        final query = preserve ? filter.text : '';
+
         clear();
         projects = [];
         final result = await api.list();
         api.check();
         projects = result;
+        if (previous == null) {
+          filter.text = query;
+          return;
+        }
+        final repo = result
+            .where(
+                (r) => r.owner == previous.owner && r.alias == previous.alias)
+            .firstOrNull;
+        if (repo == null) return;
+        final snapshot = await api.open(repo);
+        api.check();
+        if (snapshot.root.id != rootId) return;
+        final entry = snapshot.entries
+            .where((e) => !e.folder && e.id == fileId)
+            .firstOrNull;
+        final reopened = entry == null
+            ? null
+            : entry.id == rootId
+                ? snapshot.root
+                : await api.content(repo, snapshot, entry);
+        api.check();
+        selection = repo;
+        tree = snapshot;
+        file = reopened;
+        filter.text = query;
       });
   Future<void> select(Repository repo) => load((api) async {
         clear();
@@ -307,7 +337,7 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
                         style: Theme.of(context).textTheme.titleMedium)),
             IconButton(
                 tooltip: tr('Refresh', 'Oppdater', 'Actualizar'),
-                onPressed: busy ? null : refresh,
+                onPressed: busy ? null : () => refresh(preserve: true),
                 icon: const DesktopIcon(Icons.refresh, size: 16)),
             if (tree != null)
               PopupMenuButton<String>(
