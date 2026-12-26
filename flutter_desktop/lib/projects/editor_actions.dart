@@ -1,3 +1,4 @@
+import 'dart:convert';
 import '../desktop_icon.dart';
 import 'package:material_ui/material_ui.dart';
 import '../desktop_style.dart';
@@ -9,6 +10,50 @@ typedef EditorAction = ({
   int? offset,
   String? snippet
 });
+
+// Inspect the unsaved buffer, never a different revision from disk.
+List<EditorAction> fileDiagnostics(
+    String name, String text, String Function(String, String, String) tr) {
+  final items = <EditorAction>[];
+  void add(String title, int offset, int line) {
+    items.add((title: title, offset: offset, line: line, snippet: null));
+  }
+
+  if (text.trim().isEmpty) {
+    add(tr('Editor is empty', 'Tomt dokument', 'El editor está vacío'), 0, 1);
+    return items;
+  }
+  if (name.toLowerCase().endsWith('.json')) {
+    try {
+      jsonDecode(text);
+    } on FormatException catch (error) {
+      final offset = (error.offset ?? 0).clamp(0, text.length);
+      final line = '\n'.allMatches(text.substring(0, offset)).length + 1;
+      add(tr('Invalid JSON', 'Ugyldig JSON', 'JSON no válido'), offset, line);
+    }
+  }
+  var line = 1, lastTodoLine = 0;
+  for (final match in RegExp(r'\n|\bTODO\b').allMatches(text)) {
+    if (match[0] == '\n') {
+      line++;
+    } else if (lastTodoLine != line) {
+      lastTodoLine = line;
+      final end = text.indexOf('\n', match.start);
+      add(text.substring(match.start, end < 0 ? text.length : end).trimRight(),
+          match.start, line);
+    }
+  }
+  if (text.length > 8000 && text.characters.length > 8000) {
+    add(
+        tr(
+            'Large buffer. Consider splitting this file.',
+            'Vurder å dele opp denne store filen.',
+            'Considera dividir este archivo grande.'),
+        0,
+        1);
+  }
+  return items;
+}
 
 final _declaration = RegExp(
     r'^(?:(?:export|async|final|public|private|static|default|abstract) )*(?:class|struct|enum|interface|func|function|def|const|let|type|fn|extension)\s+');

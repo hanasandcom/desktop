@@ -471,20 +471,35 @@ class _ProjectsPaneState extends State<ProjectsPane> {
             })
       ]);
 
+  String get _diagnosticsLabel =>
+      tr('Diagnostics', 'Diagnostikk', 'Diagnósticos');
   String get _outlineLabel =>
       tr('File outline', 'Filoversikt', 'Esquema del archivo');
   String get _snippetLabel =>
       tr('Insert snippet', 'Sett inn kodebit', 'Insertar fragmento');
 
-  Future<void> _chooseAction(ProjectTab tab, {bool snippets = false}) async {
+  Future<void> _chooseAction(ProjectTab tab,
+      {bool snippets = false, bool diagnostics = false}) async {
     if (busy || current != tab || !TickerMode.valuesOf(context).enabled) return;
     final source = tab.editor.text;
+    final entries = diagnostics
+        ? fileDiagnostics(tab.file.name, source, tr)
+        : snippets
+            ? fileSnippets(tab.file.name)
+            : fileOutline(source);
+    if (diagnostics && entries.isEmpty) {
+      message(tr('No diagnostics.', 'Ingen merknader.', 'Sin diagnósticos.'));
+      return;
+    }
     final choice = await showDialog<EditorAction>(
         context: context,
         builder: (_) => EditorActions(
-            title: snippets ? _snippetLabel : _outlineLabel,
-            entries:
-                snippets ? fileSnippets(tab.file.name) : fileOutline(source)));
+            title: diagnostics
+                ? _diagnosticsLabel
+                : snippets
+                    ? _snippetLabel
+                    : _outlineLabel,
+            entries: entries));
     if (!mounted ||
         choice == null ||
         current != tab ||
@@ -561,6 +576,9 @@ class _ProjectsPaneState extends State<ProjectsPane> {
             enabled: !busy,
             onSelected: (key) {
               switch (key) {
+                case 'diagnostics':
+                  _chooseAction(t, diagnostics: true);
+                  break;
                 case 'outline':
                   _chooseAction(t);
                   break;
@@ -586,6 +604,8 @@ class _ProjectsPaneState extends State<ProjectsPane> {
               }
             },
             itemBuilder: (_) => [
+                  PopupMenuItem(
+                      value: 'diagnostics', child: Text(_diagnosticsLabel)),
                   PopupMenuItem(value: 'outline', child: Text(_outlineLabel)),
                   PopupMenuItem(value: 'snippet', child: Text(_snippetLabel)),
                   if (t.file.path != null)

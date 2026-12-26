@@ -24,11 +24,28 @@ void main() {
     await select('Insert snippet', 'TODO');
     final controller = t.widget<TextField>(field).controller!;
     expect(controller.text, '# Heading\nTODO: ');
+    await select('Diagnostics', 'TODO:');
+    expect(controller.selection.baseOffset, 10);
     await select('File outline', 'Heading');
     expect(controller.selection.baseOffset, 0);
     expect(controller.text, '# Heading\nTODO: ');
   });
 
+  test('Diagnostics use exact buffer offsets for malformed JSON and TODO lines',
+      () {
+    String en(String a, String b, String c) => a;
+    const text = '{"🌍":0,\r\n "next": }';
+    final issue = fileDiagnostics('sample.JSON', text, en).single;
+    expect(issue.offset, text.indexOf('}'));
+    expect(issue.line, 2);
+    expect(fileDiagnostics('ok.json', '[false]', en), isEmpty);
+    expect(fileDiagnostics('a', '  ', en).single.line, 1);
+    expect(fileDiagnostics('a', '🌍' * 8000, en), isEmpty);
+    expect(
+        fileDiagnostics('a', 'a' * 8001, en).single.title, contains('Large'));
+    final todos = fileDiagnostics('a', 'TODO TODO\nNOTODO\nTODO: next', en);
+    expect(todos.map((e) => e.line), [1, 3]);
+  });
   test('Outline keeps offsets across line endings and unicode', () {
     const text =
         '🌍\r\n  ## Menu\r\nexport async function order() {\n  pass\n}\n  def price():';
