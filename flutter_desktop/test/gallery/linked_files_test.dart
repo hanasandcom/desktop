@@ -201,6 +201,8 @@ void main() {
       expect(find.text('second'), findsOneWidget);
       expect(find.text('first'), findsNothing);
       expect(find.text('Save copy'), findsOneWidget);
+      expect(find.textContaining('You can save a local copy instead.'),
+          findsOneWidget);
     });
   }
 }

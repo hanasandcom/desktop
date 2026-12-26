@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 import '../desktop_icon.dart';
+import '../desktop_theme.dart';
 import '../destinations.dart';
 import 'cdn_preview.dart';
 
@@ -27,7 +28,8 @@ String containerExtension(CdnPreview file) {
 }
 
 class VideoPreview extends StatefulWidget {
-  const VideoPreview({super.key, required this.file});
+  const VideoPreview({super.key, required this.file, this.canSave = false});
+  final bool canSave;
   final CdnPreview file;
   @override
   State<VideoPreview> createState() => _VideoPreviewState();
@@ -117,11 +119,72 @@ class _VideoPreviewState extends State<VideoPreview> {
   Widget build(BuildContext context) {
     final tr = context.tr;
     final controller = player;
-    final unavailable = Text(tr('Video preview unavailable',
-        'Videoen kan ikke vises', 'Vista previa de vídeo no disponible'));
+    final theme = DesktopTheme.of(context);
+    final unavailable = Center(
+        child: SingleChildScrollView(
+            child: Container(
+                constraints: const BoxConstraints(maxWidth: 460),
+                decoration: BoxDecoration(
+                    color: theme.card,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: theme.divider)),
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                          tr(
+                              'Video preview unavailable',
+                              'Videoen kan ikke vises',
+                              'Vista previa de vídeo no disponible'),
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: theme.text)),
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        Container(
+                            width: 38,
+                            height: 38,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                                color: theme.accentSoft,
+                                borderRadius: BorderRadius.circular(14)),
+                            child: DesktopIcon(Icons.inbox_outlined,
+                                size: 16, color: theme.accent)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            child: Text(
+                                widget.canSave
+                                    ? tr(
+                                        'Could not prepare this video for playback. You can save a local copy instead.',
+                                        'Videoen kunne ikke klargjøres for avspilling. Du kan lagre en lokal kopi i stedet.',
+                                        'No se pudo preparar el vídeo. Puedes guardar una copia local.')
+                                    : tr(
+                                        'Could not prepare this video for playback.',
+                                        'Videoen kunne ikke klargjøres for avspilling.',
+                                        'No se pudo preparar el vídeo.'),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: theme.textSecondary)))
+                      ])
+                    ]))));
     if (failed) return unavailable;
     if (controller == null)
-      return const Center(child: CircularProgressIndicator.adaptive());
+      return Center(
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const SizedBox.square(
+            dimension: 16,
+            child: CircularProgressIndicator.adaptive(strokeWidth: 2)),
+        const SizedBox(width: 8),
+        Flexible(
+            child: Text(
+                tr('Preparing video preview…', 'Klargjør videovisning…',
+                    'Preparando vista previa de vídeo…'),
+                style: TextStyle(fontSize: 12, color: theme.textSecondary)))
+      ]));
     return ValueListenableBuilder<VideoPlayerValue>(
         valueListenable: controller,
         builder: (context, state, child) {

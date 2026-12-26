@@ -396,7 +396,8 @@ class _LinkedFilesState extends State<LinkedFiles> {
         else if (preview.type.startsWith('video/'))
           SizedBox(
               height: 380,
-              child: VideoPreview(key: ObjectKey(preview), file: preview))
+              child: VideoPreview(
+                  key: ObjectKey(preview), file: preview, canSave: true))
         else if (preview.text case final String content)
           SelectableText(content,
               style: TextStyle(
