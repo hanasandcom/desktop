@@ -136,6 +136,11 @@ void main() {
     await t.tap(find.byTooltip('Browse notes'));
     await t.pumpAndSettle();
     expect(find.byType(ListTile), findsOneWidget);
+    final note = t.widget<ListTile>(find.byType(ListTile));
+    expect((note.title! as Column).spacing, 3);
+    expect(note.minVerticalPadding, 8);
+    expect((note.shape! as RoundedRectangleBorder).borderRadius,
+        BorderRadius.circular(6));
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
     expect(find.byType(ListTile), findsNothing);

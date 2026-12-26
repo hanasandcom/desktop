@@ -275,38 +275,52 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
                   itemBuilder: (_, i) {
                     final n = rows[i];
                     final date = DateTime.tryParse(n.updated)?.toLocal();
+                    // 151-NotesNativePanel.notesSidebar. Keep draft previews.
+                    final palette = DesktopTheme.of(context);
                     return ListTile(
                         enabled: !busy,
                         dense: true,
+                        minVerticalPadding: 8,
+                        minTileHeight: 0,
+                        contentPadding:
+                            const EdgeInsets.symmetric(horizontal: 8),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
+                            borderRadius: BorderRadius.circular(6)),
                         selected: n.id == current.id,
-                        selectedColor: Theme.of(context).colorScheme.onSurface,
-                        selectedTileColor:
-                            DesktopTheme.of(context).sidebarSelected,
+                        selectedColor: palette.text,
+                        selectedTileColor: palette.sidebarSelected,
                         onTap: () => _select(n),
-                        title: Text(
-                            n.title.trim().isEmpty
-                                ? context.tr(
-                                    'Untitled', 'Uten tittel', 'Sin título')
-                                : n.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w600)),
-                        subtitle: Text(
-                            [
-                              if (drafts.containsKey(n.id))
-                                context.tr('Draft', 'Utkast', 'Borrador')
-                              else if (date != null)
-                                MaterialLocalizations.of(context)
-                                    .formatShortDate(date),
-                              n.content.trim().replaceAll('\n', ' ')
-                            ].join(' · '),
-                            style: TextStyle(
-                                color: DesktopTheme.of(context).textSecondary),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis));
+                        title: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 3,
+                            children: [
+                              Text(
+                                  n.title.trim().isEmpty
+                                      ? context.tr('Untitled', 'Uten tittel',
+                                          'Sin título')
+                                      : n.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: palette.text,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700)),
+                              Text(
+                                  [
+                                    if (drafts.containsKey(n.id))
+                                      context.tr('Draft', 'Utkast', 'Borrador')
+                                    else if (date != null)
+                                      MaterialLocalizations.of(context)
+                                          .formatShortDate(date),
+                                    n.content.trim().replaceAll('\n', ' ')
+                                  ].join(' · '),
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w400,
+                                      color: palette.textSecondary),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis)
+                            ]));
                   }))
     ]);
   }
