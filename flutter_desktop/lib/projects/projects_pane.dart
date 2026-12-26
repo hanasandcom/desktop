@@ -1,3 +1,4 @@
+import 'editor_tabs.dart';
 import '../desktop_style.dart';
 import '../desktop_theme.dart';
 import '../desktop_icon.dart';
@@ -337,40 +338,13 @@ class _ProjectsPaneState extends State<ProjectsPane> {
     ]);
   }
 
-  Widget tabBar() => SizedBox(
-      height: 42,
-      child: ListView(scrollDirection: Axis.horizontal, children: [
-        for (final t in [
-          ...tabs.where((t) => t.pinned),
-          ...tabs.where((t) => !t.pinned)
-        ])
-          Material(
-              color: t == current
-                  ? DesktopTheme.of(context).sidebarSelected
-                  : Colors.transparent,
-              child: Row(children: [
-                Tooltip(
-                    message: t.file.path ?? t.file.name,
-                    child: InkWell(
-                        onTap: busy ? null : () => select(t),
-                        child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 10),
-                            child: ConstrainedBox(
-                                constraints:
-                                    const BoxConstraints(maxWidth: 180),
-                                child: ValueListenableBuilder(
-                                    valueListenable: t.editor,
-                                    builder: (_, __, ___) => Text(
-                                        '${t.pinned ? "▸ " : ""}${t.file.name}${t.dirty ? " •" : ""}',
-                                        overflow: TextOverflow.ellipsis,
-                                        maxLines: 1)))))),
-                button(
-                    Icons.close,
-                    tr('Close tab', 'Lukk fane', 'Cerrar pestaña'),
-                    () => close(t))
-              ]))
-      ]));
+  Widget tabBar() => EditorTabs(
+      tabs: [...tabs.where((t) => t.pinned), ...tabs.where((t) => !t.pinned)],
+      active: current,
+      select: select,
+      close: close,
+      pin: (t) => setState(() => t.pinned = !t.pinned),
+      busy: busy);
 
   void nextMatch() {
     if (!current!.find(find.text)) {
@@ -665,7 +639,7 @@ class _ProjectsPaneState extends State<ProjectsPane> {
                   child: Row(children: [
                 if (index != null && (t == null || (!narrow && showFiles))) ...[
                   SizedBox(
-                      width: narrow ? box.maxWidth : 240,
+                      width: narrow ? box.maxWidth : 272,
                       child: Column(children: [
                         if (narrow && tabs.isNotEmpty) tabBar(),
                         Expanded(child: files())
