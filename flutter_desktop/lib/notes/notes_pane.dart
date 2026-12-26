@@ -6,14 +6,23 @@ import '../destinations.dart';
 import '../session.dart';
 import 'notes_client.dart';
 
-class NotesPane extends StatefulWidget {
+class NotesPane extends StatelessWidget {
   const NotesPane({super.key, required this.session});
   final DesktopSession session;
   @override
-  State<NotesPane> createState() => _NotesPaneState();
+  Widget build(BuildContext context) => TickerMode.valuesOf(context).enabled
+      ? _WorkspaceNotes(key: ObjectKey(session), session: session)
+      : const SizedBox.shrink();
 }
 
-class _NotesPaneState extends State<NotesPane> {
+class _WorkspaceNotes extends StatefulWidget {
+  const _WorkspaceNotes({super.key, required this.session});
+  final DesktopSession session;
+  @override
+  State<_WorkspaceNotes> createState() => _NotesPaneState();
+}
+
+class _NotesPaneState extends State<_WorkspaceNotes> {
   late final client = NotesClient(
       widget.session, () => mounted && TickerMode.valuesOf(context).enabled);
   late final store = NoteDrafts(widget.session);
@@ -64,13 +73,14 @@ class _NotesPaneState extends State<NotesPane> {
   Future<void> _load() async {
     setState(() {
       busy = true;
-      failed = false;
+      // Keep private content hidden until a retry succeeds.
     });
     try {
       final rows = await client.list();
       if (!mounted) return;
       if (!ready) drafts = await store.read();
       if (!mounted) return;
+      failed = false;
       remote = rows;
       _select(
           ready
@@ -167,7 +177,13 @@ class _NotesPaneState extends State<NotesPane> {
         drafts[current.id] = current;
         _persist();
       }
-    } catch (_) {
+    } catch (error) {
+      if (mounted &&
+          error is SessionFailure &&
+          (error.status == 401 || error.status == 403)) {
+        failed = true;
+        return;
+      }
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(context.tr(
@@ -368,7 +384,7 @@ class _NotesPaneState extends State<NotesPane> {
         if (failed)
           TextButton.icon(
               icon: const Icon(Icons.refresh),
-              onPressed: _load,
+              onPressed: busy ? null : _load,
               label: Text(context.tr(
                   'Could not load notes. Retry',
                   'Kunne ikke laste notater. Prøv igjen',
@@ -376,7 +392,7 @@ class _NotesPaneState extends State<NotesPane> {
         if (storageError)
           Text(context.tr('Local draft storage failed',
               'Lokal lagring mislyktes', 'Error al guardar el borrador local')),
-        if (ready)
+        if (ready && !failed)
           Expanded(
               child: LayoutBuilder(
                   builder: (_, box) => box.maxWidth < 600

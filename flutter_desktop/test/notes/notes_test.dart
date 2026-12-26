@@ -11,6 +11,7 @@ class NotesFixture extends Fake implements DesktopSession {
   @override
   String organization = 'alpha';
   int writes = 0;
+  bool denied = false;
   Map<String, dynamic> row = {
     'id': 'n1',
     'organization_id': 'alpha',
@@ -21,7 +22,11 @@ class NotesFixture extends Fake implements DesktopSession {
   @override
   Future<Object?> getJson(String path,
           {Map<String, String> query = const {}}) async =>
-      path == 'notes' ? [row] : row;
+      denied
+          ? throw const SessionFailure(403)
+          : path == 'notes'
+              ? [row]
+              : row;
   @override
   Future<Object?> putJson(String path, Map<String, dynamic> body) async {
     expect(path, 'notes/n1');
@@ -73,6 +78,34 @@ void main() {
     store.write(rows);
     await store.write([]);
     expect(await store.read(), isEmpty);
+  });
+  testWidgets(
+      'a denied refresh and inactive tabs cannot show old workspace text',
+      (t) async {
+    Future<void> mount(bool active) async {
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body:
+                  TickerMode(enabled: active, child: NotesPane(session: s)))));
+      await t.pumpAndSettle();
+    }
+
+    await mount(true);
+    expect(find.text('Release checklist'), findsWidgets);
+    s.denied = true;
+    await t.tap(find.byTooltip('Refresh'));
+    await t.pumpAndSettle();
+    expect(find.text('Release checklist'), findsNothing);
+    expect(find.textContaining('Could not load'), findsOneWidget);
+    s.denied = false;
+    await t.tap(find.textContaining('Could not load'));
+    await t.pumpAndSettle();
+    expect(find.text('Release checklist'), findsWidgets);
+    await mount(false);
+    expect(find.text('Release checklist'), findsNothing);
+    s.denied = true;
+    await mount(true);
+    expect(find.text('Release checklist'), findsNothing);
   });
   for (final width in [390.0, 650.0, 1120.0]) {
     testWidgets('edit, conflict, save a copy at $width', (t) async {
