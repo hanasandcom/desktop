@@ -1,0 +1,113 @@
+import 'dart:async';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:hanasand_desktop/session.dart';
+import 'package:hanasand_desktop/public/support.dart';
+import 'package:hanasand_desktop/public/support_pane.dart';
+
+class Fixture extends Fake implements DesktopSession {
+  @override
+  String userId = 'test';
+  String owner = 'test', status = 'open';
+  bool staff = false;
+  final id = submissionId();
+  Completer<void>? gate;
+  final requests = <String>[];
+  @override
+  Future<Object?> getJson(String path,
+      {Map<String, String> query = const {}}) async {
+    if (path == 'support/my-tickets') {
+      await gate?.future;
+      return {
+        'isSupport': staff,
+        'tickets': [
+          {
+            'id': id,
+            'user_id': owner,
+            'subject': 'Example',
+            'status': status,
+            'updated_at': '2026-04-05'
+          }
+        ]
+      };
+    }
+    expect(path, 'support/tickets/$id/messages');
+    return {
+      'messages': [
+        {
+          'id': submissionId(),
+          'sender_name': 'Example',
+          'body': 'Body',
+          'created_at': '2026-04-05'
+        }
+      ]
+    };
+  }
+
+  @override
+  Future<Object?> postJson(String path, Map<String, dynamic> body,
+      {String? idempotencyKey}) async {
+    requests.add(body['requestId']);
+    if (requests.length == 1) throw TimeoutException('test');
+    return {'ok': true, 'messageId': submissionId(), 'id': id};
+  }
+}
+
+void main() {
+  test('staff, cross-account and stale personal tickets are rejected',
+      () async {
+    final s = Fixture();
+    var active = true;
+    final api = PersonalSupport(s, () => active);
+    s.staff = true;
+    await expectLater(api.list(), throwsFormatException);
+    s.staff = false;
+    s.owner = 'other';
+    await expectLater(api.list(), throwsFormatException);
+    s.owner = 'test';
+    s.status = 'closed';
+    final ticket = (await api.list()).single;
+    await expectLater(
+        api.send(ticket, '', 'example', submissionId()), throwsFormatException);
+    active = false;
+    await expectLater(api.messages(ticket), throwsStateError);
+    expect(s.requests, isEmpty);
+  });
+  testWidgets('a late response cannot repopulate the pane after sign out',
+      (t) async {
+    final old = Fixture()..gate = Completer<void>();
+    Future<void> mount(Fixture s) => t
+        .pumpWidget(MaterialApp(home: Scaffold(body: SupportPane(session: s))));
+    await mount(old);
+    await mount(Fixture()..owner = 'other');
+    old.gate!.complete();
+    await t.pumpAndSettle();
+    expect(find.text('Example'), findsNothing);
+    expect(find.textContaining('Retry'), findsOneWidget);
+  });
+  for (final width in [320.0, 860.0, 1340.0]) {
+    testWidgets('reply retry preserves submission ID at $width', (t) async {
+      await t.binding.setSurfaceSize(Size(width, 600));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final s = Fixture();
+      await t.pumpWidget(
+          MaterialApp(home: Scaffold(body: SupportPane(session: s))));
+      await t.pumpAndSettle();
+      Future<void> tap(String title) async {
+        await t.tap(find.text(title).first);
+        await t.pumpAndSettle();
+      }
+
+      await tap('Example');
+      await tap('Reply');
+      await t.enterText(find.byType(TextField), 'hello');
+      await t.pumpAndSettle();
+      await tap('Send');
+      await tap('Retry');
+      expect(s.requests, hasLength(2));
+      expect(s.requests.toSet(), hasLength(1));
+      expect(find.text('Body'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+}
