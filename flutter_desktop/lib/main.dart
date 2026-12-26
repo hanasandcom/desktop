@@ -1,3 +1,4 @@
+import 'capture/launch_capture.dart';
 import 'gallery/linked_files.dart';
 import 'public/articles.dart';
 import 'public/support_pane.dart';
@@ -373,6 +374,10 @@ class _DesktopShellState extends State<DesktopShell> {
                 shellFocus.requestFocus();
                 select(item.key);
               },
+          if (supportsCapture)
+            const SingleActivator(LogicalKeyboardKey.keyS,
+                meta: true,
+                shift: true): () => launchCapture(context, () => session),
           const SingleActivator(LogicalKeyboardKey.keyK, meta: true): shortcut,
           const SingleActivator(LogicalKeyboardKey.keyK, control: true):
               shortcut,
@@ -410,6 +415,15 @@ class _DesktopShellState extends State<DesktopShell> {
                                             fontWeight: FontWeight.w600,
                                             fontSize: 15,
                                             letterSpacing: 0))),
+                                if (supportsCapture)
+                                  IconButton(
+                                    tooltip: 'Capture screenshot (⇧⌘S)',
+                                    icon: const DesktopIcon(
+                                        Icons.screenshot_monitor,
+                                        size: 16),
+                                    onPressed: () =>
+                                        launchCapture(context, () => session),
+                                  ),
                                 sidebarToggle(),
                               ]
                             ])),
