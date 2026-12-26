@@ -132,6 +132,17 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
     });
   }
 
+  Widget searchField() => Padding(
+      padding: const EdgeInsets.all(8),
+      child: TextField(
+          controller: filter,
+          onChanged: (_) => setState(() {}),
+          style: DesktopStyle.label,
+          decoration: DesktopStyle(context).search(selection == null
+              ? tr('Search repositories', 'Søk i kodelagre',
+                  'Buscar repositorios')
+              : tr('Filter', 'Filtrer', 'Filtrar'))));
+
   Widget explorer() {
     final q = filter.text.toLowerCase();
     final roots = projects
@@ -141,14 +152,7 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
         tree?.entries.where((e) => e.name.toLowerCase().contains(q)).toList();
     final count = entries?.length ?? roots.length;
     return Column(children: [
-      Padding(
-          padding: const EdgeInsets.all(8),
-          child: TextField(
-              controller: filter,
-              onChanged: (_) => setState(() {}),
-              style: DesktopStyle.label,
-              decoration: DesktopStyle(context)
-                  .search(tr('Filter', 'Filtrer', 'Filtrar')))),
+      if (selection != null) searchField(),
       Expanded(
           child: count == 0
               ? Center(
@@ -235,12 +239,12 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
                           })),
             const SizedBox(width: 8),
             Expanded(
-                child: Text(
-                    selection?.alias ??
-                        tr('Repositories', 'Kodelagre', 'Repositorios'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium)),
+                child: selection == null
+                    ? searchField()
+                    : Text(selection!.alias,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium)),
             IconButton(
                 tooltip: tr('Refresh', 'Oppdater', 'Actualizar'),
                 onPressed: busy ? null : refresh,

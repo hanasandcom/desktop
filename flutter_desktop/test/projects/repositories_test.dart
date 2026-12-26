@@ -79,6 +79,23 @@ class RepoFixture extends Fake implements DesktopSession {
 }
 
 void main() {
+  testWidgets(
+      'Root toolbar searches repositories without repeating the shell heading',
+      (t) async {
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(body: RepositoriesPane(session: RepoFixture()))));
+    await t.pumpAndSettle();
+    expect(find.text('Repositories'), findsNothing);
+    expect(find.text('Search repositories'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'coast'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'mountain');
+    await t.pumpAndSettle();
+    expect(find.text('No results'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'coast');
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'coast'), findsOneWidget);
+  });
+
   test('rejects malformed routes, switched scopes and stale trees', () async {
     final session = RepoFixture();
     bool active = true;
