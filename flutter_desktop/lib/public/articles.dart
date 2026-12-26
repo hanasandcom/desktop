@@ -119,7 +119,7 @@ class _ArticlesPaneState extends State<ArticlesPane> {
   }
 
   String date(DateTime value) =>
-      MaterialLocalizations.of(context).formatMediumDate(value);
+      MaterialLocalizations.of(context).formatShortDate(value);
   String published(Article row) => row.published == null
       ? context.tr('Published date unavailable', 'Ukjent publiseringsdato',
           'Fecha desconocida')

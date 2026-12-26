@@ -265,11 +265,16 @@ class _SupportPaneState extends State<SupportPane> {
                       : context.tr('Reply', 'Svar', 'Responder')))
           ])),
       if (visible && !failed && !loading && t == null && !filtering)
-        ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 120),
-            child: SingleChildScrollView(
-                child: DiscordLink(
-                    key: ObjectKey(widget.session), session: widget.session))),
+        Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 120),
+                    child: SingleChildScrollView(
+                        child: DiscordLink(
+                            key: ObjectKey(widget.session),
+                            session: widget.session))))),
       if (filtering && visible && !failed && !loading && api.staff && t == null)
         Flexible(
             child: SupportFilters(
@@ -297,8 +302,12 @@ class _SupportPaneState extends State<SupportPane> {
                                     : palette.textSecondary,
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 4),
-                                textStyle: const TextStyle(
-                                    fontSize: 12, fontWeight: FontWeight.w500)),
+                                textStyle: Theme.of(context)
+                                    .textTheme
+                                    .labelMedium
+                                    ?.copyWith(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500)),
                             onPressed: () => setState(() => status = entry.key),
                             child: Text(entry.value,
                                 maxLines: 1, overflow: TextOverflow.ellipsis))))
