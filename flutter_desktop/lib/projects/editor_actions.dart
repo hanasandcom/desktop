@@ -1,0 +1,181 @@
+import 'package:material_ui/material_ui.dart';
+import '../desktop_style.dart';
+import '../destinations.dart';
+
+typedef EditorAction = ({
+  String title,
+  int? line,
+  int? offset,
+  String? snippet
+});
+
+final _declaration = RegExp(
+    r'^(?:(?:export|async|final|public|private|static|default|abstract) )*(?:class|struct|enum|interface|func|function|def|const|let|type|fn|extension)\s+');
+
+List<EditorAction> fileOutline(String text) {
+  final result = <EditorAction>[];
+  var start = 0, line = 1;
+  while (start < text.length) {
+    final end = text.indexOf('\n', start);
+    final raw = text.substring(start, end < 0 ? text.length : end);
+    final body = raw.trimLeft();
+    final title = body.startsWith('#') && !body.startsWith('#!')
+        ? body.replaceFirst(RegExp(r'^#+\s*'), '').trimRight()
+        : _declaration.hasMatch(body)
+            ? body.replaceFirst(RegExp(r'\{\s*$'), '').trimRight()
+            : '';
+    if (title.isNotEmpty)
+      result.add((
+        title: title,
+        line: line,
+        offset: start + raw.length - body.length,
+        snippet: null
+      ));
+    if (end < 0) break;
+    start = end + 1;
+    line++;
+  }
+  return result;
+}
+
+// Match the built-in templates from IDEWorkspaceModel. They are text only.
+List<EditorAction> fileSnippets(String filename) {
+  final templates = switch (filename.split('.').last.toLowerCase()) {
+    'swift' => {
+        'View':
+            'struct NewView: View {\n    var body: some View {\n        Text("Hello")\n    }\n}\n',
+        'Task': 'Task { @MainActor in\n    \n}\n',
+        'Model':
+            '@MainActor\nfinal class ViewModel: ObservableObject {\n    @Published var status = "Ready"\n}\n',
+      },
+    'js' || 'jsx' || 'ts' || 'tsx' || 'mjs' || 'cjs' => {
+        'Async fn': 'async function run() {\n  \n}\n',
+        'Fetch':
+            'const response = await fetch(url);\nconst data = await response.json();\n',
+        'Test':
+            "test('works', async () => {\n  expect(true).toBe(true);\n});\n",
+      },
+    'md' || 'mdx' || 'markdown' => {
+        'Section': '\n## Section\n\n',
+        'Checklist': '- [ ] Item\n- [ ] Item\n',
+        'Code': '```swift\n\n```\n',
+      },
+    'sh' || 'bash' || 'zsh' => {
+        'Safe shell': 'set -euo pipefail\n\n',
+        'Loop': 'for file in "\$@"; do\n  echo "\$file"\ndone\n',
+      },
+    _ => {
+        'Note': '\n# Note\n\n',
+        'TODO': 'TODO: ',
+      },
+  };
+  return [
+    for (final item in templates.entries)
+      (title: item.key, line: null, offset: null, snippet: item.value)
+  ];
+}
+
+class EditorActions extends StatefulWidget {
+  const EditorActions({super.key, required this.entries, required this.title});
+  final List<EditorAction> entries;
+  final String title;
+  @override
+  State<EditorActions> createState() => _EditorActionsState();
+}
+
+class _EditorActionsState extends State<EditorActions> {
+  String query = '';
+  final scroll = ScrollController();
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = DesktopStyle(context);
+    final matches = query.isEmpty
+        ? widget.entries
+        : widget.entries
+            .where((e) =>
+                e.title.toLowerCase().contains(query) ||
+                e.line?.toString() == query)
+            .toList();
+    void pick(EditorAction entry) => Navigator.pop(context, entry);
+    return Dialog(
+        insetPadding: const EdgeInsets.all(16),
+        backgroundColor: ui.theme.card,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: ui.theme.surfaceBorder)),
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480, maxHeight: 410),
+            child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Row(children: [
+                    Expanded(
+                        child: Text(widget.title, style: DesktopStyle.label)),
+                    CloseButton(onPressed: () => Navigator.pop(context))
+                  ]),
+                  TextField(
+                      autofocus: true,
+                      style: DesktopStyle.label,
+                      decoration:
+                          ui.search(context.tr('Filter', 'Filtrer', 'Filtrar')),
+                      onSubmitted: (_) {
+                        if (matches.isNotEmpty) pick(matches.first);
+                      },
+                      onChanged: (v) {
+                        if (scroll.hasClients) scroll.jumpTo(0);
+                        setState(() => query = v.trim().toLowerCase());
+                      }),
+                  const SizedBox(height: 8),
+                  if (matches.isEmpty)
+                    Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                            context.tr(
+                                'No matches', 'Ingen treff', 'Sin resultados'),
+                            style: ui.secondary))
+                  else
+                    Flexible(
+                        child: Scrollbar(
+                            controller: scroll,
+                            child: ListView.builder(
+                                controller: scroll,
+                                shrinkWrap: true,
+                                itemCount: matches.length,
+                                itemExtent: 38,
+                                itemBuilder: (_, i) {
+                                  final entry = matches[i];
+                                  return InkWell(
+                                      borderRadius: DesktopStyle.radius,
+                                      onTap: () => pick(entry),
+                                      child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10),
+                                          child: Row(children: [
+                                            if (entry.line != null)
+                                              SizedBox(
+                                                  width: 57,
+                                                  child: Text(
+                                                      entry.line.toString(),
+                                                      style: ui.secondary)),
+                                            Expanded(
+                                                child: Tooltip(
+                                                    message: entry.snippet ??
+                                                        entry.title,
+                                                    child: Text(entry.title,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: DesktopStyle
+                                                            .label)))
+                                          ])));
+                                })))
+                ]))));
+  }
+}

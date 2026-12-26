@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../destinations.dart';
 import 'project_files.dart';
 import 'project_tab.dart';
+import 'editor_actions.dart';
 import 'project_search.dart';
 import 'project_terminal.dart';
 import 'disk_review.dart';
@@ -468,6 +469,42 @@ class _ProjectsPaneState extends State<ProjectsPane> {
             })
       ]);
 
+  String get _outlineLabel =>
+      tr('File outline', 'Filoversikt', 'Esquema del archivo');
+  String get _snippetLabel =>
+      tr('Insert snippet', 'Sett inn kodebit', 'Insertar fragmento');
+
+  Future<void> _chooseAction(ProjectTab tab, {bool snippets = false}) async {
+    if (busy || current != tab || !TickerMode.valuesOf(context).enabled) return;
+    final source = tab.editor.text;
+    final choice = await showDialog<EditorAction>(
+        context: context,
+        builder: (_) => EditorActions(
+            title: snippets ? _snippetLabel : _outlineLabel,
+            entries:
+                snippets ? fileSnippets(tab.file.name) : fileOutline(source)));
+    if (!mounted ||
+        choice == null ||
+        current != tab ||
+        busy ||
+        !TickerMode.valuesOf(context).enabled ||
+        tab.editor.text != source) return;
+    final snippet = choice.snippet;
+    final separator = source.isEmpty || source.endsWith('\n') ? '' : '\n';
+    final next = snippet == null ? source : '$source$separator$snippet';
+    if (next.length > ProjectFile.limit) {
+      message(tr(
+          'File too large', 'Filen er for stor', 'Archivo demasiado grande'));
+      return;
+    }
+    focus.requestFocus();
+    tab.editor.value = TextEditingValue(
+        text: next,
+        selection:
+            TextSelection.collapsed(offset: choice.offset ?? next.length));
+    setState(() {});
+  }
+
   Widget tools(bool narrow) {
     final t = current;
     return Row(children: [
@@ -516,9 +553,17 @@ class _ProjectsPaneState extends State<ProjectsPane> {
         button(
             Icons.save_outlined, tr('Save', 'Lagre', 'Guardar'), () => save()),
         PopupMenuButton<String>(
+            tooltip:
+                tr('Editor actions', 'Redigeringsvalg', 'Acciones del editor'),
             enabled: !busy,
             onSelected: (key) {
               switch (key) {
+                case 'outline':
+                  _chooseAction(t);
+                  break;
+                case 'snippet':
+                  _chooseAction(t, snippets: true);
+                  break;
                 case 'review':
                   compare(t);
                   break;
@@ -538,6 +583,8 @@ class _ProjectsPaneState extends State<ProjectsPane> {
               }
             },
             itemBuilder: (_) => [
+                  PopupMenuItem(value: 'outline', child: Text(_outlineLabel)),
+                  PopupMenuItem(value: 'snippet', child: Text(_snippetLabel)),
                   if (t.file.path != null)
                     PopupMenuItem(
                         value: 'review',
@@ -568,6 +615,11 @@ class _ProjectsPaneState extends State<ProjectsPane> {
         return CallbackShortcuts(
             bindings: {
               for (final meta in [true, false]) ...{
+                if (t != null)
+                  SingleActivator(LogicalKeyboardKey.keyO,
+                      shift: true,
+                      meta: meta,
+                      control: !meta): () => _chooseAction(t),
                 SingleActivator(LogicalKeyboardKey.keyS,
                     meta: meta, control: !meta): () => save(),
                 SingleActivator(LogicalKeyboardKey.keyO,
