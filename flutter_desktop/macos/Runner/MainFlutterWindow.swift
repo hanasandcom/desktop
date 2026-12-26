@@ -3,7 +3,14 @@ import Cocoa
 import FlutterMacOS
 import ScreenCaptureKit
 
+private final class CaptureOverlayWindow: NSWindow {
+  override var canBecomeKey: Bool { true }
+  override var canBecomeMain: Bool { true }
+}
+
 class MainFlutterWindow: NSWindow {
+  private var captureOverlay: CaptureOverlayWindow?
+  private var capturedDisplay: NSNumber?
   private var captureHotKey: CaptureHotKey?
   private let restoration = WindowFrameRestorer.Coordinator(storageKey: "hanasand.desktop.windowFrame")
 
@@ -66,10 +73,16 @@ class MainFlutterWindow: NSWindow {
           return
         }
         self.captureDisplay { value in
-          NSApp.activate(ignoringOtherApps: true)
-          self.makeKeyAndOrderFront(nil)
+          if value is FlutterError {
+            NSApp.activate(ignoringOtherApps: true)
+            self.makeKeyAndOrderFront(nil)
+          }
           result(value)
         }
+      case "enterCaptureOverlay":
+        result(self?.enterCaptureOverlay() ?? false)
+      case "exitCaptureOverlay":
+        result(self?.exitCaptureOverlay() ?? false)
       case "copyPng":
         guard let bytes = call.arguments as? FlutterStandardTypedData,
               bytes.data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]) else {
@@ -120,7 +133,43 @@ class MainFlutterWindow: NSWindow {
       self.restoration.attach(to: self, enterFullScreen: !CommandLine.arguments.contains("--windowed"))
     }
   }
+  private func enterCaptureOverlay() -> Bool {
+    guard captureOverlay == nil, let controller = contentViewController,
+          let display = capturedDisplay,
+          let screen = NSScreen.screens.first(where: {
+            $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber == display
+          }) else { return false }
+    capturedDisplay = nil
+    let overlay = CaptureOverlayWindow(contentRect: screen.frame, styleMask: [.borderless],
+                                       backing: .buffered, defer: false, screen: screen)
+    overlay.isReleasedWhenClosed = false
+    overlay.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+    overlay.level = .screenSaver
+    overlay.backgroundColor = .black
+    overlay.isOpaque = true
+    overlay.hasShadow = false
+    contentViewController = nil
+    overlay.contentViewController = controller
+    overlay.setFrame(screen.frame, display: true)
+    captureOverlay = overlay
+    NSApp.activate(ignoringOtherApps: true)
+    overlay.makeKeyAndOrderFront(nil)
+    return true
+  }
+
+  private func exitCaptureOverlay() -> Bool {
+    guard let overlay = captureOverlay else { return true }
+    let controller = overlay.contentViewController
+    overlay.contentViewController = nil
+    contentViewController = controller
+    makeKeyAndOrderFront(nil)
+    overlay.orderOut(nil)
+    captureOverlay = nil
+    return true
+  }
+
   private func captureDisplay(_ result: @escaping FlutterResult) {
+    capturedDisplay = nil
     guard #available(macOS 14.0, *) else {
       result(FlutterError(code: "capture_unsupported", message: "Screen capture requires macOS 14 or later.", details: nil))
       return
@@ -157,6 +206,7 @@ class MainFlutterWindow: NSWindow {
           result(FlutterError(code: "png_encoding_failed", message: nil, details: nil))
           return
         }
+        capturedDisplay = displayID
         result(FlutterStandardTypedData(bytes: png))
       } catch {
         result(FlutterError(code: "capture_failed", message: "Could not capture this display.", details: nil))
