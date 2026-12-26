@@ -13,6 +13,7 @@ class DesktopIcon extends StatelessWidget {
   final Color? color;
   final String? semanticLabel;
   static final symbols = <IconData, String>{
+    Icons.tune: 'slider.horizontal.3',
     Icons.view_sidebar_outlined: 'sidebar.left',
     Icons.chat_bubble_outline: 'sparkles',
     Icons.mail_outline: 'envelope',

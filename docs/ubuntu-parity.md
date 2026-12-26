@@ -1,6 +1,6 @@
 # Ubuntu desktop parity
 
-Release on hold. The Flutter shell has eighteen destinations. The Mac [route review](desktop-screen-review.md) covers 113 paths including aliases, so those counts do not measure equivalent screens. A check marks a verified capability only.
+Release on hold. The Flutter shell has nineteen destinations. The Mac [route review](desktop-screen-review.md) covers 113 paths including aliases, so those counts do not measure equivalent screens. A check marks a verified capability only.
 
 - [x] Ubuntu 24.04 amd64 package at `0fccaa2` opens in an isolated display. Disposable staging login, workspace membership, VM read, chat authentication and logout passed. Browser interaction used a local isolated page.
 - [x] Chat and Cmd+K show saved Mail and machine results at 860 and 1340 points. Mail opens by mailbox and message ID.
@@ -27,3 +27,5 @@ Release on hold. The Flutter shell has eighteen destinations. The Mac [route rev
 - [ ] Complete localization, keyboard and accessibility review across themes and sizes, especially Infrastructure. Verify saved sign-in and keyring recovery.
 - [ ] Updates verifies the downloaded size and SHA-256 before a user-selected save. Verify the upgrade path on an installed desktop, then sign and verify the final package before publication.
 - [x] Internal Logs search, older pages, realtime polling and error events tested with fixtures, including denied access and inactive tabs. Live authenticated reads, further analytics and tuning remain unverified.
+- [x] Control opens the native terminal for a user-selected directory, filters server shortcuts by scope, and supports an on-demand public service check with diagnostics. Simulated failure and recovery, no server actions.
+- [ ] Control still needs the Swift agent, approval and run history workflows, network diagnostics and configured management controls.

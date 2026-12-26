@@ -603,3 +603,5 @@ Shared Flutter styling review, superseding the previous Flutter visual approvals
 VM setup recovery pass 60. Empty details before and after plus the new form and typed confirmation were sent at 860 and 1340, both 1x and 2x. Synthetic data only. Review pending.
 
 Pass 62. Restored original Swift group order for implemented destinations. Settings, Logs, expanded event, errors and realtime sidebar comparisons at 860 and 1340. Also sent 1511 Settings and Logs. Explore is new, with initial and revised captures at both widths. Visual review pending. Control and remaining route coverage stay open.
+
+Pass 62 overview review found no new overlaps. Full parity remains open. Pass 64 adds Control, changes the sidebar and makes Control available in Explore. Synthetic initial-state captures at 860, 1340 and 1511 sent for review. No earlier Flutter Control page.

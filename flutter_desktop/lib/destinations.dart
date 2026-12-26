@@ -32,6 +32,7 @@ enum Destination {
       'Espacio de trabajo',
       requiresSession: true),
   updates(Icons.update, 'Updates', 'Oppdateringer', 'Actualizaciones'),
+  control(Icons.tune, 'Control', 'Kontroll', 'Control', requiresSession: true),
   explore(Icons.search, 'Explore', 'Utforsk', 'Explorar',
       aliases: ['tools'], requiresSession: true),
   repositories(
@@ -83,6 +84,7 @@ enum Destination {
   String? get wireId => switch (this) {
         Destination.gallery => 'images',
         Destination.infra => 'infrastructure',
+        Destination.control ||
         Destination.explore ||
         Destination.logs ||
         Destination.cases ||

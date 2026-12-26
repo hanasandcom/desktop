@@ -42,6 +42,7 @@ class _ExploreState extends State<_Explore> {
     final groups = {
       'tools': [
         Destination.chat,
+        Destination.control,
         Destination.projects,
         Destination.documents,
         Destination.updates

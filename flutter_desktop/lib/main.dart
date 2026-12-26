@@ -1,3 +1,4 @@
+import 'control.dart';
 import 'desktop_style.dart';
 import 'desktop_theme.dart';
 import 'desktop_icon.dart';
@@ -244,7 +245,7 @@ class _DesktopShellState extends State<DesktopShell> {
       final grouped = groups.values.expand((group) => group.$2).toSet();
       return [
         for (final page in items.where((p) => !grouped.contains(p))) ...[
-          if (page == Destination.projects)
+          if (page == Destination.control)
             const Divider(height: 16, indent: 16, endIndent: 16),
           destination(page)
         ],
@@ -525,6 +526,10 @@ class _DesktopShellState extends State<DesktopShell> {
                                 child: !visited.contains(page)
                                     ? const SizedBox.shrink()
                                     : switch (page) {
+                                        Destination.control => ControlPane(
+                                            key: ValueKey(scope),
+                                            allowed: labels.keys.toSet(),
+                                            open: select),
                                         Destination.explore =>
                                           _Explore(labels.keys.toSet(), select),
                                         Destination.chat => ChatPane(
