@@ -73,6 +73,29 @@ class MainFlutterWindow: NSWindow {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         result(pasteboard.setData(bytes.data, forType: .png))
+      case "printPng":
+        guard let bytes = call.arguments as? FlutterStandardTypedData,
+              bytes.data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]),
+              let image = NSImage(data: bytes.data), image.isValid else {
+          result(false)
+          return
+        }
+        let printInfo = NSPrintInfo.shared.copy() as! NSPrintInfo
+        let printable = printInfo.imageablePageBounds
+        guard printable.width > 0, printable.height > 0 else {
+          result(false)
+          return
+        }
+        let imageView = NSImageView(frame: NSRect(origin: .zero, size: printable.size))
+        imageView.image = image
+        imageView.imageScaling = .scaleProportionallyUpOrDown
+        printInfo.horizontalPagination = .fit
+        printInfo.verticalPagination = .fit
+        let operation = NSPrintOperation(view: imageView, printInfo: printInfo)
+        operation.jobTitle = "Hanasand Screenshot"
+        operation.showsPrintPanel = true
+        operation.showsProgressPanel = true
+        result(operation.run())
       default:
         result(FlutterMethodNotImplemented)
       }
