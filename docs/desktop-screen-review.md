@@ -23,6 +23,9 @@ The following decisions are from the Hanasand App reviewer. Pass names refer to 
 | AI models connected, disconnected and stale | 860, 1340 | pass8 |
 | Shared album in English, Norwegian and Spanish | 860, 1340 | pass8 |
 | Local image review after import | 860, 1340 | pass10 |
+| Logs, service-specific Logs and Realtime | 1080, 1512 | ops4 |
+| VM console, standalone and provisioning | 1080, 1512 | ops4 |
+| Recent traffic and Rate limits, empty and populated | 1080, 1512 | ops6 |
 
 The signed Mac Keychain failure remains unconfirmed on a real mailbox. Tests inject transient Keychain failures, check stale refresh suppression and exercise recovery. The staging service harness verified sign-in, organization and VM reads and logout with disposable credentials. It did not exercise the operating system credential stores or Mail. User sessions are excluded from these tests.
 

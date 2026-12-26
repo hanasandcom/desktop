@@ -415,7 +415,7 @@
 "Board view" = "Brettvisning";
 "Body" = "Innhold";
 "Boot output available." = "Oppstartsutgang tilgjengelig.";
-"Boot output will appear here while the VM starts." = "Oppstartsloggen vises her når maskinen starter.";
+"Boot output will appear here while the VM starts." = "Oppstartsloggen vises her når den virtuelle maskinen starter.";
 "Branch" = "Gren";
 "Brand impersonation" = "Varemerkebetegnelse";
 "Breach mentions" = "Opplysninger om brudd";
@@ -2921,7 +2921,7 @@
 "ROUTES" = "SIDER";
 "Ramp" = "Rampe";
 "Rate Limits" = "Frekvensgrenser";
-"Rate limits" = "Rentegrenser";
+"Rate limits" = "Forespørselsgrenser";
 "Rate limits not loaded" = "Frekvensgrenser ikke lastet inn";
 "Rated" = "Rangert";
 "Rating" = "Vurdering";
@@ -3653,7 +3653,7 @@
 "Scope" = "Virkeområde";
 "Scope route" = "Omfangsrute";
 "Scopes" = "Virkeområde";
-"Scopes: anonymous, authenticated, internal." = "Virkeområde: anonym, autentisert, intern.";
+"Scopes: anonymous, authenticated, internal." = "Tilgangsnivåer: anonymous, authenticated, internal.";
 "Scroll down" = "Rull ned";
 "Scroll up" = "Rull opp";
 "Search" = "Søk";
@@ -5089,3 +5089,5 @@
 "7 days" = "7 dager";
 "30 days" = "30 dager";
 "90 days" = "90 dager";
+"Recent traffic" = "Nylig trafikk";
+"Location unknown" = "Ukjent sted";

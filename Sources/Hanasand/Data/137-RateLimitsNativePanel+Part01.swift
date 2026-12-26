@@ -49,13 +49,17 @@ extension RateLimitsNativePanel {
         }
     }
 
+    private var summaryColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: 195), spacing: 10)]
+    }
+
     @ViewBuilder
     private func loadedSettings(_ overview: DashboardRateLimitOverview) -> some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-            FeatureCard(title: "Runtime", value: overview.settings.enabled ? "Enabled" : "Paused", icon: "gauge.with.needle")
-            FeatureCard(title: "Routes", value: "\(overview.routes.count)", icon: "point.3.connected.trianglepath.dotted")
-            FeatureCard(title: "Overrides", value: "\(overview.settings.overrides.count)", icon: "slider.horizontal.3")
-            FeatureCard(title: "API keys", value: "\(model.apiKeys.count)", icon: "key.horizontal")
+        LazyVGrid(columns: summaryColumns, alignment: .leading, spacing: 10) {
+            FeatureCard(title: locale.desktopText("Runtime"), value: locale.desktopText(overview.settings.enabled ? "Enabled" : "Paused"), icon: "gauge.with.needle")
+            FeatureCard(title: locale.desktopText("Routes"), value: "\(overview.routes.count)", icon: "point.3.connected.trianglepath.dotted")
+            FeatureCard(title: locale.desktopText("Overrides"), value: "\(overview.settings.overrides.count)", icon: "slider.horizontal.3")
+            FeatureCard(title: locale.desktopText("API keys"), value: "\(model.apiKeys.count)", icon: "key.horizontal")
         }
         HStack(spacing: 10) {
             SearchFieldRow(placeholder: "Search keys, routes, owners, or scopes", text: $searchText)
@@ -63,14 +67,13 @@ extension RateLimitsNativePanel {
                 Task { await model.loadNativeDashboardData() }
             }
         }
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-            defaultsPanel(overview)
-            overridesPanel(overview)
-            presetsPanel(overview)
+        defaultsPanel(overview)
+        overridesPanel(overview)
+        if let presets = overview.tierPresets, !presets.isEmpty { presetsPanel(overview) }
+        if !model.apiKeys.isEmpty { apiKeysPanel }
+        DisclosureGroup(locale.desktopText("Issue API key"), isExpanded: $issuingKey) {
+            issueKeyPanel(overview)
         }
-
-        apiKeysPanel
-        issueKeyPanel(overview)
         routesPanel(overview)
     }
 
@@ -79,7 +82,7 @@ extension RateLimitsNativePanel {
     }
 
     func issueKeyPanel(_ overview: DashboardRateLimitOverview) -> some View {
-        NativeGroupPanel(title: "Issue API key", subtitle: "Create a scoped token without leaving the Desktop app.") {
+        VStack(alignment: .leading, spacing: 10) {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 10)], alignment: .leading, spacing: 10) {
                 ownerPicker
                 nativeTextField("Key name", text: $model.rateLimitKeyName, placeholder: "Desktop automation")
@@ -206,7 +209,7 @@ extension RateLimitsNativePanel {
 
     func nativeTextField(_ label: String, text: Binding<String>, placeholder: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label)
+            Text(locale.desktopText(label))
                 .font(.system(size: 10, weight: .black))
                 .foregroundStyle(theme.textTertiary)
                 .textCase(.uppercase)
@@ -221,14 +224,11 @@ extension RateLimitsNativePanel {
     }
 
     func defaultsPanel(_ overview: DashboardRateLimitOverview) -> some View {
-        NativeGroupPanel(title: "Defaults", subtitle: overview.settings.updatedBy ?? "Global policy") {
+        NativeGroupPanel(title: "Defaults", subtitle: overview.settings.updatedBy ?? "") {
             HStack(spacing: 10) {
                 ActionButton(title: overview.settings.enabled ? "Pause enforcement" : "Enable enforcement", icon: overview.settings.enabled ? "pause.circle" : "play.circle") {
                     Task { await model.setRateLimitEnforcement(enabled: !overview.settings.enabled) }
                 }
-                Text(overview.settings.enabled ? "Requests are currently being limited." : "Limits are configured but enforcement is paused.")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(theme.textTertiary)
             }
 
             LazyVStack(alignment: .leading, spacing: 8) {

@@ -151,7 +151,7 @@ struct TrafficRecentNativePanel: View {
     private var stackedFilterControls: some View {
         VStack(alignment: .leading, spacing: 8) {
             domainPicker.frame(maxWidth: .infinity, alignment: .leading)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 8)], alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 205), spacing: 8)], alignment: .leading, spacing: 8) {
                 methodPicker
                 statusPicker
             }
@@ -171,14 +171,14 @@ struct TrafficRecentNativePanel: View {
         Picker(locale.desktopText("Method"), selection: $selectedMethod) {
             ForEach(methodOptions, id: \.self) { Text($0 == "All methods" ? locale.desktopText($0) : $0).tag($0) }
         }
-        .frame(width: 145)
+        .frame(minWidth: 200, maxWidth: 260)
     }
 
     private var statusPicker: some View {
         Picker(locale.desktopText("Status"), selection: $statusPrefix) {
             ForEach(statusOptions, id: \.self) { Text($0 == "All statuses" ? locale.desktopText($0) : $0).tag($0) }
         }
-        .frame(width: 145)
+        .frame(minWidth: 200, maxWidth: 260)
     }
 
     private var methodOptions: [String] {
@@ -217,7 +217,7 @@ struct TrafficRecentNativePanel: View {
                             .foregroundStyle(theme.text)
                             .lineLimit(expanded ? 3 : 1)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Text("\(record.requestTime, specifier: "%.1f") ms · \(record.timestamp.formatted(date: .abbreviated, time: .standard)) · \(record.countryISO ?? "Location unknown")")
+                        Text("\(record.requestTime, specifier: "%.1f") ms · \(record.timestamp.formatted(date: .abbreviated, time: .standard)) · \(record.countryISO ?? locale.desktopText("Location unknown"))")
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(theme.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)

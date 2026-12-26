@@ -51,7 +51,7 @@ extension RateLimitsNativePanel {
     }
 
     func overridesPanel(_ overview: DashboardRateLimitOverview) -> some View {
-        NativeGroupPanel(title: "Overrides", subtitle: "\(overview.settings.overrides.count) route rules") {
+        NativeGroupPanel(title: "Overrides", subtitle: "") {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 10)], alignment: .leading, spacing: 10) {
                 nativeTextField("Route", text: $model.rateLimitOverrideRoute, placeholder: overview.routes.first.map { "\($0.method) \($0.route)" } ?? "GET /api/")
                 nativeTextField("Scope", text: $model.rateLimitOverrideScope, placeholder: "anonymous")
@@ -63,16 +63,13 @@ extension RateLimitsNativePanel {
                 ActionButton(title: "Add override", icon: "plus.circle") {
                     Task { await model.addRateLimitOverride() }
                 }
-                Text("Scopes: anonymous, authenticated, internal.")
+                Text(locale.desktopText("Scopes: anonymous, authenticated, internal."))
+                    .fixedSize(horizontal: false, vertical: true)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(theme.textTertiary)
             }
 
-            if overview.settings.overrides.isEmpty {
-                Text("No route exceptions are configured.")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(theme.textSecondary)
-            } else {
+            if !overview.settings.overrides.isEmpty {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     ForEach(overview.settings.overrides) { override in
                         overrideRow(override)
@@ -121,7 +118,7 @@ extension RateLimitsNativePanel {
     }
 
     func presetsPanel(_ overview: DashboardRateLimitOverview) -> some View {
-        NativeGroupPanel(title: "Tier presets", subtitle: "\(overview.tierPresets?.count ?? 0) templates") {
+        NativeGroupPanel(title: "Tier presets", subtitle: "") {
             let presets = overview.tierPresets ?? []
             if presets.isEmpty {
                 Text("No API-key tiers returned by the server.")
@@ -143,7 +140,7 @@ extension RateLimitsNativePanel {
     }
 
     var apiKeysPanel: some View {
-        NativeGroupPanel(title: "API keys", subtitle: "\(filteredKeys.count) visible") {
+        NativeGroupPanel(title: "API keys", subtitle: "") {
             if model.apiKeys.isEmpty {
                 Text("No API keys returned by the server.")
                     .font(.system(size: 13, weight: .semibold))

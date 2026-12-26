@@ -17,5 +17,6 @@ struct RateLimitsNativePanel: View {
     @Environment(\.desktopTheme) var theme
 
     @State var searchText = ""; @State var deletingApiKey: DashboardApiKeySummary?
+    @State var issuingKey = false
     @State var ownerPickerFocused = false
 }

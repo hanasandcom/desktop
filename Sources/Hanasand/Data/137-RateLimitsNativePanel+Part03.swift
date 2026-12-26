@@ -13,7 +13,7 @@ import WebKit
 extension RateLimitsNativePanel {
 
     func routesPanel(_ overview: DashboardRateLimitOverview) -> some View {
-        NativeGroupPanel(title: "Protected routes", subtitle: "\(filteredRoutes(overview).count) visible") {
+        NativeGroupPanel(title: "Protected routes", subtitle: "") {
             let routes = filteredRoutes(overview)
             if routes.isEmpty {
                 Text("No routes match the current search.")

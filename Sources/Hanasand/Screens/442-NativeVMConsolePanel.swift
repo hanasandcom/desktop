@@ -29,7 +29,7 @@ struct NativeVMConsolePanel: View {
             if provisioningFlow {
                 NativeGroupPanel(title: "VM boot output", subtitle: session.bootLog.status) {
                     ScrollView {
-                        (session.bootLog.text.isEmpty ? Text("Boot output will appear here while the VM starts.") : Text(session.bootLog.text))
+                        (session.bootLog.text.isEmpty ? Text(locale.desktopText("Boot output will appear here while the VM starts.")) : Text(session.bootLog.text))
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(theme.text)
                             .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)

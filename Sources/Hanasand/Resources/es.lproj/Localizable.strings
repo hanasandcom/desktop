@@ -415,7 +415,7 @@
 "Board view" = "Vista del tablero";
 "Body" = "Cuerpo";
 "Boot output available." = "Salida de arranque disponible.";
-"Boot output will appear here while the VM starts." = "El registro de arranque aparecerá aquí al iniciar la máquina virtual.";
+"Boot output will appear here while the VM starts." = "Aquí aparecerá el registro de arranque cuando se inicie la máquina virtual.";
 "Branch" = "Rama";
 "Brand impersonation" = "Suplantación de marca";
 "Breach mentions" = "Menciones relativas a la violación";
@@ -2921,7 +2921,7 @@
 "ROUTES" = "PÁGINAS";
 "Ramp" = "Rampa";
 "Rate Limits" = "Límites de frecuencia";
-"Rate limits" = "Límites de las tasas";
+"Rate limits" = "Límites de solicitudes";
 "Rate limits not loaded" = "Límites de velocidad no cargados";
 "Rated" = "Clasificado";
 "Rating" = "Calificación";
@@ -3653,7 +3653,7 @@
 "Scope" = "Ámbito de aplicación";
 "Scope route" = "Vía de alcance";
 "Scopes" = "Ámbitos";
-"Scopes: anonymous, authenticated, internal." = "Alcances: anónimos, autenticados, internos.";
+"Scopes: anonymous, authenticated, internal." = "Ámbitos: anonymous, authenticated, internal.";
 "Scroll down" = "Desplazar hacia abajo";
 "Scroll up" = "Desplazar hacia arriba";
 "Search" = "Buscar";
@@ -5089,3 +5089,5 @@
 "7 days" = "7 días";
 "30 days" = "30 días";
 "90 days" = "90 días";
+"Recent traffic" = "Tráfico reciente";
+"Location unknown" = "Ubicación desconocida";
