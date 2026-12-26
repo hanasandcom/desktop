@@ -195,6 +195,13 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
     }
   }
 
+  List<Note> _recent() {
+    final rows = remote.where((n) => n.matches(query.text)).toList()
+      ..sort((a, b) =>
+          DateTime.parse(b.updated).compareTo(DateTime.parse(a.updated)));
+    return rows.take(4).toList();
+  }
+
   Widget _list() {
     final rows = {
       for (final n in drafts.values.toList().reversed) n.id: n,
@@ -212,6 +219,25 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
                     prefixIcon: const Icon(Icons.search, size: 18),
                     isDense: true,
                     border: InputBorder.none))),
+        if (remote.isNotEmpty)
+          PopupMenuButton<Note>(
+              enabled: !busy,
+              tooltip: context.tr(
+                  'Recent notes', 'Nylige notater', 'Notas recientes'),
+              icon: const Icon(Icons.history, size: 19),
+              onSelected: (n) => _select(n),
+              itemBuilder: (_) => [
+                    for (final n in _recent())
+                      PopupMenuItem(
+                          value: n,
+                          child: Text(
+                              n.title.trim().isEmpty
+                                  ? context.tr(
+                                      'Untitled', 'Uten tittel', 'Sin título')
+                                  : n.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis))
+                  ]),
         IconButton(
             tooltip: context.tr('Refresh', 'Oppdater', 'Actualizar'),
             onPressed: busy ? null : _load,
@@ -279,6 +305,10 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
 
   Widget _editor(bool narrow) {
     final dirty = drafts.containsKey(current.id);
+    final count = RegExp(r'\S+').allMatches(body.text).length;
+    final words = count == 1
+        ? context.tr('1 word', '1 ord', '1 palabra')
+        : context.tr('$count words', '$count ord', '$count palabras');
     final canSave = !busy &&
         dirty &&
         (title.text.trim().isNotEmpty || body.text.trim().isNotEmpty);
@@ -311,6 +341,10 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
                                     .formatMediumDate(
                                         DateTime.parse(current.updated)
                                             .toLocal()),
+                        style: Theme.of(context).textTheme.bodySmall)),
+                Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(words,
                         style: Theme.of(context).textTheme.bodySmall)),
                 if (current.id.isNotEmpty && conflict == null)
                   IconButton(

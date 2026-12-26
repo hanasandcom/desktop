@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import '../destinations.dart';
@@ -140,8 +141,13 @@ class DiskReview extends StatelessWidget {
                                                   child: Text(row.line,
                                                       style: TextStyle(
                                                           color: color,
-                                                          fontFamily:
-                                                              'monospace')))
+                                                          fontFamily: Platform
+                                                                  .isMacOS
+                                                              ? 'Menlo'
+                                                              : Platform
+                                                                      .isWindows
+                                                                  ? 'Consolas'
+                                                                  : 'monospace')))
                                             ])));
                               }))),
               if (external || rows == null || rows.isNotEmpty)

@@ -107,6 +107,22 @@ void main() {
     await mount(true);
     expect(find.text('Release checklist'), findsNothing);
   });
+  testWidgets('recent note opens with live word count', (t) async {
+    await t
+        .pumpWidget(MaterialApp(home: Scaffold(body: NotesPane(session: s))));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Recent notes'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Release checklist').last);
+    await t.pumpAndSettle();
+    expect(find.text('6 words'), findsOneWidget);
+    await t.enterText(find.byType(TextField).last, '  single  ');
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('1 word'), findsOneWidget);
+    await t.enterText(find.byType(TextField).last, ' \n  ');
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('0 words'), findsOneWidget);
+  });
   for (final width in [390.0, 650.0, 1120.0]) {
     testWidgets('edit, conflict, save a copy at $width', (t) async {
       await t.binding.setSurfaceSize(Size(width, 640));
