@@ -43,6 +43,8 @@ enum Destination {
   cases(Icons.assignment_outlined, 'Monitoring cases', 'Overvåkingssaker',
       'Casos de monitoreo',
       aliases: ['cases/monitoring', 'monitoring'], requiresSession: true),
+  logs(Icons.receipt_long_outlined, 'Logs', 'Logger', 'Registros',
+      aliases: ['logs/search'], requiresSession: true),
   status(Icons.monitor_heart_outlined, 'Service status', 'Tjenestestatus',
       'Estado de servicios'),
   settings(Icons.person_outline, 'Settings', 'Innstillinger', 'Ajustes',
@@ -60,6 +62,7 @@ enum Destination {
   String? get wireId => switch (this) {
         Destination.gallery => 'images',
         Destination.infra => 'infrastructure',
+        Destination.logs ||
         Destination.cases ||
         Destination.status ||
         Destination.projects ||

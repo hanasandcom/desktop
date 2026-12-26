@@ -595,3 +595,5 @@ This index covers all screen files and named SwiftUI views, modifiers and AppKit
 | [ ] | `Lib/241-ServerWorkspace` | ServerWorkspace |  |
 | [ ] | `Theme/257-AppearanceOptionButton` | AppearanceOptionButton |  |
 | [ ] | `Theme/258-ThemeDiffPreview` | ThemeDiffPreview |  |
+
+Logs pass 47. Internal workspace fixture at 860 and 1340, including the sidebar, event search, expanded message, errors and realtime feed. Sent for visual review. No production events were requested.

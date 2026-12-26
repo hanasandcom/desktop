@@ -1,3 +1,4 @@
+import 'logs.dart';
 import 'monitoring/cases.dart';
 import 'profile_ssh.dart';
 import 'inventory/vm_console.dart';
@@ -106,7 +107,11 @@ class _DesktopShellState extends State<DesktopShell> {
   DesktopSession? session;
   bool wide = true, showHistory = true;
   final visited = {Destination.settings};
+  bool available(Destination page) =>
+      (!page.requiresSession || session != null) &&
+      (page != Destination.logs || session?.organization == logsOrganization);
   void select(Destination next) => setState(() {
+        if (!available(next)) return;
         if (next == Destination.chat) showHistory = true;
         visited.add(next);
         current = next;
@@ -128,8 +133,7 @@ class _DesktopShellState extends State<DesktopShell> {
     final s = session;
     final labels = {
       for (final page in Destination.values)
-        if (s != null || !page.requiresSession)
-          page: (page.icon, page.title(context)),
+        if (available(page)) page: (page.icon, page.title(context)),
     };
     final colors = Theme.of(context).colorScheme;
     final expanded = wide && MediaQuery.sizeOf(context).width >= 800;
@@ -330,6 +334,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                             child: MailPane(
                                                 session: s!,
                                                 target: mailTarget)),
+                                        Destination.logs => LogPane(
+                                            key: ValueKey(scope), session: s!),
                                         Destination.cases => MonitoringCases(
                                             key: ValueKey(scope), session: s!),
                                         Destination.infra => VmInventory(
