@@ -58,6 +58,8 @@ enum Destination {
   logs(Icons.receipt_long_outlined, 'Logs', 'Logger', 'Registros',
       aliases: ['logs/search', 'logs/errors', 'logs/realtime'],
       requiresSession: true),
+  articles(Icons.book_outlined, 'Articles', 'Artikler', 'Artículos',
+      aliases: ['article', 'public-articles', 'public-article']),
   help(Icons.help_outline, 'Help', 'Hjelp', 'Ayuda', aliases: [
     'about',
     'contact',
@@ -98,6 +100,7 @@ enum Destination {
         Destination.logs ||
         Destination.cases ||
         Destination.support ||
+        Destination.articles ||
         Destination.help ||
         Destination.activity ||
         Destination.apiReference ||
@@ -129,13 +132,20 @@ enum Destination {
       .replaceAll('ú', 'u')
       .replaceAll('æ', 'ae');
 
+  static String? articleID(String path) {
+    final match = RegExp(r'^(?:public-)?articles?/([a-z0-9_-]+(?:\.md)?)$')
+        .firstMatch(normalize(path));
+    return match?.group(1);
+  }
+
   static List<Destination> matches(
       Iterable<Destination> permitted, String query) {
     final q = normalize(query);
     final exact = <Destination>[], partial = <Destination>[];
     for (final page in permitted) {
       final names = page.names.map(normalize).toSet();
-      if (names.contains(q)) {
+      if (names.contains(q) ||
+          page == Destination.articles && articleID(query) != null) {
         exact.add(page);
       } else if (names.any((name) => name.contains(q))) {
         partial.add(page);

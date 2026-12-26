@@ -1,3 +1,4 @@
+import 'public/articles.dart';
 import 'public/support_pane.dart';
 import 'public/guest_support_pane.dart';
 import 'desktop_sidebar.dart';
@@ -92,6 +93,15 @@ class DesktopShell extends StatefulWidget {
 
 class _DesktopShellState extends State<DesktopShell> {
   LogFeed requestedFeed = LogFeed.search;
+  String? articleId;
+  int articleRequest = 0;
+  void openArticle(String id) {
+    if (!available(Destination.articles)) return;
+    articleId = id;
+    articleRequest++;
+    select(Destination.articles);
+  }
+
   int feedRequest = 0;
   int hostRequest = 0;
   final collapsed = <String>{};
@@ -302,6 +312,10 @@ class _DesktopShellState extends State<DesktopShell> {
                   height: 540,
                   child: CommandPalette(
                       labels: labels,
+                      openArticle: (id) {
+                        Navigator.pop(dialogContext);
+                        openArticle(id);
+                      },
                       openHosts: () {
                         Navigator.pop(dialogContext);
                         if (s == null ||
@@ -435,6 +449,13 @@ class _DesktopShellState extends State<DesktopShell> {
                                         if (matches.isEmpty) return;
                                         sidebarQuery.clear();
                                         shellFocus.requestFocus();
+                                        final id = Destination.articleID(query);
+                                        if (matches.first ==
+                                                Destination.articles &&
+                                            id != null) {
+                                          openArticle(id);
+                                          return;
+                                        }
                                         select(matches.first);
                                       },
                                       style: DesktopStyle.label
@@ -629,6 +650,9 @@ class _DesktopShellState extends State<DesktopShell> {
                                             widget.change,
                                             s,
                                             authenticate),
+                                        Destination.articles => ArticlesPane(
+                                            key: ValueKey(articleRequest),
+                                            articleId: articleId),
                                         Destination.help => const HelpPane(),
                                         Destination.activity =>
                                           const ActivityPane(),

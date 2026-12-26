@@ -1,3 +1,4 @@
+import 'package:hanasand_desktop/destinations.dart';
 import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +24,23 @@ void main() {
     raw['publishedArticles'][0]['id'] = 'featured.md';
     expect(Article.parse(jsonEncode(raw)).map((x) => x.id),
         ['event', 'lsm', 'readme', 'theme']);
+  });
+  test(
+      'public article routes resolve locally and respect the available destinations',
+      () {
+    for (final path in [
+      '/articles/bot',
+      '/article/bot',
+      '/public-article/bot'
+    ]) {
+      expect(Destination.articleID(path), 'bot');
+      expect(Destination.matches(Destination.values, path).first,
+          Destination.articles);
+      expect(Destination.matches([Destination.help], path), isEmpty);
+    }
+    expect(Destination.articleID('/articles/../../etc'), isNull);
+    expect(Destination.articles.wireId, isNull);
+    expect(Destination.articles.requiresSession, isFalse);
   });
   testWidgets('missing article can return to the index', (t) async {
     await t.pumpWidget(MaterialApp(

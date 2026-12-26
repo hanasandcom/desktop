@@ -10,7 +10,7 @@ const _groups = {
   'organization': [Destination.team],
   'account': [Destination.apiReference],
   'admin': [Destination.logs],
-  'shortcuts': [Destination.activity, Destination.help],
+  'shortcuts': [Destination.activity, Destination.articles, Destination.help],
 };
 String _groupName(BuildContext c, String group) => switch (group) {
       'tools' => c.tr('Tools', 'Verktøy', 'Herramientas'),

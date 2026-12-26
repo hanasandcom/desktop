@@ -2,6 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 // Separate semantic keys for 170-DocumentWorkspace and the IDE task picker.
 final moduleSymbols = <IconData, String>{
+  // 442-PublicArticleNativePanel
+  Icons.book_outlined: 'book.closed',
+  Icons.article_outlined: 'doc.richtext',
+  Icons.schedule: 'clock',
   Icons.forum_outlined: 'bubble.left.and.bubble.right',
   Icons.support_agent: 'questionmark.bubble',
   // 209-IDEWorkspaceModel+Part06.codePlugins
