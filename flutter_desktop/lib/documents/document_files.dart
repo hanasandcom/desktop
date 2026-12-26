@@ -17,7 +17,8 @@ const _types = XTypeGroup(
 
 /// Source documents stay alive until their final page leaves the draft.
 class DocumentPage {
-  DocumentPage(this.name, this.source, this.index);
+  DocumentPage(this.name, this.source, this.index, {this.sourceFolder});
+  final Uri? sourceFolder;
 
   final String name;
   final PdfDocument source;
@@ -77,6 +78,16 @@ Future<Uint8List> imageToPdf(Uint8List bytes) async {
   return pdf.save();
 }
 
+// Camera captures have display names only. Never turn a relative label or
+// a network share into a file-manager action.
+Uri? documentFolder(String path) {
+  final file = File(path);
+  if (!file.isAbsolute || path.startsWith('//') || path.startsWith(r'\\'))
+    return null;
+  final uri = file.parent.uri;
+  return uri.scheme == 'file' && uri.host.isEmpty ? uri : null;
+}
+
 Future<List<DocumentPage>> readDocument(XFile file) async {
   final extension = file.name.split('.').last.toLowerCase();
   if (!_types.extensions!.contains(extension)) throw const FormatException();
@@ -92,7 +103,9 @@ Future<List<DocumentPage>> readDocument(XFile file) async {
       throw const FormatException();
     }
     return List.generate(
-        source.pages.length, (i) => DocumentPage(file.name, source, i));
+        source.pages.length,
+        (i) => DocumentPage(file.name, source, i,
+            sourceFolder: documentFolder(file.path)));
   } catch (_) {
     await source.dispose();
     rethrow;
@@ -119,7 +132,7 @@ Future<Uint8List> assemblePdf(List<DocumentPage> pages) async {
   }
 }
 
-Future<bool> saveDocument(List<DocumentPage> pages) async {
+Future<String?> saveDocument(List<DocumentPage> pages) async {
   final destination = await getSaveLocation(
     suggestedName: 'Hanasand.pdf',
     acceptedTypeGroups: const [
@@ -130,7 +143,7 @@ Future<bool> saveDocument(List<DocumentPage> pages) async {
       )
     ],
   );
-  if (destination == null) return false;
+  if (destination == null) return null;
   final bytes = await assemblePdf(pages);
   final file = File(destination.path);
   // Do not truncate an existing file before a replacement has been written.
@@ -147,5 +160,5 @@ Future<bool> saveDocument(List<DocumentPage> pages) async {
     await file.create(exclusive: true);
     await file.writeAsBytes(bytes, flush: true);
   }
-  return true;
+  return file.path;
 }

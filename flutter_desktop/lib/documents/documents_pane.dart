@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:url_launcher/url_launcher.dart';
 import 'dart:ui' as ui;
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -11,17 +13,26 @@ import 'document_files.dart';
 import 'scan_camera.dart';
 part 'document_review.dart';
 
+Future<bool> openDocumentFolder(Uri folder) async {
+  if (folder.scheme != 'file' ||
+      folder.host.isNotEmpty ||
+      !await Directory.fromUri(folder).exists()) return false;
+  return launchUrl(folder, mode: LaunchMode.externalApplication);
+}
+
 class DocumentsPane extends StatefulWidget {
   const DocumentsPane({
     super.key,
     this.pick = chooseDocuments,
     this.read = readDocument,
     this.save = saveDocument,
+    this.openFolder = openDocumentFolder,
   });
 
   final Future<List<XFile>> Function() pick;
   final Future<List<DocumentPage>> Function(XFile file) read;
-  final Future<bool> Function(List<DocumentPage> pages) save;
+  final Future<String?> Function(List<DocumentPage> pages) save;
+  final Future<bool> Function(Uri) openFolder;
 
   @override
   State<DocumentsPane> createState() => _DocumentsPaneState();
@@ -45,11 +56,27 @@ class _DocumentsPaneState extends State<DocumentsPane> {
     super.dispose();
   }
 
-  void _notify(String text) {
+  Future<void> _open(Uri folder) async {
+    if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+    try {
+      if (await widget.openFolder(folder)) return;
+    } catch (_) {/* A moved folder or denied system access is recoverable. */}
+    if (mounted)
+      _notify(_text('Folder unavailable', 'Mappen er utilgjengelig',
+          'Carpeta no disponible'));
+  }
+
+  void _notify(String text, {Uri? folder}) {
     if (!TickerMode.valuesOf(context).enabled) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(
+          content: Text(text),
+          action: folder == null
+              ? null
+              : SnackBarAction(
+                  label: _text('Open folder', 'Åpne mappe', 'Abrir carpeta'),
+                  onPressed: () => _open(folder))));
   }
 
   Future<void> _scan() async {
@@ -111,8 +138,9 @@ class _DocumentsPaneState extends State<DocumentsPane> {
     setState(() => _busy = true);
     try {
       final saved = await widget.save(List.unmodifiable(_pages));
-      if (mounted && saved)
-        _notify(_text('PDF saved', 'PDF lagret', 'PDF guardado'));
+      if (mounted && saved != null)
+        _notify(_text('PDF saved', 'PDF lagret', 'PDF guardado'),
+            folder: documentFolder(saved));
     } catch (_) {
       if (mounted) {
         _notify(_text('Could not save the PDF.', 'Kunne ikke lagre PDF-filen.',
@@ -281,11 +309,35 @@ class _DocumentsPaneState extends State<DocumentsPane> {
                         )),
                   )))),
       const SizedBox(height: 6),
-      Tooltip(
-        message: page.name,
-        child: Text('$label · ${page.name}',
-            overflow: TextOverflow.ellipsis, maxLines: 1),
-      ),
+      Row(children: [
+        Expanded(
+            child: Tooltip(
+                message: page.name,
+                child: Text('$label · ${page.name}',
+                    overflow: TextOverflow.ellipsis, maxLines: 1))),
+        PopupMenuButton<String>(
+            enabled: !_busy,
+            tooltip: _text('Page actions', 'Sidevalg', 'Acciones de página'),
+            icon: const Icon(Icons.more_horiz, size: 18),
+            constraints: const BoxConstraints(minWidth: 140),
+            onSelected: (choice) async {
+              if (choice == 'folder' && page.sourceFolder != null)
+                await _open(page.sourceFolder!);
+              if (choice == 'copy')
+                await Clipboard.setData(ClipboardData(text: page.name));
+            },
+            itemBuilder: (_) => [
+                  PopupMenuItem(
+                      value: 'copy',
+                      child: Text(_text(
+                          'Copy title', 'Kopier tittel', 'Copiar título'))),
+                  if (page.sourceFolder != null)
+                    PopupMenuItem(
+                        value: 'folder',
+                        child: Text(_text('Open source folder',
+                            'Åpne kildemappe', 'Abrir carpeta de origen')))
+                ])
+      ]),
       Wrap(alignment: WrapAlignment.center, children: [
         if (many)
           _action(

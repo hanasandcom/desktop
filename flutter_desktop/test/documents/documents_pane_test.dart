@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -18,7 +19,7 @@ class _Source extends Fake implements PdfDocument {
 }
 
 class _Page extends DocumentPage {
-  _Page(super.name, super.source, super.index);
+  _Page(super.name, super.source, super.index, {super.sourceFolder});
   @override
   Future<ui.Image?> preview() async => null;
   @override
@@ -46,6 +47,35 @@ void main() {
     final pdf = await imageToPdf(bytes);
     expect(ascii.decode(pdf.take(5).toList()), '%PDF-');
     expect(latin1.decode(pdf), contains('%%EOF'));
+  });
+
+  testWidgets(
+      'Source and PDF export open distinct local folders only on request',
+      (t) async {
+    final src = Directory('sample folder').absolute.uri;
+    final dest = Directory('export').absolute.uri;
+    final opened = <Uri>[];
+    final file = _Page('one.pdf', _Source(), 0, sourceFolder: src);
+    await t.pumpWidget(_app(DocumentsPane(
+        pick: () async => [XFile('one.pdf')],
+        read: (_) async => [file],
+        save: (_) async => dest.resolve('result.pdf').toFilePath(),
+        openFolder: (u) async {
+          opened.add(u);
+          return true;
+        })));
+    await _tap(t, 'Import files');
+    await _tap(t, 'Page actions');
+    await t.tap(find.text('Open source folder'));
+    await t.pumpAndSettle();
+    expect(opened, [src]);
+    await _tap(t, 'Export PDF');
+    expect(opened, [src]);
+    await t.tap(find.text('Open folder'));
+    await t.pumpAndSettle();
+    expect(opened, [src, dest]);
+    expect(documentFolder('Scan 1.jpg'), isNull);
+    expect(documentFolder('//server/share/test.pdf'), isNull);
   });
 
   testWidgets('compact empty state uses locale and ignores hidden drops',
@@ -110,7 +140,7 @@ void main() {
       read: (_) async => pages,
       save: (draft) async {
         exported = draft;
-        return false;
+        return null;
       },
     )));
     await _tap(tester, 'Import files');
