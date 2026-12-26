@@ -27,8 +27,8 @@ String submissionId() {
   ].join();
 }
 
-class PersonalSupport {
-  PersonalSupport(this.session, this.active);
+class SupportClient {
+  SupportClient(this.session, this.active);
   final DesktopSession session;
   final bool Function() active;
   final _tickets = <String, Ticket>{};
@@ -46,18 +46,46 @@ class PersonalSupport {
       throw StateError('Support context changed');
   }
 
+  bool _staff = false;
+  bool get staff => _staff;
+
+  Future<List<Ticket>> current() async {
+    _check();
+    _staff = false;
+    _tickets.clear();
+    Object? raw;
+    try {
+      raw = await session.getJson('support/tickets');
+    } on SessionFailure catch (error) {
+      if (error.status != 403) rethrow;
+      return list();
+    }
+    _check();
+    if (raw is! Map || raw['isSupport'] is! bool) throw const FormatException();
+    if (raw['isSupport'] == false) return list();
+    final rows = _decode(raw, true);
+    _staff = true;
+    return rows;
+  }
+
   Future<List<Ticket>> list() async {
+    _staff = false;
     _check();
     _tickets.clear();
     final raw = await session.getJson('support/my-tickets');
     _check();
+    return _decode(raw, false);
+  }
+
+  List<Ticket> _decode(Object? raw, bool staff) {
     if (raw is! Map ||
-        raw['isSupport'] != false ||
+        raw['isSupport'] != staff ||
         raw['tickets'] is! List ||
         raw['tickets'].length > 100) throw const FormatException();
     final result = <String, Ticket>{};
     for (final item in raw['tickets']) {
-      if (item['user_id'] != session.userId) throw const FormatException();
+      if (!staff && item['user_id'] != session.userId)
+        throw const FormatException();
       final id = _id(item['id']);
       final String subject = item['subject'], status = item['status'];
       if (subject.trim().isEmpty || status.isEmpty || result.containsKey(id))
@@ -95,9 +123,21 @@ class PersonalSupport {
     return out;
   }
 
+  Future<void> changeStatus(Ticket ticket) async {
+    _check(ticket);
+    if (!staff || !{'open', 'closed'}.contains(ticket.status))
+      throw StateError('Staff access required');
+    final raw = await session.postJson('support/tickets/${ticket.id}/status', {
+      'status': ticket.status == 'closed' ? 'open' : 'closed',
+    });
+    _check(ticket);
+    if (raw is! Map || raw['ok'] != true) throw const FormatException();
+  }
+
   Future<void> feedback(Ticket ticket, int stars, String comment) async {
     _check(ticket);
-    if (ticket.status != 'closed' ||
+    if (staff ||
+        ticket.status != 'closed' ||
         ticket.rating != null ||
         (ticket.version ?? -1) < 0 ||
         stars < 1 ||

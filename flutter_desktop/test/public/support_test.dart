@@ -11,17 +11,21 @@ class Fixture extends Fake implements DesktopSession {
   String userId = 'test';
   String owner = 'test', status = 'open';
   Map<String, dynamic>? feedback;
-  bool staff = false;
+  bool staff = false, queue = false, denied = false;
   final id = submissionId();
   Completer<void>? gate;
   final requests = <String>[];
   @override
   Future<Object?> getJson(String path,
       {Map<String, String> query = const {}}) async {
-    if (path == 'support/my-tickets') {
+    if (path == 'support/tickets') {
+      if (denied) throw const SessionFailure(403);
+      if (!queue) return {'isSupport': false};
+    }
+    if (path == 'support/my-tickets' || path == 'support/tickets') {
       await gate?.future;
       return {
-        'isSupport': staff,
+        'isSupport': path == 'support/tickets' ? queue : staff,
         'tickets': [
           {
             'id': id,
@@ -51,6 +55,10 @@ class Fixture extends Fake implements DesktopSession {
   @override
   Future<Object?> postJson(String path, Map<String, dynamic> body,
       {String? idempotencyKey}) async {
+    if (path == 'support/tickets/$id/status') {
+      status = body['status'];
+      return {'ok': true};
+    }
     if (path == 'support/tickets/$id/feedback') {
       feedback = body;
       return {'ok': true};
@@ -76,11 +84,31 @@ void main() {
     expect(desktopApiHost('support/tickets/../messages', cdn: false),
         'api.hanasand.com');
   });
+  test('staff queue requires explicit authorization on every refresh',
+      () async {
+    final s = Fixture()
+      ..queue = true
+      ..owner = 'other';
+    final client = SupportClient(s, () => true);
+    final ticket = (await client.current()).single;
+    expect(client.staff, isTrue);
+    await client.changeStatus(ticket);
+    expect(s.status, 'closed');
+    await expectLater(client.feedback(ticket, 5, ''), throwsFormatException);
+    s.denied = true;
+    await expectLater(client.current(), throwsFormatException);
+    expect(client.staff, isFalse);
+    await expectLater(client.changeStatus(ticket), throwsStateError);
+    s.owner = 'test';
+    final own = (await client.current()).single;
+    await expectLater(client.changeStatus(own), throwsStateError);
+    expect(s.status, 'closed');
+  });
   test('staff, cross-account and stale personal tickets are rejected',
       () async {
     final s = Fixture();
     var active = true;
-    final api = PersonalSupport(s, () => active);
+    final api = SupportClient(s, () => active);
     s.staff = true;
     await expectLater(api.list(), throwsFormatException);
     s.staff = false;
@@ -124,6 +152,33 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('Private draft'), findsNothing);
     expect([...old.requests, ...next.requests], isEmpty);
+  });
+  testWidgets('staff can resolve and reopen until queue access is removed',
+      (t) async {
+    await t.binding.setSurfaceSize(const Size(320, 600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final s = Fixture()
+      ..queue = true
+      ..owner = 'other';
+    await t
+        .pumpWidget(MaterialApp(home: Scaffold(body: SupportPane(session: s))));
+    await t.pumpAndSettle();
+    expect(find.text('Support queue'), findsOneWidget);
+    await t.tap(find.text('Example'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Resolve'));
+    await t.pumpAndSettle();
+    expect(find.text('Send feedback'), findsNothing);
+    expect(s.status, 'closed');
+    await t.tap(find.byTooltip('Reopen'));
+    await t.pumpAndSettle();
+    expect(s.status, 'open');
+    s.denied = true;
+    await t.tap(find.byTooltip('Refresh'));
+    await t.pumpAndSettle();
+    expect(find.text('Body'), findsNothing);
+    expect(find.byTooltip('Resolve'), findsNothing);
+    expect(find.textContaining('Retry'), findsOneWidget);
   });
   testWidgets('feedback uses current resolution and hides after submission',
       (t) async {

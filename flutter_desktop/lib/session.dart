@@ -518,7 +518,7 @@ String desktopApiHost(String path, {required bool cdn}) {
   if (cdn) return 'cdn.hanasand.com';
   if (path == 'support/my-tickets' ||
       path == 'support/tickets' ||
-      RegExp(r'^support/tickets/[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}/(?:messages|feedback)$')
+      RegExp(r'^support/tickets/[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}/(?:messages|feedback|status)$')
           .hasMatch(path)) return 'support.hanasand.com';
   if (RegExp(
           r'^mail/(overview|search|send|mailboxes|filters(/[^/]+)?|reminders(/[0-9]{1,18})?|'

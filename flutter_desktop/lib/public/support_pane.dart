@@ -18,7 +18,7 @@ class _SupportPaneState extends State<SupportPane> {
   List<Ticket> tickets = [];
   Ticket? selected;
   List<TicketMessage> thread = [];
-  late PersonalSupport api;
+  late SupportClient api;
 
   @override
   void didChangeDependencies() {
@@ -64,7 +64,7 @@ class _SupportPaneState extends State<SupportPane> {
   Future<void> load([String? id]) async {
     final generation = ++epoch;
     bool active() => mounted && visible && epoch == generation;
-    api = PersonalSupport(widget.session, active);
+    api = SupportClient(widget.session, active);
     setState(() {
       loading = true;
       failed = false;
@@ -73,7 +73,7 @@ class _SupportPaneState extends State<SupportPane> {
       selected = null;
     });
     try {
-      final rows = await api.list();
+      final rows = await api.current();
       if (!active()) return;
       final ticket = rows.where((t) => t.id == id).firstOrNull;
       final messages =
@@ -86,6 +86,24 @@ class _SupportPaneState extends State<SupportPane> {
       if (active()) failed = true;
     } finally {
       if (active()) setState(() => loading = false);
+    }
+  }
+
+  Future<void> changeStatus(Ticket ticket) async {
+    final original = api;
+    setState(() => loading = true);
+    try {
+      await original.changeStatus(ticket);
+      if (mounted && visible && identical(api, original)) await load(ticket.id);
+    } catch (_) {
+      if (!mounted || !visible || !identical(api, original)) return;
+      setState(() {
+        loading = false;
+        failed = true;
+        selected = null;
+        tickets = [];
+        thread = [];
+      });
     }
   }
 
@@ -124,14 +142,30 @@ class _SupportPaneState extends State<SupportPane> {
             Expanded(
                 child: Text(
                     t?.subject ??
-                        context.tr(
-                            'My tickets', 'Mine saker', 'Mis solicitudes'),
+                        (visible && !loading && !failed && api.staff
+                            ? context.tr(
+                                'Support queue', 'Supportkø', 'Cola de soporte')
+                            : context.tr(
+                                'My tickets', 'Mine saker', 'Mis solicitudes')),
                     style: DesktopStyle.label,
                     overflow: TextOverflow.ellipsis)),
             IconButton(
                 tooltip: context.tr('Refresh', 'Oppdater', 'Actualizar'),
                 icon: const DesktopIcon(Icons.refresh, size: 16),
                 onPressed: loading ? null : () => load(t?.id)),
+            if (t != null &&
+                !loading &&
+                !failed &&
+                api.staff &&
+                {'open', 'closed'}.contains(t.status))
+              IconButton(
+                  tooltip: t.status == 'closed'
+                      ? context.tr('Reopen', 'Åpne igjen', 'Reabrir')
+                      : context.tr('Resolve', 'Løs', 'Resolver'),
+                  icon: DesktopIcon(
+                      t.status == 'closed' ? Icons.undo : Icons.check,
+                      size: 16),
+                  onPressed: () => changeStatus(t)),
             if (!failed && !loading && t?.status != 'closed')
               TextButton(
                   onPressed: compose,
@@ -195,6 +229,8 @@ class _SupportPaneState extends State<SupportPane> {
                                     ]));
                           })),
       if (t != null &&
+          !api.staff &&
+          !loading &&
           t.status == 'closed' &&
           (t.version ?? -1) >= 0 &&
           t.rating == null)
@@ -277,7 +313,7 @@ class _RatingState extends State<_Rating> {
 
 class _Compose extends StatefulWidget {
   const _Compose({required this.api, required this.ticket});
-  final PersonalSupport api;
+  final SupportClient api;
   final Ticket? ticket;
   @override
   State<_Compose> createState() => _ComposeState();
