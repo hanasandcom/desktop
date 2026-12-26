@@ -33,25 +33,45 @@ jobs:
         timeout-minutes: 2
         run: |
           $folder = (Resolve-Path 'build/windows/x64/runner/Release').Path
-          $app = Start-Process -FilePath (Join-Path $folder 'hanasand_desktop.exe') -WorkingDirectory $folder -PassThru
-          try {
-            $deadline = [DateTime]::UtcNow.AddSeconds(45)
-            do {
-              Start-Sleep -Milliseconds 300
-              $app.Refresh()
-              if ($app.HasExited) { throw "Desktop exited during launch ($($app.ExitCode))" }
-              if ($app.MainWindowHandle -ne [IntPtr]::Zero -and $app.MainWindowTitle -eq 'Hanasand' -and $app.Responding) {
-                Write-Output 'The Hanasand window is visible and responsive after the first Flutter frame.'
-                break
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class Frame {
+            [StructLayout(LayoutKind.Sequential)]
+            public struct Rect { public int left, top, right, bottom; }
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hwnd, int x, int y, int w, int h, bool repaint);
+          }
+          '@
+          foreach ($pass in 1,2) {
+            $app = Start-Process -FilePath (Join-Path $folder 'hanasand_desktop.exe') -WorkingDirectory $folder -PassThru
+            try {
+              $deadline = [DateTime]::UtcNow.AddSeconds(45)
+              do {
+                Start-Sleep -Milliseconds 300
+                $app.Refresh()
+                if ($app.HasExited) { throw "Desktop exited during launch ($($app.ExitCode))" }
+                if ($app.MainWindowHandle -ne [IntPtr]::Zero -and $app.MainWindowTitle -eq 'Hanasand' -and $app.Responding) {
+                  Write-Output 'The Hanasand window is visible and responsive after the first Flutter frame.'
+                  break
+                }
+                if ([DateTime]::UtcNow -ge $deadline) { throw 'Desktop window did not become responsive' }
+              } while ($true)
+              if ($pass -eq 1 -and ![Frame]::MoveWindow($app.MainWindowHandle, 30, 30, 860, 600, $true)) {
+                throw 'Could not resize test window'
               }
-              if ([DateTime]::UtcNow -ge $deadline) { throw 'Desktop window did not become responsive' }
-            } while ($true)
-            if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) {
-              throw 'Desktop did not close cleanly'
+              $rect = [Frame+Rect]::new()
+              if (![Frame]::GetWindowRect($app.MainWindowHandle, [ref]$rect) -or
+                  ($rect.right - $rect.left) -ne 860 -or ($rect.bottom - $rect.top) -ne 600) {
+                throw "Unexpected size on launch $pass"
+              }
+              if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) {
+                throw 'Desktop did not close cleanly'
+              }
+            } finally {
+              if (!$app.HasExited) { $app.Kill() }
+              $app.Dispose()
             }
-          } finally {
-            if (!$app.HasExited) { $app.Kill() }
-            $app.Dispose()
           }
       - name: Build unsigned test installer
         run: |

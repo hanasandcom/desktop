@@ -2,6 +2,8 @@ import Cocoa
 import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
+  private let restoration = WindowFrameRestorer.Coordinator(storageKey: "hanasand.desktop.windowFrame")
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
@@ -52,6 +54,13 @@ class MainFlutterWindow: NSWindow {
     }
 
     super.awakeFromNib()
+    title = "Hanasand"
+    titleVisibility = .hidden
+    titlebarAppearsTransparent = true
+    DispatchQueue.main.async { [weak self] in
+      guard let self else { return }
+      self.restoration.attach(to: self, enterFullScreen: !CommandLine.arguments.contains("--windowed"))
+    }
   }
 }
 

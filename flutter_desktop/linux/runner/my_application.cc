@@ -16,23 +16,76 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// Store logical size only. The compositor owns placement on Wayland.
+static constexpr char kSizeKey[] = "normal-size";
+
+static gchar* geometry_file() {
+  return g_build_filename(g_get_user_config_dir(), APPLICATION_ID, "window.ini",
+                          nullptr);
+}
+
+static gboolean remember_size(GtkWidget* widget, GdkEventConfigure*, gpointer) {
+  GdkWindow* window = gtk_widget_get_window(widget);
+  if (!window || (gdk_window_get_state(window) &
+      (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN |
+       GDK_WINDOW_STATE_ICONIFIED))) return FALSE;
+  auto* size = static_cast<GdkRectangle*>(
+      g_object_get_data(G_OBJECT(widget), kSizeKey));
+  gtk_window_get_size(GTK_WINDOW(widget), &size->width, &size->height);
+  return FALSE;
+}
+
+static gboolean save_size(GtkWidget* widget, GdkEvent*, gpointer) {
+  auto* size = static_cast<GdkRectangle*>(
+      g_object_get_data(G_OBJECT(widget), kSizeKey));
+  g_autofree gchar* path = geometry_file();
+  g_autofree gchar* dir = g_path_get_dirname(path);
+  if (g_mkdir_with_parents(dir, 0700) == 0) {
+    g_autoptr(GKeyFile) file = g_key_file_new();
+    g_key_file_set_integer(file, "Window", "width", size->width);
+    g_key_file_set_integer(file, "Window", "height", size->height);
+    g_key_file_save_to_file(file, path, nullptr);
+  }
+  return FALSE;
+}
+
+static void restore_size(GtkWindow* window) {
+  g_autoptr(GKeyFile) file = g_key_file_new();
+  g_autofree gchar* path = geometry_file();
+  auto* size = g_new0(GdkRectangle, 1);
+  size->width = 1280;
+  size->height = 720;
+  if (g_key_file_load_from_file(file, path, G_KEY_FILE_NONE, nullptr)) {
+    int width = g_key_file_get_integer(file, "Window", "width", nullptr);
+    int height = g_key_file_get_integer(file, "Window", "height", nullptr);
+    if (width >= 320 && width <= 32768 && height >= 240 && height <= 32768) {
+      size->width = width;
+      size->height = height;
+    }
+  }
+  GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
+  GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
+  if (!monitor && gdk_display_get_n_monitors(display) > 0)
+    monitor = gdk_display_get_monitor(display, 0);
+  if (monitor) {
+    GdkRectangle work;
+    gdk_monitor_get_workarea(monitor, &work);
+    size->width = MIN(size->width, work.width);
+    size->height = MIN(size->height, work.height);
+  }
+  gtk_window_set_default_size(window, size->width, size->height);
+  g_object_set_data_full(G_OBJECT(window), kSizeKey, size, g_free);
+  g_signal_connect(window, "configure-event", G_CALLBACK(remember_size), nullptr);
+  g_signal_connect(window, "delete-event", G_CALLBACK(save_size), nullptr);
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
-  gtk_window_set_default_size(window, 1280, 720);
-
-  // If you want to use a header bar, uncomment the following lines.
-  // Header bars are commonly used in GNOME based desktop environments and
-  // allow additional widgets to be added to the title bar.
-  // See https://docs.gtk.org/gtk3/class.HeaderBar.html
-  // GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
-  // gtk_widget_show(GTK_WIDGET(header_bar));
-  // gtk_header_bar_set_show_close_button(header_bar, TRUE);
-  // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
-
+  restore_size(window);
   gtk_window_set_title(window, "Hanasand");
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();

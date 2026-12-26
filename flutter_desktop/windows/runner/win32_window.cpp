@@ -6,6 +6,36 @@
 #include "resource.h"
 
 namespace {
+constexpr wchar_t kGeometryKey[] = L"Software\\Hanasand\\Desktop";
+
+void SaveNormalFrame(HWND window) {
+  WINDOWPLACEMENT placement{};
+  placement.length = sizeof(placement);
+  if (GetWindowPlacement(window, &placement)) {
+    RegSetKeyValueW(HKEY_CURRENT_USER, kGeometryKey, L"NormalFrame",
+                    REG_BINARY, &placement.rcNormalPosition, sizeof(RECT));
+  }
+}
+
+bool RestoreNormalFrame(HWND window) {
+  WINDOWPLACEMENT placement{};
+  placement.length = sizeof(placement);
+  placement.showCmd = SW_SHOWNORMAL;
+  RECT& r = placement.rcNormalPosition;
+  DWORD size = sizeof(RECT);
+  if (RegGetValueW(HKEY_CURRENT_USER, kGeometryKey, L"NormalFrame",
+                   RRF_RT_REG_BINARY, nullptr, &r, &size) != ERROR_SUCCESS ||
+      size != sizeof(RECT) || r.left < -100000 || r.top < -100000 ||
+      r.right > 100000 || r.bottom > 100000) {
+    return false;
+  }
+  const auto width = static_cast<long long>(r.right) - r.left;
+  const auto height = static_cast<long long>(r.bottom) - r.top;
+  // SetWindowPlacement handles work area offsets and disconnected displays.
+  return width >= 320 && width <= 32768 && height >= 240 && height <= 32768 &&
+         SetWindowPlacement(window, &placement);
+}
+
 
 /// Window attribute that enables dark mode window decorations.
 ///
@@ -150,7 +180,7 @@ bool Win32Window::Create(const std::wstring& title,
 }
 
 bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+  return RestoreNormalFrame(window_handle_) || ShowWindow(window_handle_, SW_SHOWNORMAL);
 }
 
 // static
@@ -179,7 +209,12 @@ Win32Window::MessageHandler(HWND hwnd,
                             WPARAM const wparam,
                             LPARAM const lparam) noexcept {
   switch (message) {
+    case WM_EXITSIZEMOVE:
+    case WM_CLOSE:
+      SaveNormalFrame(hwnd);
+      break;
     case WM_DESTROY:
+      SaveNormalFrame(hwnd);
       window_handle_ = nullptr;
       Destroy();
       if (quit_on_close_) {

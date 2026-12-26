@@ -95,7 +95,7 @@ struct WindowFrameRestorer: NSViewRepresentable {
             observers.forEach(NotificationCenter.default.removeObserver)
         }
 
-        func attach(to window: NSWindow) {
+        func attach(to window: NSWindow, enterFullScreen: Bool = true) {
             guard self.window !== window else { return }
             observers.forEach(NotificationCenter.default.removeObserver)
             observers = []
@@ -114,7 +114,7 @@ struct WindowFrameRestorer: NSViewRepresentable {
             }
 
             DispatchQueue.main.async { [weak self, weak window] in
-                guard let self, let window, self.window === window,
+                guard enterFullScreen, let self, let window, self.window === window,
                       !window.styleMask.contains(.fullScreen) else { return }
                 window.toggleFullScreen(nil)
             }
