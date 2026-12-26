@@ -1,0 +1,390 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import '../destinations.dart';
+import '../session.dart';
+import 'notes_client.dart';
+
+class NotesPane extends StatefulWidget {
+  const NotesPane({super.key, required this.session});
+  final DesktopSession session;
+  @override
+  State<NotesPane> createState() => _NotesPaneState();
+}
+
+class _NotesPaneState extends State<NotesPane> {
+  late final client = NotesClient(
+      widget.session, () => mounted && TickerMode.valuesOf(context).enabled);
+  late final store = NoteDrafts(widget.session);
+  final title = TextEditingController(),
+      body = TextEditingController(),
+      query = TextEditingController();
+  final titleFocus = FocusNode();
+  static const blank = Note('', '', '', '');
+  List<Note> remote = [];
+  Map<String, Note> drafts = {};
+  Note current = blank;
+  NoteConflict? conflict;
+  bool busy = true,
+      failed = false,
+      storageError = false,
+      ready = false,
+      browse = true;
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    if (timer?.isActive == true) {
+      timer!.cancel();
+      _persist();
+    }
+    title.dispose();
+    body.dispose();
+    query.dispose();
+    titleFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _persist() async {
+    try {
+      await store.write(drafts.values);
+      if (mounted && storageError) setState(() => storageError = false);
+    } catch (_) {
+      if (mounted) setState(() => storageError = true);
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      busy = true;
+      failed = false;
+    });
+    try {
+      final rows = await client.list();
+      if (!mounted) return;
+      if (!ready) drafts = await store.read();
+      if (!mounted) return;
+      remote = rows;
+      _select(
+          ready
+              ? drafts[current.id] ??
+                  rows.where((n) => n.id == current.id).firstOrNull ??
+                  blank
+              : drafts.values.lastOrNull ?? rows.firstOrNull ?? blank,
+          open: false);
+      ready = true;
+    } catch (_) {
+      if (mounted) failed = true;
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  void _select(Note n, {bool open = true}) {
+    current = drafts[n.id] ?? n;
+    final server = remote.where((v) => v.id == n.id).firstOrNull;
+    conflict = current.id.isNotEmpty && current.updated != server?.updated
+        ? NoteConflict(server)
+        : null;
+    title.text = current.title;
+    body.text = current.content;
+    if (open) browse = false;
+    setState(() {});
+  }
+
+  void _edit(String _) {
+    final n = Note(current.id, title.text, body.text, current.updated);
+    final original = remote.where((r) => r.id == n.id).firstOrNull ?? blank;
+    drafts.remove(n.id);
+    if (conflict != null ||
+        original.title != n.title ||
+        original.content != n.content) drafts[n.id] = n;
+    timer?.cancel();
+    timer = Timer(const Duration(milliseconds: 350), _persist);
+    setState(() => current = n);
+  }
+
+  void _replace(String id, Note? next) {
+    remote.removeWhere((n) => n.id == id);
+    if (next != null) remote.insert(0, next);
+  }
+
+  void _discard() {
+    drafts.remove(current.id);
+    timer?.cancel();
+    _persist();
+  }
+
+  Future<void> _write({bool remove = false, bool copy = false}) async {
+    if (busy || !ready) return;
+    if (!remove) setState(() => busy = true);
+    try {
+      final n = current;
+      if (remove) {
+        final ok = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+                    title: Text(context.tr(
+                        'Delete note?', 'Slette notat?', '¿Eliminar nota?')),
+                    content: Text(n.title,
+                        maxLines: 3, overflow: TextOverflow.ellipsis),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: Text(ctx.tr('Cancel', 'Avbryt', 'Cancelar'))),
+                      FilledButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: Text(ctx.tr('Delete', 'Slett', 'Eliminar')))
+                    ]));
+        if (!mounted || ok != true) return;
+        setState(() => busy = true);
+        await client.delete(n);
+        if (!mounted) return;
+        _replace(n.id, null);
+        _discard();
+        _select(remote.firstOrNull ?? blank);
+        browse = true;
+      } else {
+        final saved =
+            await client.save(copy ? Note('', n.title, n.content, '') : n);
+        if (!mounted) return;
+        if (copy) _replace(n.id, conflict?.remote);
+        _replace(saved.id, saved);
+        _discard();
+        _select(saved);
+      }
+    } on NoteConflict catch (e) {
+      if (mounted) {
+        conflict = e;
+        _replace(current.id, e.remote);
+        drafts[current.id] = current;
+        _persist();
+      }
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(context.tr(
+                'Change not confirmed. Refresh to check.',
+                'Endringen er ubekreftet. Oppdater for å sjekke.',
+                'Cambio sin confirmar. Actualiza para comprobarlo.'))));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Widget _list() {
+    final rows = {
+      for (final n in drafts.values.toList().reversed) n.id: n,
+      for (final n in remote) n.id: drafts[n.id] ?? n
+    }.values.where((n) => n.matches(query.text)).toList();
+    return Column(children: [
+      Row(children: [
+        Expanded(
+            child: TextField(
+                controller: query,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                    hintText: context.tr(
+                        'Search notes', 'Søk i notater', 'Buscar notas'),
+                    prefixIcon: const Icon(Icons.search, size: 18),
+                    isDense: true,
+                    border: InputBorder.none))),
+        IconButton(
+            tooltip: context.tr('Refresh', 'Oppdater', 'Actualizar'),
+            onPressed: busy ? null : _load,
+            icon: const Icon(Icons.refresh, size: 19)),
+        IconButton(
+            tooltip: context.tr('New note', 'Nytt notat', 'Nueva nota'),
+            onPressed: busy
+                ? null
+                : () {
+                    _select(blank);
+                    titleFocus.requestFocus();
+                  },
+            icon: const Icon(Icons.edit_note, size: 22))
+      ]),
+      const Divider(height: 1),
+      Expanded(
+          child: rows.isEmpty
+              ? Center(
+                  child: Text(
+                      context.tr('No notes', 'Ingen notater', 'Sin notas')))
+              : ListView.builder(
+                  itemCount: rows.length,
+                  padding: const EdgeInsets.all(6),
+                  itemBuilder: (_, i) {
+                    final n = rows[i];
+                    final date = DateTime.tryParse(n.updated)?.toLocal();
+                    return ListTile(
+                        enabled: !busy,
+                        dense: true,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                        selected: n.id == current.id,
+                        selectedColor: Theme.of(context).colorScheme.onSurface,
+                        selectedTileColor:
+                            Theme.of(context).colorScheme.surfaceContainer,
+                        onTap: () => _select(n),
+                        title: Text(
+                            n.title.trim().isEmpty
+                                ? context.tr(
+                                    'Untitled', 'Uten tittel', 'Sin título')
+                                : n.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w600)),
+                        subtitle: Text(
+                            [
+                              if (drafts.containsKey(n.id))
+                                context.tr('Draft', 'Utkast', 'Borrador')
+                              else if (date != null)
+                                MaterialLocalizations.of(context)
+                                    .formatShortDate(date),
+                              n.content.trim().replaceAll('\n', ' ')
+                            ].join(' · '),
+                            style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurface
+                                    .withValues(alpha: .68)),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis));
+                  }))
+    ]);
+  }
+
+  Widget _editor(bool narrow) {
+    final dirty = drafts.containsKey(current.id);
+    final canSave = !busy &&
+        dirty &&
+        (title.text.trim().isNotEmpty || body.text.trim().isNotEmpty);
+    return CallbackShortcuts(
+        bindings: {
+          for (final meta in [true, false])
+            SingleActivator(LogicalKeyboardKey.keyS,
+                meta: meta, control: !meta): () {
+              if (canSave && conflict == null) _write();
+            }
+        },
+        child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Column(children: [
+              Row(children: [
+                if (narrow)
+                  IconButton(
+                      tooltip: context.tr(
+                          'Browse notes', 'Vis notater', 'Ver notas'),
+                      onPressed: () => setState(() => browse = true),
+                      icon: const Icon(Icons.arrow_back)),
+                Expanded(
+                    child: Text(
+                        dirty
+                            ? context.tr('Draft', 'Utkast', 'Borrador')
+                            : current.id.isEmpty
+                                ? context.tr(
+                                    'New note', 'Nytt notat', 'Nueva nota')
+                                : MaterialLocalizations.of(context)
+                                    .formatMediumDate(
+                                        DateTime.parse(current.updated)
+                                            .toLocal()),
+                        style: Theme.of(context).textTheme.bodySmall)),
+                if (current.id.isNotEmpty && conflict == null)
+                  IconButton(
+                      tooltip: context.tr(
+                          'Delete note', 'Slett notat', 'Eliminar nota'),
+                      icon: const Icon(Icons.delete_outline, size: 19),
+                      onPressed: busy ? null : () => _write(remove: true)),
+                if (conflict == null)
+                  TextButton.icon(
+                      onPressed: canSave ? () => _write() : null,
+                      icon: const Icon(Icons.check, size: 18),
+                      label: Text(context.tr('Save', 'Lagre', 'Guardar')))
+              ]),
+              if (conflict != null) ...[
+                Text(context.tr(
+                    'This note changed elsewhere.',
+                    'Notatet er endret et annet sted.',
+                    'La nota cambió en otro dispositivo.')),
+                Wrap(children: [
+                  TextButton(
+                      onPressed: busy
+                          ? null
+                          : () {
+                              final next = conflict!.remote;
+                              _discard();
+                              _select(next ?? blank);
+                            },
+                      child: Text(conflict!.remote == null
+                          ? context.tr('Discard draft', 'Forkast utkast',
+                              'Descartar borrador')
+                          : context.tr(
+                              'Use server version',
+                              'Bruk serverversjon',
+                              'Usar versión del servidor'))),
+                  TextButton(
+                      onPressed: canSave ? () => _write(copy: true) : null,
+                      child: Text(context.tr('Save as new note',
+                          'Lagre som nytt notat', 'Guardar como nueva')))
+                ])
+              ],
+              TextField(
+                  controller: title,
+                  focusNode: titleFocus,
+                  readOnly: busy,
+                  onChanged: _edit,
+                  style: Theme.of(context)
+                      .textTheme
+                      .headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                  decoration: InputDecoration(
+                      hintText: context.tr('Title', 'Tittel', 'Título'),
+                      border: InputBorder.none)),
+              Expanded(
+                  child: TextField(
+                      controller: body,
+                      readOnly: busy,
+                      onChanged: _edit,
+                      expands: true,
+                      maxLines: null,
+                      textAlignVertical: TextAlignVertical.top,
+                      decoration: InputDecoration(
+                          hintText: context.tr('Write a note…',
+                              'Skriv et notat…', 'Escribe una nota…'),
+                          border: InputBorder.none)))
+            ])));
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        if (busy) const LinearProgressIndicator(minHeight: 2),
+        if (failed)
+          TextButton.icon(
+              icon: const Icon(Icons.refresh),
+              onPressed: _load,
+              label: Text(context.tr(
+                  'Could not load notes. Retry',
+                  'Kunne ikke laste notater. Prøv igjen',
+                  'Error al cargar. Reintentar'))),
+        if (storageError)
+          Text(context.tr('Local draft storage failed',
+              'Lokal lagring mislyktes', 'Error al guardar el borrador local')),
+        if (ready)
+          Expanded(
+              child: LayoutBuilder(
+                  builder: (_, box) => box.maxWidth < 600
+                      ? (browse ? _list() : _editor(true))
+                      : Row(children: [
+                          SizedBox(width: 264, child: _list()),
+                          const VerticalDivider(width: 1),
+                          Expanded(child: _editor(false))
+                        ])))
+      ]);
+}

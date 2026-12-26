@@ -11,6 +11,7 @@ import 'inventory/vm_services.dart';
 import 'mail/mail_pane.dart';
 import 'releases/desktop_release_client.dart';
 import 'session.dart';
+import 'notes/notes_pane.dart';
 import 'status.dart';
 
 import 'destinations.dart';
@@ -115,6 +116,7 @@ class _DesktopShellState extends State<DesktopShell> {
       visited.removeAll({
         Destination.chat,
         Destination.gallery,
+        Destination.notes,
         Destination.workspace,
         Destination.mail,
         Destination.infra
@@ -302,6 +304,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                             key: ValueKey(scope),
                                             session: s!,
                                             active: current == page),
+                                        Destination.notes => NotesPane(
+                                            key: ValueKey(scope), session: s!),
                                         Destination.gallery => GalleryPane(
                                             key: ValueKey(scope), session: s!),
                                         Destination.workspace => Workspaces(

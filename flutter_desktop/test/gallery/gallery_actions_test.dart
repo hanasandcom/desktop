@@ -113,6 +113,7 @@ void main() {
       await t.tap(find.text('New album'));
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextFormField), 'Coast');
+      await t.pumpAndSettle();
       await t.tap(find.text('Save'));
       await t.pumpAndSettle();
       expect(cdn.writes, ['albums']);

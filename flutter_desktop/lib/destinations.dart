@@ -14,6 +14,7 @@ enum Destination {
       aliases: ['ai', 'ki'], requiresSession: true),
   mail(Icons.mail_outline, 'Mail', 'E-post', 'Correo',
       aliases: ['email', 'epost'], requiresSession: true),
+  notes(Icons.notes, 'Notes', 'Notater', 'Notas', requiresSession: true),
   gallery(Icons.photo_library_outlined, 'Images', 'Bilder', 'Imágenes',
       aliases: ['photos', 'fotos'], requiresSession: true),
   infra(

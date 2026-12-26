@@ -1,0 +1,119 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:hanasand_desktop/notes/notes_client.dart';
+import 'package:hanasand_desktop/notes/notes_pane.dart';
+import 'package:hanasand_desktop/session.dart';
+
+class NotesFixture extends Fake implements DesktopSession {
+  @override
+  final String userId = 'demo';
+  @override
+  String organization = 'alpha';
+  int writes = 0;
+  Map<String, dynamic> row = {
+    'id': 'n1',
+    'organization_id': 'alpha',
+    'title': 'Release checklist',
+    'content': 'Review the gallery and notes layouts.',
+    'updated_at': '2026-08-10T12:00:00Z'
+  };
+  @override
+  Future<Object?> getJson(String path,
+          {Map<String, String> query = const {}}) async =>
+      path == 'notes' ? [row] : row;
+  @override
+  Future<Object?> putJson(String path, Map<String, dynamic> body) async {
+    expect(path, 'notes/n1');
+    writes++;
+    return row = {...row, ...body};
+  }
+
+  @override
+  Future<Object?> postJson(String path, Map<String, dynamic> body,
+      {String? idempotencyKey}) async {
+    expect(path, 'notes');
+    writes++;
+    return {...row, ...body, 'id': 'n2'};
+  }
+
+  @override
+  Future<Object?> deleteJson(String path,
+      {Map<String, String> query = const {}}) async {
+    writes++;
+    return {'id': 'n1', 'deleted': true};
+  }
+}
+
+void main() {
+  late NotesFixture s;
+  late NotesClient api;
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    s = NotesFixture();
+    api = NotesClient(s, () => true);
+  });
+  test('rejects cross-workspace data and ignores stale note actions', () async {
+    final n = (await api.list()).single;
+    expect(n.matches('gallery RELEASE'), isTrue);
+    await expectLater(NotesClient(s, () => false).save(n), throwsStateError);
+    s.organization = 'other';
+    await expectLater(api.list(), throwsFormatException);
+    await expectLater(api.delete(n), throwsFormatException);
+    expect(s.writes, 0);
+  });
+  test('draft storage uses account and workspace scope, writes in order',
+      () async {
+    final store = NoteDrafts(s);
+    final rows = await api.list();
+    await store.write(rows);
+    s.organization = 'other';
+    expect(await NoteDrafts(s).read(), isEmpty);
+    expect((await store.read()).values.single.title, 'Release checklist');
+    store.write(rows);
+    await store.write([]);
+    expect(await store.read(), isEmpty);
+  });
+  for (final width in [390.0, 650.0, 1120.0]) {
+    testWidgets('edit, conflict, save a copy at $width', (t) async {
+      await t.binding.setSurfaceSize(Size(width, 640));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t
+          .pumpWidget(MaterialApp(home: Scaffold(body: NotesPane(session: s))));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Release checklist').first);
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField).last, 'Private draft');
+      await t.pump(const Duration(milliseconds: 400));
+      s.row['updated_at'] = '2026-08-11T13:00:00Z';
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(s.writes, 0);
+      expect(find.text('Private draft'), findsWidgets);
+      await t.tap(find.text('Save as new note'));
+      await t.pumpAndSettle();
+      expect(s.writes, 1);
+      expect(await NoteDrafts(s).read(), isEmpty);
+      expect(t.takeException(), isNull);
+    });
+  }
+  testWidgets(
+      'leaving immediately preserves a draft and delete requires confirmation',
+      (t) async {
+    Widget pane() => MaterialApp(home: Scaffold(body: NotesPane(session: s)));
+    await t.pumpWidget(pane());
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'Unsent text');
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(pane());
+    await t.pumpAndSettle();
+    expect(find.text('Unsent text'), findsWidgets);
+    await t.tap(find.byTooltip('Delete note'));
+    await t.pumpAndSettle();
+    expect(s.writes, 0);
+    await t.tap(find.text('Delete'));
+    await t.pumpAndSettle();
+    expect(s.writes, 1);
+    expect(await NoteDrafts(s).read(), isEmpty);
+  });
+}

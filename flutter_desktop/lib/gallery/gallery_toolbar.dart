@@ -77,34 +77,39 @@ extension _GalleryToolbar on _LibraryViewState {
     var name = initial;
     return showDialog<String>(
         context: context,
-        builder: (ctx) => AlertDialog(
-                title: Text(title),
-                content: warning != null
-                    ? Text(warning)
-                    : TextFormField(
-                        autofocus: true,
-                        initialValue: initial,
-                        maxLength: 120,
-                        decoration: InputDecoration(
-                            labelText: _tr(
-                                'Album name', 'Albumnavn', 'Nombre del álbum')),
-                        onChanged: (v) => name = v,
-                        onFieldSubmitted: (v) {
-                          if (v.trim().isNotEmpty) Navigator.pop(ctx, v.trim());
-                        }),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: Text(_tr('Cancel', 'Avbryt', 'Cancelar'))),
-                  FilledButton(
-                      onPressed: () {
-                        if (name.trim().isNotEmpty)
-                          Navigator.pop(ctx, name.trim());
-                      },
-                      child: Text(warning == null
-                          ? _tr('Save', 'Lagre', 'Guardar')
-                          : title))
-                ]));
+        builder: (ctx) => StatefulBuilder(
+            builder: (ctx, update) => AlertDialog(
+                    backgroundColor:
+                        Theme.of(ctx).colorScheme.surfaceContainerLow,
+                    title: Text(title),
+                    content: warning != null
+                        ? Text(warning)
+                        : TextFormField(
+                            autofocus: true,
+                            initialValue: initial,
+                            maxLength: 120,
+                            decoration: InputDecoration(
+                                labelText: _tr('Album name', 'Albumnavn',
+                                    'Nombre del álbum')),
+                            onChanged: (v) => update(() => name = v),
+                            onFieldSubmitted: (v) {
+                              if (v.trim().isNotEmpty)
+                                Navigator.pop(ctx, v.trim());
+                            }),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: Text(_tr('Cancel', 'Avbryt', 'Cancelar'))),
+                      FilledButton(
+                          onPressed: name.trim().isEmpty
+                              ? null
+                              : () {
+                                  Navigator.pop(ctx, name.trim());
+                                },
+                          child: Text(warning == null
+                              ? _tr('Save', 'Lagre', 'Guardar')
+                              : title))
+                    ])));
   }
 
   Future<void> _run(String key, GalleryAlbum? album,
