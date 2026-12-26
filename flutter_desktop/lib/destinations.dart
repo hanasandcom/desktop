@@ -46,6 +46,20 @@ enum Destination {
   logs(Icons.receipt_long_outlined, 'Logs', 'Logger', 'Registros',
       aliases: ['logs/search', 'logs/errors', 'logs/realtime'],
       requiresSession: true),
+  help(Icons.help_outline, 'Help', 'Hjelp', 'Ayuda', aliases: [
+    'about',
+    'contact',
+    'faq',
+    'cookies',
+    'cookie-settings',
+    'privacy',
+    'terms',
+    'pricing',
+    'security.txt',
+    'reserved-usernames'
+  ]),
+  activity(Icons.rss_feed, 'Activity', 'Aktivitet', 'Actividad',
+      aliases: ['exposure reports']),
   apiReference(Icons.menu_book_outlined, 'API reference', 'API-referanse',
       'Referencia de API',
       aliases: ['api', 'openapi', 'docs']),
@@ -68,6 +82,8 @@ enum Destination {
         Destination.infra => 'infrastructure',
         Destination.logs ||
         Destination.cases ||
+        Destination.help ||
+        Destination.activity ||
         Destination.apiReference ||
         Destination.status ||
         Destination.projects ||

@@ -22,6 +22,8 @@ import 'projects/projects_pane.dart';
 import 'projects/repositories_pane.dart';
 import 'public/status_pane.dart';
 import 'public/api_pane.dart';
+import 'public/help_pane.dart';
+import 'public/activity.dart';
 
 import 'destinations.dart';
 export 'destinations.dart' show Destination;
@@ -204,11 +206,11 @@ class _DesktopShellState extends State<DesktopShell> {
       final groups = {
         'tools': (
           context.tr('Tools', 'Verktøy', 'Herramientas'),
-          [Destination.notes, Destination.apiReference]
+          [Destination.notes, Destination.apiReference, Destination.help]
         ),
         'monitoring': (
           context.tr('Monitoring', 'Overvåking', 'Monitoreo'),
-          [Destination.cases, Destination.logs, Destination.status]
+          [Destination.cases, Destination.logs, Destination.status, Destination.activity]
         )
       };
       final grouped = groups.values.expand((group) => group.$2).toSet();
@@ -516,6 +518,9 @@ class _DesktopShellState extends State<DesktopShell> {
                                             widget.change,
                                             s,
                                             authenticate),
+                                        Destination.help => const HelpPane(),
+                                        Destination.activity =>
+                                          const ActivityPane(),
                                         Destination.apiReference =>
                                           const ApiPane(),
                                         Destination.status => const Services(),
