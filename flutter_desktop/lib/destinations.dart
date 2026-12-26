@@ -14,6 +14,12 @@ enum Destination {
       aliases: ['ai', 'ki'], requiresSession: true),
   mail(Icons.mail_outline, 'Mail', 'E-post', 'Correo',
       aliases: ['email', 'epost'], requiresSession: true),
+  sharedAlbum(Icons.photo_album_outlined, 'Shared album', 'Delt album',
+      'Álbum compartido',
+      aliases: ['shared/album']),
+  cdnFile(Icons.file_open_outlined, 'File preview', 'Filvisning',
+      'Vista de archivo',
+      aliases: ['cdn/files']),
   gallery(Icons.photo_library_outlined, 'Images', 'Bilder', 'Imágenes',
       aliases: ['photos', 'fotos'], requiresSession: true),
   infra(
@@ -100,6 +106,8 @@ enum Destination {
         Destination.logs ||
         Destination.cases ||
         Destination.support ||
+        Destination.sharedAlbum ||
+        Destination.cdnFile ||
         Destination.articles ||
         Destination.help ||
         Destination.activity ||

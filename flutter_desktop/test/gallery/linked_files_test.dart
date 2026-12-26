@@ -1,3 +1,5 @@
+import 'package:hanasand_desktop/main.dart' show CommandPalette;
+import 'package:hanasand_desktop/destinations.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -39,6 +41,48 @@ class Account extends Fake implements DesktopSession {
 }
 
 void main() {
+  testWidgets('album link is local, masked and consumed only once', (t) async {
+    FileIntent? result;
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: CommandPalette(
+                labels: const {
+          Destination.sharedAlbum: (Icons.photo_album_outlined, 'Shared album')
+        },
+                session: Account(),
+                select: (_) => fail('generic route'),
+                openFile: (intent) => result = intent))));
+    await t.enterText(
+        find.byType(TextField), 'https://cdn.hanasand.com/shared/$token');
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
+    expect(find.text('Ask AI'), findsNothing);
+    await t.tap(find.text('Shared album'));
+    expect(result!.take(), token);
+    expect(result!.take(), isNull);
+  });
+  test('four thumbnail reads at most, full preview skips the queue', () async {
+    int active = 0, peak = 0;
+    final gate = Completer<void>();
+    final album = PublicAlbum(token, get: (uri, _) async {
+      if (uri.hasQuery) {
+        active++;
+        if (active > peak) peak = active;
+        await gate.future;
+        active--;
+      }
+      return data('sample', type: 'image/jpeg');
+    });
+    const item =
+        (id: 'public', name: 'sample.jpg', type: 'image/jpeg', size: 6);
+    final tasks = List.generate(18, (_) => album.media(item, thumbnail: true));
+    expect((await album.media(item)).type, 'image/jpeg');
+    expect(active, 4);
+    gate.complete();
+    await Future.wait(tasks);
+    expect(active, 0);
+    expect(peak, 4);
+  });
   test('only local CDN IDs and fixed origin links are accepted', () {
     expect(
         parseLink('https://cdn.hanasand.com/api/files/item.txt', album: false),

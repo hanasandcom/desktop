@@ -6,7 +6,12 @@ const _groups = {
   'tools': [Destination.explore, Destination.support],
   'security': [Destination.cases],
   'infra': [Destination.status],
-  'workspace': [Destination.notes, Destination.repositories],
+  'workspace': [
+    Destination.notes,
+    Destination.repositories,
+    Destination.sharedAlbum,
+    Destination.cdnFile
+  ],
   'organization': [Destination.team],
   'account': [Destination.apiReference],
   'admin': [Destination.logs],
@@ -47,6 +52,7 @@ class _ExploreState extends State<_Explore> {
         Destination.control,
         Destination.projects,
         Destination.documents,
+        Destination.support,
         Destination.updates
       ],
       'security': _groups['security']!,

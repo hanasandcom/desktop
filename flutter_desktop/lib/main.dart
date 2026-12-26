@@ -1,3 +1,4 @@
+import 'gallery/linked_files.dart';
 import 'public/articles.dart';
 import 'public/support_pane.dart';
 import 'public/guest_support_pane.dart';
@@ -93,6 +94,14 @@ class DesktopShell extends StatefulWidget {
 
 class _DesktopShellState extends State<DesktopShell> {
   LogFeed requestedFeed = LogFeed.search;
+  FileIntent? pendingFile;
+  void openLinkedFile(FileIntent intent) {
+    final page = intent.album ? Destination.sharedAlbum : Destination.cdnFile;
+    if (!available(page)) return;
+    pendingFile = intent;
+    select(page);
+  }
+
   String? articleId;
   int articleRequest = 0;
   void openArticle(String id) {
@@ -173,6 +182,7 @@ class _DesktopShellState extends State<DesktopShell> {
       requestedFeed = LogFeed.search;
       hostRequest = 0;
       mailTarget = null;
+      pendingFile = null;
       session = value;
       visited.removeWhere(
           (page) => page.requiresSession || page == Destination.support);
@@ -312,6 +322,10 @@ class _DesktopShellState extends State<DesktopShell> {
                   height: 540,
                   child: CommandPalette(
                       labels: labels,
+                      openFile: (intent) {
+                        Navigator.pop(dialogContext);
+                        if (s == session) openLinkedFile(intent);
+                      },
                       openArticle: (id) {
                         Navigator.pop(dialogContext);
                         openArticle(id);
@@ -639,6 +653,25 @@ class _DesktopShellState extends State<DesktopShell> {
                                                 live: s.openSupportSocket),
                                         Destination.notes => NotesPane(
                                             key: ValueKey(scope), session: s!),
+                                        Destination.sharedAlbum => LinkedFiles(
+                                            key: ObjectKey(
+                                                pendingFile?.album == true
+                                                    ? pendingFile
+                                                    : null),
+                                            album: true,
+                                            intent: pendingFile?.album == true
+                                                ? pendingFile
+                                                : null),
+                                        Destination.cdnFile => LinkedFiles(
+                                            key: ObjectKey(
+                                                pendingFile?.album == false
+                                                    ? pendingFile
+                                                    : s),
+                                            album: false,
+                                            session: s,
+                                            intent: pendingFile?.album == false
+                                                ? pendingFile
+                                                : null),
                                         Destination.gallery => GalleryPane(
                                             key: ValueKey(scope), session: s!),
                                         Destination.workspace => Workspaces(

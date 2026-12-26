@@ -24,11 +24,13 @@ class CommandPalette extends StatefulWidget {
       this.openLogs,
       this.openHosts,
       this.openArticle,
+      this.openFile,
       required this.select});
   final Map<Destination, (IconData, String)> labels;
   final DesktopSession? session;
   final ValueChanged<Destination> select;
   final ValueChanged<LogFeed>? openLogs;
+  final ValueChanged<FileIntent>? openFile;
   final VoidCallback? openHosts;
   final ValueChanged<String>? openArticle;
   final ValueChanged<Map<String, dynamic>>? openMail;
@@ -52,11 +54,24 @@ class _CommandPaletteState extends State<CommandPalette> {
           autofocus: true,
           initialPrompt: query);
     final q = Destination.normalize(query);
-    final options = Destination.matches(widget.labels.keys, query);
-    final ask = widget.session != null && q.isNotEmpty;
+    final intent = FileIntent.parse(query);
+    final target =
+        intent?.album == true ? Destination.sharedAlbum : Destination.cdnFile;
+    final options = intent == null
+        ? Destination.matches(widget.labels.keys, query)
+        : [if (widget.labels.containsKey(target)) target];
+    final ask = widget.session != null &&
+        q.isNotEmpty &&
+        intent == null &&
+        !q.contains('cdn.hanasand.com/') &&
+        !q.startsWith('shared/');
     final length = options.length + (ask ? 1 : 0);
     void activate(int i) {
       if (i < options.length) {
+        if (intent != null && widget.openFile != null) {
+          widget.openFile!(intent);
+          return;
+        }
         final feed = LogFeed.fromPath(query);
         final article = Destination.articleID(query);
         if (options[i] == Destination.articles &&
@@ -107,6 +122,9 @@ class _CommandPaletteState extends State<CommandPalette> {
               },
               child: TextField(
                   autofocus: true,
+                  obscureText: intent?.album == true,
+                  enableSuggestions: false,
+                  autocorrect: false,
                   onChanged: (value) => setState(() {
                         query = value;
                         index = 0;
