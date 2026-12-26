@@ -16,6 +16,29 @@ void main() {
     original = File('${dir.path}/sample.png')..writeAsBytesSync(data);
   });
   tearDown(() => dir.deleteSync(recursive: true));
+  if (Platform.isLinux)
+    test('GIO keeps reviewed bytes recoverable under a private temporary home',
+        () async {
+      final root = Directory(dir.resolveSymbolicLinksSync());
+      final source = original.renameSync('${root.path}/review sample.png');
+      await Directory('${root.path}/data').create();
+      final photo = ReviewedPhoto(XFile(source.path), sha256.convert(data));
+      await photo.recycle(
+          (path) => movePhotoToTrash(path, isolatedHome: root), () => true);
+      expect(await source.exists(), isFalse);
+      final files = await Directory('${root.path}/data/Trash/files')
+          .list()
+          .where((f) => f is File)
+          .toList();
+      expect(files, hasLength(1));
+      final recycled = File(files.single.path);
+      final info = File(
+          '${root.path}/data/Trash/info/${recycled.uri.pathSegments.last}.trashinfo');
+      expect(Uri.decodeFull(await info.readAsString()),
+          contains('Path=${source.path}'));
+      await recycled.rename(source.path);
+      expect(await source.readAsBytes(), data);
+    });
   test('rechecks actual bytes, active scope, and file type before recycling',
       () async {
     final photo = ReviewedPhoto(XFile(original.path), sha256.convert(data));

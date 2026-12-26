@@ -8,9 +8,18 @@ import 'package:material_ui/material_ui.dart';
 import '../destinations.dart';
 import 'gallery_actions.dart';
 
-Future<void> movePhotoToTrash(String path) async {
+Future<void> movePhotoToTrash(String path, {Directory? isolatedHome}) async {
   if (Platform.isLinux) {
-    final result = await Process.run('/usr/bin/gio', ['trash', '--', path]);
+    final result = await Process.run('/usr/bin/gio', ['trash', '--', path],
+        environment: isolatedHome == null
+            ? null
+            : {
+                'HOME': isolatedHome.path,
+                'XDG_DATA_HOME': '${isolatedHome.path}/data',
+                'GIO_USE_VFS': 'local',
+                'LC_ALL': 'C.UTF-8'
+              },
+        includeParentEnvironment: isolatedHome == null);
     if (result.exitCode != 0)
       throw const FileSystemException('Trash unavailable');
   } else {
