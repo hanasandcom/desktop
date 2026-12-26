@@ -10,6 +10,7 @@ import 'chat_targets.dart';
 import 'chat_browser.dart';
 import 'chat_visual.dart';
 import 'chat_images.dart';
+import 'chat_power.dart';
 import 'chat_markdown.dart';
 import 'chat_store.dart';
 
@@ -224,6 +225,8 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                   ])));
     }
     final targets = line.targets;
+    final thread = store.selected;
+    final source = store;
     final pages = widget.navigate == null || line.pending || line.failed
         ? <Destination>{}
         : line.destinations.intersection(widget.destinations);
@@ -239,6 +242,24 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                         widget.navigate != null
                     ? () => widget.navigate!(Destination.infra)
                     : null),
+          if (thread != null &&
+              thread.writable &&
+              widget.destinations.contains(Destination.infra))
+            for (final entry in line.power.entries)
+              ChatPower(
+                  key: ValueKey((thread.id, line.id, entry.key)),
+                  artifact: entry.value,
+                  thread: thread.id,
+                  message: line.id,
+                  requests: source.powerRequests,
+                  read: source.session.getJson,
+                  write: source.session.postJson,
+                  active: () =>
+                      mounted &&
+                      attached &&
+                      source == store &&
+                      source.canRequestPower(thread.id, line.id, entry.key,
+                          entry.value['data']['action'])),
           for (final mail in line.mail)
             ChatMail(
                 mail,
@@ -282,6 +303,9 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
               pages.isEmpty &&
               line.visuals.isEmpty &&
               line.mail.isEmpty &&
+              (line.power.isEmpty ||
+                  thread?.writable != true ||
+                  !widget.destinations.contains(Destination.infra)) &&
               targets.isEmpty)
             Text(context.copy('No text response', 'Ingen tekst i svaret',
                 'Sin respuesta de texto')),

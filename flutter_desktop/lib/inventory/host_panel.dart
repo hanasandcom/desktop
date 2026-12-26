@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-typedef HostRead = Future<Object?> Function(String path);
-typedef HostWrite = Future<Object?> Function(
-    String path, Map<String, dynamic> body);
+import '../destinations.dart';
+import 'host_power.dart';
+export 'host_power.dart' show HostRead, HostWrite;
 
 class HostPanel extends StatefulWidget {
   const HostPanel(
@@ -27,27 +27,10 @@ class _HostPanelState extends State<HostPanel> {
       notice = null;
     });
     try {
-      final data = await widget.read('host-overview/$id');
+      final impact = await HostImpact.read(id, widget.read);
       if (!mounted || !widget.active()) return;
-      if (data is! Map ||
-          data['host'] != id ||
-          data['displayName'] is! String ||
-          (data['displayName'] as String).isEmpty)
-        throw const FormatException();
-      final name = data['displayName'] as String;
-      final counts = <String, int>{};
-      for (final field in [
-        'runningVmCount',
-        'runningServiceCount',
-        'unverifiedVmCount'
-      ]) {
-        final n = data[field];
-        if (n is! int || n < 0) throw const FormatException();
-        counts[field] = n;
-      }
-      final canPower = widget.write != null &&
-          data['hostStatus'] == 'online' &&
-          counts['unverifiedVmCount'] == 0;
+      final name = impact.name, counts = impact.counts;
+      final canPower = widget.write != null && impact.verified;
       setState(() => confirming = true);
       final action = await showDialog<String>(
           context: context,
@@ -79,26 +62,11 @@ class _HostPanelState extends State<HostPanel> {
                     ]
                   ]));
       if (!mounted || !widget.active() || action == null || !canPower) return;
-      final active =
-          counts['runningVmCount']! > 0 || counts['runningServiceCount']! > 0;
-      final confirmed =
-          !active || await confirmPower(context, name, action, counts) == true;
+      final confirmed = !impact.active ||
+          await confirmPower(context, name, action, counts) == true;
       if (!mounted || !widget.active() || !confirmed) return;
       setState(() => confirming = false);
-      final response = await widget.write!('host-overview/$id/power', {
-        'action': action,
-        if (active) 'confirmedImpact': true,
-        if (active) 'confirmation': name,
-        ...counts
-      });
-      if (response is! Map ||
-          response['status'] != 'requested' ||
-          response['host'] != id ||
-          response['action'] != action ||
-          response['requestedAt'] is! String ||
-          DateTime.tryParse(response['requestedAt']) == null) {
-        throw const FormatException();
-      }
+      await impact.request(action, widget.write!, confirmed: confirmed);
       notice = 'Request sent to $name. Refresh to check status.';
     } catch (_) {
       notice = 'Could not confirm host state. Refresh before retrying.';
@@ -169,7 +137,11 @@ class _HostPanelState extends State<HostPanel> {
 Future<bool?> confirmPower(
     BuildContext context, String name, String action, Map<String, int> counts) {
   var input = '';
-  final label = action == 'poweroff' ? 'Power off' : 'Restart';
+  final label = action == 'poweroff'
+      ? context.tr('Power off', 'Slå av', 'Apagar')
+      : context.tr('Restart', 'Start på nytt', 'Reiniciar');
+  final vms = counts['runningVmCount'],
+      services = counts['runningServiceCount'];
   return showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -177,21 +149,29 @@ Future<bool?> confirmPower(
                   title: Text('$label $name?'),
                   scrollable: true,
                   content: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(
-                        'This interrupts ${counts["runningVmCount"]} VMs and ${counts["runningServiceCount"]} services.'),
+                    Text(context.tr(
+                        'This interrupts $vms VMs and $services services.',
+                        'Dette avbryter $vms virtuelle maskiner og $services tjenester.',
+                        'Se interrumpirán $vms máquinas virtuales y $services servicios.')),
                     if (action == 'poweroff')
-                      const Text(
-                          'You may need physical access to turn the host back on.'),
+                      Text(context.tr(
+                          'You may need physical access to turn the host back on.',
+                          'Du kan trenge fysisk tilgang for å slå på verten igjen.',
+                          'Puede que necesites acceso físico para volver a encender el servidor.')),
                     TextField(
                         autofocus: true,
-                        decoration:
-                            InputDecoration(labelText: 'Type $name to confirm'),
+                        decoration: InputDecoration(
+                            labelText: context.tr(
+                                'Type $name to confirm',
+                                'Skriv $name for å bekrefte',
+                                'Escribe $name para confirmar')),
                         onChanged: (v) => update(() => input = v)),
                   ]),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text('Cancel')),
+                        child:
+                            Text(context.tr('Cancel', 'Avbryt', 'Cancelar'))),
                     FilledButton(
                         onPressed: input == name
                             ? () => Navigator.pop(ctx, true)

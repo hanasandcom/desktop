@@ -1,0 +1,13 @@
+# Ubuntu desktop parity
+
+Release on hold. The Flutter shell has nine destinations. The Mac [route review](desktop-screen-review.md) covers 113 paths including aliases, so those counts do not measure equivalent screens. A check marks a verified capability only.
+
+- [x] Ubuntu 24.04 amd64 package opens in an isolated display. Disposable staging login, workspace membership, VM read, chat authentication and logout passed. Browser interaction used a local isolated page.
+- [x] Chat and Cmd+K show saved Mail and machine results at 860 and 1340 points. Mail opens by mailbox and message ID.
+- [x] Simulated host power previews in both chat surfaces, including replay, refreshed impact and confirmation.
+- [ ] Chat follow-ups, direct VM controls, and a hosted browser session across clients.
+- [ ] Infrastructure detail tabs, telemetry history, services, access, console and VM creation beyond inventory and lifecycle actions.
+- [ ] Mail setup, rules, bulk action parity and authenticated background recovery. Verify private attachments and translations with a disposable mailbox.
+- [ ] Gallery upload and album management, local review and scanner workflows beyond existing gallery browsing and document import/export.
+- [ ] Native Control, IDE, Notes, monitoring, logs, public and administration routes. Check organization and role gating against [routes 1–57](review-routes-a.md) and [58–113](review-routes-b.md).
+- [ ] Complete localization, keyboard and accessibility review across themes and sizes. Verify update and recovery on an installed desktop, then sign and verify the final package before publication.

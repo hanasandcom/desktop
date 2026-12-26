@@ -1,0 +1,38 @@
+name: Native Ubuntu desktop checks
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: flutter_desktop
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install native libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libjsoncpp-dev
+      - name: Install pinned Flutter SDK
+        run: |
+          sdk="$RUNNER_TEMP/flutter"
+          git clone -q --branch 3.50.4 --depth 1 https://github.com/flutter/flutter.git "$sdk"
+          test "$(git -C "$sdk" rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+          echo "$sdk/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - run: dart analyze lib test
+      - run: flutter build linux --release --no-pub
+      - name: Run desktop tests with bundled PDFium
+        run: |
+          export PDFIUM_PATH="$PWD/build/linux/x64/release/bundle/lib/libpdfium.so"
+          test -f "$PDFIUM_PATH"
+          flutter test --no-pub --reporter expanded
+      - name: Check local amd64 package without publishing
+        run: |
+          bash packaging/ubuntu.sh
+          test "$(dpkg-deb -f build/hanasand-desktop_amd64.deb Architecture)" = amd64

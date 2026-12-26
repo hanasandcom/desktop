@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../gallery/gallery_library.dart';
 import 'chat_images.dart';
+import 'chat_power.dart';
 
 import '../session.dart';
 import 'chat_data.dart';
@@ -16,6 +17,16 @@ import 'chat_browser.dart';
 class ChatStore extends ChangeNotifier {
   ChatStore._(this.session);
   final DesktopSession session;
+  final powerRequests = PowerRequests();
+  bool canRequestPower(String thread, String line, String host, String action) {
+    final current = selected;
+    return !_ended &&
+        current != null &&
+        current.id == thread &&
+        current.writable &&
+        current.lines[line]?.power[host]?['data']['action'] == action;
+  }
+
   static final _stores = Expando<ChatStore>();
   static ChatStore of(DesktopSession session) =>
       _stores[session] ??= ChatStore._(session);

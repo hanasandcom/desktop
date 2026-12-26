@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../destinations.dart';
 import 'chat_images.dart';
+import 'chat_power.dart';
 import 'chat_mail.dart' show safeMailArtifact;
 import 'chat_targets.dart' show safeTargets;
 import 'chat_visual_validation.dart';
@@ -76,6 +77,7 @@ class ChatLine {
   final destinations = <Destination>{};
 
   final visuals = <ChatJson>[];
+  final power = <String, ChatJson>{};
   final mail = <ChatJson>[];
   List<ChatJson> get targets {
     if (pending || user || failed) return const [];
@@ -92,6 +94,11 @@ class ChatLine {
   void readArtifacts(Object? artifacts) {
     if (user || failed || pending) return;
     for (final item in rows(artifacts).take(20)) {
+      final proposal = safePowerArtifact(item);
+      if (proposal != null) {
+        power[proposal['data']['host']['id']] = proposal;
+        continue;
+      }
       final message = safeMailArtifact(item);
       if (message != null) {
         mail.add(message);
@@ -193,10 +200,12 @@ class ChatLine {
               !pending &&
               (destinations.isNotEmpty ||
                   visuals.isNotEmpty ||
+                  power.isNotEmpty ||
                   mail.isNotEmpty))
             'artifacts': [
               ...visuals,
               ...mail,
+              ...power.values,
               for (final page in destinations)
                 {
                   'kind': 'app_navigation',

@@ -46,6 +46,9 @@ class _Session extends Fake implements DesktopSession {
   final reads = <String>[];
   final uploads = <String>[];
   bool failUpload = false;
+  final hostWrites = <ChatJson>[];
+  final impact = Completer<Object?>();
+  int hostReads = 0;
   @override
   Future<String> uploadPrivateChatImage(String name, Uint8List jpeg) async {
     uploads.add(name);
@@ -70,6 +73,10 @@ class _Session extends Fake implements DesktopSession {
   @override
   Future<Object?> getJson(String path,
       {Map<String, String> query = const {}}) async {
+    if (path == 'host-overview/ovh') {
+      hostReads++;
+      return impact.future;
+    }
     if (path == 'vms') return [];
     expect(path, 'ai/workspace');
     return {
@@ -91,6 +98,15 @@ class _Session extends Fake implements DesktopSession {
   @override
   Future<Object?> postJson(String path, ChatJson body,
       {String? idempotencyKey}) async {
+    if (path == 'host-overview/ovh/power') {
+      hostWrites.add(body);
+      return {
+        'host': 'ovh',
+        'action': 'reboot',
+        'status': 'requested',
+        'requestedAt': '2026-01-01T10:00:00Z'
+      };
+    }
     expect(path, 'ai/conversations');
     return null;
   }
@@ -152,6 +168,155 @@ Future<_Session> signIn(WidgetTester t, double width) async {
 }
 
 void main() {
+  const proposal = {
+    'kind': 'host_power_preview',
+    'data': {
+      'host': {'id': 'ovh', 'displayName': 'private'},
+      'action': 'reboot',
+      'runningVmCount': 0,
+      'unverifiedVmCount': 0,
+      'confirmation': 'private',
+      'confirmedImpact': true
+    }
+  };
+  test(
+      'host replay rejects unsupported hosts, actions and malformed workload data',
+      () {
+    final data = proposal['data'] as Map;
+    for (final patch in [
+      {
+        'host': {'id': 'other'}
+      },
+      {'action': 'start'},
+      {'runningVmCount': -1},
+      {'runningServiceCount': '1'},
+      {'unverifiedVmCount': null},
+    ]) {
+      final line = ChatLine.read({
+        'id': 'a',
+        'role': 'assistant',
+        'metadata': {
+          'artifacts': [
+            {
+              ...proposal,
+              'data': {...data, ...patch}
+            }
+          ]
+        }
+      })!;
+      expect(line.power, isEmpty);
+    }
+    for (final extra in [
+      {'role': 'user'},
+      {'pending': true},
+      {'error': true}
+    ]) {
+      final line = ChatLine.read({
+        'id': 'a',
+        'role': 'assistant',
+        'metadata': {
+          'artifacts': [proposal]
+        },
+        ...extra
+      })!;
+      expect(line.power, isEmpty);
+    }
+  });
+  for (final mode in [
+    'idle',
+    'busy',
+    'unverified',
+    'switch',
+    'offline',
+    'missing'
+  ]) {
+    testWidgets('host proposal fresh impact and scope: $mode', (t) async {
+      final session = await signIn(t, 860);
+      final store = ChatStore.of(session);
+      store.draft.text = 'Restart OVH.';
+      await store.send();
+      final socket = session.sockets.single;
+      final request = socket.sent.single;
+      socket.emit({
+        'type': 'prompt_complete',
+        'conversationId': request['conversationId'],
+        'assistantMessageId': request['assistantMessageId'],
+        'artifacts': [proposal]
+      });
+      await t.pumpAndSettle();
+      expect(find.text('No text response'), findsNothing);
+      expect(session.hostReads, 0);
+      final saved = session.writes.last;
+      expect(jsonEncode(saved), isNot(contains('private')));
+      expect(ChatLine.read(saved)!.power.keys, ['ovh']);
+      if (mode == 'busy') {
+        await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await t.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await t.pumpAndSettle();
+        await t.enterText(
+            find.descendant(
+                of: find.byType(CommandPalette),
+                matching: find.byType(TextField)),
+            'another question');
+        await t.pump();
+        await t.testTextInput.receiveAction(TextInputAction.done);
+        await t.pumpAndSettle();
+      }
+      final action = find.text('Restart OVH').last;
+      await t.tap(action);
+      await t.tap(action);
+      await t.pump();
+      expect(session.hostReads, 1);
+      if (mode == 'switch') store.select(null);
+      final busy = mode == 'busy';
+      session.impact.complete({
+        'host': 'ovh',
+        'displayName': 'OVH',
+        'hostStatus': mode == 'offline' ? 'offline' : 'online',
+        'runningVmCount': 0,
+        if (mode != 'missing') 'runningServiceCount': busy ? 3 : 0,
+        'unverifiedVmCount': mode == 'unverified' ? 1 : 0
+      });
+      await t.pumpAndSettle();
+      if (busy) {
+        expect(find.text('Checking…'), findsNothing);
+        expect(
+            find.text('This interrupts 0 VMs and 3 services.'), findsOneWidget);
+        expect(session.hostWrites, isEmpty);
+        await t.enterText(find.byType(TextField).last, 'ovh');
+        await t.pump();
+        expect(
+            t
+                .widget<FilledButton>(
+                    find.widgetWithText(FilledButton, 'Restart'))
+                .onPressed,
+            isNull);
+        await t.enterText(find.byType(TextField).last, 'OVH');
+        await t.pump();
+        await t.tap(find.widgetWithText(FilledButton, 'Restart'));
+        await t.pumpAndSettle();
+      }
+      if (mode == 'idle' || busy) {
+        expect(session.hostWrites, [
+          {
+            'action': 'reboot',
+            'runningVmCount': 0,
+            'unverifiedVmCount': 0,
+            'runningServiceCount': busy ? 3 : 0,
+            if (busy) 'confirmedImpact': true,
+            if (busy) 'confirmation': 'OVH'
+          }
+        ]);
+        expect(find.text('Request sent'), findsWidgets);
+      } else {
+        expect(session.hostWrites, isEmpty);
+      }
+      await t.pumpWidget(const SizedBox());
+      ChatStore.endSession(session);
+    });
+  }
+
   const unsafeCard = {
     'kind': 'app_navigation',
     'data': {

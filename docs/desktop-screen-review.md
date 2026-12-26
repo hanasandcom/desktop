@@ -26,6 +26,7 @@ The following decisions are from the Hanasand App reviewer. Pass names refer to 
 | Flutter chart and trend toggle with peak label, 3D rotation and expanded preview (Light Norwegian and Graphite Spanish samples) | 860, 1340 | cards_compact-themes-peak, teapot-themes-rotated, cards_compact-themes-expanded |
 | Flutter Chat and Cmd+K, Mail search and selected message | 860, 1340 | results-mail, results-message (after) |
 | Flutter Chat and Cmd+K, seven VM results (default view) | 860, 1340 | results-infra (revised) |
+| Flutter Chat and Cmd+K, host proposal and Cmd+K confirmation (simulated only) | 860, 1340 | results-power (after) |
 | Flutter transcript Markdown, table and list fixtures | 860, 1340 | chatmd-after |
 | Flutter Settings, signed out in Obsidian (widget fixtures only) | 860, 1340 | signin-after |
 | Documents, empty and one page | 860, 1340 | pass5 |
