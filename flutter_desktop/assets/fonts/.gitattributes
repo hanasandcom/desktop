@@ -1,0 +1,3 @@
+# Preserve upstream bytes for package verification on all hosts.
+LICENSE.txt text eol=lf
+*.ttf binary
