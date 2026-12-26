@@ -50,13 +50,13 @@ class SupportClient {
   bool _staff = false;
   bool get staff => _staff;
 
-  Future<List<Ticket>> current() async {
+  Future<List<Ticket>> current({Map<String, String> filters = const {}}) async {
     _check();
     _staff = false;
     _tickets.clear();
     Object? raw;
     try {
-      raw = await session.getJson('support/tickets');
+      raw = await session.getJson('support/tickets', query: filters);
     } on SessionFailure catch (error) {
       if (error.status != 403) rethrow;
       return list();

@@ -5,6 +5,7 @@ import '../desktop_theme.dart';
 import '../destinations.dart';
 import '../session.dart';
 import 'support.dart';
+import 'support_filters.dart';
 
 class SupportPane extends StatefulWidget {
   const SupportPane({super.key, required this.session});
@@ -15,6 +16,8 @@ class SupportPane extends StatefulWidget {
 
 class _SupportPaneState extends State<SupportPane> {
   int epoch = 0;
+  Map<String, String> filters = const {};
+  bool filtering = false;
   String status = 'open';
   bool visible = false, loading = false, failed = false;
   List<Ticket> tickets = [];
@@ -56,6 +59,7 @@ class _SupportPaneState extends State<SupportPane> {
 
   void reset() {
     dismissDraft();
+    filters = const {};
     status = 'open';
     epoch++;
     tickets = [];
@@ -69,6 +73,7 @@ class _SupportPaneState extends State<SupportPane> {
     bool active() => mounted && visible && epoch == generation;
     api = SupportClient(widget.session, active);
     setState(() {
+      filtering = false;
       loading = true;
       failed = false;
       tickets = [];
@@ -76,8 +81,9 @@ class _SupportPaneState extends State<SupportPane> {
       selected = null;
     });
     try {
-      final rows = await api.current();
+      final rows = await api.current(filters: filters);
       if (!active()) return;
+      if (!api.staff) filters = const {};
       final ticket = rows.where((t) => t.id == id).firstOrNull;
       final messages =
           ticket == null ? <TicketMessage>[] : await api.messages(ticket);
@@ -163,6 +169,12 @@ class _SupportPaneState extends State<SupportPane> {
                                 'My tickets', 'Mine saker', 'Mis solicitudes')),
                     style: DesktopStyle.label,
                     overflow: TextOverflow.ellipsis)),
+            if (visible && !loading && !failed && api.staff && t == null)
+              IconButton(
+                  tooltip: context.tr('Filters', 'Filtre', 'Filtros'),
+                  isSelected: filtering || filters.isNotEmpty,
+                  icon: const DesktopIcon(Icons.filter_list, size: 16),
+                  onPressed: () => setState(() => filtering = !filtering)),
             IconButton(
                 tooltip: context.tr('Refresh', 'Oppdater', 'Actualizar'),
                 icon: const DesktopIcon(Icons.refresh, size: 16),
@@ -187,6 +199,15 @@ class _SupportPaneState extends State<SupportPane> {
                       ? context.tr('New ticket', 'Ny sak', 'Nueva solicitud')
                       : context.tr('Reply', 'Svar', 'Responder')))
           ])),
+      if (filtering && visible && !failed && !loading && api.staff && t == null)
+        Flexible(
+            child: SupportFilters(
+                initial: filters,
+                apply: (next) {
+                  filters = next;
+                  if (next.isEmpty) status = 'open';
+                  load();
+                })),
       if (visible && !failed && !loading && t == null)
         Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),

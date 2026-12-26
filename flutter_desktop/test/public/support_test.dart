@@ -11,6 +11,7 @@ class Fixture extends Fake implements DesktopSession {
   String userId = 'test';
   String owner = 'test', status = 'open';
   Map<String, dynamic>? feedback;
+  final queries = <Map<String, String>>[];
   bool staff = false, queue = false, denied = false;
   final id = submissionId();
   Completer<void>? gate;
@@ -19,6 +20,7 @@ class Fixture extends Fake implements DesktopSession {
   Future<Object?> getJson(String path,
       {Map<String, String> query = const {}}) async {
     if (path == 'support/tickets') {
+      queries.add(query);
       if (denied) throw const SessionFailure(403);
       if (!queue) return {'isSupport': false};
     }
@@ -153,6 +155,33 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('Private draft'), findsNothing);
     expect([...old.requests, ...next.requests], isEmpty);
+  });
+  testWidgets('queue filters validate dates and never follow an account switch',
+      (t) async {
+    final s = Fixture()..queue = true;
+    Future<void> mount(Fixture session) async {
+      await t.pumpWidget(
+          MaterialApp(home: Scaffold(body: SupportPane(session: session))));
+      await t.pumpAndSettle();
+    }
+
+    await mount(s);
+    await t.tap(find.byTooltip('Filters'));
+    await t.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    await t.enterText(fields.first, '  example  ');
+    await t.enterText(fields.at(1), '2026-02-29');
+    await t.tap(find.text('Apply filters'));
+    await t.pumpAndSettle();
+    expect(s.queries, hasLength(1));
+    await t.enterText(fields.at(1), '2026-02-28');
+    await t.tap(find.text('Apply filters'));
+    await t.pumpAndSettle();
+    expect(s.queries.last, {'search': 'example', 'from': '2026-02-28'});
+    final next = Fixture();
+    await mount(next);
+    expect(next.queries.single, isEmpty);
+    expect(find.byTooltip('Filters'), findsNothing);
   });
   testWidgets('staff can resolve and reopen until queue access is removed',
       (t) async {
