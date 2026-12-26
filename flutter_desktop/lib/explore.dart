@@ -3,7 +3,7 @@ part of 'main.dart';
 // Match the original Swift NativeToolsCatalog ordering. Group membership
 // never grants access to a destination omitted from the session's routes.
 const _groups = {
-  'tools': [Destination.explore],
+  'tools': [Destination.explore, Destination.support],
   'security': [Destination.cases],
   'infra': [Destination.status],
   'workspace': [Destination.notes, Destination.repositories],

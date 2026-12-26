@@ -1,3 +1,4 @@
+import 'public/support_pane.dart';
 import 'desktop_sidebar.dart';
 import 'organization_team.dart';
 import 'control.dart';
@@ -593,6 +594,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                             key: ValueKey(scope),
                                             session: s!,
                                             active: current == page),
+                                        Destination.support => SupportPane(
+                                            key: ValueKey(scope), session: s!),
                                         Destination.notes => NotesPane(
                                             key: ValueKey(scope), session: s!),
                                         Destination.gallery => GalleryPane(

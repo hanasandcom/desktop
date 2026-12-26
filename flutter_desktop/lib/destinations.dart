@@ -44,6 +44,9 @@ enum Destination {
       aliases: ['repos', 'repositories'], requiresSession: true),
   projects(Icons.code, 'IDE', 'IDE', 'IDE',
       aliases: ['projects', 'prosjekter', 'proyectos', 'code', 'editor']),
+  support(Icons.support_agent, 'Support Desk', 'Brukerstøtte', 'Soporte',
+      requiresSession: true,
+      aliases: ['Support Chats', 'My tickets']),
   notes(Icons.notes, 'Notes', 'Notater', 'Notas', requiresSession: true),
   documents(
       Icons.description_outlined, 'Documents', 'Dokumenter', 'Documentos'),
@@ -93,6 +96,7 @@ enum Destination {
         Destination.explore ||
         Destination.logs ||
         Destination.cases ||
+        Destination.support ||
         Destination.help ||
         Destination.activity ||
         Destination.apiReference ||

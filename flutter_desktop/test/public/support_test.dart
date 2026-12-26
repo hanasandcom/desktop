@@ -1,3 +1,4 @@
+import 'package:hanasand_desktop/destinations.dart';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,6 +55,19 @@ class Fixture extends Fake implements DesktopSession {
 }
 
 void main() {
+  test('personal support is signed-in only with explicit service paths', () {
+    expect(Destination.support.requiresSession, isTrue);
+    expect(Destination.support.wireId, isNull);
+    for (final path in [
+      'support/my-tickets',
+      'support/tickets',
+      'support/tickets/${submissionId()}/messages'
+    ]) {
+      expect(desktopApiHost(path, cdn: false), 'support.hanasand.com');
+    }
+    expect(desktopApiHost('support/tickets/../messages', cdn: false),
+        'api.hanasand.com');
+  });
   test('staff, cross-account and stale personal tickets are rejected',
       () async {
     final s = Fixture();

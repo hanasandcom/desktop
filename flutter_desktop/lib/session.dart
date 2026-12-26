@@ -365,12 +365,16 @@ class DesktopSession {
           ..._device.headers(uri, method, _token),
           'id': userId,
           if (cdn) 'Origin': 'https://cdn.hanasand.com',
-          if (cdn) 'Cache-Control': 'no-store',
+          if (cdn || uri.host == 'support.hanasand.com')
+            'Cache-Control': 'no-store',
           if (cdn && needsCdnCookie(uri))
             'Cookie':
                 'id=${Uri.encodeComponent(userId)}; access_token=${Uri.encodeComponent(_token)}',
           if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
-          if (!cdn && organization.isNotEmpty && organization != 'personal')
+          if (!cdn &&
+              uri.host != 'support.hanasand.com' &&
+              organization.isNotEmpty &&
+              organization != 'personal')
             'x-organization-id': organization,
         },
         body,
@@ -505,6 +509,10 @@ class _SocketClient implements HttpClient {
 
 String desktopApiHost(String path, {required bool cdn}) {
   if (cdn) return 'cdn.hanasand.com';
+  if (path == 'support/my-tickets' ||
+      path == 'support/tickets' ||
+      RegExp(r'^support/tickets/[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}/messages$')
+          .hasMatch(path)) return 'support.hanasand.com';
   if (RegExp(
           r'^mail/(overview|search|send|mailboxes|filters(/[^/]+)?|reminders(/[0-9]{1,18})?|'
           r'message/[^/]+/(action|reputation|reactions)|(blob|image-preview)/[^/]+/[^/]+/[^/]+)$')
