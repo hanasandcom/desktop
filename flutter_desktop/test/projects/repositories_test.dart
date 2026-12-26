@@ -1,0 +1,146 @@
+import 'dart:async';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:hanasand_desktop/session.dart';
+import 'package:hanasand_desktop/projects/repositories.dart';
+import 'package:hanasand_desktop/projects/repositories_pane.dart';
+
+class RepoFixture extends Fake implements DesktopSession {
+  @override
+  String get userId => 'ada';
+  @override
+  String organization = 'team';
+  String? scope = 'team';
+  String alias = 'coast', receipt = 'coast', node = 'readme';
+  int deletes = 0;
+  Completer<void>? gate;
+  @override
+  Future<Object?> getJson(String path,
+      {Map<String, String> query = const {}}) async {
+    final root = {
+      'id': 'base',
+      'alias': alias,
+      'owner': 'ada',
+      'timestamp': '2026-12-21',
+      'content': '',
+      'organization_id': scope
+    };
+    switch (path) {
+      case 'projects/user/ada':
+        await gate?.future;
+        return [
+          {
+            'owner': 'ada',
+            'alias': alias,
+            'last_updated': '2026-12-21',
+            'file_count': 2,
+            'total_size': 18
+          }
+        ];
+      case 'project/coast':
+        return {
+          'share': root,
+          'tree': [
+            {
+              'id': 'base',
+              'name': 'coast',
+              'type': 'folder',
+              'children': [
+                {
+                  'name': 'README.md',
+                  'id': node,
+                  'parent': 'base',
+                  'type': 'file'
+                }
+              ]
+            }
+          ]
+        };
+      case 'share/readme':
+        return {
+          ...root,
+          'id': 'readme',
+          'alias': 'README.md',
+          'content': 'A coastal project',
+          'parent': 'base'
+        };
+      default:
+        throw StateError(path);
+    }
+  }
+
+  @override
+  Future<Object?> deleteJson(String path,
+      {Map<String, String> query = const {}}) async {
+    expect(path, 'project/coast');
+    deletes++;
+    return {'deleted': receipt};
+  }
+}
+
+void main() {
+  test('rejects malformed routes, switched scopes and stale trees', () async {
+    final session = RepoFixture();
+    bool active = true;
+    final api = Repositories(session, () => active);
+    final project = (await api.list()).single;
+    final tree = await api.open(project);
+    session.scope = 'another';
+    await expectLater(api.open(project), throwsFormatException);
+    session.scope = 'team';
+    session.node = 'other';
+    await expectLater(api.remove(project, tree), throwsFormatException);
+    session.node = 'base';
+    await expectLater(api.open(project), throwsFormatException);
+    session.alias = '../escape';
+    await expectLater(api.list(), throwsFormatException);
+    active = false;
+    await expectLater(api.list(), throwsStateError);
+    expect(session.deletes, 0);
+  });
+  test('requires an exact deletion receipt', () async {
+    final session = RepoFixture()..receipt = 'unrelated';
+    final api = Repositories(session, () => true);
+    final project = (await api.list()).single;
+    await expectLater(
+        api.remove(project, await api.open(project)), throwsFormatException);
+    expect(session.deletes, 1);
+  });
+  for (final width in [320.0, 860.0, 1340.0]) {
+    testWidgets('browse, cancel and confirm at $width', (t) async {
+      final session = RepoFixture();
+      await t.binding.setSurfaceSize(Size(width, 540));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(body: RepositoriesPane(session: session))));
+      await t.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await t.tap(f.first);
+        await t.pumpAndSettle();
+      }
+
+      await tap(find.text('coast'));
+      await tap(find.text('README.md'));
+      expect(find.text('A coastal project'), findsOneWidget);
+      await tap(find.byTooltip('Delete repository'));
+      await tap(find.text('Cancel'));
+      expect(session.deletes, 0);
+      await tap(find.byTooltip('Delete repository'));
+      await tap(find.text('Delete'));
+      expect(session.deletes, 1);
+      expect(find.text('A coastal project'), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+  }
+  testWidgets('late list cannot cross sign-in boundaries', (t) async {
+    final first = RepoFixture()..gate = Completer<void>();
+    Future<void> mount(RepoFixture session) => t.pumpWidget(
+        MaterialApp(home: Scaffold(body: RepositoriesPane(session: session))));
+    await mount(first);
+    await mount(RepoFixture()..alias = 'another');
+    first.gate!.complete();
+    await t.pumpAndSettle();
+    expect(find.text('another'), findsOneWidget);
+    expect(find.text('coast'), findsNothing);
+  });
+}
