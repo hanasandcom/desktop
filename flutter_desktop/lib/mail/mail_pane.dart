@@ -93,6 +93,9 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
       _paged = false,
       _readerBusy = false,
       _readerFailed = false;
+  String? _translation;
+  bool _translating = false;
+  int? _translationError;
   int _generation = 0, _readerID = 0;
   Timer? _debounce;
 
@@ -272,6 +275,9 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   Future<void> _open(_Json row) async {
     final ticket = ++_readerID;
     setState(() {
+      _translation = null;
+      _translationError = null;
+      _translating = false;
       _reading = row;
       _reminded = _showReminders;
       _showReactions = _loadingReactions = false;
@@ -1052,7 +1058,47 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     return destination.contains(RegExp(r'[\r\n]')) ? '' : destination;
   }
 
+  Future<void> _translate(String id, String language, int ticket) async {
+    if (!mounted ||
+        ticket != _readerID ||
+        !_active ||
+        _translating ||
+        _reading?['id'] != id ||
+        _account.isEmpty ||
+        id.isEmpty ||
+        id == '.' ||
+        id == '..' ||
+        id.contains('/') ||
+        utf8.encode(id).length > 512) return;
+    final session = widget.session;
+    final account = _account;
+    bool current() =>
+        mounted &&
+        ticket == _readerID &&
+        account == _account &&
+        session == widget.session;
+    setState(() {
+      _translating = true;
+      _translationError = null;
+    });
+    try {
+      final data = await session.postJson('mail/message/$id/translate',
+          {'mailboxUser': account, 'language': language});
+      if (!current()) return;
+      if (data is! _Json || _field(data, 'translated').isEmpty) {
+        throw const FormatException();
+      }
+      _translation = _field(data, 'translated');
+    } catch (error) {
+      if (current())
+        _translationError = error is SessionFailure ? error.status : 0;
+    } finally {
+      if (current()) setState(() => _translating = false);
+    }
+  }
+
   Widget _reader(_Json row) {
+    final ticket = _readerID;
     final destination = _reactionDestination(row);
     final canReact = _canSend && destination.isNotEmpty;
     final busy = _readerBusy || _readerFailed || _writing;
@@ -1100,7 +1146,36 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
             if (_address(row, 'to').isNotEmpty)
               SelectableText(
                   '${tr("To", "Til", "Para")} ${_address(row, "to")}'),
-            Wrap(children: [
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+              if (_translating)
+                const Padding(
+                    padding: EdgeInsets.all(10),
+                    child: SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2)))
+              else if (_translation != null)
+                TextButton(
+                    onPressed: () => setState(() => _translation = null),
+                    child: Text(
+                        tr('Show original', 'Vis original', 'Ver original')))
+              else if (!busy && _body(row).trim().isNotEmpty)
+                PopupMenuButton<String>(
+                    position: PopupMenuPosition.under,
+                    offset: const Offset(0, 5),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: BorderSide(
+                          color: Theme.of(context).colorScheme.outlineVariant),
+                    ),
+                    icon: const Icon(Icons.translate),
+                    tooltip: tr('Translate with AI', 'Oversett med KI',
+                        'Traducir con IA'),
+                    onSelected: (language) => _translate(id, language, ticket),
+                    itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'en', child: Text('English')),
+                          PopupMenuItem(value: 'nb', child: Text('Norsk')),
+                          PopupMenuItem(value: 'es', child: Text('Español')),
+                        ]),
               _icon(
                   _reminded
                       ? Icons.notifications_active
@@ -1126,7 +1201,17 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
             ]),
             if (_showReactions && canReact) _reactionPicker(id, destination),
             const Divider(height: 24),
-            SelectableText(_body(row)),
+            if (_translationError != null)
+              Text(_translationError == 413
+                  ? tr(
+                      'Message too long to translate.',
+                      'Meldingen er for lang til å oversettes.',
+                      'Mensaje demasiado largo para traducir.')
+                  : tr(
+                      'Translation failed. Try again.',
+                      'Oversettelsen mislyktes. Prøv igjen.',
+                      'La traducción falló. Inténtalo de nuevo.')),
+            SelectableText(_translation ?? _body(row)),
             for (final file in _rows(row['attachments']))
               ListTile(
                   leading: const Icon(Icons.attachment),

@@ -319,11 +319,15 @@ class DesktopSession {
               RegExp(r'^/api/vm/[^/]+/(start|stop|restart)$')
                   .hasMatch(uri.path);
       final response = await req.close().timeout(Duration(
-          seconds: power
-              ? 180
-              : upload != null
-                  ? 90
-                  : 20));
+          seconds: method == 'POST' &&
+                  RegExp(r'^/api/mail/message/[^/]+/translate$')
+                      .hasMatch(uri.path)
+              ? 360
+              : power
+                  ? 180
+                  : upload != null
+                      ? 90
+                      : 20));
       if ((hostPower && response.statusCode != 202) ||
           response.statusCode < 200 ||
           response.statusCode >= 300) throw SessionFailure(response.statusCode);

@@ -29,6 +29,7 @@ class MailFixture extends Fake implements DesktopSession {
   final bool allowSend;
   final calls = <(String, Map<String, String>)>[];
   final posts = <(String, Json, String?)>[];
+  Completer<Object?>? translation;
   Completer<Object?>? pendingSend;
   Completer<Object?>? pendingReader;
   Completer<Object?>? pendingSearch;
@@ -115,6 +116,9 @@ class MailFixture extends Fake implements DesktopSession {
   Future<Object?> postJson(String path, Json body,
       {String? idempotencyKey}) async {
     posts.add((path, body, idempotencyKey));
+    if (path == 'mail/message/a/translate') {
+      return translation?.future ?? {'translated': 'Texto seguro'};
+    }
     if (path == 'mail/reminders') {
       reminders.add({
         'id': '13',
@@ -153,6 +157,55 @@ Widget inbox(MailFixture session,
     );
 
 void main() {
+  Future<void> translate(WidgetTester t, MailFixture session) async {
+    await t.pumpWidget(inbox(session, width: 330));
+    await t.pumpAndSettle();
+    await t.tap(find.text('First demo'));
+    await t.pumpAndSettle();
+    expect(session.posts, isEmpty);
+    await t.tap(find.byTooltip('Translate with AI'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Español'));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(session.posts.single.$1, 'mail/message/a/translate');
+    expect(session.posts.single.$2, {'mailboxUser': 'demo', 'language': 'es'});
+  }
+
+  testWidgets('translation is scoped, opt-in and reversible', (t) async {
+    await translate(t, MailFixture());
+    expect(find.text('Texto seguro'), findsOneWidget);
+    await t.tap(find.text('Show original'));
+    await t.pumpAndSettle();
+    expect(find.text('Safe text'), findsOneWidget);
+  });
+  testWidgets('translation error keeps the source available and permits retry',
+      (t) async {
+    final session = MailFixture()..translation = Completer<Object?>();
+    await translate(t, session);
+    session.translation!.completeError(const SessionFailure(413));
+    await t.pumpAndSettle();
+    expect(find.text('Message too long to translate.'), findsOneWidget);
+    expect(find.text('Safe text'), findsOneWidget);
+    session.translation = null;
+    await t.tap(find.byTooltip('Translate with AI'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Español'));
+    await t.pumpAndSettle();
+    expect(find.text('Texto seguro'), findsOneWidget);
+  });
+  testWidgets('late translation cannot replace another message', (t) async {
+    final session = MailFixture()..translation = Completer<Object?>();
+    await translate(t, session);
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('First demo'));
+    await t.pumpAndSettle();
+    session.translation!.complete({'translated': 'Stale'});
+    await t.pumpAndSettle();
+    expect(find.text('Stale'), findsNothing);
+    expect(find.text('Safe text'), findsOneWidget);
+  });
   testWidgets('older mail is deduplicated, scoped and retained after reading',
       (tester) async {
     final session = MailFixture();
