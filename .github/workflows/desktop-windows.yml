@@ -27,6 +27,7 @@ jobs:
       - name: Test with bundled PDFium
         run: |
           $env:PDFIUM_PATH = (Resolve-Path 'build/windows/x64/runner/Release/pdfium.dll' -ErrorAction Stop).Path
+          $env:DESKTOP_RELEASE_ASSETS="build/windows/x64/runner/Release/data/flutter_assets"
           flutter test --no-pub
       - name: Launch the signed-out desktop and verify the first window
         timeout-minutes: 2

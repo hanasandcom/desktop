@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'vm_resume.dart';
 import 'host_dialogs.dart';
 import 'vm_create.dart';
@@ -203,7 +204,7 @@ class _VmInventoryState extends State<VmInventory> {
                 controller: search,
                 onChanged: (_) => setState(selected.clear),
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const DesktopIcon(Icons.search),
                   hintText: 'Search virtual machines',
                   suffixIcon: search.text.isEmpty
                       ? null
@@ -213,19 +214,19 @@ class _VmInventoryState extends State<VmInventory> {
                                 search.clear();
                                 selected.clear();
                               }),
-                          icon: const Icon(Icons.close)),
+                          icon: const DesktopIcon(Icons.close)),
                 ),
               )),
               if (widget.post != null && widget.authorizeCreation != null)
                 IconButton(
                     tooltip: context.tr('Create VM', 'Opprett VM', 'Crear VM'),
-                    icon: const Icon(Icons.add),
+                    icon: const DesktopIcon(Icons.add),
                     onPressed:
                         busy || sending || snapshot.hasError ? null : create),
               if (widget.get != null)
                 IconButton(
                     tooltip: 'Hosts',
-                    icon: const Icon(Icons.dns_outlined),
+                    icon: const DesktopIcon(Icons.dns_outlined),
                     onPressed: sending
                         ? null
                         : () => hostDialogs.show<void>(
@@ -239,7 +240,7 @@ class _VmInventoryState extends State<VmInventory> {
                                 active: () => mounted))),
               IconButton(
                   tooltip: 'Refresh',
-                  icon: const Icon(Icons.refresh),
+                  icon: const DesktopIcon(Icons.refresh),
                   onPressed: busy || sending
                       ? null
                       : () => setState(() {
@@ -256,7 +257,7 @@ class _VmInventoryState extends State<VmInventory> {
                                 selected.clear();
                                 data = fetch();
                               }),
-                          icon: const Icon(Icons.refresh),
+                          icon: const DesktopIcon(Icons.refresh),
                           label: const Text('Unable to load machines. Retry'))))
             else if (!busy || machines.isNotEmpty) ...[
               Align(
@@ -422,7 +423,7 @@ class _MachineRow extends StatelessWidget {
         if (checkbox != null) checkbox!,
         Tooltip(
             message: m.status,
-            child: Icon(Icons.circle,
+            child: DesktopIcon(Icons.circle,
                 size: 10, color: color, semanticLabel: m.status))
       ]),
       trailing: actions.isEmpty
@@ -431,7 +432,7 @@ class _MachineRow extends StatelessWidget {
               enabled: act != null,
               tooltip: context.tr('Actions for ${m.name}',
                   'Handlinger for ${m.name}', 'Acciones para ${m.name}'),
-              icon: const Icon(Icons.more_horiz),
+              icon: const DesktopIcon(Icons.more_horiz),
               position: PopupMenuPosition.under,
               onSelected: act,
               itemBuilder: (_) => [

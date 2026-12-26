@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'host_dialogs.dart';
 import 'sample_time.dart';
 import 'package:material_ui/material_ui.dart';
@@ -194,7 +195,7 @@ class _HostDetailsState extends State<HostDetails> {
           IconButton(
               tooltip: tr('Close', 'Lukk', 'Cerrar'),
               onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close))
+              icon: const DesktopIcon(Icons.close))
         ]),
         content: SizedBox(
             width: 580,
@@ -219,7 +220,7 @@ class _HostDetailsState extends State<HostDetails> {
                       IconButton(
                           tooltip: tr('Host console', 'Vertskonsoll',
                               'Consola del servidor'),
-                          icon: const Icon(Icons.terminal, size: 18),
+                          icon: const DesktopIcon(Icons.terminal, size: 18),
                           onPressed: () => widget.dialogs.show<void>(
                               context: context,
                               barrierDismissible: false,

@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import '../destinations.dart';
@@ -183,7 +184,7 @@ class _VmManagementState extends State<VmManagement> {
                     TextButton.icon(
                         onPressed:
                             disabled ? null : () => change(_Change.switchHost),
-                        icon: const Icon(Icons.swap_horiz),
+                        icon: const DesktopIcon(Icons.swap_horiz),
                         label: Text(tr(
                             'Switch host…', 'Bytt vert…', 'Cambiar servidor…')))
                 ])));

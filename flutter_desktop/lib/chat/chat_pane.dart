@@ -1,3 +1,5 @@
+import '../desktop_theme.dart';
+import '../desktop_icon.dart';
 import 'dart:math' show max;
 
 import 'package:material_ui/material_ui.dart';
@@ -138,7 +140,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                   tooltip: history
                       ? context.copy('Back', 'Tilbake', 'Atrás')
                       : title,
-                  icon: Icon(history ? Icons.arrow_back : Icons.history),
+                  icon: DesktopIcon(history ? Icons.arrow_back : Icons.history),
                   onPressed: () {
                     setState(() => history = !history);
                     if (history) store.reload();
@@ -152,7 +154,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                 if (!history && selected != null)
                   IconButton(
                       tooltip: newChat,
-                      icon: const Icon(Icons.edit_square),
+                      icon: const DesktopIcon(Icons.edit_square),
                       onPressed: store.pending == null
                           ? () => store.select(null)
                           : null),
@@ -307,7 +309,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                     OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                             foregroundColor: colors.onSurface),
-                        icon: Icon(page.icon, size: 17),
+                        icon: DesktopIcon(page.icon, size: 17),
                         label: Text(
                             '${context.copy("Open", "Åpne", "Abrir")} ${page.title(context)}'),
                         onPressed: () => widget.navigate!(page)),
@@ -340,6 +342,21 @@ class ChatComposer extends StatelessWidget {
   final bool autofocus;
   @override
   Widget build(BuildContext context) {
+    final theme = DesktopTheme.of(context);
+    // 127-CommandDock.swift uses the same ink on both circular actions.
+    ButtonStyle action() => IconButton.styleFrom(
+            fixedSize: const Size.square(32),
+            minimumSize: const Size.square(32),
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.standard,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: const CircleBorder(),
+            backgroundColor: theme.text,
+            disabledBackgroundColor:
+                theme.textSoft.withValues(alpha: theme.textSoft.a * .45),
+            foregroundColor: theme.commandPanel,
+            disabledForegroundColor: theme.commandPanel)
+        .copyWith(iconColor: WidgetStatePropertyAll(theme.commandPanel));
     final hint = !store.connected
         ? context.copy('Connecting…', 'Kobler til…', 'Conectando…')
         : !store.ready
@@ -359,7 +376,16 @@ class ChatComposer extends StatelessWidget {
               !store.preparingImages &&
               (draft.text.trim().isNotEmpty || store.uploads.isNotEmpty);
           return Column(mainAxisSize: MainAxisSize.min, children: [
-            if (store.queue.isNotEmpty) _QueueTray(store),
+            if (store.queue.isNotEmpty)
+              TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 160),
+                  curve: Curves.easeOut,
+                  builder: (context, opacity, child) =>
+                      Opacity(opacity: opacity, child: child),
+                  child: _QueueTray(store)),
             if (store.imageError)
               Text(context.copy(
                   'Check the images and try again. Up to 25 images, 20 MB total.',
@@ -384,7 +410,8 @@ class ChatComposer extends StatelessWidget {
                                     tooltip: context.copy(
                                         'Remove', 'Fjern', 'Quitar'),
                                     onPressed: () => store.removeImage(file),
-                                    icon: const Icon(Icons.close, size: 15))),
+                                    icon: const DesktopIcon(Icons.close,
+                                        size: 15))),
                           ]))
                   ])),
             TextField(
@@ -411,26 +438,44 @@ class ChatComposer extends StatelessWidget {
                       : IconButton(
                           tooltip: context.copy('Attach images',
                               'Legg ved bilder', 'Adjuntar imágenes'),
-                          icon: const Icon(Icons.add_photo_alternate_outlined),
+                          icon: const DesktopIcon(
+                              Icons.add_photo_alternate_outlined,
+                              style: SymbolStyle.upload,
+                              size: 18),
                           onPressed: store.busy || store.uploads.length >= 25
                               ? null
                               : store.pickImages),
-                  suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (store.pending != null)
-                      IconButton(
-                          tooltip: context.copy('Stop', 'Stopp', 'Detener'),
-                          icon: const Icon(Icons.pause_rounded),
-                          onPressed: store.stop),
-                    IconButton(
-                        tooltip: store.canQueue
-                            ? context.copy('Queue follow-up', 'Legg i kø',
-                                'Añadir a la cola')
-                            : context.copy('Send', 'Send', 'Enviar'),
-                        icon: Icon(store.canQueue
-                            ? Icons.subdirectory_arrow_right
-                            : Icons.arrow_upward),
-                        onPressed: canSend ? store.send : null)
-                  ]),
+                  suffixIcon: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 10,
+                          children: [
+                            if (store.pending != null)
+                              IconButton(
+                                  style: action(),
+                                  tooltip:
+                                      context.copy('Stop', 'Stopp', 'Detener'),
+                                  icon: DesktopIcon(Icons.pause_rounded,
+                                      color: theme.commandPanel,
+                                      style: SymbolStyle.command,
+                                      size: 18),
+                                  onPressed: store.stop),
+                            IconButton(
+                                style: action(),
+                                tooltip: store.canQueue
+                                    ? context.copy('Queue follow-up',
+                                        'Legg i kø', 'Añadir a la cola')
+                                    : context.copy('Send', 'Send', 'Enviar'),
+                                icon: DesktopIcon(
+                                    store.canQueue
+                                        ? Icons.subdirectory_arrow_right
+                                        : Icons.arrow_upward,
+                                    color: theme.commandPanel,
+                                    style: SymbolStyle.command,
+                                    size: 18),
+                                onPressed: canSend ? store.send : null)
+                          ])),
                 ))
           ]);
         });
@@ -460,7 +505,7 @@ class _ShimmerState extends State<_Shimmer>
     final ink = Theme.of(context).colorScheme.onSurface;
     final muted = ink.withValues(alpha: 0.62);
     final label = Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(Icons.auto_awesome, size: 12, color: muted),
+      DesktopIcon(Icons.auto_awesome, size: 12, color: muted),
       const SizedBox(width: 7),
       Flexible(
           child: Text(widget.label,

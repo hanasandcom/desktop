@@ -74,7 +74,7 @@ extension _MailActions on _MailboxState {
       PopupMenuButton<String>(
           enabled: !busy,
           tooltip: tr('More actions', 'Flere handlinger', 'Más acciones'),
-          icon: const Icon(Icons.more_horiz, size: 19),
+          icon: const DesktopIcon(Icons.more_horiz, size: 19),
           position: PopupMenuPosition.under,
           itemBuilder: (_) => _items(row),
           onSelected: _choose(ids));

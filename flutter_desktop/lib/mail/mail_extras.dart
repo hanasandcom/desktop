@@ -104,7 +104,7 @@ class _RemindersState extends State<_Reminders> {
     return Column(children: [
       Row(children: [
         IconButton(
-            icon: const Icon(Icons.arrow_back),
+            icon: const DesktopIcon(Icons.arrow_back),
             onPressed: widget.back,
             tooltip: tr('Back', 'Tilbake', 'Volver')),
         Expanded(
@@ -115,7 +115,7 @@ class _RemindersState extends State<_Reminders> {
       if (_failed)
         TextButton.icon(
             onPressed: _load,
-            icon: const Icon(Icons.refresh),
+            icon: const DesktopIcon(Icons.refresh),
             label: Text(tr(
                 'Could not update reminders. Retry',
                 'Kunne ikke oppdatere påminnelsene. Prøv igjen',
@@ -147,7 +147,7 @@ class _RemindersState extends State<_Reminders> {
                                 'subject': subject,
                               }),
                       trailing: IconButton(
-                          icon: const Icon(Icons.check),
+                          icon: const DesktopIcon(Icons.check),
                           tooltip: tr('Done', 'Ferdig', 'Hecho'),
                           onPressed: _loading ? null : () => _complete(row)),
                     );

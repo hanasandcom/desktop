@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../destinations.dart';
@@ -165,7 +166,7 @@ class ChatPower extends StatelessWidget {
                           style: OutlinedButton.styleFrom(
                               foregroundColor:
                                   restart ? colors.onSurface : colors.error),
-                          icon: Icon(
+                          icon: DesktopIcon(
                               restart
                                   ? Icons.restart_alt
                                   : Icons.power_settings_new,

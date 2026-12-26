@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math' as math;
@@ -175,7 +176,7 @@ class ChatImages extends StatelessWidget {
                                 .colorScheme
                                 .surfaceContainerHighest,
                             child: const Center(
-                                child: Icon(Icons.image_outlined))),
+                                child: DesktopIcon(Icons.image_outlined))),
               )),
         ));
   }
@@ -211,6 +212,6 @@ class _PrivatePreviewState extends State<PrivatePreview> {
 
   @override
   Widget build(BuildContext context) => image == null
-      ? const Icon(Icons.image_outlined)
+      ? const DesktopIcon(Icons.image_outlined)
       : RawImage(image: image, fit: BoxFit.cover);
 }

@@ -65,7 +65,8 @@ class _QueueTray extends StatelessWidget {
                                 'Arrastra para reordenar'),
                             child: const Padding(
                                 padding: EdgeInsets.symmetric(horizontal: 6),
-                                child: Icon(Icons.drag_indicator, size: 16)))),
+                                child: DesktopIcon(Icons.more_horiz,
+                                    style: SymbolStyle.queue, size: 18)))),
                     Expanded(
                         child: InkWell(
                             onTap: () => edit(context, item),
@@ -78,23 +79,29 @@ class _QueueTray extends StatelessWidget {
                       IconButton(
                           tooltip: context.copy(
                               'Send now', 'Send nå', 'Enviar ahora'),
-                          icon: const Icon(Icons.send_outlined, size: 17),
+                          icon: const DesktopIcon(Icons.send_outlined,
+                              style: SymbolStyle.queue, size: 18),
                           onPressed: store.ready ? store.sendNext : null),
                     if (i > 0)
                       IconButton(
                           tooltip: context.copy('Move to front', 'Flytt først',
                               'Mover al principio'),
-                          icon: const Icon(Icons.vertical_align_top, size: 17),
+                          icon: const DesktopIcon(
+                              Icons.subdirectory_arrow_right,
+                              style: SymbolStyle.queue,
+                              size: 18),
                           onPressed: () => store.moveFollowUp(item, 0)),
                     IconButton(
                         tooltip: context.copy('Edit follow-up',
                             'Rediger oppfølging', 'Editar pregunta'),
-                        icon: const Icon(Icons.edit_outlined, size: 16),
+                        icon: const DesktopIcon(Icons.edit_outlined,
+                            style: SymbolStyle.queue, size: 18),
                         onPressed: () => edit(context, item)),
                     IconButton(
                         tooltip: context.copy('Remove follow-up',
                             'Fjern oppfølging', 'Quitar pregunta'),
-                        icon: const Icon(Icons.close, size: 16),
+                        icon: const DesktopIcon(Icons.delete_outline,
+                            style: SymbolStyle.queue, size: 18),
                         onPressed: () => store.removeFollowUp(item))
                   ]));
             }));

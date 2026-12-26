@@ -242,7 +242,7 @@ class _MailSetupState extends State<_MailSetup> {
                     tooltip:
                         MaterialLocalizations.of(context).cancelButtonLabel,
                     onPressed: () => setState(() => removing = null),
-                    icon: const Icon(Icons.close)),
+                    icon: const DesktopIcon(Icons.close)),
                 TextButton(
                     style: TextButton.styleFrom(
                         foregroundColor: Theme.of(context).colorScheme.error),
@@ -252,7 +252,7 @@ class _MailSetupState extends State<_MailSetup> {
             : IconButton(
                 tooltip: label,
                 onPressed: () => setState(() => removing = id),
-                icon: const Icon(Icons.delete_outline)));
+                icon: const DesktopIcon(Icons.delete_outline)));
   }
 
   @override
@@ -263,7 +263,7 @@ class _MailSetupState extends State<_MailSetup> {
         IconButton(
             tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             onPressed: widget.back,
-            icon: const Icon(Icons.arrow_back)),
+            icon: const DesktopIcon(Icons.arrow_back)),
         Expanded(
             child: Text(
                 data == null
@@ -277,7 +277,7 @@ class _MailSetupState extends State<_MailSetup> {
       if (failed)
         TextButton.icon(
             onPressed: load,
-            icon: const Icon(Icons.refresh),
+            icon: const DesktopIcon(Icons.refresh),
             label: Text(tr('Reload rules', 'Last inn regler på nytt',
                 'Volver a cargar reglas'))),
       if (data != null)
@@ -303,7 +303,7 @@ class _MailSetupState extends State<_MailSetup> {
                                   IconButton(
                                       tooltip: tr('Add rule', 'Legg til regel',
                                           'Añadir regla'),
-                                      icon: const Icon(Icons.add),
+                                      icon: const DesktopIcon(Icons.add),
                                       onPressed: () => setState(() {
                                             editing = true;
                                             removing = null;

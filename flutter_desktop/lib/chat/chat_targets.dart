@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart' as rendering;
@@ -161,13 +162,14 @@ class _ChatTargetsState extends State<ChatTargets> {
                   _search.clear();
                   _filter('');
                 },
-                icon: Icon(_searching ? Icons.close : Icons.search, size: 18)),
+                icon: DesktopIcon(_searching ? Icons.close : Icons.search,
+                    size: 18)),
           if (widget.open != null)
             IconButton(
                 tooltip: context.tr('Open infrastructure', 'Åpne infrastruktur',
                     'Abrir infraestructura'),
                 onPressed: widget.open,
-                icon: const Icon(Icons.arrow_outward, size: 18)),
+                icon: const DesktopIcon(Icons.arrow_outward, size: 18)),
         ]),
         if (visible.isEmpty)
           Padding(
@@ -211,7 +213,7 @@ class _ChatTargetsState extends State<ChatTargets> {
     };
     return LayoutBuilder(
         builder: (_, box) => Row(children: [
-              Icon(host ? Icons.dns_outlined : Icons.computer_outlined,
+              DesktopIcon(host ? Icons.dns_outlined : Icons.computer_outlined,
                   size: 18,
                   color: colors.onSurfaceVariant,
                   semanticLabel: host
@@ -226,7 +228,7 @@ class _ChatTargetsState extends State<ChatTargets> {
                           maxLines: 1, overflow: TextOverflow.ellipsis))),
               if (status != null) ...[
                 const SizedBox(width: 8),
-                Icon(Icons.circle, size: 8, color: tone),
+                DesktopIcon(Icons.circle, size: 8, color: tone),
                 const SizedBox(width: 5),
                 ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: box.maxWidth * .43),
@@ -242,7 +244,7 @@ class _ChatTargetsState extends State<ChatTargets> {
                     padding: EdgeInsets.zero,
                     tooltip: context.tr('Manage $name', 'Administrer $name',
                         'Administrar $name'),
-                    icon: const Icon(Icons.more_horiz, size: 18),
+                    icon: const DesktopIcon(Icons.more_horiz, size: 18),
                     onPressed: () => widget.manage!(row['id'])),
             ]));
   }

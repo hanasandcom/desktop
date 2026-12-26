@@ -22,8 +22,11 @@ Widget _surface(
                 foregroundPainter: frame.cursor == null
                     ? null
                     : _Pointer(frame, expanded, colors),
-                child: _Raster(frame.image!, size,
-                    const Center(child: Icon(Icons.broken_image_outlined))));
+                child: _Raster(
+                    frame.image!,
+                    size,
+                    const Center(
+                        child: DesktopIcon(Icons.broken_image_outlined))));
             if (send == null) return view;
             return Listener(
                 onPointerSignal: (event) {

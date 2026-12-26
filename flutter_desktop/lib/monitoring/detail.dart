@@ -110,7 +110,7 @@ extension _Detail on _CasesState {
                       resetDraft();
                       failed = false;
                     }),
-            icon: const Icon(Icons.arrow_back)),
+            icon: const DesktopIcon(Icons.arrow_back)),
         Expanded(
             child: Text(item['title'],
                 style: Theme.of(context).textTheme.titleMedium)),
@@ -120,7 +120,7 @@ extension _Detail on _CasesState {
               tooltip:
                   tr('Case actions', 'Sakshandlinger', 'Acciones del caso'),
               position: PopupMenuPosition.under,
-              icon: const Icon(Icons.more_horiz),
+              icon: const DesktopIcon(Icons.more_horiz),
               itemBuilder: (_) => [
                     for (final e in options(item).entries)
                       PopupMenuItem(value: e.key, child: Text(e.value))

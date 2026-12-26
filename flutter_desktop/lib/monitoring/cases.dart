@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'package:material_ui/material_ui.dart';
 import '../destinations.dart';
 import '../inventory/sample_time.dart';
@@ -307,7 +308,7 @@ class _CasesState extends State<MonitoringCases> with WidgetsBindingObserver {
                     controller: search,
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.search, size: 18),
+                        prefixIcon: const DesktopIcon(Icons.search, size: 18),
                         hintText: tr(
                             'Search cases', 'Søk i saker', 'Buscar casos')))),
             filter(
@@ -327,7 +328,7 @@ class _CasesState extends State<MonitoringCases> with WidgetsBindingObserver {
             IconButton(
                 tooltip: tr('Refresh', 'Oppdater', 'Actualizar'),
                 onPressed: busy ? null : load,
-                icon: const Icon(Icons.refresh, size: 18))
+                icon: const DesktopIcon(Icons.refresh, size: 18))
           ]),
       Expanded(
           child: rows.isEmpty
@@ -361,7 +362,7 @@ class _CasesState extends State<MonitoringCases> with WidgetsBindingObserver {
               onPressed: busy
                   ? null
                   : () => selected == null ? load() : inspect(selected!['id']),
-              icon: const Icon(Icons.refresh),
+              icon: const DesktopIcon(Icons.refresh),
               label: Text(uncertain
                   ? tr(
                       'Change unconfirmed. Reload case',

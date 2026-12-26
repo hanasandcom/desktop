@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
@@ -143,7 +144,8 @@ class _SeriesState extends State<_Series> {
               style: TextButton.styleFrom(
                   foregroundColor: Theme.of(context).colorScheme.onSurface),
               onPressed: () => setState(() => alternate = !alternate),
-              icon: Icon(line ? Icons.bar_chart : Icons.show_chart, size: 16),
+              icon: DesktopIcon(line ? Icons.bar_chart : Icons.show_chart,
+                  size: 16),
               label: Text(line
                   ? context.tr('Show bars', 'Vis stolper', 'Ver barras')
                   : context.tr('Show trend', 'Vis trend', 'Ver tendencia')))),

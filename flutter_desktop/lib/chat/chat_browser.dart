@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -143,7 +144,7 @@ class ChatBrowser extends StatelessWidget {
 
 Widget _heading(BuildContext context, BrowserFrame frame) {
   final theme = Theme.of(context);
-  const globe = Icon(Icons.public, size: 22);
+  const globe = DesktopIcon(Icons.public, size: 22);
   return Row(children: [
     SizedBox.square(
         dimension: 22,

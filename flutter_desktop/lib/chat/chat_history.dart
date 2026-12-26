@@ -62,7 +62,7 @@ class _HistoryRowState extends State<_HistoryRow> {
                     selectedColor: colors.onSurface,
                     selectedTileColor: colors.surfaceContainer,
                     leading: thread.pinned
-                        ? const Icon(Icons.push_pin, size: 14)
+                        ? const DesktopIcon(Icons.push_pin, size: 14)
                         : null,
                     title: Text(thread.title,
                         style: const TextStyle(
@@ -100,7 +100,7 @@ class _HistoryRowState extends State<_HistoryRow> {
                                 child: PopupMenuButton<HistoryAction>(
                                     key: menu,
                                     tooltip: label,
-                                    icon: const Icon(Icons.more_horiz),
+                                    icon: const DesktopIcon(Icons.more_horiz),
                                     onSelected: widget.edit,
                                     itemBuilder: (ctx) => [
                                           PopupMenuItem(
@@ -183,7 +183,7 @@ class _ChatHistoryState extends State<ChatHistory> {
             if (widget.showNew)
               ListTile(
                   dense: true,
-                  leading: const Icon(Icons.edit_square, size: 18),
+                  leading: const DesktopIcon(Icons.edit_square, size: 18),
                   minLeadingWidth: 18,
                   horizontalTitleGap: 10,
                   title: Text(

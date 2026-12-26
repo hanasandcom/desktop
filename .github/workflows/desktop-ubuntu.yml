@@ -31,6 +31,7 @@ jobs:
         run: |
           export PDFIUM_PATH="$PWD/build/linux/x64/release/bundle/lib/libpdfium.so"
           test -f "$PDFIUM_PATH"
+          export DESKTOP_RELEASE_ASSETS="build/linux/x64/release/bundle/data/flutter_assets"
           flutter test --no-pub --reporter expanded
       - name: Check local amd64 package without publishing
         run: |

@@ -123,7 +123,7 @@ extension _Fields on _VmCreateState {
                           'Generate setup (Enter)',
                           'Generer oppsett (Enter)',
                           'Generar configuración (Intro)'),
-                      icon: const Icon(Icons.auto_awesome_outlined),
+                      icon: const DesktopIcon(Icons.auto_awesome_outlined),
                       onPressed: generate),
                   hintText: tr(
                       'Describe what you want to build',
@@ -135,7 +135,7 @@ extension _Fields on _VmCreateState {
                           tooltip: tr('Clear setup', 'Tøm oppsett',
                               'Borrar configuración'),
                           onPressed: () => edit(resetPlan),
-                          icon: const Icon(Icons.clear)))),
+                          icon: const DesktopIcon(Icons.clear)))),
           if (setup.summary.isNotEmpty)
             Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -214,7 +214,8 @@ extension _Fields on _VmCreateState {
                                   onChanged: (v) =>
                                       edit(() => setup.accepted = v == true))),
                           TextButton.icon(
-                              icon: const Icon(Icons.open_in_new, size: 16),
+                              icon: const DesktopIcon(Icons.open_in_new,
+                                  size: 16),
                               label: Text(
                                   tr('Read EULA', 'Les lisensen', 'Leer EULA')),
                               onPressed: () async {

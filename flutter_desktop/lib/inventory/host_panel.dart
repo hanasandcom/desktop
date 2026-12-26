@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'host_dialogs.dart';
 import 'host_details.dart';
 import 'vm_console.dart';
@@ -119,12 +120,12 @@ class _HostPanelState extends State<HostPanel> {
                               host['hostname'],
                               host['operatingSystem']
                             ].whereType<String>().join(' · ')),
-                            leading: Icon(Icons.circle,
+                            leading: DesktopIcon(Icons.circle,
                                 size: 10,
                                 color: host['status'] == 'online'
                                     ? Colors.green
                                     : Theme.of(context).colorScheme.error),
-                            trailing: const Icon(Icons.chevron_right),
+                            trailing: const DesktopIcon(Icons.chevron_right),
                             onTap: working ? null : () => inspect(host)),
                       if (working && !confirming)
                         const LinearProgressIndicator(),

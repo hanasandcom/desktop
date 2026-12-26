@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../destinations.dart';
@@ -222,12 +223,12 @@ class ChatMail extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis)),
                           ])),
                       if (row['hasAttachment'])
-                        Icon(Icons.attach_file,
+                        DesktopIcon(Icons.attach_file,
                             size: 16,
                             semanticLabel: context.tr(
                                 'Attachments', 'Vedlegg', 'Archivos adjuntos')),
                       if (open != null)
-                        const Icon(Icons.chevron_right, size: 18),
+                        const DesktopIcon(Icons.chevron_right, size: 18),
                     ]))),
           ],
           if (data['searchTruncated'] == true && results.isNotEmpty)
@@ -264,7 +265,7 @@ class ChatMail extends StatelessWidget {
                   Padding(
                       padding: const EdgeInsets.symmetric(vertical: 3),
                       child: Row(children: [
-                        const Icon(Icons.attach_file, size: 16),
+                        const DesktopIcon(Icons.attach_file, size: 16),
                         const SizedBox(width: 4),
                         Flexible(
                             child: Text(file['name'],
@@ -275,7 +276,7 @@ class ChatMail extends StatelessWidget {
               if (open != null)
                 TextButton.icon(
                     onPressed: _action(row),
-                    icon: const Icon(Icons.mail_outline, size: 16),
+                    icon: const DesktopIcon(Icons.mail_outline, size: 16),
                     label: Text(context.tr(
                         'Open in Mail', 'Åpne i E-post', 'Abrir en Correo'))),
             ]));

@@ -56,11 +56,29 @@ class MainFlutterWindow: NSWindow {
 }
 
 // Render on the Mac only. No SF Symbols are bundled or sent to other platforms.
-func desktopSymbol(_ name: String) -> Data? {
+func desktopSymbol(_ key: String) -> Data? {
+  let parts = key.split(separator: ":", maxSplits: 1)
+  guard let last = parts.last else { return nil }
+  let name = String(last)
+  let variant = parts.count == 2 ? String(parts[0]) : ""
   let theme = ["moon.fill", "circle.lefthalf.filled", "sun.max"].contains(name)
+  let pointSize: CGFloat
+  let weight: NSFont.Weight
+  switch variant {
+  case "14r": (pointSize,weight) = (14,.regular)
+  case "15r": (pointSize,weight) = (15,.regular)
+  case "15s": (pointSize,weight) = (15,.semibold)
+  case "14m": (pointSize,weight) = (14,.medium)
+  case "10m": (pointSize,weight) = (10,.medium)
+  case "17m": (pointSize,weight) = (17,.medium)
+  case "12m": (pointSize,weight) = (12,.medium)
+  case "12s": (pointSize,weight) = (12,.semibold)
+  case "": (pointSize,weight) = theme ? (14,.semibold) : (13,.regular)
+  default: return nil
+  }
   guard #available(macOS 11.0, *),
         let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-          .withSymbolConfiguration(.init(pointSize: theme ? 14 : 13, weight: theme ? .semibold : .regular)),
+          .withSymbolConfiguration(.init(pointSize: pointSize, weight: weight)),
         let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 54, pixelsHigh: 54,
           bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
           colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }

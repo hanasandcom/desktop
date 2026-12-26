@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -245,11 +246,11 @@ class _VmConsoleState extends State<VmConsole> {
                               'Interrupt foreground process (Ctrl+C)',
                               'Avbryt aktiv prosess (Ctrl+C)',
                               'Interrumpir proceso activo (Ctrl+C)'),
-                          icon: const Icon(Icons.stop_circle_outlined),
+                          icon: const DesktopIcon(Icons.stop_circle_outlined),
                           onPressed: () => input('\x03')),
                     IconButton(
                         tooltip: context.tr('Close', 'Lukk', 'Cerrar'),
-                        icon: const Icon(Icons.close),
+                        icon: const DesktopIcon(Icons.close),
                         onPressed: () {
                           finish();
                           Navigator.pop(context);

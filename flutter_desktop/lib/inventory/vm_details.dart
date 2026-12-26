@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'vm_resume.dart';
 import 'sample_time.dart';
 import 'dart:io';
@@ -230,14 +231,14 @@ class _VmDetailsState extends State<VmDetails> {
                       'Copiar comando SSH'),
                   onPressed: () =>
                       Clipboard.setData(ClipboardData(text: command)),
-                  icon: const Icon(Icons.copy, size: 16))
+                  icon: const DesktopIcon(Icons.copy, size: 16))
             ]),
           if (widget.post != null)
             Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                     onPressed: () => openAccess(password: true),
-                    icon: const Icon(Icons.lock_outline, size: 16),
+                    icon: const DesktopIcon(Icons.lock_outline, size: 16),
                     label: Text(context.tr('Sudo password…', 'Sudo-passord…',
                         'Contraseña de sudo…'))))
         ];
@@ -257,7 +258,7 @@ class _VmDetailsState extends State<VmDetails> {
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                     onPressed: () => modify(null),
-                    icon: const Icon(Icons.add, size: 17),
+                    icon: const DesktopIcon(Icons.add, size: 17),
                     label: Text(context.tr('Publish service',
                         'Publiser tjeneste', 'Publicar servicio')))),
           for (final item in (raw['services'] as List).whereType<Map>())
@@ -278,7 +279,8 @@ class _VmDetailsState extends State<VmDetails> {
                   IconButton(
                       tooltip: context.tr('Remove ${item["name"]}',
                           'Fjern ${item["name"]}', 'Eliminar ${item["name"]}'),
-                      icon: const Icon(Icons.remove_circle_outline, size: 18),
+                      icon: const DesktopIcon(Icons.remove_circle_outline,
+                          size: 18),
                       onPressed: () => modify(item))
               ])
         ];
@@ -417,7 +419,7 @@ class _VmDetailsState extends State<VmDetails> {
               IconButton(
                   tooltip: context.tr(
                       'Open console', 'Åpne konsoll', 'Abrir consola'),
-                  icon: const Icon(Icons.terminal, size: 18),
+                  icon: const DesktopIcon(Icons.terminal, size: 18),
                   onPressed: sending ? null : openAccess)
           ]),
           const SizedBox(height: 6),
@@ -430,7 +432,7 @@ class _VmDetailsState extends State<VmDetails> {
                 if (snap.hasError)
                   return TextButton.icon(
                       onPressed: () => choose(page),
-                      icon: const Icon(Icons.refresh, size: 16),
+                      icon: const DesktopIcon(Icons.refresh, size: 16),
                       label: Text(context.tr(
                           'Could not load. Retry',
                           'Kunne ikke laste. Prøv igjen',

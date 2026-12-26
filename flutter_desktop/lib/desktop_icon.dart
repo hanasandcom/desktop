@@ -3,12 +3,33 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'desktop_theme.dart';
 import 'module_symbols.dart';
+import 'destinations.dart';
 
 // Native names from 005-DesktopSection, 118-Sidebar, 250-SettingsWorkspace
 // and the feature panels. Material identifiers remain portable semantic keys.
+enum SymbolStyle {
+  standard(''),
+  expand('14r'),
+  sidebar('15r'),
+  selected('15s'),
+  tab('14m'),
+  disclosure('10m'),
+  upload('17m'),
+  command('12m'),
+  queue('12s');
+
+  const SymbolStyle(this.key);
+  final String key;
+}
+
 class DesktopIcon extends StatelessWidget {
   const DesktopIcon(this.icon,
-      {super.key, this.size, this.color, this.semanticLabel});
+      {super.key,
+      this.size,
+      this.style = SymbolStyle.standard,
+      this.color,
+      this.semanticLabel});
+  final SymbolStyle style;
   final IconData icon;
   final double? size;
   final Color? color;
@@ -65,7 +86,7 @@ class DesktopIcon extends StatelessWidget {
     Icons.arrow_downward: 'arrow.down',
     Icons.arrow_forward: 'arrow.right',
     Icons.arrow_outward: 'arrow.up.right',
-    Icons.arrow_upward: 'arrow.up',
+    Icons.arrow_upward: 'paperplane.fill',
     Icons.attach_file: 'paperclip',
     Icons.attachment: 'paperclip',
     Icons.bar_chart: 'chart.bar',
@@ -109,7 +130,7 @@ class DesktopIcon extends StatelessWidget {
     Icons.lock_outline: 'lock',
     Icons.manage_search: 'text.magnifyingglass',
     Icons.mark_email_read_outlined: 'envelope.open',
-    Icons.mark_email_unread_outlined: 'envelope',
+    Icons.mark_email_unread_outlined: 'envelope.badge',
     Icons.note_add_outlined: 'note.text.badge.plus',
     Icons.notifications_active: 'bell.badge',
     Icons.notifications_none: 'bell',
@@ -156,24 +177,96 @@ class DesktopIcon extends StatelessWidget {
     Icons.zoom_in: 'plus.magnifyingglass',
     Icons.zoom_out: 'minus.magnifyingglass',
   };
+  static Set<String> get requests => {
+        ...symbols.values,
+        '14r:sidebar.left',
+        for (final page in Destination.values)
+          for (final style in [SymbolStyle.sidebar, SymbolStyle.selected])
+            '${style.key}:${symbols[page.icon]!}',
+        for (final icon in [
+          Icons.add_alert_outlined,
+          Icons.add_reaction_outlined,
+          Icons.archive_outlined,
+          Icons.arrow_back,
+          Icons.attach_file,
+          Icons.attachment,
+          Icons.check,
+          Icons.circle,
+          Icons.clear,
+          Icons.close,
+          Icons.delete_outline,
+          Icons.download_outlined,
+          Icons.edit_square,
+          Icons.filter_list,
+          Icons.forward,
+          Icons.mark_email_read_outlined,
+          Icons.mark_email_unread_outlined,
+          Icons.notifications_active,
+          Icons.notifications_none,
+          Icons.radio_button_unchecked,
+          Icons.refresh,
+          Icons.reply,
+          Icons.reply_all,
+          Icons.search,
+          Icons.search_off,
+          Icons.select_all,
+          Icons.send_outlined,
+          Icons.settings_outlined,
+          Icons.star,
+          Icons.star_border,
+          Icons.translate,
+          Icons.view_sidebar_outlined
+        ])
+          '15r:${symbols[icon]!}',
+        '14m:house',
+        '14m:sparkles',
+        '10m:chevron.right',
+        '10m:chevron.down',
+        '17m:photo.badge.plus',
+        for (final symbol in [
+          'paperplane.fill',
+          'arrow.turn.down.right',
+          'pause.fill'
+        ])
+          '12m:$symbol',
+        for (final symbol in [
+          'ellipsis',
+          'trash',
+          'pencil',
+          'paperplane',
+          'arrow.turn.down.right'
+        ])
+          '12s:$symbol'
+      };
   static final _images = <String, Uint8List>{};
   static Future<void> prepare() async {
-    if (!Platform.isMacOS) return;
+    if (!Platform.isMacOS) {
+      debugPrint(
+          'Desktop symbols: using bundled Material glyphs on ${Platform.operatingSystem} (AppKit unavailable).');
+      return;
+    }
     try {
       final data = await const MethodChannel('com.hanasand.desktop/symbols')
-          .invokeMapMethod<String, Uint8List>(
-              'render', symbols.values.toSet().toList());
+          .invokeMapMethod<String, Uint8List>('render', requests.toList());
       if (data != null) _images.addAll(data);
+      final missing = requests.difference(_images.keys.toSet());
+      if (missing.isNotEmpty)
+        debugPrint(
+            'Desktop symbols missing from AppKit, using Material glyphs: ${missing.join(", ")}');
     } on MissingPluginException {
-      return;
+      debugPrint(
+          'Desktop symbols: native channel unavailable, using Material glyphs.');
     } on PlatformException {
-      return;
+      debugPrint(
+          'Desktop symbols: native render failed, using Material glyphs.');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final data = _images[symbols[icon]];
+    final name = symbols[icon];
+    final data =
+        _images[style == SymbolStyle.standard ? name : '${style.key}:$name'];
     final inherited = IconTheme.of(context);
     final theme = DesktopTheme.of(context);
     final side = size ?? inherited.size ?? 18;
@@ -190,35 +283,10 @@ class DesktopIcon extends StatelessWidget {
           colorBlendMode: BlendMode.srcIn,
           semanticLabel: semanticLabel,
           excludeFromSemantics: semanticLabel == null);
-    if (icon == Icons.view_sidebar_outlined) {
-      return Semantics(
-          label: semanticLabel,
-          child: CustomPaint(size: Size.square(side), painter: _Sidebar(tint)));
-    }
-    return Icon(icon, color: tint, size: side, semanticLabel: semanticLabel);
+    final portable =
+        Icon(icon, color: tint, size: side, semanticLabel: semanticLabel);
+    return icon == Icons.view_sidebar_outlined
+        ? Transform.flip(flipX: true, child: portable)
+        : portable;
   }
-}
-
-class _Sidebar extends CustomPainter {
-  const _Sidebar(this.color);
-  final Color color;
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 18);
-    final p = Paint()
-      ..style = PaintingStyle.stroke
-      ..color = color
-      ..strokeWidth = 1
-      ..strokeCap = StrokeCap.round;
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            const Rect.fromLTWH(1.8, 3.5, 14.4, 11), const Radius.circular(2)),
-        p);
-    canvas.drawLine(const Offset(6.6, 3.5), const Offset(6.6, 14.5), p);
-    for (final y in [6.0, 7.8, 9.6])
-      canvas.drawLine(Offset(3.6, y), Offset(4.8, y), p);
-  }
-
-  @override
-  bool shouldRepaint(_Sidebar old) => old.color != color;
 }

@@ -119,46 +119,52 @@ class _ChatTabs extends StatelessWidget {
   final VoidCallback home, chats;
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = DesktopTheme.of(context);
     Widget tab(IconData icon, String title, bool selected, VoidCallback press) {
       final button = Semantics(
           selected: selected,
           child: Tooltip(
               message: title,
               child: Material(
-                  color:
-                      selected ? colors.surfaceContainer : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
+                  color: selected ? colors.sidebarSelected : Colors.transparent,
+                  borderRadius: BorderRadius.circular(7),
                   child: InkWell(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(7),
                       onTap: press,
                       child: SizedBox(
-                          height: 36,
-                          width: expanded ? null : 42,
+                          height: 30,
+                          width: expanded ? null : 46,
                           child: DesktopIcon(icon,
-                              size: 19,
+                              style: SymbolStyle.tab,
+                              size: 18,
                               semanticLabel: title,
                               color: selected
-                                  ? colors.onSurface
-                                  : colors.onSurfaceVariant))))));
+                                  ? colors.text
+                                  : colors.textSecondary))))));
       return expanded ? Expanded(child: button) : button;
     }
 
     return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: Flex(
-            direction: expanded ? Axis.horizontal : Axis.vertical,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              tab(Icons.home_outlined, context.tr('Home', 'Hjem', 'Inicio'),
-                  !history || !expanded, home),
-              tab(
-                  Icons.auto_awesome,
-                  context.tr('Previous chats', 'Tidligere samtaler',
-                      'Chats anteriores'),
-                  history && expanded,
-                  chats),
-            ]));
+        padding: EdgeInsets.only(
+            left: expanded ? 16 : 8, right: expanded ? 16 : 8, bottom: 10),
+        child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+                color: colors.card, borderRadius: BorderRadius.circular(10)),
+            child: Flex(
+                spacing: 4,
+                direction: expanded ? Axis.horizontal : Axis.vertical,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  tab(Icons.home_outlined, context.tr('Home', 'Hjem', 'Inicio'),
+                      !history || !expanded, home),
+                  tab(
+                      Icons.auto_awesome,
+                      context.tr('Previous chats', 'Tidligere samtaler',
+                          'Chats anteriores'),
+                      history && expanded,
+                      chats),
+                ])));
   }
 }
 

@@ -1,3 +1,4 @@
+import 'desktop_sidebar.dart';
 import 'organization_team.dart';
 import 'control.dart';
 import 'desktop_style.dart';
@@ -73,13 +74,14 @@ class _DesktopAppState extends State<DesktopApp> {
       supportedLocales: languages.keys.map((code) => Locale(code)),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: (palettes[palette] ?? palettes.values.first).data,
-      home: DesktopShell(palette, change),
+      home: DesktopShell(palette, change, preferences: widget.preferences),
     );
   }
 }
 
 class DesktopShell extends StatefulWidget {
-  const DesktopShell(this.palette, this.change, {super.key});
+  const DesktopShell(this.palette, this.change, {super.key, this.preferences});
+  final SharedPreferences? preferences;
   final String palette;
   final void Function(String, String) change;
   @override
@@ -173,14 +175,28 @@ class _DesktopShellState extends State<DesktopShell> {
     final expanded = wide && MediaQuery.sizeOf(context).width >= 800;
     final style = DesktopTheme.of(context);
     final scope = (s?.userId, s?.organization);
+    Widget sidebarToggle() => IconButton(
+        constraints: BoxConstraints.tightFor(
+            width: expanded ? 28 : 36, height: expanded ? 28 : 36),
+        padding: EdgeInsets.zero,
+        style: IconButton.styleFrom(
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            minimumSize: Size.zero,
+            visualDensity: VisualDensity.standard),
+        icon: DesktopIcon(Icons.view_sidebar_outlined,
+            style: expanded ? SymbolStyle.standard : SymbolStyle.expand,
+            size: 18,
+            color: style.textSecondary),
+        tooltip: context.tr('Sidebar', 'Sidepanel', 'Barra lateral'),
+        onPressed: () => setState(() => wide = !wide));
     Widget destination(Destination page) {
       final item = labels[page]!;
       final account = page == Destination.settings;
       final selected = current == page;
       return Padding(
           key: selected && !account ? selectedRow : null,
-          padding:
-              EdgeInsets.symmetric(horizontal: expanded ? 16 : 6, vertical: 2),
+          padding: EdgeInsets.symmetric(
+              horizontal: expanded ? 16 : 8, vertical: 1.5),
           child: Tooltip(
               message: item.$2,
               child: Material(
@@ -189,7 +205,7 @@ class _DesktopShellState extends State<DesktopShell> {
                   child: InkWell(
                       onTap: () => select(page),
                       child: SizedBox(
-                          height: 32,
+                          height: 30,
                           child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
@@ -210,12 +226,15 @@ class _DesktopShellState extends State<DesktopShell> {
                                                           .textSecondary))))
                                 else
                                   DesktopIcon(item.$1,
-                                      size: 20,
+                                      style: selected
+                                          ? SymbolStyle.selected
+                                          : SymbolStyle.sidebar,
+                                      size: 18,
                                       color: selected && !account
                                           ? colors.primary
                                           : style.textSecondary),
                                 if (expanded) ...[
-                                  const SizedBox(width: 9),
+                                  const SizedBox(width: 10),
                                   Expanded(
                                       child: Text(
                                           account && s != null
@@ -271,8 +290,9 @@ class _DesktopShellState extends State<DesktopShell> {
                           collapsed.contains(entry.key)
                               ? Icons.chevron_right
                               : Icons.expand_more,
-                          size: 14,
-                          color: style.textSoft)
+                          size: 18,
+                          style: SymbolStyle.disclosure,
+                          color: style.textSecondary)
                     ]))),
             if (!collapsed.contains(entry.key))
               for (final page in entry.value.$2.where(items.contains))
@@ -323,41 +343,40 @@ class _DesktopShellState extends State<DesktopShell> {
             child: Scaffold(
                 body: SafeArea(
                     child: Row(children: [
-              Container(
-                  color: colors.surfaceContainerLow,
-                  width: expanded ? 228 : 54,
+              DesktopSidebar(
+                  expanded: expanded,
+                  initialWidth: widget.preferences
+                          ?.getDouble(DesktopSidebar.storageKey) ??
+                      260,
+                  save: (value) => widget.preferences
+                      ?.setDouble(DesktopSidebar.storageKey, value),
                   child: Column(children: [
-                    SizedBox(
-                        height: 56,
+                    Padding(
+                        padding: EdgeInsets.fromLTRB(
+                            expanded ? 18 : 20, 16, expanded ? 18 : 20, 12),
                         child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
+                              Image.asset('assets/hanasand-logo.png',
+                                  width: 28,
+                                  height: 28,
+                                  excludeFromSemantics: true),
                               if (expanded) ...[
-                                const SizedBox(width: 18),
-                                Image.asset('assets/hanasand-logo.png',
-                                    width: 28,
-                                    height: 28,
-                                    excludeFromSemantics: true),
                                 const SizedBox(width: 12),
-                                const Expanded(
+                                Expanded(
                                     child: Text('Hanasand',
                                         style: TextStyle(
+                                            color: style.text,
                                             fontWeight: FontWeight.w600,
                                             fontSize: 15,
-                                            letterSpacing: 0)))
-                              ],
-                              IconButton(
-                                  constraints: const BoxConstraints.tightFor(
-                                      width: 28, height: 28),
-                                  padding: EdgeInsets.zero,
-                                  icon: DesktopIcon(Icons.view_sidebar_outlined,
-                                      size: 18, color: style.textSecondary),
-                                  tooltip: context.tr(
-                                      'Sidebar', 'Sidepanel', 'Barra lateral'),
-                                  onPressed: () =>
-                                      setState(() => wide = !wide)),
-                              if (expanded) const SizedBox(width: 18),
+                                            letterSpacing: 0))),
+                                sidebarToggle(),
+                              ]
                             ])),
+                    if (!expanded)
+                      Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: sidebarToggle()),
                     if (current == Destination.chat && s != null)
                       _ChatTabs(
                           expanded: expanded,
@@ -428,7 +447,6 @@ class _DesktopShellState extends State<DesktopShell> {
                       destination(Destination.settings),
                     const SizedBox(height: 10),
                   ])),
-              const VerticalDivider(width: 1),
               Expanded(
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -815,18 +833,18 @@ class _WorkspacesState extends State<Workspaces> {
                 trailing: IconButton(
                     onPressed: () =>
                         setState(() => data = widget.session.memberships()),
-                    icon: const Icon(Icons.refresh),
+                    icon: const DesktopIcon(Icons.refresh),
                     tooltip: MaterialLocalizations.of(context)
                         .refreshIndicatorSemanticLabel)),
           for (final entry in entries.entries)
             ListTile(
                 title: Text(entry.value),
                 selected: widget.session.organization == entry.key,
-                leading: Icon(entry.key == 'personal'
+                leading: DesktopIcon(entry.key == 'personal'
                     ? Icons.person_outline
                     : Icons.business),
                 trailing: widget.session.organization == entry.key
-                    ? const Icon(Icons.check)
+                    ? const DesktopIcon(Icons.check)
                     : null,
                 onTap: widget.session.organization == entry.key
                     ? null

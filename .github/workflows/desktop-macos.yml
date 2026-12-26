@@ -31,4 +31,5 @@ jobs:
         run: |
           export PDFIUM_PATH="$PWD/build/macos/Build/Products/Release/hanasand_desktop.app/Contents/Frameworks/PDFium.framework/PDFium"
           test -f "$PDFIUM_PATH"
+          export DESKTOP_RELEASE_ASSETS="build/macos/Build/Products/Release/hanasand_desktop.app/Contents/Frameworks/App.framework/Resources/flutter_assets"
           flutter test --no-pub

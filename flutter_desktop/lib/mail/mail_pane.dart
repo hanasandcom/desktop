@@ -741,7 +741,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
 
   IconButton _icon(IconData icon, String label, VoidCallback? action) =>
       IconButton(
-          icon: Icon(icon, size: 19),
+          icon: DesktopIcon(icon, style: SymbolStyle.sidebar, size: 18),
           tooltip: label,
           onPressed: action,
           visualDensity: VisualDensity.compact);
@@ -757,7 +757,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
 
   Widget _error(VoidCallback retry) => Center(
       child: TextButton.icon(
-          icon: const Icon(Icons.refresh),
+          icon: const DesktopIcon(Icons.refresh),
           onPressed: retry,
           label: Text(tr(
               'Could not load mail. Retry',
@@ -784,7 +784,8 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   }
 
   Widget _folderMenu() => PopupMenuButton<(bool, String)>(
-        icon: const DesktopIcon(Icons.view_sidebar_outlined, size: 18),
+        icon: const DesktopIcon(Icons.view_sidebar_outlined,
+            style: SymbolStyle.sidebar, size: 18),
         tooltip: tr('Mailboxes', 'Postkasser', 'Buzones'),
         enabled: !_writing && (_folders.isNotEmpty || _accounts.isNotEmpty),
         itemBuilder: (context) => [
@@ -808,7 +809,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
             PopupMenuItem(
                 value: (false, ''),
                 child: Row(children: [
-                  const Icon(Icons.settings_outlined, size: 18),
+                  const DesktopIcon(Icons.settings_outlined, size: 18),
                   const SizedBox(width: 10),
                   Text(tr(
                       'Mail setup', 'E-postoppsett', 'Configuración de correo'))
@@ -895,7 +896,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                   style: Theme.of(context).textTheme.titleMedium))),
       PopupMenuButton<_Filter>(
         tooltip: tr('Filter', 'Filtrer', 'Filtrar'),
-        icon: Icon(_filter == _Filter.all
+        icon: DesktopIcon(_filter == _Filter.all
             ? Icons.filter_list
             : _filter == _Filter.unread
                 ? Icons.mark_email_unread_outlined
@@ -926,7 +927,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
           _showSearch ? Icons.search_off : Icons.search,
           tr('Search mail', 'Søk i e-post', 'Buscar correo'),
           _folder.isEmpty || _writing ? null : _toggleSearch),
-      _icon(Icons.edit_outlined, tr('Compose', 'Skriv e-post', 'Redactar'),
+      _icon(Icons.edit_square, tr('Compose', 'Skriv e-post', 'Redactar'),
           _canSend && !_writing ? _compose : null),
     ]);
   }
@@ -956,7 +957,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         if (row['hasAttachment'] == true)
           const Padding(
               padding: EdgeInsets.only(right: 6),
-              child: Icon(Icons.attach_file, size: 14)),
+              child: DesktopIcon(Icons.attach_file, size: 14)),
         Text(_stamp(row), style: Theme.of(context).textTheme.bodySmall),
       ]),
       Text(_subject(row),
@@ -999,7 +1000,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                               value: _selected.contains(id),
                               onChanged: (_) => _select(id))
                           : IconButton(
-                              icon: Icon(
+                              icon: DesktopIcon(
                                   unread
                                       ? Icons.circle
                                       : Icons.radio_button_unchecked,
@@ -1228,7 +1229,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
               if (_reactionCounts.containsKey(emoji))
                 Text(' ${_reactionCounts[emoji]}'),
               if (_sentReactions.contains(_keyFor(id, emoji)))
-                const Icon(Icons.check, size: 14),
+                const DesktopIcon(Icons.check, size: 14),
             ]),
           ),
       ]),
@@ -1312,7 +1313,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         width: 34,
         child: IconButton(
             padding: EdgeInsets.zero,
-            icon: DesktopIcon(icon, size: 19),
+            icon: DesktopIcon(icon, style: SymbolStyle.sidebar, size: 18),
             tooltip: label,
             onPressed: tap,
             visualDensity: VisualDensity.compact));
@@ -1390,7 +1391,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                       side: BorderSide(
                           color: Theme.of(context).colorScheme.outlineVariant),
                     ),
-                    icon: const Icon(Icons.translate),
+                    icon: const DesktopIcon(Icons.translate),
                     tooltip: tr('Translate with AI', 'Oversett med KI',
                         'Traducir con IA'),
                     onSelected: (language) => _translate(id, language, ticket),
@@ -1437,7 +1438,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
             SelectableText(_translation ?? _body(row)),
             for (final file in _rows(row['attachments']))
               ListTile(
-                  leading: const Icon(Icons.attachment),
+                  leading: const DesktopIcon(Icons.attachment),
                   title: Text(_field(file, 'name')),
                   dense: true,
                   trailing: _icon(
@@ -1501,7 +1502,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                   }),
         TextButton.icon(
             onPressed: _sending || _picking || !_canSend ? null : _send,
-            icon: const Icon(Icons.send_outlined, size: 18),
+            icon: const DesktopIcon(Icons.send_outlined, size: 18),
             label: Text(tr('Send', 'Send', 'Enviar'))),
       ]),
       if (_sending) const LinearProgressIndicator(),

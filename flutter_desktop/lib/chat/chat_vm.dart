@@ -1,3 +1,4 @@
+import '../desktop_icon.dart';
 import 'package:material_ui/material_ui.dart';
 import '../destinations.dart';
 import '../inventory/machine.dart';
@@ -42,7 +43,7 @@ class ChatVmActions {
                   SimpleDialogOption(
                       onPressed: () => Navigator.pop(ctx, action),
                       child: Row(children: [
-                        Icon(
+                        DesktopIcon(
                             switch (action) {
                               'Start' => Icons.play_arrow_outlined,
                               'Stop' => Icons.stop_outlined,

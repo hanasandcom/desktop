@@ -1,3 +1,4 @@
+import 'desktop_icon.dart';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:material_ui/material_ui.dart';
@@ -179,7 +180,7 @@ class _ProfileSshState extends State<ProfileSsh> {
           if (failed)
             TextButton.icon(
                 onPressed: busy ? null : () => run(),
-                icon: const Icon(Icons.refresh),
+                icon: const DesktopIcon(Icons.refresh),
                 label: Text(tr('Reload SSH keys', 'Last inn SSH-nøkler på nytt',
                     'Volver a cargar claves SSH'))),
           if (keys != null && !review && !adding) ...[
@@ -190,7 +191,7 @@ class _ProfileSshState extends State<ProfileSsh> {
                   subtitle: SelectableText(entry.fingerprint),
                   trailing: IconButton(
                       tooltip: revoke,
-                      icon: const Icon(Icons.delete_outline),
+                      icon: const DesktopIcon(Icons.delete_outline),
                       onPressed: busy
                           ? null
                           : () => setState(() {
@@ -199,7 +200,7 @@ class _ProfileSshState extends State<ProfileSsh> {
                               }))),
             TextButton.icon(
                 onPressed: busy ? null : () => setState(() => adding = true),
-                icon: const Icon(Icons.add),
+                icon: const DesktopIcon(Icons.add),
                 label: Text(add))
           ],
           if (adding && !review) ...[

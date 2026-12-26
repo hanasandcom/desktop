@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 // Source of truth: Sources/Hanasand/Theme/008-DesktopTheme.swift
@@ -175,6 +176,8 @@ class DesktopTheme {
         iconColor: WidgetStateProperty.resolveWith<Color?>((states) =>
             states.contains(WidgetState.disabled) ? textSoft : null));
     return ThemeData(
+        fontFamily:
+            Platform.isLinux || Platform.isWindows ? 'Hanasand Inter' : null,
         iconButtonTheme: IconButtonThemeData(style: controlIcons),
         textButtonTheme: TextButtonThemeData(style: controlIcons),
         filledButtonTheme: FilledButtonThemeData(style: controlIcons),
