@@ -197,9 +197,9 @@ class _AlbumDialogState extends State<AlbumDialog> {
                                     ClipboardData(text: link.toString()));
                               }),
                         TextButton.icon(
-                            icon: DesktopIcon(
-                                link == null ? Icons.link : Icons.link_off,
-                                size: 16),
+                            icon: link == null
+                                ? const DesktopIcon(Icons.link, size: 16)
+                                : null,
                             label: Text(link == null
                                 ? tr(
                                     'Create public link',

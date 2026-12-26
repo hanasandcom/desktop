@@ -158,7 +158,7 @@ class _ScanDialogState extends State<ScanDialog> with WidgetsBindingObserver {
         if (!busy && !failed && frame == null && devices.length > 1)
           PopupMenuButton<int>(
               tooltip: tr('Choose camera', 'Velg kamera', 'Elegir cámara'),
-              icon: const DesktopIcon(Icons.cameraswitch_outlined, size: 16),
+              icon: const DesktopIcon(Icons.camera_alt_outlined, size: 16),
               onSelected: restart,
               itemBuilder: (_) => [
                     for (final (i, name) in devices.indexed)

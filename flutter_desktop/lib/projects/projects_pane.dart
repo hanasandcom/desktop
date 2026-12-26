@@ -292,7 +292,7 @@ class _ProjectsPaneState extends State<ProjectsPane> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600)))),
         button(
-            Icons.manage_search,
+            Icons.search,
             tr('Find in project', 'Søk i prosjektet', 'Buscar en el proyecto'),
             projectSearch),
         button(Icons.refresh, tr('Refresh', 'Oppdater', 'Actualizar'),

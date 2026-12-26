@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'package:pdf/pdf.dart' show TtfParser;
+import 'package:hanasand_desktop/desktop_theme.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -14,6 +17,22 @@ void main() {
     'LICENSE.txt':
         '262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a',
   };
+  for (final palette in DesktopTheme.palettes.values) {
+    test(
+        'Headings, labels and body select the intended face in ${palette.name}',
+        () {
+      final typography = palette.data.textTheme;
+      for (final style in [
+        typography.titleMedium,
+        typography.labelSmall,
+        typography.bodyLarge,
+        typography.headlineLarge
+      ]) {
+        expect(style!.fontFamily,
+            Platform.isMacOS ? isNot(family) : equals(family));
+      }
+    });
+  }
   test(
       'Inter 4.1 faces and license ship together and Flutter resolves variable weights',
       () async {
@@ -27,7 +46,14 @@ void main() {
               .toString(),
           entry.value,
           reason: entry.key);
-      if (entry.key.endsWith('.ttf')) loader.addFont(Future.value(data));
+      if (entry.key.endsWith('.ttf')) {
+        final chars = TtfParser(data).charToGlyphIndexMap;
+        const localized =
+            'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÆØÅæøåÉéÁáÍíÓóÚúÜüÑñ¿¡–—…·';
+        expect(localized.runes.where((r) => (chars[r] ?? 0) == 0), isEmpty,
+            reason: entry.key);
+        loader.addFont(Future.value(data));
+      }
     }
     await loader.load();
     double width(String text, double weight, FontStyle style) {
