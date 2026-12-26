@@ -1,3 +1,4 @@
+import 'review_swipe.dart';
 import '../desktop_icon.dart';
 import 'dart:io';
 import 'dart:typed_data';
@@ -248,9 +249,9 @@ class _LocalReviewState extends State<LocalReview> {
                                               'Vista previa no disponible'))
                                           : image == null
                                               ? const CircularProgressIndicator()
-                                              : InteractiveViewer(
+                                              : ReviewSwipe(
                                                   key: ValueKey(i),
-                                                  maxScale: 6,
+                                                  onDecision: decide,
                                                   child: RawImage(
                                                       image: image,
                                                       fit: BoxFit.contain)))),
