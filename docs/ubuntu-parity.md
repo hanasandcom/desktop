@@ -1,6 +1,6 @@
 # Ubuntu desktop parity
 
-Release on hold. The Flutter shell has twenty destinations. The Mac [route review](desktop-screen-review.md) covers 113 paths including aliases, so those counts do not measure equivalent screens. A check marks a verified capability only.
+Release on hold. The Flutter shell has 21 destinations. The Mac [route review](desktop-screen-review.md) covers 113 paths including aliases, so those counts do not measure equivalent screens. A check marks a verified capability only.
 
 - [x] Ubuntu 24.04 amd64 package at `0fccaa2` opens in an isolated display. Disposable staging login, workspace membership, VM read, chat authentication and logout passed. Browser interaction used a local isolated page.
 - [x] Chat and Cmd+K show saved Mail and machine results at 860 and 1340 points. Mail opens by mailbox and message ID.
@@ -37,4 +37,5 @@ Release on hold. The Flutter shell has twenty destinations. The Mac [route revie
 - [ ] Verify against a disposable organization. Global administration remains open.
 - [x] Mail keyboard navigation, visible selection and search focus tested with fixtures. A native keyboard and accessibility pass is outstanding.
 - [x] Scoped Control history for public health checks and diagnostic copies. Tested failed refresh, recovery, redaction, switching and clearing. Local agent run history is separate and still open.
-- [x] Personal Support, server-confirmed staff status and queue filters tested with fixtures. Guest, live updates and authenticated end-to-end scenarios remain open.
+- [x] Personal Support, server-confirmed staff status and queue filters tested with fixtures. Guest conversations, live refresh and session teardown have fixture coverage. Authenticated end-to-end scenarios remain open.
+- [x] Signed-in local command palette opens the Hosts dialog directly for hosts and /dashboard/system/hosts. Verified repeated requests and VMs navigation with a synthetic session. This adds no remote navigation identifiers.
