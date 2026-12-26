@@ -23,8 +23,8 @@ void main() {
         2);
     expect(
         (await searchProject(root, idx, {}, null, () => false)).hits, isEmpty);
-    final limited =
-        await searchProject(root, idx, {file.path: 'a' * 400}, 'a', () => true);
+    final limited = await searchProject(
+        root, idx, {file.uri.toFilePath(): 'a' * 400}, 'a', () => true);
     expect(limited.hits.length, 300);
     expect(limited.limited, isTrue);
   });

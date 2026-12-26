@@ -22,6 +22,12 @@ Future<({List<ProjectHit> hits, bool limited, int skipped})> searchProject(
   int skipped = 0, budget = 32 * 1024 * 1024;
   final Pattern pattern = term ?? _markers;
   if (term == '') return (hits: hits, limited: false, skipped: 0);
+  final openFiles = Platform.isWindows
+      ? {
+          for (final entry in buffers.entries)
+            entry.key.replaceAll('/', Platform.pathSeparator): entry.value
+        }
+      : buffers;
   for (final path in index.paths) {
     if (!active() || budget <= 0)
       return (hits: hits, limited: true, skipped: skipped);
@@ -31,7 +37,7 @@ Future<({List<ProjectHit> hits, bool limited, int skipped})> searchProject(
         .toFilePath();
     String source;
     try {
-      source = buffers[absolute] ??
+      source = openFiles[absolute] ??
           (await ProjectFile.read(absolute, root: root)).text;
     } on FileSystemException {
       skipped++;
