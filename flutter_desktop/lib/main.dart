@@ -212,36 +212,18 @@ class _DesktopShellState extends State<DesktopShell> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 if (expanded) const SizedBox(width: 10),
-                                if (account && s != null && expanded)
-                                  SizedBox(
-                                      width: 18,
-                                      child: Center(
-                                          child: Text(
-                                              s.userId.characters
-                                                  .take(1)
-                                                  .toString()
-                                                  .toUpperCase(),
-                                              style: DesktopStyle.label
-                                                  .copyWith(
-                                                      fontSize: 11,
-                                                      color: style
-                                                          .textSecondary))))
-                                else
-                                  DesktopIcon(item.$1,
-                                      style: selected
-                                          ? SymbolStyle.selected
-                                          : SymbolStyle.sidebar,
-                                      size: 18,
-                                      color: selected && !account
-                                          ? colors.primary
-                                          : style.textSecondary),
+                                DesktopIcon(item.$1,
+                                    style: selected
+                                        ? SymbolStyle.selected
+                                        : SymbolStyle.sidebar,
+                                    size: 18,
+                                    color: selected && !account
+                                        ? colors.primary
+                                        : style.textSecondary),
                                 if (expanded) ...[
                                   const SizedBox(width: 10),
                                   Expanded(
-                                      child: Text(
-                                          account && s != null
-                                              ? s.userId
-                                              : item.$2,
+                                      child: Text(item.$2,
                                           style: TextStyle(
                                               fontSize: 13,
                                               letterSpacing: 0,
@@ -478,16 +460,23 @@ class _DesktopShellState extends State<DesktopShell> {
                                     showNew: true))
                             : SingleChildScrollView(
                                 child: Column(children: navigationRows()))),
-                    const Divider(height: 14, indent: 16, endIndent: 16),
-                    if (expanded && s != null)
-                      Row(children: [
-                        Expanded(child: destination(Destination.settings)),
-                        const _BetaUsage(),
-                        const SizedBox(width: 12)
-                      ])
+                    Divider(
+                        height: 1,
+                        thickness: 1,
+                        indent: 16,
+                        endIndent: 16,
+                        color: style.divider),
+                    if (s != null)
+                      _SidebarAccount(
+                          key: ObjectKey(s),
+                          session: s,
+                          expanded: expanded,
+                          selected: current == Destination.settings,
+                          open: () => select(Destination.settings))
                     else
-                      destination(Destination.settings),
-                    const SizedBox(height: 10),
+                      Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: destination(Destination.settings)),
                   ])),
               Expanded(
                   child: Column(

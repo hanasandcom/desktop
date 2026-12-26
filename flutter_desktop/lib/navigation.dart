@@ -191,23 +191,182 @@ class _BetaUsage extends StatelessWidget {
         'Usage is unlimited during Beta testing.',
         'Bruken er ubegrenset under betatestingen.',
         'El uso es ilimitado durante la prueba beta.');
-    return PopupMenuButton<void>(
-        tooltip: context.tr('Usage', 'Bruk', 'Uso'),
-        itemBuilder: (_) => [
-              PopupMenuItem<void>(
-                  enabled: false,
-                  child: Text(label,
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurface)))
-            ],
-        icon: Container(
-            width: 22,
-            height: 22,
-            decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    width: 1.5)),
-            child: const DesktopIcon(Icons.all_inclusive, size: 14)));
+    final theme = DesktopTheme.of(context);
+    return MenuAnchor(
+        consumeOutsideTap: true,
+        style: MenuStyle(
+            backgroundColor: WidgetStatePropertyAll(theme.cardRaised),
+            surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+            padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+            side: WidgetStatePropertyAll(BorderSide(color: theme.divider)),
+            shape: const WidgetStatePropertyAll(
+                RoundedRectangleBorder(borderRadius: DesktopStyle.radius))),
+        menuChildren: [
+          ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 312),
+              child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Semantics(
+                      liveRegion: true,
+                      child: Text(label,
+                          style: TextStyle(
+                              fontSize: 13,
+                              letterSpacing: 0,
+                              color: theme.text)))))
+        ],
+        builder: (ctx, controller, _) => Semantics(
+            label: context.tr('AI usage', 'KI-bruk', 'Uso de IA'),
+            value: label,
+            button: true,
+            child: IconButton(
+                onPressed: () =>
+                    controller.isOpen ? controller.close() : controller.open(),
+                style: IconButton.styleFrom(
+                    fixedSize: const Size.square(33),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.standard),
+                tooltip: context.tr('Usage', 'Bruk', 'Uso'),
+                icon: Container(
+                    width: 23,
+                    height: 23,
+                    decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border:
+                            Border.all(color: theme.textSecondary, width: 2)),
+                    child: const Center(
+                        child: DesktopIcon(Icons.all_inclusive,
+                            style: SymbolStyle.usage, size: 18))))));
+  }
+}
+
+// SidebarAccount.swift. A different session gets a new keyed state so that
+// an earlier profile response can never replace the active account.
+class _SidebarAccount extends StatefulWidget {
+  const _SidebarAccount(
+      {super.key,
+      required this.session,
+      required this.expanded,
+      required this.selected,
+      required this.open});
+  final DesktopSession session;
+  final bool expanded, selected;
+  final VoidCallback open;
+  @override
+  State<_SidebarAccount> createState() => _SidebarAccountState();
+}
+
+class _SidebarAccountState extends State<_SidebarAccount> {
+  String? name;
+  Uri? avatar;
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    final id = widget.session.userId;
+    if (id.isEmpty || id == '.' || id == '..' || id.contains('/')) return;
+    try {
+      final profile = await widget.session.getJson('user/$id');
+      if (!mounted || profile is! Map || profile['id'] != id) return;
+      final display = profile['name'];
+      final image = profile['avatar'];
+      setState(() {
+        if (display is String && display.trim().isNotEmpty)
+          name = display.trim();
+        if (image is String && image.isNotEmpty && !image.startsWith('//')) {
+          final path = Uri.tryParse(image);
+          if (path == null) return;
+          final url = Uri.https('hanasand.com', '/').resolveUri(path);
+          if (url.scheme == 'https' &&
+              url.host.isNotEmpty &&
+              url.userInfo.isEmpty) avatar = url;
+        }
+      });
+    } on Exception {
+      // The authenticated account ID remains visible during an unavailable profile read.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DesktopTheme.of(context);
+    final display = name ?? widget.session.userId;
+    final title = Destination.settings.title(context);
+    final fallback = ColoredBox(
+        color: style.cardRaised,
+        child: Center(
+            child: Text(display.characters.take(1).toString().toUpperCase(),
+                style: TextStyle(
+                    color: style.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0))));
+    final account = Semantics(
+        button: true,
+        label: title,
+        value: display,
+        selected: widget.selected,
+        onTap: widget.open,
+        excludeSemantics: true,
+        child: Tooltip(
+            message: title,
+            child: Material(
+                color: widget.selected
+                    ? style.sidebarSelected
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(9),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                    onTap: widget.open,
+                    child: Padding(
+                        padding: const EdgeInsets.all(7),
+                        child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 9,
+                            children: [
+                              ClipOval(
+                                  child: SizedBox.square(
+                                      dimension: 24,
+                                      child: avatar == null
+                                          ? fallback
+                                          : Image.network(avatar.toString(),
+                                              fit: BoxFit.cover,
+                                              cacheWidth: (24 *
+                                                      MediaQuery
+                                                          .devicePixelRatioOf(
+                                                              context))
+                                                  .ceil(),
+                                              errorBuilder: (_, __, ___) =>
+                                                  fallback,
+                                              frameBuilder: (_, child, frame,
+                                                      __) =>
+                                                  frame == null
+                                                      ? fallback
+                                                      : child))),
+                              if (widget.expanded)
+                                Expanded(
+                                    child: Text(display,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            color: style.textSecondary,
+                                            fontSize: 13,
+                                            letterSpacing: 0,
+                                            fontWeight: FontWeight.w500)))
+                            ]))))));
+    return Padding(
+        padding: EdgeInsets.symmetric(
+            horizontal: widget.expanded ? 16 : 0, vertical: 10),
+        child: widget.expanded
+            ? Row(
+                spacing: 10,
+                children: [Expanded(child: account), const _BetaUsage()])
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [account, const _BetaUsage()]));
   }
 }

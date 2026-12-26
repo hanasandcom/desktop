@@ -39,6 +39,7 @@ class _Socket extends Fake implements WebSocket {
 class _Session extends Fake implements DesktopSession {
   @override
   final userId = 'demo';
+  String profileId = 'demo';
   @override
   final organization = 'personal';
   final sockets = <_Socket>[];
@@ -75,6 +76,8 @@ class _Session extends Fake implements DesktopSession {
   @override
   Future<Object?> getJson(String path,
       {Map<String, String> query = const {}}) async {
+    if (path == 'user/$userId')
+      return {'id': profileId, 'name': 'Alex Example'};
     if (path == 'host-overview/ovh') {
       hostReads++;
       return impact.future;
@@ -151,12 +154,13 @@ class _HistorySession extends _Session {
   }
 }
 
-Future<_Session> signIn(WidgetTester t, double width) async {
+Future<_Session> signIn(WidgetTester t, double width,
+    {String profileId = "demo"}) async {
   t.view.devicePixelRatio = 1;
   t.view.physicalSize = Size(width, 620);
   addTearDown(t.view.resetPhysicalSize);
   addTearDown(t.view.resetDevicePixelRatio);
-  final session = _Session();
+  final session = _Session()..profileId = profileId;
   SharedPreferences.setMockInitialValues({});
   await t.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
   await t.pumpAndSettle();
@@ -174,6 +178,31 @@ Future<_Session> signIn(WidgetTester t, double width) async {
 }
 
 void main() {
+  testWidgets(
+      'sidebar rejects another identity and keeps usage while collapsed',
+      (t) async {
+    final session = await signIn(t, 860, profileId: 'another');
+    expect(find.text('Alex Example'), findsNothing);
+    expect(find.text('demo'), findsOneWidget);
+    await t.tap(find.byTooltip('Sidebar').first);
+    await t.pumpAndSettle();
+    expect(find.text('D'), findsOneWidget);
+    await t.tap(find.byTooltip('Usage'));
+    await t.pumpAndSettle();
+    expect(
+        find.text('Usage is unlimited during Beta testing.'), findsOneWidget);
+    expect(
+        t
+            .getBottomLeft(find.text('Usage is unlimited during Beta testing.'))
+            .dy,
+        lessThan(t.getTopLeft(find.byTooltip('Usage')).dy));
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.text('Usage is unlimited during Beta testing.'), findsNothing);
+    ChatStore.endSession(session);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
       'Explore limits search to authorized routes and opens an exact alias',
       (t) async {
@@ -781,6 +810,7 @@ void main() {
         (t) async {
       final session = await signIn(t, width);
       final store = ChatStore.of(session);
+      expect(find.text('Alex Example'), findsOneWidget);
       expect(find.byIcon(Icons.history), findsNothing);
       expect(find.text('Saved thread'), findsOneWidget);
       store.draft.text = 'Here is my draft';

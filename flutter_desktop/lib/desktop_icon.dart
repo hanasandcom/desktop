@@ -13,6 +13,7 @@ enum SymbolStyle {
   mailEmpty('title2'),
   editorFile('11b'),
   editorClose('9b'),
+  usage('10s'),
   sidebar('15r'),
   selected('15s'),
   tab('14m'),
@@ -186,7 +187,7 @@ class DesktopIcon extends StatelessWidget {
         '14r:sidebar.left',
         'title2:tray',
         // 214-IDEEditorTabButton and 210-IDEWorkspace Part06.
-        '9b:xmark',
+        '9b:xmark', '10s:infinity',
         for (final name in const [
           'swift',
           'chevron.left.forwardslash.chevron.right',

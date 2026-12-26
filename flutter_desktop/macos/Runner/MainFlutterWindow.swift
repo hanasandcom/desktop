@@ -71,6 +71,7 @@ func desktopSymbol(_ key: String) -> Data? {
       weight = .regular
     } else { return nil }
   case "11b": (pointSize,weight) = (11,.bold)
+  case "10s": (pointSize,weight) = (10,.semibold)
   case "9b": (pointSize,weight) = (9,.bold)
   case "14r": (pointSize,weight) = (14,.regular)
   case "15r": (pointSize,weight) = (15,.regular)
