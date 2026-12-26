@@ -1,9 +1,36 @@
 import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hanasand_desktop/session.dart';
 import 'package:jose/jose.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('concurrent sign-ins share one device key and subsequent reads reuse it',
+      () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final first = DeviceIdentity.open();
+    final second = DeviceIdentity.open();
+    expect(identical(first, second), isTrue);
+    final original = await first;
+    final reopened = await DeviceIdentity.open();
+    expect(reopened.publicKey, original.publicKey);
+    expect(identical(original, reopened), isFalse);
+  });
+
+  test('a failed key read preserves storage and can recover on retry',
+      () async {
+    const name = 'hanasand.desktop.device.v1';
+    FlutterSecureStorage.setMockInitialValues({name: 'unreadable'});
+    await expectLater(DeviceIdentity.open(), throwsFormatException);
+    const storage = FlutterSecureStorage();
+    expect(await storage.read(key: name), 'unreadable');
+    final original = JsonWebKey.generate('ES256');
+    await storage.write(key: name, value: jsonEncode(original.toJson()));
+    expect((await DeviceIdentity.open()).publicKey,
+        DeviceIdentity(original).publicKey);
+  });
   test('Only public JWK is forwarded and proof binds to normalized target', () {
     final key = JsonWebKey.generate('ES256');
     final identity = DeviceIdentity(

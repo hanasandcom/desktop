@@ -15,7 +15,15 @@ class DeviceIdentity {
   final JsonWebKey _key;
   DeviceIdentity(this._key);
 
-  static Future<DeviceIdentity> open() async {
+  // The main window and shortcut can request an identity concurrently.
+  // Coalesce only in-flight access so failures never poison a later attempt.
+  static Future<DeviceIdentity>? _opening;
+  static Future<DeviceIdentity> open() =>
+      _opening ??= _readOrCreate().whenComplete(() {
+        _opening = null;
+      });
+
+  static Future<DeviceIdentity> _readOrCreate() async {
     const storage = FlutterSecureStorage();
     const name = 'hanasand.desktop.device.v1';
     var saved = await storage.read(key: name);
