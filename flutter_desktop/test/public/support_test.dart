@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'dart:convert';
 import 'package:hanasand_desktop/destinations.dart';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,8 +75,39 @@ class Fixture extends Fake implements DesktopSession {
 }
 
 void main() {
-  test('personal support is signed-in only with explicit service paths', () {
-    expect(Destination.support.requiresSession, isTrue);
+  testWidgets(
+      'coalesced live refresh defers for drafts and denial clears private data',
+      (t) async {
+    final s = Fixture();
+    final socket = _Socket();
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SupportPane(session: s, live: (_) async => socket))));
+    await t.pumpAndSettle();
+    socket.emit('ready');
+    socket.emit('changed');
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 200));
+    await t.pumpAndSettle();
+    expect(s.queries, hasLength(2));
+    await t.tap(find.text('New ticket'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'Private');
+    socket.emit('changed');
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 200));
+    expect(s.queries, hasLength(2));
+    expect(find.text('Private'), findsOneWidget);
+    socket.closeCode = 1008;
+    await socket.close();
+    await t.pumpAndSettle();
+    expect(find.text('Private'), findsNothing);
+    expect(find.text('Example'), findsNothing);
+    expect(find.textContaining('Retry'), findsOneWidget);
+  });
+  test('guest entry is public with separate explicit signed-in service paths',
+      () {
+    expect(Destination.support.requiresSession, isFalse);
     expect(Destination.support.wireId, isNull);
     for (final path in [
       'support/tickets/${submissionId()}/feedback',
@@ -264,5 +297,31 @@ void main() {
       expect(find.text('Body'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
+  }
+}
+
+class _Socket extends Fake implements WebSocket {
+  @override
+  int? closeCode;
+
+  final frames = StreamController<dynamic>();
+  final sent = <Map>[];
+  bool closed = false;
+  void emit(String type, [String? data]) =>
+      frames.add(jsonEncode({'type': type, 'data': data}));
+  @override
+  StreamSubscription<dynamic> listen(void Function(dynamic)? onData,
+          {Function? onError, void Function()? onDone, bool? cancelOnError}) =>
+      frames.stream.listen(onData,
+          onError: onError, onDone: onDone, cancelOnError: cancelOnError);
+  @override
+  void add(dynamic value) {
+    sent.add(jsonDecode(value));
+  }
+
+  @override
+  Future<void> close([int? code, String? reason]) {
+    closed = true;
+    return frames.close();
   }
 }

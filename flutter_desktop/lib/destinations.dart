@@ -47,7 +47,6 @@ enum Destination {
   projects(Icons.code, 'IDE', 'IDE', 'IDE',
       aliases: ['projects', 'prosjekter', 'proyectos', 'code', 'editor']),
   support(Icons.support_agent, 'Support Desk', 'Brukerstøtte', 'Soporte',
-      requiresSession: true,
       aliases: ['Support Chats', 'My tickets']),
   notes(Icons.notes, 'Notes', 'Notater', 'Notas', requiresSession: true),
   documents(

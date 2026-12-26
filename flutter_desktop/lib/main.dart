@@ -1,4 +1,5 @@
 import 'public/support_pane.dart';
+import 'public/guest_support_pane.dart';
 import 'desktop_sidebar.dart';
 import 'organization_team.dart';
 import 'control.dart';
@@ -163,7 +164,8 @@ class _DesktopShellState extends State<DesktopShell> {
       hostRequest = 0;
       mailTarget = null;
       session = value;
-      visited.removeWhere((page) => page.requiresSession);
+      visited.removeWhere(
+          (page) => page.requiresSession || page == Destination.support);
       current = value == null ? Destination.settings : Destination.chat;
       visited.add(current);
     });
@@ -608,8 +610,12 @@ class _DesktopShellState extends State<DesktopShell> {
                                             key: ValueKey(scope),
                                             session: s!,
                                             active: current == page),
-                                        Destination.support => SupportPane(
-                                            key: ValueKey(scope), session: s!),
+                                        Destination.support => s == null
+                                            ? const GuestSupportPane()
+                                            : SupportPane(
+                                                key: ValueKey(scope),
+                                                session: s,
+                                                live: s.openSupportSocket),
                                         Destination.notes => NotesPane(
                                             key: ValueKey(scope), session: s!),
                                         Destination.gallery => GalleryPane(

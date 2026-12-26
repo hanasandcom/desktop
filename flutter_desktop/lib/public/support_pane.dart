@@ -5,16 +5,44 @@ import '../desktop_theme.dart';
 import '../destinations.dart';
 import '../session.dart';
 import 'support.dart';
+import 'support_live.dart';
 import 'support_filters.dart';
 
 class SupportPane extends StatefulWidget {
-  const SupportPane({super.key, required this.session});
+  const SupportPane({super.key, required this.session, this.live});
+  final OpenSupportSocket? live;
   final DesktopSession session;
   @override
   State<SupportPane> createState() => _SupportPaneState();
 }
 
 class _SupportPaneState extends State<SupportPane> {
+  SupportLive? stream;
+  bool queued = false, refreshing = false, submitting = false;
+  void changed() {
+    if (!mounted || !visible || failed) return;
+    if (loading || refreshing || submitting || draft != null) {
+      queued = true;
+      return;
+    }
+    queued = false;
+    load(selected?.id, true);
+  }
+
+  void denied() {
+    if (!mounted || !visible) return;
+    dismissDraft();
+    stream = null;
+    setState(() {
+      epoch++;
+      tickets = [];
+      selected = null;
+      thread = [];
+      failed = true;
+      loading = refreshing = submitting = queued = false;
+    });
+  }
+
   int epoch = 0;
   Map<String, String> filters = const {};
   bool filtering = false;
@@ -53,11 +81,15 @@ class _SupportPaneState extends State<SupportPane> {
 
   @override
   void dispose() {
+    stream?.stop();
     dismissDraft();
     super.dispose();
   }
 
   void reset() {
+    stream?.stop();
+    stream = null;
+    queued = refreshing = submitting = false;
     dismissDraft();
     filters = const {};
     status = 'open';
@@ -68,33 +100,53 @@ class _SupportPaneState extends State<SupportPane> {
     if (visible) load();
   }
 
-  Future<void> load([String? id]) async {
+  Future<void> load([String? id, bool quiet = false]) async {
     final generation = ++epoch;
     bool active() => mounted && visible && epoch == generation;
-    api = SupportClient(widget.session, active);
-    setState(() {
-      filtering = false;
-      loading = true;
-      failed = false;
-      tickets = [];
-      thread = [];
-      selected = null;
-    });
+    final next = SupportClient(widget.session, active);
+    submitting = false;
+    refreshing = quiet;
+    if (quiet) setState(() {});
+    if (!quiet)
+      setState(() {
+        api = next;
+        filtering = false;
+        loading = true;
+        failed = false;
+        tickets = [];
+        thread = [];
+        selected = null;
+      });
     try {
-      final rows = await api.current(filters: filters);
+      final rows = await next.current(filters: filters);
       if (!active()) return;
-      if (!api.staff) filters = const {};
+      if (!next.staff) {
+        filters = const {};
+        filtering = false;
+      }
       final ticket = rows.where((t) => t.id == id).firstOrNull;
       final messages =
-          ticket == null ? <TicketMessage>[] : await api.messages(ticket);
+          ticket == null ? <TicketMessage>[] : await next.messages(ticket);
       if (!active()) return;
+      api = next;
       tickets = rows;
       selected = ticket;
       thread = messages;
+      if (widget.live != null && stream == null) {
+        stream = SupportLive(widget.live!, changed, denied)..start();
+      }
     } catch (_) {
-      if (active()) failed = true;
+      if (active()) {
+        failed = true;
+        tickets = [];
+        thread = [];
+        selected = null;
+      }
     } finally {
-      if (active()) setState(() => loading = false);
+      if (active()) {
+        setState(() => loading = refreshing = false);
+        if (queued) changed();
+      }
     }
   }
 
@@ -119,7 +171,7 @@ class _SupportPaneState extends State<SupportPane> {
   Future<void> compose() async {
     final generation = epoch;
     final ticket = selected;
-    if (draft != null) return;
+    if (draft != null || refreshing) return;
     final original = api;
     final route = DialogRoute<String>(
         context: context,
@@ -128,8 +180,13 @@ class _SupportPaneState extends State<SupportPane> {
     draft = route;
     final sent = await Navigator.of(context, rootNavigator: true).push(route);
     if (draft == route) draft = null;
-    if (mounted && epoch == generation && sent != null)
-      await load(ticket?.id ?? sent);
+    if (mounted && epoch == generation) {
+      if (sent != null) {
+        await load(ticket?.id ?? sent);
+      } else if (queued) {
+        changed();
+      }
+    }
   }
 
   @override
@@ -156,6 +213,10 @@ class _SupportPaneState extends State<SupportPane> {
                   tooltip: context.tr('Back', 'Tilbake', 'Volver'),
                   icon: const DesktopIcon(Icons.arrow_back, size: 16),
                   onPressed: () => setState(() {
+                        if (refreshing) {
+                          load();
+                          return;
+                        }
                         selected = null;
                         thread = [];
                       })),
@@ -191,13 +252,13 @@ class _SupportPaneState extends State<SupportPane> {
                   icon: DesktopIcon(
                       t.status == 'closed' ? Icons.undo : Icons.check,
                       size: 16),
-                  onPressed: () => changeStatus(t)),
+                  onPressed: refreshing ? null : () => changeStatus(t)),
             if (visible &&
                 !failed &&
                 !loading &&
                 (t == null ? !api.staff : t.status == 'open'))
               TextButton(
-                  onPressed: compose,
+                  onPressed: refreshing ? null : compose,
                   child: Text(t == null
                       ? context.tr('New ticket', 'Ny sak', 'Nueva solicitud')
                       : context.tr('Reply', 'Svar', 'Responder')))
@@ -315,10 +376,17 @@ class _SupportPaneState extends State<SupportPane> {
             flex: 1,
             child: SingleChildScrollView(
                 child: _Rating(
-                    key: ValueKey(epoch),
+                    key: ValueKey((t.id, t.version)),
                     send: (stars, comment) async {
                       final current = api;
-                      await current.feedback(t, stars, comment);
+                      if (refreshing) throw StateError('Refreshing');
+                      submitting = true;
+                      try {
+                        await current.feedback(t, stars, comment);
+                      } finally {
+                        if (mounted && identical(current, api))
+                          submitting = false;
+                      }
                       if (mounted && identical(current, api)) await load(t.id);
                     }))),
     ]);
