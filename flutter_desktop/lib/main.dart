@@ -6,6 +6,7 @@ import 'gallery/gallery_pane.dart';
 import 'chat/chat_pane.dart';
 import 'chat/chat_vm.dart';
 import 'inventory/vm_inventory.dart';
+import 'inventory/vm_services.dart';
 import 'mail/mail_pane.dart';
 import 'releases/desktop_release_client.dart';
 import 'session.dart';
@@ -328,6 +329,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                             get: s.getJson,
                                             post: s.postJson,
                                             put: s.putJson,
+                                            services: ServiceControls(
+                                                s.postJson, s.deleteJson),
                                             remove: s.deleteWithBody),
                                       })
                         ]))

@@ -9,7 +9,8 @@ Release on hold. The Flutter shell has nine destinations. The Mac [route review]
 - [x] Start, restart and stop from VM results. Simulated current permissions, revoked access and changed conversation. No live power requests.
 - [ ] Hosted browser session across clients. Staging has no browser worker.
 - [x] VM details, timestamped CPU and RAM, up to 120 metrics samples and read-only public service list verified with fixtures. Running machines use the latest available sample on refresh.
-- [ ] Verify real telemetry on an isolated populated workspace. Add service management, access, console, host details and VM creation.
+- [x] Publish and remove VM public services with fresh permission checks and simulated writes. The public routing backend was not changed.
+- [ ] Verify telemetry on an isolated populated workspace. Add access, console, host details and VM creation.
 - [ ] Mail setup, rules and authenticated background recovery. Compare bulk actions beyond read, unread, archive and trash. Verify private attachments and translations with a disposable mailbox.
 - [ ] Gallery upload and album management, local review and scanner workflows beyond existing gallery browsing and document import/export.
 - [ ] Project workspace beyond the organization switcher, Control, IDE, Notes, monitoring, logs, public and administration routes. Check organization and role gating against [routes 1–57](review-routes-a.md) and [58–113](review-routes-b.md).

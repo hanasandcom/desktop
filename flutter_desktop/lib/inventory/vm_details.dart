@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../destinations.dart';
 import 'host_power.dart' show HostRead;
 import 'machine.dart';
+import 'vm_services.dart';
 
 class VmSample {
   VmSample(this.name, this.time, this.cpu, this.used, this.total);
@@ -62,7 +63,9 @@ class VmSample {
 }
 
 class VmDetails extends StatefulWidget {
-  const VmDetails({super.key, required this.machine, required this.read});
+  const VmDetails(
+      {super.key, this.services, required this.machine, required this.read});
+  final ServiceControls? services;
   final Machine machine;
   final HostRead read;
   @override
@@ -151,14 +154,99 @@ class _VmDetailsState extends State<VmDetails> {
       case _Page.services:
         if (raw is! Map || raw['services'] is! List)
           throw const FormatException();
+        final manage = raw['canManage'] == true && widget.services != null;
         return [
+          if (manage)
+            Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                    onPressed: () => modify(null),
+                    icon: const Icon(Icons.add, size: 17),
+                    label: Text(context.tr('Publish service',
+                        'Publiser tjeneste', 'Publicar servicio')))),
           for (final item in (raw['services'] as List).whereType<Map>())
             if (item['name'] is String &&
                 item['type'] is String &&
                 item['port'] is int)
-              pair(item['name'],
-                  '${item["type"].toUpperCase()} · ${item["port"]}${item["hostname"] is String ? " · ${item["hostname"]}" : ""}')
+              Row(children: [
+                Expanded(
+                    child: pair(
+                        item['name'],
+                        [
+                          "${item['type'].toUpperCase()}",
+                          "${item['port']}",
+                          if (item['hostname'] is String) item['hostname'],
+                          if (item['publicPort'] is int) "${item['publicPort']}"
+                        ].join(' · '))),
+                if (manage && validServiceId(item['id']))
+                  IconButton(
+                      tooltip: context.tr('Remove ${item["name"]}',
+                          'Fjern ${item["name"]}', 'Eliminar ${item["name"]}'),
+                      icon: const Icon(Icons.remove_circle_outline, size: 18),
+                      onPressed: () => modify(item))
+              ])
         ];
+    }
+  }
+
+  bool sending = false, writing = false;
+  Future<void> modify(Map? item) async {
+    final controls = widget.services;
+    if (sending || controls == null || page != _Page.services) return;
+    final vm = widget.machine.id;
+    final path = 'vm/$vm/public-services';
+    final original = rows;
+    bool current() =>
+        mounted && original == rows && ModalRoute.isCurrentOf(context) == true;
+    setState(() => sending = true);
+    try {
+      Map<String, dynamic>? proposal;
+      if (item == null) {
+        proposal = await showDialog<Map<String, dynamic>>(
+            context: context, builder: (_) => ServiceForm(vm));
+        if (proposal == null) return;
+      } else if (!validServiceId(item['id']) ||
+          !await removeServiceDialog(context, vm, item)) return;
+      if (!current()) return;
+      setState(() => writing = true);
+      final fresh = await widget.read(path);
+      if (!current()) return;
+      if (fresh is! Map ||
+          fresh['canManage'] != true ||
+          fresh['services'] is! List) throw const FormatException();
+      if (item != null) {
+        final same = (fresh['services'] as List)
+            .whereType<Map>()
+            .singleWhere((s) => s['id'] == item['id']);
+        if ([
+          'name',
+          'port',
+          'type',
+          'hostname',
+          'publicPort'
+        ].any((key) => same[key] != item[key])) throw const FormatException();
+        final result = await controls.remove('$path/${item["id"]}');
+        if (result is! Map || result['ok'] != true)
+          throw const FormatException();
+      } else if (proposal != null) {
+        final result = await controls.create(path, proposal);
+        if (result is! Map ||
+            !validServiceId(result['id']) ||
+            proposal.entries.any((entry) => result[entry.key] != entry.value))
+          throw const FormatException();
+      }
+      if (current()) choose(_Page.services);
+    } catch (_) {
+      if (current()) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(context.tr(
+                'Could not confirm the change. Check public services.',
+                'Kunne ikke bekrefte endringen. Sjekk offentlige tjenester.',
+                'No se pudo confirmar el cambio. Revisa los servicios públicos.'))));
+        choose(_Page.services);
+      }
+    } finally {
+      if (mounted) setState(() => writing = sending = false);
     }
   }
 
@@ -184,7 +272,7 @@ class _VmDetailsState extends State<VmDetails> {
           Wrap(children: [
             for (final entry in labels.entries)
               TextButton(
-                  onPressed: () => choose(entry.key),
+                  onPressed: sending ? null : () => choose(entry.key),
                   style: TextButton.styleFrom(
                       foregroundColor: Theme.of(context).colorScheme.onSurface,
                       backgroundColor: page == entry.key
@@ -195,6 +283,7 @@ class _VmDetailsState extends State<VmDetails> {
                   child: Text(entry.value))
           ]),
           const SizedBox(height: 6),
+          if (writing) const LinearProgressIndicator(),
           FutureBuilder<List<Widget>>(
               future: rows,
               builder: (ctx, snap) {
