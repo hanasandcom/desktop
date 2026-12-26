@@ -1,3 +1,4 @@
+import 'host_dialogs.dart';
 import 'vm_create.dart';
 import 'package:material_ui/material_ui.dart';
 import 'machine.dart';
@@ -16,6 +17,8 @@ class VmInventory extends StatefulWidget {
       {super.key,
       required this.load,
       this.authorizeCreation,
+      this.hostConsole,
+      this.updates,
       this.organization = "personal",
       this.services,
       this.console,
@@ -26,6 +29,8 @@ class VmInventory extends StatefulWidget {
       this.remove});
   final ServiceControls? services;
   final ConsoleTransport? console;
+  final ConsoleOpen? hostConsole;
+  final HostRead? updates;
   final Future<void> Function()? authorizeCreation;
   final String organization;
   final Listenable? changes;
@@ -39,6 +44,7 @@ class VmInventory extends StatefulWidget {
 
 class _VmInventoryState extends State<VmInventory> {
   final search = TextEditingController();
+  final hostDialogs = HostDialogs();
   DialogRoute<bool>? creation;
   Future<void> create() async {
     if (creation != null) return;
@@ -164,6 +170,7 @@ class _VmInventoryState extends State<VmInventory> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (route.isActive) route.navigator?.removeRoute(route);
       });
+    hostDialogs.dispose();
     search.dispose();
     super.dispose();
   }
@@ -213,10 +220,13 @@ class _VmInventoryState extends State<VmInventory> {
                     icon: const Icon(Icons.dns_outlined),
                     onPressed: sending
                         ? null
-                        : () => showDialog<void>(
+                        : () => hostDialogs.show<void>(
                             context: context,
                             builder: (ctx) => HostPanel(
+                                dialogs: hostDialogs,
                                 read: widget.get!,
+                                updates: widget.updates,
+                                console: widget.hostConsole,
                                 write: widget.post,
                                 active: () => mounted))),
               IconButton(

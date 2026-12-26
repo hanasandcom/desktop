@@ -1,6 +1,6 @@
 # Ubuntu desktop parity
 
-Release on hold. The Flutter shell has nine destinations. The Mac [route review](desktop-screen-review.md) covers 113 paths including aliases, so those counts do not measure equivalent screens. A check marks a verified capability only.
+Release on hold. The Flutter shell has eleven destinations. The Mac [route review](desktop-screen-review.md) covers 113 paths including aliases, so those counts do not measure equivalent screens. A check marks a verified capability only.
 
 - [x] Ubuntu 24.04 amd64 package at `0fccaa2` opens in an isolated display. Disposable staging login, workspace membership, VM read, chat authentication and logout passed. Browser interaction used a local isolated page.
 - [x] Chat and Cmd+K show saved Mail and machine results at 860 and 1340 points. Mail opens by mailbox and message ID.
@@ -14,9 +14,11 @@ Release on hold. The Flutter shell has nine destinations. The Mac [route review]
 - [x] Time-limited sudo display after server reauthentication. Synthetic responses and simulated lifecycle only. Dismissed after 30 seconds or on losing app focus.
 - [x] VM creation with setup-plan review, resource validation, manual services and explicit Minecraft license acceptance. Fixture responses only, no live provisioning.
 - [x] Entitled host options and switching to the current standby with a fresh permission check. Isolated simulated writes only.
-- [ ] Verify telemetry, SSH and console on a populated disposable workspace before release. Add profile SSH key management, host details and provisioning recovery. Stopped VMs use the separate Start action.
+- [x] Host overview, details, scoped telemetry, updates, SSH key counts and interactive host console with simulated transport. Workspace change disposes the host dialogs and socket.
+- [ ] Verify telemetry, SSH and console on a populated disposable workspace before release. Add profile SSH key management and provisioning recovery. Stopped VMs use the separate Start action.
 - [ ] Mail setup, rules and authenticated background recovery. Compare bulk actions beyond read, unread, archive and trash. Verify private attachments and translations with a disposable mailbox.
-- [ ] Gallery upload and album management, local review and scanner workflows beyond existing gallery browsing and document import/export.
-- [ ] Project workspace beyond the organization switcher, Control, IDE, Notes, monitoring, logs, public and administration routes. Check organization and role gating against [routes 1–57](review-routes-a.md) and [58–113](review-routes-b.md).
+- [x] Gallery uploads and album editing, full-page document preview, scoped Notes and local project browser/editor with fixture checks.
+- [ ] Local image review and scanner workflows, authenticated Gallery and Notes checks.
+- [ ] Remote projects, Control, full IDE, monitoring, logs, public and administration routes. Check organization and role gating against [routes 1–57](review-routes-a.md) and [58–113](review-routes-b.md).
 - [ ] Complete localization, keyboard and accessibility review across themes and sizes, especially Infrastructure. Verify saved sign-in and keyring recovery.
 - [ ] Updates displays release metadata, a URL and checksum. Verify the download and upgrade path on an installed desktop, then sign and verify the final package before publication.

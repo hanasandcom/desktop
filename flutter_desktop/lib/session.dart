@@ -224,6 +224,14 @@ class DesktopSession {
         ticket: ticket, active: active);
   }
 
+  Future<WebSocket> openHostConsole(String host, bool Function() active) {
+    if (!const {'ovh', 'inspur'}.contains(host) || !active())
+      throw const SessionFailure(403);
+    return _openSocket(
+        Uri.https('api.hanasand.com', '/api/ws/host/$host/console'),
+        active: active);
+  }
+
   Future<WebSocket> _openSocket(Uri uri,
       {String? ticket, bool Function()? active}) async {
     final headers = {
@@ -235,7 +243,7 @@ class DesktopSession {
     final client = _SocketClient(uri);
     try {
       final socket = await WebSocket.connect(chatSocketUri(uri).toString(),
-              headers: ticket == null
+              headers: active == null
                   ? headers
                   : const {"Origin": "https://hanasand.com"},
               customClient: client)

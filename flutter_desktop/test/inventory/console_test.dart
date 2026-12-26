@@ -1,3 +1,4 @@
+import 'package:hanasand_desktop/inventory/vm_inventory.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -104,6 +105,59 @@ class _Fixture {
 }
 
 void main() {
+  testWidgets(
+      'changing workspace removes the host dialogs and closes the socket',
+      (t) async {
+    final socket = _Socket();
+    final opened = <String>[];
+    Widget shell(String workspace) => MaterialApp(
+        home: Scaffold(
+            body: VmInventory(
+                key: ValueKey(workspace),
+                load: () async => [],
+                get: (path) async => path == 'host-overview'
+                    ? {
+                        'hosts': [
+                          {'id': 'ovh', 'name': 'OVH', 'status': 'online'}
+                        ]
+                      }
+                    : {
+                        'host': 'ovh',
+                        'displayName': 'OVH',
+                        'hostStatus': 'online',
+                        'runningVmCount': 0,
+                        'runningServiceCount': 0,
+                        'unverifiedVmCount': 0
+                      },
+                hostConsole: (id, active) async {
+                  if (active()) opened.add(id);
+                  return socket;
+                })));
+    await t.pumpWidget(shell('first'));
+    await t.pumpAndSettle();
+    for (final f in [
+      find.byTooltip('Hosts'),
+      find.text('OVH'),
+      find.byTooltip('Host console')
+    ]) {
+      await t.tap(f);
+      await t.pumpAndSettle();
+    }
+    expect(opened, isEmpty);
+    await t.tap(find.text('Connect'));
+    await t.pump();
+    socket.emit('ready');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump();
+    expect(opened, ['ovh']);
+    expect(find.byType(TerminalView), findsOneWidget);
+    await t.pumpWidget(shell('second'));
+    await t.pumpAndSettle();
+    expect(socket.closed, isTrue);
+    expect(find.byType(TerminalView), findsNothing);
+    expect(find.text('OVH'), findsNothing);
+  });
+
   test('ticket host and workspace cookies are bound to a specific account', () {
     expect(consoleTicketUri('vm-1').toString(),
         'https://hanasand.com/api/vm-console-ticket/vm-1');

@@ -337,6 +337,10 @@ class _DesktopShellState extends State<DesktopShell> {
                                             get: s.getJson,
                                             post: s.postJson,
                                             put: s.putJson,
+                                            hostConsole: s.openHostConsole,
+                                            updates: (host) => s.getJson(
+                                                'system/updates',
+                                                query: {'host': host}),
                                             console: ConsoleTransport(
                                                 s.openVmConsole,
                                                 s.vmConsoleTicket),

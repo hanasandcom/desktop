@@ -6,11 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart' show Terminal, TerminalView;
 import '../destinations.dart';
 import 'machine.dart';
-import 'host_power.dart' show HostRead;
+import 'host_power.dart';
+
+typedef ConsoleOpen = Future<WebSocket> Function(String, bool Function());
 
 class ConsoleTransport {
   const ConsoleTransport(this.open, this.ticket);
-  final Future<WebSocket> Function(String, bool Function()) open;
+  final ConsoleOpen open;
   final Future<String> Function(String) ticket;
 }
 
@@ -26,15 +28,33 @@ Future<void> checkVmAccess(HostRead read, Machine target,
 }
 
 class VmConsole extends StatefulWidget {
-  const VmConsole(
+  VmConsole(
       {super.key,
-      required this.transport,
-      required this.read,
-      required this.machine,
-      required this.inScope});
-  final ConsoleTransport transport;
-  final HostRead read;
-  final Machine machine;
+      required ConsoleTransport transport,
+      required HostRead read,
+      required Machine machine,
+      required this.inScope})
+      : id = machine.id,
+        title = '${machine.name} · ${machine.id}',
+        open = transport.open,
+        ticket = transport.ticket,
+        preflight = (() => checkVmAccess(read, machine, running: true));
+  VmConsole.host(
+      {super.key,
+      required this.id,
+      required this.open,
+      required HostRead read,
+      required this.inScope})
+      : title = hostNames[id]!,
+        ticket = null,
+        preflight = (() async {
+          final impact = await HostImpact.read(id, read);
+          if (!impact.online) throw const FormatException();
+        });
+  final String id, title;
+  final ConsoleOpen open;
+  final Future<String> Function(String)? ticket;
+  final Future<void> Function() preflight;
   final bool Function() inScope;
   @override
   State<VmConsole> createState() => _VmConsoleState();
@@ -78,9 +98,9 @@ class _VmConsoleState extends State<VmConsole> {
     setState(() => phase = _Phase.connecting);
     deadline = Timer(const Duration(seconds: 65), finish);
     try {
-      await checkVmAccess(widget.read, widget.machine, running: true);
+      await widget.preflight();
       if (!active) return;
-      final ws = await widget.transport.open(widget.machine.id, () => active);
+      final ws = await widget.open(widget.id, () => active);
       if (!active) {
         await ws.close();
         return;
@@ -88,7 +108,8 @@ class _VmConsoleState extends State<VmConsole> {
       socket = ws;
       subscription = ws.listen(receive,
           onDone: finish, onError: (_) => finish(), cancelOnError: true);
-      refresh = Timer.periodic(const Duration(seconds: 15), (_) => renew());
+      if (widget.ticket != null)
+        refresh = Timer.periodic(const Duration(seconds: 15), (_) => renew());
     } catch (_) {
       finish();
     }
@@ -98,7 +119,7 @@ class _VmConsoleState extends State<VmConsole> {
     if (!active || renewing) return;
     renewing = true;
     try {
-      final ticket = await widget.transport.ticket(widget.machine.id);
+      final ticket = await widget.ticket!(widget.id);
       if (active) send({'type': 'workspace-auth', 'ticket': ticket});
     } catch (_) {
       finish();
@@ -167,12 +188,14 @@ class _VmConsoleState extends State<VmConsole> {
 
   @override
   Widget build(BuildContext context) {
-    final vm = widget.machine;
-    final title = '${vm.name} · ${vm.id}';
+    final title = widget.title;
     if (phase == _Phase.review) {
       return AlertDialog(
-          title: Text(context.tr(
-              'Open VM console?', 'Åpne VM-konsoll?', '¿Abrir consola de VM?')),
+          title: Text(widget.ticket == null
+              ? context.tr('Open host console?', 'Åpne vertskonsoll?',
+                  '¿Abrir consola del servidor?')
+              : context.tr('Open VM console?', 'Åpne VM-konsoll?',
+                  '¿Abrir consola de VM?')),
           content: Text(title),
           actions: [
             TextButton(

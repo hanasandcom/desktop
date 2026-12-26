@@ -1,3 +1,6 @@
+import 'host_dialogs.dart';
+import 'host_details.dart';
+import 'vm_console.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../destinations.dart';
@@ -6,9 +9,18 @@ export 'host_power.dart' show HostRead, HostWrite;
 
 class HostPanel extends StatefulWidget {
   const HostPanel(
-      {super.key, required this.read, required this.active, this.write});
+      {super.key,
+      required this.read,
+      required this.active,
+      required this.dialogs,
+      this.write,
+      this.console,
+      this.updates});
   final HostRead read;
+  final ConsoleOpen? console;
+  final HostRead? updates;
   final HostWrite? write;
+  final HostDialogs dialogs;
   final bool Function() active;
   @override
   State<HostPanel> createState() => _HostPanelState();
@@ -20,53 +32,53 @@ class _HostPanelState extends State<HostPanel> {
   bool confirming = false;
   String? notice;
 
-  Future<void> inspect(String id) async {
+  Future<void> inspect(Map host) async {
+    final String id = host["id"];
     if (working || !widget.active()) return;
     setState(() {
       working = true;
       notice = null;
     });
     try {
-      final impact = await HostImpact.read(id, widget.read);
+      HostImpact? impact;
+      try {
+        impact = await HostImpact.read(id, widget.read);
+      } catch (_) {
+        // Metrics and updates can still be available if workload inspection fails.
+      }
       if (!mounted || !widget.active()) return;
-      final name = impact.name, counts = impact.counts;
-      final canPower = widget.write != null && impact.verified;
+      final canPower = widget.write != null && impact?.verified == true;
       setState(() => confirming = true);
-      final action = await showDialog<String>(
+      final action = await widget.dialogs.show<String>(
           context: context,
-          builder: (ctx) => AlertDialog(
-                  title: Text(name),
-                  scrollable: true,
-                  content: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Running VMs: ${counts["runningVmCount"]}'),
-                        Text(
-                            'Running services: ${counts["runningServiceCount"]}'),
-                        Text('Unverified VMs: ${counts["unverifiedVmCount"]}'),
-                        if (!canPower)
-                          const Text('Power controls unavailable.'),
-                      ]),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: const Text('Close')),
-                    if (canPower) ...[
-                      TextButton(
-                          onPressed: () => Navigator.pop(ctx, 'reboot'),
-                          child: const Text('Restart')),
-                      TextButton(
-                          onPressed: () => Navigator.pop(ctx, 'poweroff'),
-                          child: const Text('Power off')),
-                    ]
-                  ]));
-      if (!mounted || !widget.active() || action == null || !canPower) return;
+          builder: (_) => HostDetails(
+              dialogs: widget.dialogs,
+              host: host,
+              impact: impact,
+              read: widget.read,
+              updates: widget.updates,
+              console: widget.console,
+              active: widget.active,
+              canPower: canPower));
+      if (!mounted ||
+          !widget.active() ||
+          action == null ||
+          !canPower ||
+          impact == null) return;
+      final name = impact.name, counts = impact.counts;
       final confirmed = !impact.active ||
-          await confirmPower(context, name, action, counts) == true;
+          await confirmPower(context, name, action, counts,
+                  dialogs: widget.dialogs) ==
+              true;
       if (!mounted || !widget.active() || !confirmed) return;
       setState(() => confirming = false);
-      await impact.request(action, widget.write!, confirmed: confirmed);
+      final fresh = await HostImpact.read(id, widget.read);
+      if (!mounted || !widget.active()) return;
+      if (!fresh.verified ||
+          fresh.name != name ||
+          impactFields.any((key) => fresh.counts[key] != counts[key]))
+        throw const FormatException();
+      await fresh.request(action, widget.write!, confirmed: confirmed);
       notice = 'Request sent to $name. Refresh to check status.';
     } catch (_) {
       notice = 'Could not confirm host state. Refresh before retrying.';
@@ -113,7 +125,7 @@ class _HostPanelState extends State<HostPanel> {
                                     ? Colors.green
                                     : Theme.of(context).colorScheme.error),
                             trailing: const Icon(Icons.chevron_right),
-                            onTap: working ? null : () => inspect(host['id'])),
+                            onTap: working ? null : () => inspect(host)),
                       if (working && !confirming)
                         const LinearProgressIndicator(),
                       if (notice != null) Text(notice!),
@@ -135,14 +147,15 @@ class _HostPanelState extends State<HostPanel> {
 }
 
 Future<bool?> confirmPower(
-    BuildContext context, String name, String action, Map<String, int> counts) {
+    BuildContext context, String name, String action, Map<String, int> counts,
+    {HostDialogs? dialogs}) {
   var input = '';
   final label = action == 'poweroff'
       ? context.tr('Power off', 'Slå av', 'Apagar')
       : context.tr('Restart', 'Start på nytt', 'Reiniciar');
   final vms = counts['runningVmCount'],
       services = counts['runningServiceCount'];
-  return showDialog<bool>(
+  return (dialogs ?? HostDialogs()).show<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
           builder: (ctx, update) => AlertDialog(

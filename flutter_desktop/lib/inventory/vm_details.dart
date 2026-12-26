@@ -1,3 +1,4 @@
+import 'sample_time.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'vm_console.dart';
@@ -56,14 +57,7 @@ class VmSample {
   }
 
   String timestamp(BuildContext context, {DateTime? now}) {
-    final today = DateUtils.dateOnly(now ?? DateTime.now());
-    String two(int n) => n.toString().padLeft(2, '0');
-    final clock = '${two(time.hour)}:${two(time.minute)}';
-    if (DateUtils.isSameDay(time, today)) return clock;
-    if (DateUtils.isSameDay(
-        time, DateTime(today.year, today.month, today.day - 1)))
-      return '${context.tr("Yesterday", "I går", "Ayer")} $clock';
-    return '${two(time.day)}.${two(time.month)}.${two(time.year % 100)} $clock';
+    return sampleTime(context, time, now: now);
   }
 }
 
