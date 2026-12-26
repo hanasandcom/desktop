@@ -285,7 +285,8 @@ class _ProjectsPaneState extends State<ProjectsPane> {
             () => showDialog<void>(
                 context: context,
                 barrierDismissible: false,
-                builder: (_) => ProjectTerminal(root: root!))),
+                builder: (_) => ProjectTerminal(
+                    root: root!, paths: index?.paths ?? const []))),
         button(
             Icons.manage_search,
             tr('Find in project', 'Søk i prosjektet', 'Buscar en el proyecto'),

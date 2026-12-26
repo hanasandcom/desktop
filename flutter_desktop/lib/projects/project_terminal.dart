@@ -1,3 +1,5 @@
+import 'workspace_tasks.dart';
+import '../desktop_style.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -75,7 +77,8 @@ class ProjectProcess {
 }
 
 class ProjectTerminal extends StatefulWidget {
-  const ProjectTerminal({super.key, required this.root});
+  const ProjectTerminal({super.key, required this.root, this.paths = const []});
+  final List<String> paths;
   final String root;
   @override
   State<ProjectTerminal> createState() => _ProjectTerminalState();
@@ -193,6 +196,28 @@ class _ProjectTerminalState extends State<ProjectTerminal> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     textDirection: TextDirection.ltr))),
+                        PopupMenuButton<String>(
+                            enabled: job == null,
+                            tooltip: tr('Workspace tasks', 'Prosjektoppgaver',
+                                'Tareas del proyecto'),
+                            icon: const Icon(Icons.playlist_add, size: 18),
+                            onSelected: (value) {
+                              if (job != null) return;
+                              command.value = TextEditingValue(
+                                  text: value,
+                                  selection: TextSelection.collapsed(
+                                      offset: value.length));
+                              input.requestFocus();
+                            },
+                            itemBuilder: (_) => [
+                                  for (final task
+                                      in workspaceTasks(widget.paths))
+                                    PopupMenuItem(
+                                        value: task,
+                                        height: 32,
+                                        child: Text(task,
+                                            style: DesktopStyle.label))
+                                ]),
                         IconButton(
                             tooltip: tr(
                                 'Clear output', 'Tøm utdata', 'Limpiar salida'),
