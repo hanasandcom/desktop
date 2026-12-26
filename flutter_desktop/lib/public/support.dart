@@ -4,6 +4,7 @@ import '../session.dart';
 typedef Ticket = ({
   String id,
   String subject,
+  String? preview,
   String status,
   DateTime updated,
   int? version,
@@ -93,6 +94,7 @@ class SupportClient {
       result[id] = (
         id: id,
         subject: subject,
+        preview: item['last_message'] as String?,
         status: status,
         version: item['resolution_version'] as int?,
         rating: item['feedback_rating'] as int?,
@@ -156,7 +158,7 @@ class SupportClient {
   Future<String> send(
       Ticket? ticket, String subject, String message, String requestId) async {
     _check(ticket);
-    if (ticket?.status == 'closed' ||
+    if (ticket != null && ticket.status != 'open' ||
         message.trim().isEmpty ||
         message.length > 10000 ||
         subject.length > 160) throw const FormatException();

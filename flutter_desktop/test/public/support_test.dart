@@ -31,6 +31,7 @@ class Fixture extends Fake implements DesktopSession {
             'id': id,
             'user_id': owner,
             'subject': 'Example',
+            'last_message': 'Preview',
             'status': status,
             'resolution_version': 4,
             'feedback_rating': feedback?['rating'],
@@ -186,6 +187,10 @@ void main() {
     await t
         .pumpWidget(MaterialApp(home: Scaffold(body: SupportPane(session: s))));
     await t.pumpAndSettle();
+    expect(find.text('Example'), findsNothing);
+    await t.tap(find.text('Resolved'));
+    await t.pumpAndSettle();
+    expect(find.text('Preview'), findsOneWidget);
     await t.tap(find.text('Example'));
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('2 / 5'));

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../desktop_icon.dart';
 import '../desktop_style.dart';
+import '../desktop_theme.dart';
 import '../destinations.dart';
 import '../session.dart';
 import 'support.dart';
@@ -14,6 +15,7 @@ class SupportPane extends StatefulWidget {
 
 class _SupportPaneState extends State<SupportPane> {
   int epoch = 0;
+  String status = 'open';
   bool visible = false, loading = false, failed = false;
   List<Ticket> tickets = [];
   Ticket? selected;
@@ -54,6 +56,7 @@ class _SupportPaneState extends State<SupportPane> {
 
   void reset() {
     dismissDraft();
+    status = 'open';
     epoch++;
     tickets = [];
     selected = null;
@@ -127,6 +130,17 @@ class _SupportPaneState extends State<SupportPane> {
   Widget build(BuildContext context) {
     final ui = DesktopStyle(context);
     final t = selected;
+    final palette = DesktopTheme.of(context);
+    final rows = tickets
+        .where((item) =>
+            status == 'all' ||
+            (status == 'closed') == (item.status == 'closed'))
+        .toList();
+    final labels = {
+      'open': context.tr('Open', 'Åpne', 'Abiertas'),
+      'closed': context.tr('Resolved', 'Løst', 'Resueltas'),
+      'all': context.tr('All statuses', 'Alle statuser', 'Todos'),
+    };
     return Column(children: [
       Padding(
           padding: const EdgeInsets.all(8),
@@ -166,13 +180,37 @@ class _SupportPaneState extends State<SupportPane> {
                       t.status == 'closed' ? Icons.undo : Icons.check,
                       size: 16),
                   onPressed: () => changeStatus(t)),
-            if (!failed && !loading && t?.status != 'closed')
+            if (!failed && !loading && (t == null || t.status == 'open'))
               TextButton(
                   onPressed: compose,
                   child: Text(t == null
                       ? context.tr('New ticket', 'Ny sak', 'Nueva solicitud')
                       : context.tr('Reply', 'Svar', 'Responder')))
           ])),
+      if (visible && !failed && !loading && t == null)
+        Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Row(children: [
+              for (final entry in labels.entries)
+                Expanded(
+                    child: Semantics(
+                        selected: status == entry.key,
+                        child: TextButton(
+                            style: TextButton.styleFrom(
+                                backgroundColor: status == entry.key
+                                    ? palette.backgroundRaised
+                                    : null,
+                                foregroundColor: status == entry.key
+                                    ? palette.text
+                                    : palette.textSecondary,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 4),
+                                textStyle: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w500)),
+                            onPressed: () => setState(() => status = entry.key),
+                            child: Text(entry.value,
+                                maxLines: 1, overflow: TextOverflow.ellipsis))))
+            ])),
       if (loading)
         const LinearProgressIndicator()
       else
@@ -188,27 +226,42 @@ class _SupportPaneState extends State<SupportPane> {
                               'Could not load tickets. Retry',
                               'Kunne ikke hente saker. Prøv igjen',
                               'Error al cargar. Reintentar'))))
-                  : t == null && tickets.isEmpty
+                  : t == null && rows.isEmpty
                       ? Center(
                           child: Text(
-                              context.tr('No tickets yet', 'Ingen saker ennå',
-                                  'Sin solicitudes'),
+                              context.tr('No support conversations',
+                                  'Ingen samtaler', 'Sin solicitudes'),
                               style: ui.secondary))
                       : ListView.separated(
-                          key: ValueKey(t?.id),
-                          itemCount: t == null ? tickets.length : thread.length,
+                          key: ValueKey(t?.id ?? status),
+                          itemCount: t == null ? rows.length : thread.length,
                           separatorBuilder: (_, __) => const Divider(height: 1),
                           itemBuilder: (_, i) {
                             if (t == null) {
-                              final item = tickets[i];
+                              final item = rows[i];
                               return ListTile(
                                   title: Text(item.subject,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: DesktopStyle.label),
-                                  subtitle: Text(
-                                      '${item.status} · ${MaterialLocalizations.of(context).formatShortDate(item.updated.toLocal())}',
-                                      style: ui.secondary),
+                                  subtitle: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                            "${labels[item.status] ?? item.status} · ${context.tr('updated', 'oppdatert', 'actualizado')} ${MaterialLocalizations.of(context).formatShortDate(item.updated.toLocal())}",
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w500,
+                                                color: palette.textSecondary)),
+                                        if (item.preview?.isNotEmpty == true)
+                                          Text(item.preview!,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: palette.textTertiary))
+                                      ]),
                                   trailing: const DesktopIcon(
                                       Icons.chevron_right,
                                       size: 14),
