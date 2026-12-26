@@ -6,6 +6,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:hanasand_desktop/documents/document_files.dart';
 import 'package:hanasand_desktop/documents/documents_pane.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfDocument;
@@ -76,6 +77,41 @@ void main() {
     expect(opened, [src, dest]);
     expect(documentFolder('Scan 1.jpg'), isNull);
     expect(documentFolder('//server/share/test.pdf'), isNull);
+  });
+
+  testWidgets('Scans copy only the title and cancelled exports stay silent',
+      (t) async {
+    final clipboard = <String>[];
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData')
+        clipboard.add(call.arguments['text'] as String);
+      return null;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    var saves = 0;
+    await t.pumpWidget(_app(DocumentsPane(
+      pick: () async => [XFile('Scan 1.jpg')],
+      read: (_) async => [_Page('Scan 1.jpg', _Source(), 0)],
+      save: (_) async {
+        saves++;
+        return null;
+      },
+    )));
+    await _tap(t, 'Import files');
+    await _tap(t, 'Page actions');
+    expect(find.text('Open source folder'), findsNothing);
+    expect(clipboard, isEmpty);
+    await t.tap(find.text('Copy title'));
+    await t.pumpAndSettle();
+    expect(clipboard, ['Scan 1.jpg']);
+    await _tap(t, 'Export PDF');
+    expect(saves, 1);
+    expect(find.text('PDF saved'), findsNothing);
+    expect(find.text('Open folder'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.byTooltip('Export PDF'), findsOneWidget);
   });
 
   testWidgets('compact empty state uses locale and ignores hidden drops',
