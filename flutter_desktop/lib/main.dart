@@ -347,6 +347,30 @@ class _PreferencesState extends State<Preferences> {
     super.dispose();
   }
 
+  Future<void> logout() async {
+    final current = widget.session;
+    if (current == null || busy) return;
+    setState(() {
+      busy = true;
+      issue = null;
+      name.clear();
+      password.clear();
+    });
+    widget.authenticate(null);
+    try {
+      await current.logout().timeout(const Duration(seconds: 15));
+    } catch (_) {
+      if (mounted && widget.session == null) {
+        issue = context.tr(
+            'Signed out locally. Server logout could not be confirmed.',
+            'Logget ut lokalt. Utlogging på serveren kunne ikke bekreftes.',
+            'Sesión cerrada localmente. No se pudo confirmar el cierre en el servidor.');
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> login() async {
     if (busy || name.text.trim().isEmpty || password.text.isEmpty) return;
     setState(() {
@@ -405,7 +429,7 @@ class _PreferencesState extends State<Preferences> {
         ListTile(
             title: Text(widget.session!.userId),
             trailing: TextButton(
-                onPressed: () => widget.authenticate(null),
+                onPressed: busy ? null : logout,
                 child:
                     Text(context.tr('Log out', 'Logg ut', 'Cerrar sesión')))),
       const Divider(height: 32),

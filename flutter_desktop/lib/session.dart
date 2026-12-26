@@ -114,6 +114,22 @@ class DesktopSession {
     return DesktopSession._(identity, data['id'], data['token'], 'personal');
   }
 
+  Future<void> logout() async {
+    if (userId.isEmpty ||
+        userId == '.' ||
+        userId == '..' ||
+        userId.contains('/')) {
+      throw const SessionFailure(400);
+    }
+    final uri = Uri(
+        scheme: 'https',
+        host: 'identity.hanasand.com',
+        pathSegments: ['api', 'auth', 'logout', userId]);
+    await _send(
+        uri, {..._device.headers(uri, 'GET', _token), 'id': userId}, null,
+        method: 'GET');
+  }
+
   Future<Map<String, String>> memberships() async {
     final uri = Uri.https('identity.hanasand.com', '/api/organizations');
     final response = await _send(
