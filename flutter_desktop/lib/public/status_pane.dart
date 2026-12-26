@@ -6,6 +6,22 @@ import 'package:material_ui/material_ui.dart';
 import '../destinations.dart';
 import '../status.dart';
 
+// 303-PublicStatusNativePanel.swift statusSymbol and statusColor.
+({IconData icon, Color color}) serviceIndicator(
+        DesktopTheme theme, Object? state) =>
+    switch (state?.toString().toLowerCase()) {
+      'up' || 'normal' || 'resolved' => (
+          icon: Icons.check_circle,
+          color: theme.green
+        ),
+      'degraded' || 'investigating' => (
+          icon: Icons.warning,
+          color: theme.accent
+        ),
+      'down' || 'outage' => (icon: Icons.clear, color: theme.danger),
+      _ => (icon: Icons.help_outline, color: theme.textTertiary),
+    };
+
 class Services extends StatefulWidget {
   const Services({super.key, this.load = loadReport});
   final Future<ServiceReport> Function() load;
@@ -56,18 +72,19 @@ class _ServicesState extends State<Services> {
 
   String filter = '';
   String tr(String en, String nb, String es) => context.tr(en, nb, es);
-  Color color(Object? state) => switch (state) {
-        'up' || 'normal' || 'resolved' => DesktopTheme.of(context).green,
-        'degraded' || 'investigating' => DesktopTheme.of(context).accent,
-        'down' || 'outage' => DesktopTheme.of(context).danger,
-        _ => DesktopTheme.of(context).textTertiary
-      };
-  String label(Object? state) => switch (state) {
+  Color color(Object? state) =>
+      serviceIndicator(DesktopTheme.of(context), state).color;
+  Widget indicator(Object? state) {
+    final mark = serviceIndicator(DesktopTheme.of(context), state);
+    return DesktopIcon(mark.icon, size: 13, color: mark.color);
+  }
+
+  String label(Object? state) => switch (state?.toString().toLowerCase()) {
         'up' || 'normal' => tr('Operational', 'I drift', 'Operativo'),
         'down' || 'outage' => tr('Down', 'Nede', 'Caído'),
-        'degraded' ||
-        'investigating' =>
-          tr('Degraded', 'Redusert', 'Degradado'),
+        'resolved' => tr('Resolved', 'Løst', 'Resuelto'),
+        'investigating' => tr('Investigating', 'Undersøkes', 'Investigando'),
+        'degraded' => tr('Degraded', 'Redusert', 'Degradado'),
         _ => tr('Unknown', 'Ukjent', 'Desconocido')
       };
   String metrics(RowData r) => [
@@ -123,7 +140,7 @@ class _ServicesState extends State<Services> {
           Wrap(spacing: 14, children: [
             for (final state in ['up', 'degraded', 'down', 'unknown'])
               Row(mainAxisSize: MainAxisSize.min, children: [
-                DesktopIcon(Icons.circle, size: 8, color: color(state)),
+                indicator(state),
                 const SizedBox(width: 5),
                 Text(label(state), style: Theme.of(context).textTheme.bodySmall)
               ])
@@ -259,8 +276,7 @@ class _ServicesState extends State<Services> {
                                 color: t.text)),
                         const SizedBox(height: 10),
                         Row(children: [
-                          DesktopIcon(Icons.circle,
-                              size: 12, color: color(data.overall)),
+                          indicator(data.overall),
                           const SizedBox(width: 8),
                           Text(label(data.overall),
                               style: TextStyle(
@@ -319,8 +335,7 @@ class _ServicesState extends State<Services> {
                                       tilePadding: EdgeInsets.zero,
                                       key: ValueKey(
                                           (row['service'], row['check_name'])),
-                                      leading: DesktopIcon(Icons.circle,
-                                          size: 10, color: color(state)),
+                                      leading: indicator(state),
                                       title: Text(row['check_name'],
                                           style: DesktopStyle.label.copyWith(
                                               fontWeight: FontWeight.w600)),
