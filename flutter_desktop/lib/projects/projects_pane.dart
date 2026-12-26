@@ -280,14 +280,6 @@ class _ProjectsPaneState extends State<ProjectsPane> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600)))),
         button(
-            Icons.terminal,
-            tr('Local terminal', 'Lokal terminal', 'Terminal local'),
-            () => showDialog<void>(
-                context: context,
-                barrierDismissible: false,
-                builder: (_) => ProjectTerminal(
-                    root: root!, paths: index?.paths ?? const []))),
-        button(
             Icons.manage_search,
             tr('Find in project', 'Søk i prosjektet', 'Buscar en el proyecto'),
             projectSearch),
@@ -498,6 +490,15 @@ class _ProjectsPaneState extends State<ProjectsPane> {
           tr('Open file', 'Åpne fil', 'Abrir archivo'), () => open()),
       button(Icons.note_add_outlined, tr('New file', 'Ny fil', 'Nuevo archivo'),
           () => add(ProjectFile(null, '', false, false))),
+      if (index != null)
+        button(
+            Icons.terminal,
+            tr('Local terminal', 'Lokal terminal', 'Terminal local'),
+            () => showDialog<void>(
+                context: context,
+                barrierDismissible: false,
+                builder: (_) => ProjectTerminal(
+                    root: root!, paths: index?.paths ?? const []))),
       const Spacer(),
       if (t != null) ...[
         button(

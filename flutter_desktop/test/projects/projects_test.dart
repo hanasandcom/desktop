@@ -56,6 +56,36 @@ void main() {
     tab.formatJson();
     expect(jsonDecode(tab.editor.text), {'a': 'A!A'});
   });
+  testWidgets(
+      'Local terminal remains reachable with the narrow file list hidden',
+      (t) async {
+    await t.binding.setSurfaceSize(const Size(620, 550));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    File('${tmp.path}/menu.ts').writeAsStringSync('const price = 6;');
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(body: ProjectsPane(pickFolder: () async => tmp.path))));
+    Future<void> load(Finder target, Finder ready) async {
+      await t.runAsync(() async {
+        await t.tap(target);
+        for (var i = 0; i < 60; i++) {
+          await t.pump(const Duration(milliseconds: 40));
+          if (ready.evaluate().isNotEmpty) break;
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      await t.pumpAndSettle();
+      expect(ready, findsWidgets);
+    }
+
+    await load(find.byTooltip('Open folder'), find.text('menu.ts'));
+    await load(find.text('menu.ts'),
+        find.text('const price = 6;', findRichText: true));
+    expect(find.byTooltip('Local terminal'), findsOneWidget);
+    expect(find.text('Filter files'), findsNothing);
+    await t.tap(find.byTooltip('Local terminal'));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Workspace tasks'), findsOneWidget);
+  });
   for (final width in [320.0, 860.0, 1340.0]) {
     testWidgets('tabs retain independent drafts and guard close at $width',
         (t) async {
