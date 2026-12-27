@@ -1,4 +1,5 @@
 import '../desktop_icon.dart';
+import '../desktop_theme.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart' as rendering;
@@ -81,18 +82,26 @@ const _states = <String, (String, String, String)>{
 
 class ChatTargets extends StatefulWidget {
   const ChatTargets(this.targets,
-      {super.key, this.open, this.openTarget, this.manage});
+      {super.key,
+      this.open,
+      this.openTarget,
+      this.manage,
+      this.controlsEnabled = true,
+      this.initialScrollOffset = 0});
   final List<Map<String, dynamic>> targets;
   final VoidCallback? open;
   final ValueChanged<String>? openTarget;
   final ValueChanged<String>? manage;
+  final bool controlsEnabled;
+  final double initialScrollOffset;
 
   @override
   State<ChatTargets> createState() => _ChatTargetsState();
 }
 
 class _ChatTargetsState extends State<ChatTargets> {
-  final _scroll = ScrollController(keepScrollOffset: false);
+  late final _scroll = ScrollController(
+      initialScrollOffset: widget.initialScrollOffset, keepScrollOffset: false);
   final _search = TextEditingController();
   String _query = '';
   bool _searching = false;
@@ -131,7 +140,7 @@ class _ChatTargetsState extends State<ChatTargets> {
     final height =
         math.max(58.0, MediaQuery.textScalerOf(context).scale(13) * 1.35 + 28);
     return Container(
-      constraints: const BoxConstraints(maxWidth: 620),
+      constraints: const BoxConstraints(maxWidth: 520),
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
@@ -196,50 +205,48 @@ class _ChatTargetsState extends State<ChatTargets> {
                             const rendering.ScrollCacheExtent.pixels(0),
                         itemCount: visible.length,
                         itemBuilder: (_, index) =>
-                            _row(context, visible[index], colors),
+                            _row(context, visible[index]),
                       ))))
       ]),
     );
   }
 
-  Widget _row(BuildContext context, _Target row, ColorScheme colors) {
+  Widget _row(BuildContext context, _Target row) {
     final host = row['type'] == 'host';
     final name = row['name'] as String;
     final status = _states[row['state']];
+    final rawState = row['state'] as String?;
+    final normalizedState = rawState?.toLowerCase();
+    final isRunning =
+        const {'running', 'online', 'starting'}.contains(normalizedState);
     final statusText =
         status == null ? null : context.tr(status.$1, status.$2, status.$3);
     final canManage =
         !host && row['canManage'] == true && widget.manage != null;
+    final palette = DesktopTheme.of(context);
+    final stateColor = isRunning
+        ? palette.success
+        : normalizedState == 'stopped' ||
+                normalizedState == 'offline' ||
+                normalizedState == 'shut off'
+            ? palette.danger
+            : palette.textSoft;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: colors.surfaceContainerLow.withValues(alpha: .72),
-          border:
-              Border.all(color: colors.outlineVariant.withValues(alpha: .72)),
-          borderRadius: BorderRadius.circular(12),
+          color: palette.surface.withValues(alpha: .72),
+          border: Border.all(
+              color: palette.surfaceBorderSoft.withValues(alpha: .72)),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Row(children: [
           Container(
-            width: 30,
-            height: 30,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: DesktopIcon(
-              host ? Icons.dns_outlined : Icons.computer_outlined,
-              style: SymbolStyle.resultTarget,
-              size: 13,
-              color: colors.primary,
-              semanticLabel: host
-                  ? context.tr('Host', 'Vert', 'Servidor')
-                  : context.tr(
-                      'Virtual machine', 'Virtuell maskin', 'Máquina virtual'),
-            ),
-          ),
+              width: 8,
+              height: 8,
+              decoration:
+                  BoxDecoration(color: stateColor, shape: BoxShape.circle)),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -252,6 +259,7 @@ class _ChatTargetsState extends State<ChatTargets> {
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
+                            color: palette.text,
                           ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis),
@@ -264,7 +272,7 @@ class _ChatTargetsState extends State<ChatTargets> {
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
-                        color: colors.onSurfaceVariant,
+                        color: palette.textSoft,
                       ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -272,32 +280,54 @@ class _ChatTargetsState extends State<ChatTargets> {
               ],
             ),
           ),
-          Tooltip(
-            message: canManage
-                ? context.tr(
-                    'Manage $name', 'Administrer $name', 'Administrar $name')
-                : context.tr('Open $name', 'Åpne $name', 'Abrir $name'),
-            child: TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: colors.primary,
-                minimumSize: const Size(0, 30),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                textStyle:
-                    const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-              ),
-              onPressed: canManage
-                  ? () => widget.manage!(row['id'])
-                  : widget.openTarget != null
-                      ? () => widget.openTarget!(row['id'])
-                      : widget.open,
-              child: Text(canManage
-                  ? context.tr('Manage', 'Administrer', 'Administrar')
-                  : context.tr('Open', 'Åpne', 'Abrir')),
+          if (widget.openTarget != null || widget.open != null)
+            _targetControl(
+              context,
+              tooltip: context.tr('Open $name', 'Åpne $name', 'Abrir $name'),
+              icon: Icons.terminal,
+              color: palette.textMuted,
+              onPressed: widget.openTarget != null
+                  ? () => widget.openTarget!(row['id'])
+                  : widget.open,
             ),
-          ),
+          if (canManage)
+            _targetControl(
+              context,
+              tooltip: context.tr(
+                  'Power options for $name',
+                  'Strømalternativer for $name',
+                  'Opciones de energía para $name'),
+              icon: isRunning ? Icons.stop_outlined : Icons.play_arrow_outlined,
+              color: isRunning ? palette.danger : palette.success,
+              onPressed: widget.controlsEnabled
+                  ? () => widget.manage!(row['id'])
+                  : null,
+            ),
         ]),
       ),
     );
   }
+
+  Widget _targetControl(BuildContext context,
+          {required String tooltip,
+          required IconData icon,
+          required Color color,
+          required VoidCallback? onPressed}) =>
+      Padding(
+        padding: const EdgeInsets.only(left: 6),
+        child: IconButton(
+          tooltip: tooltip,
+          onPressed: onPressed,
+          style: IconButton.styleFrom(
+            foregroundColor: color,
+            minimumSize: const Size(34, 34),
+            maximumSize: const Size(34, 34),
+            padding: EdgeInsets.zero,
+            shape: const CircleBorder(),
+            side: BorderSide(color: DesktopTheme.of(context).surfaceBorderSoft),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          icon: DesktopIcon(icon, size: 17),
+        ),
+      );
 }

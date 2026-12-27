@@ -38,6 +38,9 @@ class _Socket extends Fake implements WebSocket {
 
 class _Session extends Fake implements DesktopSession {
   @override
+  bool get isVisualReview => false;
+
+  @override
   final userId = 'demo';
   String profileId = 'demo';
   @override
@@ -430,7 +433,7 @@ void main() {
     'viewer',
     'changed'
   ]) {
-    testWidgets('Manage opens the exact VM in Infrastructure: $mode',
+    testWidgets('VM result power control validates available actions: $mode',
         (t) async {
       final session = await signIn(t, 860);
       final store = ChatStore.of(session);
@@ -468,7 +471,7 @@ void main() {
       store.threads['t'] = thread;
       store.select(thread);
       await t.pumpAndSettle();
-      final button = find.byTooltip('Manage Old name');
+      final button = find.byTooltip('Power options for Old name');
       if (mode == 'viewer') {
         expect(button, findsNothing);
         await t.tap(find.byTooltip('Open Old name'));
@@ -478,9 +481,16 @@ void main() {
       } else {
         await t.tap(button);
         await t.pumpAndSettle();
-        expect(find.byType(VmInventory), findsOneWidget);
-        expect(find.text('Test node'), findsOneWidget);
-        expect(find.byType(SimpleDialog), findsNothing);
+        if (mode == 'revoked') {
+          expect(find.byType(SimpleDialog), findsNothing);
+          expect(find.text('VM action unavailable. Check Infrastructure.'),
+              findsOneWidget);
+        } else {
+          expect(find.byType(SimpleDialog), findsOneWidget);
+          if (mode == 'Start') expect(find.text('Start'), findsOneWidget);
+          if (mode == 'Stop') expect(find.text('Stop'), findsOneWidget);
+          if (mode == 'Restart') expect(find.text('Restart'), findsOneWidget);
+        }
         expect(session.vmWrites, isEmpty);
       }
       expect(session.vmWrites, isEmpty);
@@ -489,7 +499,65 @@ void main() {
     });
   }
 
-  testWidgets('Manage result forwards the canonical VM ID', (tester) async {
+  testWidgets('VM power control shows choices without writing', (tester) async {
+    final session = await signIn(tester, 860);
+    session.inventory = [
+      {
+        'name': 'vm-1',
+        'display_name': 'Bakery',
+        'can_manage': true,
+        'status': 'running'
+      }
+    ];
+    final store = ChatStore.of(session);
+    final thread = ChatThread('manage-route', 'VMs');
+    thread.lines['reply'] = ChatLine.read({
+      'role': 'assistant',
+      'id': 'reply',
+      'content': 'Found the VM.',
+      'metadata': {
+        'toolActivities': [
+          {
+            'id': 'inventory',
+            'state': 'completed',
+            'label': 'VM inventory',
+            'targets': [
+              {
+                'id': 'vm-1',
+                'name': 'Bakery',
+                'type': 'vm',
+                'state': 'running',
+                'canManage': true
+              }
+            ]
+          }
+        ]
+      }
+    })!;
+    store.threads[thread.id] = thread;
+    store.select(thread);
+    var opened = '';
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: ChatPane(
+      session: session,
+      active: true,
+      destinations: const {Destination.infra},
+      openVm: (id) => opened = id,
+    ))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Power options for Bakery'));
+    await tester.pumpAndSettle();
+    expect(opened, isEmpty);
+    expect(session.vmWrites, isEmpty);
+    expect(find.byType(SimpleDialog), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('terminal icon opens the exact VM by canonical ID',
+      (tester) async {
     final session = await signIn(tester, 860);
     final store = ChatStore.of(session);
     final thread = ChatThread('manage-route', 'VMs');
@@ -528,10 +596,9 @@ void main() {
       openVm: (id) => opened = id,
     ))));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Manage Bakery'));
+    await tester.tap(find.byTooltip('Open Bakery'));
     expect(opened, 'vm-1');
     expect(session.vmWrites, isEmpty);
-    expect(find.byType(SimpleDialog), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

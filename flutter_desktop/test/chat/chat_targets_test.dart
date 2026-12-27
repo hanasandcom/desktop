@@ -127,6 +127,22 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('initial scroll offset opens the next five-row page', (t) async {
+    final rows =
+        List.generate(12, (i) => {...vm, 'id': 'node-$i', 'name': 'Node $i'});
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SizedBox(
+                width: 290,
+                child: ChatTargets(rows, initialScrollOffset: 5 * 58)))));
+    await t.pumpAndSettle();
+    expect(find.text('Node 0'), findsNothing);
+    expect(find.text('Node 5'), findsOneWidget);
+    expect(find.text('Node 9'), findsOneWidget);
+    expect(find.text('Node 10'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
   for (final lang in ['es', 'nb']) {
     testWidgets('localized $lang with no available destination', (t) async {
       await t.pumpWidget(MaterialApp(
@@ -145,7 +161,7 @@ void main() {
     });
   }
 
-  testWidgets('VM result controls match the Swift manage/open card actions',
+  testWidgets('VM result controls use compact icon actions with clear labels',
       (t) async {
     var managed = '';
     var opened = 0;
@@ -164,9 +180,10 @@ void main() {
       },
     ))));
     await t.pumpAndSettle();
-    expect(find.text('Manage'), findsOneWidget);
-    expect(find.text('Open'), findsOneWidget);
-    await t.tap(find.text('Manage'));
+    expect(find.text('Manage'), findsNothing);
+    expect(find.byTooltip('Power options for Build VM'), findsOneWidget);
+    expect(find.byTooltip('Open Build VM'), findsOneWidget);
+    await t.tap(find.byTooltip('Power options for Build VM'));
     expect(managed, 'vm-1');
     await t.tap(find.byTooltip('Open Host 1'));
     expect(opened, 1);

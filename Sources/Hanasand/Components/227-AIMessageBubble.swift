@@ -88,12 +88,27 @@ struct AIMessageBubble: View {
                         }
                         let targets = uniqueToolTargets
                         if !message.isPending && !targets.isEmpty {
-                            VStack(alignment: .leading, spacing: 8) {
-                                ForEach(targets) { target in
-                                    AIResultTargetCard(target: target)
+                            ScrollViewReader { proxy in
+                                ScrollView(.vertical) {
+                                    LazyVStack(alignment: .leading, spacing: 8) {
+                                        ForEach(targets) { target in
+                                            AIResultTargetCard(target: target)
+                                                .id(target.id)
+                                        }
+                                    }
+                                }
+                                .scrollIndicators(.visible)
+                                .frame(height: CGFloat(min(targets.count, 5)) * 58)
+                                .onAppear {
+                                    guard model.visualFixtureScrolledAIResults,
+                                          let target = targets.dropFirst(5).first else { return }
+                                    DispatchQueue.main.async {
+                                        proxy.scrollTo(target.id, anchor: .top)
+                                    }
                                 }
                             }
                             .padding(.top, 4)
+                            .accessibilityLabel("Virtual machine results")
                         }
                         if !message.artifacts.isEmpty {
                             VStack(alignment: .leading, spacing: 7) {
@@ -504,15 +519,21 @@ private struct AIResultTargetCard: View {
     @EnvironmentObject var model: DesktopAgentModel
     @Environment(\.desktopTheme) var theme
     let target: AIToolActivityTarget
+    @State private var pendingPowerAction: String?
+
+    private var isRunning: Bool {
+        ["running", "online", "starting"].contains(target.state?.lowercased() ?? "")
+    }
+
+    private var powerActions: [String] {
+        isRunning ? ["Stop", "Restart"] : ["Start"]
+    }
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: target.type == "vm" ? "desktopcomputer" : "server.rack")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(theme.accent)
-                .frame(width: 30, height: 30)
-                .background(theme.accent.opacity(0.12))
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            Circle()
+                .fill(isRunning ? theme.green : theme.danger)
+                .frame(width: 8, height: 8)
             VStack(alignment: .leading, spacing: 2) {
                 Text(target.name)
                     .font(.system(size: 13, weight: .semibold))
@@ -524,23 +545,77 @@ private struct AIResultTargetCard: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
-            Button(target.canManage == true ? "Manage" : "Open") {
+            Button {
                 if target.type == "vm" {
                     model.openNativeDashboard(path: "/vms", label: "VMs", detailID: target.name)
                 } else {
                     model.selectedSection = .server
                 }
+            } label: {
+                Image(systemName: target.type == "vm" ? "terminal" : "server.rack")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(theme.textSecondary)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Circle())
+                    .overlay(Circle().stroke(theme.divider, lineWidth: 1))
             }
-            .font(.system(size: 11, weight: .semibold))
             .buttonStyle(.plain)
-            .foregroundStyle(theme.accent)
+            .help("Open \(target.name)")
+            .accessibilityLabel("Open \(target.name)")
+            if target.type == "vm", target.canManage == true {
+                Menu {
+                    ForEach(powerActions, id: \.self) { action in
+                        Button(action) { pendingPowerAction = action }
+                    }
+                } label: {
+                    Image(systemName: isRunning ? "stop" : "play")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(isRunning ? theme.textSecondary : theme.green)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Circle())
+                        .overlay(Circle().stroke(theme.divider, lineWidth: 1))
+                }
+                .menuStyle(.borderlessButton)
+                .disabled(model.isVisualFixture)
+                .help("Power options for \(target.name)")
+                .accessibilityLabel("Power options for \(target.name)")
+            }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
         .frame(maxWidth: 520, alignment: .leading)
         .background(theme.card.opacity(0.72))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(theme.divider.opacity(0.72), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(theme.divider.opacity(0.72), lineWidth: 1))
+        .confirmationDialog("Confirm VM action", isPresented: Binding(
+            get: { pendingPowerAction != nil },
+            set: { if !$0 { pendingPowerAction = nil } }
+        ), titleVisibility: .visible, presenting: pendingPowerAction) { action in
+            Button("\(action) \(target.name)", role: action == "Stop" ? .destructive : nil) {
+                let vm = DashboardVM(
+                    name: target.name,
+                    owner: nil,
+                    createdBy: nil,
+                    accessUsers: nil,
+                    status: target.state,
+                    type: nil,
+                    architecture: nil,
+                    created: nil,
+                    lastUsed: nil,
+                    description: nil,
+                    imageOS: nil,
+                    imageVersion: nil,
+                    cpuLimit: nil,
+                    memoryLimit: nil,
+                    ipv4: nil,
+                    lastChecked: nil
+                )
+                Task { await model.runVirtualMachineAction(vm, action: action.lowercased()) }
+            }
+            Button("Cancel", role: .cancel) { pendingPowerAction = nil }
+        } message: { _ in
+            Text("The VM power state may change. Confirm this action for \(target.name).")
+        }
     }
 }
 

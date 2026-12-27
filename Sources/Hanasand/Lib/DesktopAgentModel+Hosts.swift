@@ -11,6 +11,59 @@ import UniformTypeIdentifiers
 import WebKit
 
 extension DesktopAgentModel {
+    func prepareVisualVMInventoryFixture() {
+        guard isVisualFixture else { return }
+        settings.authToken = "visual-review-only"
+        settings.userID = "visual-review"
+        let rows: [[String: Any]] = [
+            ("aaSylh", "stopped", "1", "1GB"),
+            ("BAKdod", "stopped", "1", "1GB"),
+            ("BPSZMk", "stopped", "1", "1GB"),
+            ("CKPGeC", "stopped", "1", "8GB"),
+            ("codex-mouiw0", "stopped", "1", "1GB"),
+            ("codex-mouiy4", "stopped", "1", "1GB"),
+            ("czJEFu", "stopped", "1", "1GB"),
+            ("original-cs2", "stopped", "1", "1GB"),
+            ("pd-desktop-check-1227", "running", "2", "4GB"),
+            ("QLmYWM", "stopped", "1", "1GB"),
+            ("quickhello1219", "stopped", "1", "1GB"),
+            ("QzeOSA", "stopped", "1", "1GB"),
+            ("rKXcFL", "stopped", "1", "1GB"),
+            ("rULrzt", "stopped", "1", "1GB"),
+            ("Smnpva", "stopped", "1", "1GB"),
+            ("testchillern", "stopped", "1", "1GB"),
+            ("tuatara-one-kingston", "stopped", "1", "1GB"),
+            ("turtle-one-duda", "stopped", "1", "1GB"),
+        ].map { row in
+            let (name, status, cpu, memory) = row
+            return [
+                "name": name,
+                "owner": "eirikhanasand",
+                "access_users": ["eirikhanasand"],
+                "status": status,
+                "type": "VM",
+                "architecture": "x86_64",
+                "created": "2026-01-15T10:00:00Z",
+                "last_used": "2026-12-26T19:42:00Z",
+                "config_image_os": "Ubuntu",
+                "config_image_version": "24.04 LTS",
+                "limits_cpu": cpu,
+                "limits_memory": memory,
+                "ipv4": "",
+                "last_checked": "2026-12-27T10:00:00Z",
+            ]
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: rows),
+              let snapshot = try? JSONDecoder().decode([DashboardVM].self, from: data) else {
+            infrastructureVMInventory = []
+            infrastructureVMInventoryStatus = "Visual VM fixture could not be loaded."
+            return
+        }
+        infrastructureVMInventory = snapshot
+        infrastructureVMInventoryIdentity = infrastructureIdentity
+        infrastructureVMInventoryStatus = ""
+    }
+
     private var isHostsPageActive: Bool {
         selectedDashboardPath == "/system/hosts" || selectedSection == .server
     }
@@ -108,6 +161,7 @@ extension DesktopAgentModel {
     }
 
     func loadInfrastructureVMInventory() async {
+        guard !isVisualFixture else { return }
         if infrastructureVMInventoryIdentity != infrastructureIdentity {
             infrastructureVMInventory = nil
             infrastructureOtherWorkspaceVMCounts = []

@@ -136,6 +136,39 @@ for state in shared-album file-preview help service-status; do
   stop_app
 done
 
+start_app "--hanasand-review-route=vm-inventory"
+sleep 0.7
+capture vm-inventory
+changed="$(compare -metric AE "${OUT}/service-status.png" "${OUT}/vm-inventory.png" null: 2>&1 || true)"
+[[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+  echo "VM inventory review route did not visibly open (changed pixels: ${changed})" >&2
+  exit 1
+}
+printf 'SIGNED_IN_REVIEW_STATE_CHANGED_PIXELS state=vm-inventory pixels=%s\n' "${changed}"
+stop_app
+
+start_app "--hanasand-review-route=chat-vm-targets"
+sleep 0.7
+capture chat-vm-targets
+changed="$(compare -metric AE "${OUT}/vm-inventory.png" "${OUT}/chat-vm-targets.png" null: 2>&1 || true)"
+[[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+  echo "VM target list review route did not visibly open (changed pixels: ${changed})" >&2
+  exit 1
+}
+printf 'SIGNED_IN_REVIEW_STATE_CHANGED_PIXELS state=chat-vm-targets pixels=%s\n' "${changed}"
+stop_app
+
+start_app "--hanasand-review-route=chat-vm-targets-scrolled"
+sleep 0.7
+capture chat-vm-targets-scrolled
+changed="$(compare -metric AE "${OUT}/chat-vm-targets.png" "${OUT}/chat-vm-targets-scrolled.png" null: 2>&1 || true)"
+[[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+  echo "Scrolled VM target review state did not visibly change (changed pixels: ${changed})" >&2
+  exit 1
+}
+printf 'SIGNED_IN_REVIEW_STATE_CHANGED_PIXELS state=chat-vm-targets-scrolled pixels=%s\n' "${changed}"
+stop_app
+
 cat >"${OUT}/manifest.json" <<JSON
-{"capture_surface":"native application canvas","capture_size":{"width":1080,"height":752},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code","shared-album","file-preview","help","service-status"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.","shared-album":"Empty public album link entry; no token or private media supplied.","file-preview":"Empty public file link entry; no private file ID supplied.","help":"Actual Help page in the native application, launched with an isolated local visual-review fixture.","service-status":"Public read-only service status view; content may change between captures."}}
+{"capture_surface":"native application canvas","capture_size":{"width":1080,"height":752},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code","shared-album","file-preview","help","service-status","vm-inventory","chat-vm-targets","chat-vm-targets-scrolled"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.","shared-album":"Empty public album link entry; no token or private media supplied.","file-preview":"Empty public file link entry; no private file ID supplied.","help":"Actual Help page in the native application, launched with an isolated local visual-review fixture.","service-status":"Public read-only service status view; content may change between captures.","vm-inventory":"Authenticated UI state backed only by deterministic local visual fixtures. No account, VM, or service was contacted.","chat-vm-targets":"First five VM targets, with a visible scrollbar and power controls disabled in the local review fixture.","chat-vm-targets-scrolled":"The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."}}
 JSON

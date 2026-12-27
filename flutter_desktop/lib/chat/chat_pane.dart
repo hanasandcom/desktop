@@ -244,6 +244,8 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
           if (targets.isNotEmpty)
             ChatTargets(targets,
                 key: ObjectKey(line),
+                controlsEnabled: !source.session.isVisualReview,
+                initialScrollOffset: source.visualReviewTargetScrollOffset,
                 manage: thread != null &&
                         thread.writable &&
                         widget.destinations.contains(Destination.infra)
@@ -264,12 +266,8 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                         }
 
                         if (!active()) return;
-                        if (widget.openVm case final openVm?) {
-                          openVm(id);
-                        } else {
-                          ChatVmActions.of(source.session)
-                              .open(context, source.session, id, active);
-                        }
+                        ChatVmActions.of(source.session)
+                            .open(context, source.session, id, active);
                       }
                     : null,
                 open: widget.destinations.contains(Destination.infra) &&
@@ -277,12 +275,12 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                     ? () => widget.navigate!(Destination.infra)
                     : null,
                 openTarget: widget.destinations.contains(Destination.infra) &&
-                        widget.navigate != null
+                        (widget.navigate != null || widget.openVm != null)
                     ? (id) {
                         if (widget.openVm case final openVm?) {
                           openVm(id);
-                        } else {
-                          widget.navigate!(Destination.infra);
+                        } else if (widget.navigate case final navigate?) {
+                          navigate(Destination.infra);
                         }
                       }
                     : null),

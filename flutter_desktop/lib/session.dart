@@ -57,6 +57,27 @@ const Set<String> reservedSignupUsernames = {
   'x',
 };
 
+const _visualReviewVmNames = [
+  'aaSylh',
+  'BAKdod',
+  'BPSZMk',
+  'CKPGeC',
+  'codex-mouiw0',
+  'codex-mouiy4',
+  'czJEFu',
+  'original-cs2',
+  'pd-desktop-check-1227',
+  'QLmYWM',
+  'quickhello1219',
+  'QzeOSA',
+  'rKXcFL',
+  'rULrzt',
+  'Smnpva',
+  'testchillern',
+  'tuatara-one-kingston',
+  'turtle-one-duda',
+];
+
 String _encode(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
 String _part(Object data) => _encode(utf8.encode(jsonEncode(data)));
 
@@ -173,10 +194,25 @@ class DesktopSession {
   final String userId;
   final String _token;
   final String organization;
-  DesktopSession._(this._device, this.userId, this._token, this.organization);
+  final bool _visualReview;
+  DesktopSession._(this._device, this.userId, this._token, this.organization,
+      {bool visualReview = false})
+      : _visualReview = visualReview;
+
+  bool get isVisualReview => _visualReview;
+
+  /// A network-free identity used only by capture builds enabled with the
+  /// HANASAND_VISUAL_REVIEW dart define. All write methods fail closed.
+  static DesktopSession visualReview() => DesktopSession._(
+      DeviceIdentity(JsonWebKey.generate('ES256')),
+      'visual-review',
+      'visual-review-only',
+      'personal',
+      visualReview: true);
 
   DesktopSession forOrganization(String id) =>
-      DesktopSession._(_device, userId, _token, id);
+      DesktopSession._(_device, userId, _token, id,
+          visualReview: _visualReview);
 
   static Future<DesktopSession> login(String username, String password) async {
     final name = username.trim();
@@ -403,6 +439,7 @@ class DesktopSession {
   }
 
   Future<void> logout() async {
+    if (_visualReview) throw const SessionFailure(403);
     if (userId.isEmpty ||
         userId == '.' ||
         userId == '..' ||
@@ -419,6 +456,7 @@ class DesktopSession {
   }
 
   Future<List> _organizations() async {
+    if (_visualReview) throw const SessionFailure(403);
     final uri = Uri.https('identity.hanasand.com', '/api/organizations');
     final response = await _send(
         uri, {..._device.headers(uri, 'GET', _token), 'id': userId}, null,
@@ -429,6 +467,7 @@ class DesktopSession {
   }
 
   Future<void> authorizeVmCreation() async {
+    if (_visualReview) throw const SessionFailure(403);
     if (organization.isEmpty || organization == 'personal') return;
     final rows = await _organizations();
     if (!rows.whereType<Map>().any((row) =>
@@ -450,13 +489,16 @@ class DesktopSession {
     };
   }
 
-  Future<WebSocket> openSupportSocket(bool Function() active) =>
-      _supportSocket({'id': userId, 'token': _token}, active);
+  Future<WebSocket> openSupportSocket(bool Function() active) => _visualReview
+      ? Future.error(const SessionFailure(403))
+      : _supportSocket({'id': userId, 'token': _token}, active);
 
-  Future<WebSocket> openChatSocket() =>
-      _openSocket(Uri.https('api.hanasand.com', '/api/client/ws/gpt'));
+  Future<WebSocket> openChatSocket() => _visualReview
+      ? Future.error(const SessionFailure(403))
+      : _openSocket(Uri.https('api.hanasand.com', '/api/client/ws/gpt'));
 
   Future<String> vmConsoleTicket(String vm) async {
+    if (_visualReview) throw const SessionFailure(403);
     final uri = consoleTicketUri(vm);
     final response = await _send(
             uri,
@@ -477,6 +519,7 @@ class DesktopSession {
   }
 
   Future<WebSocket> openVmConsole(String vm, bool Function() active) async {
+    if (_visualReview) throw const SessionFailure(403);
     final ticket = await vmConsoleTicket(vm);
     if (!active()) throw const SessionFailure(403);
     return _openSocket(Uri.https('api.hanasand.com', '/api/ws/vm/$vm/console'),
@@ -484,6 +527,7 @@ class DesktopSession {
   }
 
   Future<WebSocket> openHostConsole(String host, bool Function() active) {
+    if (_visualReview) return Future.error(const SessionFailure(403));
     if (!const {'ovh', 'inspur'}.contains(host) || !active())
       throw const SessionFailure(403);
     return _openSocket(
@@ -546,15 +590,96 @@ class DesktopSession {
       await _request(path, query, null, null, 'GET', true, true) as Uint8List;
 
   Future<Object?> getJson(String path,
-          {Map<String, String> query = const {}}) =>
-      _request(path, query, null);
+      {Map<String, String> query = const {}}) async {
+    if (_visualReview) return _visualReviewResponse(path, query);
+    return _request(path, query, null);
+  }
+
+  Object? _visualReviewResponse(String path, Map<String, String> query) {
+    if (path == 'user/$userId') {
+      return {'id': userId, 'name': 'Visual Review'};
+    }
+    if (path == 'vms') {
+      return [
+        for (var i = 0; i < _visualReviewVmNames.length; i++)
+          {
+            'name': _visualReviewVmNames[i],
+            'display_name': _visualReviewVmNames[i],
+            'status': i == 8 ? 'running' : 'stopped',
+            'primary_host': 'Inspur',
+            'owner': 'eirikhanasand',
+            'organization_name': 'Hanasand',
+            'limits_cpu': i == 8 ? '2' : '1',
+            'limits_memory': i == 3 ? '8 GiB' : '1 GiB',
+            'config_image_os': i == 8 ? 'PureDarwin' : 'Ubuntu',
+            'config_image_version': i == 8 ? '24.04' : '24.04 LTS',
+            'device_eth0_ipv4_address': i == 8 ? '192.0.2.122' : 'Not reported',
+            'can_manage': true,
+            'can_delete': true,
+            'can_rename': true,
+          }
+      ];
+    }
+    if (path == 'ai/workspace') {
+      return {
+        'conversations': [
+          {
+            'id': 'visual-review-vm-targets',
+            'title': 'List my VMs',
+            'ownerId': userId,
+            'updatedAt': '2026-12-27T19:42:00Z',
+            'messages': [
+              {
+                'id': 'visual-review-question',
+                'role': 'user',
+                'content': 'which vms do I have access to?',
+                'createdAt': '2026-12-27T19:41:59Z',
+              },
+              {
+                'id': 'visual-review-answer',
+                'role': 'assistant',
+                'content':
+                    'I found 18 VMs. Scroll the list below to see the remaining machines.',
+                'createdAt': '2026-12-27T19:42:00Z',
+                'metadata': {
+                  'toolActivities': [
+                    {
+                      'id': 'visual-vm-inventory',
+                      'label': 'VM inventory',
+                      'state': 'completed',
+                      'targets': [
+                        for (var i = 0; i < _visualReviewVmNames.length; i++)
+                          {
+                            'type': 'vm',
+                            'id': _visualReviewVmNames[i],
+                            'name': _visualReviewVmNames[i],
+                            'state': i == 8 ? 'running' : 'stopped',
+                            'canManage': true,
+                          }
+                      ],
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      };
+    }
+    if (path == 'vm/metrics') return const [];
+    throw const SessionFailure(404);
+  }
 
   Future<Object?> postJson(String path, Map<String, dynamic> body,
-          {String? idempotencyKey}) =>
-      _request(path, const {}, body, idempotencyKey);
+      {String? idempotencyKey}) {
+    if (_visualReview) return Future.error(const SessionFailure(403));
+    return _request(path, const {}, body, idempotencyKey);
+  }
 
-  Future<Object?> putJson(String path, Map<String, dynamic> body) =>
-      _request(path, const {}, body, null, 'PUT');
+  Future<Object?> putJson(String path, Map<String, dynamic> body) {
+    if (_visualReview) return Future.error(const SessionFailure(403));
+    return _request(path, const {}, body, null, 'PUT');
+  }
 
   Future<Uint8List> getBytes(String path,
           {Map<String, String> query = const {}}) async =>
@@ -582,8 +707,10 @@ class DesktopSession {
   }
 
   Future<Object?> deleteJson(String path,
-          {Map<String, String> query = const {}}) =>
-      _request(path, query, null, null, 'DELETE');
+      {Map<String, String> query = const {}}) {
+    if (_visualReview) return Future.error(const SessionFailure(403));
+    return _request(path, query, null, null, 'DELETE');
+  }
 
   Future<Object?> deleteWithBody(String path, Map<String, dynamic> body) =>
       _request(path, const {}, body, null, 'DELETE');
@@ -604,6 +731,7 @@ class DesktopSession {
       uploadCdnFile((boundary) => chatUploadBody(boundary, name, jpeg));
 
   Future<String> uploadCdnFile(Uint8List Function(String) encode) async {
+    if (_visualReview) throw const SessionFailure(403);
     final uri = Uri.https('cdn.hanasand.com', '/api/files');
     final random = Random.secure();
     final boundary = _encode(List.generate(24, (_) => random.nextInt(256)));
@@ -629,6 +757,10 @@ class DesktopSession {
       bool binary = false,
       bool cdn = false]) {
     final method = verb ?? (body == null ? 'GET' : 'POST');
+    if (_visualReview) {
+      if (method != 'GET' || binary) throw const SessionFailure(403);
+      return Future.value(_visualReviewResponse(path, query));
+    }
     final parts = path.replaceFirst(RegExp('^/'), '').split('/');
     if (parts.any((p) => p == '..' || p == '.' || p.isEmpty))
       throw ArgumentError('Invalid API path');

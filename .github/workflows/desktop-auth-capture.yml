@@ -35,13 +35,13 @@ jobs:
         working-directory: flutter_desktop
         run: |
           flutter pub get --enforce-lockfile
-          flutter build macos --release --no-pub
-      - name: Capture signed-out auth states
+          flutter build macos --release --no-pub --dart-define=HANASAND_VISUAL_REVIEW=true
+      - name: Capture native desktop review states
         run: bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: auth-captures-macos-${{ github.sha }}
+          name: desktop-captures-macos-${{ github.sha }}
           path: ${{ runner.temp }}/auth-captures
           if-no-files-found: warn
           retention-days: 30
@@ -66,8 +66,8 @@ jobs:
         working-directory: flutter_desktop
         run: |
           flutter pub get --enforce-lockfile
-          flutter build linux --release --no-pub
-      - name: Capture signed-out auth states
+          flutter build linux --release --no-pub --dart-define=HANASAND_VISUAL_REVIEW=true
+      - name: Capture native desktop review states
         working-directory: flutter_desktop
         run: |
           mkdir -p "$RUNNER_TEMP/auth-captures/linux"
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: auth-captures-linux-${{ github.sha }}
+          name: desktop-captures-linux-${{ github.sha }}
           path: ${{ runner.temp }}/auth-captures/linux
           if-no-files-found: warn
           retention-days: 30
@@ -98,15 +98,15 @@ jobs:
         shell: pwsh
         run: |
           flutter pub get --enforce-lockfile
-          flutter build windows --release --no-pub
-      - name: Capture signed-out auth states
+          flutter build windows --release --no-pub --dart-define=HANASAND_VISUAL_REVIEW=true
+      - name: Capture native desktop review states
         working-directory: flutter_desktop
         shell: pwsh
         run: ../scripts/capture-auth-windows.ps1 -OutputDirectory "$env:RUNNER_TEMP\auth-captures\windows"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: auth-captures-windows-${{ github.sha }}
+          name: desktop-captures-windows-${{ github.sha }}
           path: ${{ runner.temp }}\auth-captures\windows
           if-no-files-found: warn
           retention-days: 30
@@ -125,15 +125,15 @@ jobs:
           sudo apt-get install -y --no-install-recommends python3-pil
       - uses: actions/download-artifact@v4
         with:
-          name: auth-captures-macos-${{ github.sha }}
+          name: desktop-captures-macos-${{ github.sha }}
           path: ${{ runner.temp }}/comparison/macos
       - uses: actions/download-artifact@v4
         with:
-          name: auth-captures-linux-${{ github.sha }}
+          name: desktop-captures-linux-${{ github.sha }}
           path: ${{ runner.temp }}/comparison/linux
       - uses: actions/download-artifact@v4
         with:
-          name: auth-captures-windows-${{ github.sha }}
+          name: desktop-captures-windows-${{ github.sha }}
           path: ${{ runner.temp }}/comparison/windows
       - name: Assemble partial desktop comparison
         run: |

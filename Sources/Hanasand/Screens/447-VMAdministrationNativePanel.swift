@@ -34,7 +34,7 @@ struct VMPlatformAdministrationControls: View {
                     .font(.caption).foregroundStyle(theme.textSecondary).textSelection(.enabled)
                 ActionButton(title: isLoading ? "Refreshing permissions…" : "Refresh platform permissions", icon: "arrow.clockwise") {
                     Task { await refreshAuthorization() }
-                }.disabled(isLoading || isMutating)
+                }.disabled(model.isVisualFixture || isLoading || isMutating)
             }
             if !status.isEmpty, authorization?.access.canEdit == true {
                 Text(LocalizedStringKey(status)).font(.caption).foregroundStyle(theme.textSecondary).textSelection(.enabled)
@@ -67,7 +67,7 @@ struct VMPlatformAdministrationControls: View {
 
     @MainActor private func refreshAuthorization() async {
         authorization = nil
-        guard model.hasHanasandAuth, !model.isProfileIdentityImpersonating else { return }
+        guard !model.isVisualFixture, model.hasHanasandAuth, !model.isProfileIdentityImpersonating else { return }
         let capturedScope = scopeKey
         let userID = model.userIDForRequests
         let token = model.authTokenForRequests

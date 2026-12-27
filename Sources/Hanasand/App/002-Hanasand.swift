@@ -16,11 +16,52 @@ struct Hanasand: App {
 
     private static func makeModel() -> DesktopAgentModel {
 #if DEBUG
+        if let argument = CommandLine.arguments.first(where: {
+            $0 == "--hanasand-review-route=chat-vm-targets" ||
+            $0 == "--hanasand-review-route=chat-vm-targets-scrolled"
+        }) {
+            let fixture = DesktopAgentModel(visualFixture: ())
+            fixture.appearancePreference = .obsidian
+            fixture.selectedSection = .command
+            fixture.visualFixtureScrolledAIResults = argument.hasSuffix("-scrolled")
+            let names = [
+                "aaSylh", "BAKdod", "BPSZMk", "CKPGeC", "codex-mouiw0", "codex-mouiy4",
+                "czJEFu", "original-cs2", "pd-desktop-check-1227", "QLmYWM", "quickhello1219",
+                "QzeOSA", "rKXcFL", "rULrzt", "Smnpva", "testchillern", "tuatara-one-kingston",
+                "turtle-one-duda",
+            ]
+            let targets = names.enumerated().map { index, name in
+                AIToolActivityTarget(
+                    id: name,
+                    name: name,
+                    type: "vm",
+                    state: index == 8 ? "running" : "stopped",
+                    canManage: true
+                )
+            }
+            fixture.aiMessages = [
+                AIChatMessage(
+                    id: "visual-review-question",
+                    role: .user,
+                    content: "which vms do I have access to?",
+                    createdAt: Date(timeIntervalSince1970: 1_798_392_119)
+                ),
+                AIChatMessage(
+                    id: "visual-review-answer",
+                    role: .assistant,
+                    content: "I found 18 VMs. Scroll the list below to see the remaining machines.",
+                    createdAt: Date(timeIntervalSince1970: 1_798_392_120),
+                    toolActivities: [AIToolActivity(id: "visual-vm-inventory", label: "VM inventory", state: "completed", targets: targets)]
+                ),
+            ]
+            return fixture
+        }
         let reviewRoutes: [String: (path: String, title: String)] = [
             "help": ("/faq", "Help"),
             "shared-album": ("/shared/album", "Shared album"),
             "file-preview": ("/cdn/files", "File preview"),
             "service-status": ("/status", "Service status"),
+            "vm-inventory": ("/vms", "VMs"),
         ]
         if let argument = CommandLine.arguments.first(where: {
             $0.hasPrefix("--hanasand-review-route=")
@@ -32,6 +73,9 @@ struct Hanasand: App {
             fixture.selectedSection = .dashboard
             fixture.selectedDashboardPath = route.path
             fixture.selectedDashboardTitle = route.title
+            if route.path == "/vms" {
+                fixture.prepareVisualVMInventoryFixture()
+            }
             return fixture
         }
         if CommandLine.arguments.contains("--signed-out-review") ||

@@ -27,6 +27,8 @@ import 'documents/documents_pane.dart';
 import 'gallery/gallery_pane.dart';
 import 'chat/chat_pane.dart';
 import 'chat/chat_vm.dart';
+import 'chat/chat_store.dart';
+import 'chat/chat_data.dart';
 import 'inventory/vm_inventory.dart';
 import 'inventory/vm_services.dart';
 import 'mail/mail_pane.dart';
@@ -51,16 +53,19 @@ part 'explore.dart';
 
 const version = '0.1.176';
 const languages = {'en': 'English', 'es': 'Español', 'nb': 'Norsk'};
+const _visualReviewBuild = bool.fromEnvironment('HANASAND_VISUAL_REVIEW');
 final palettes = DesktopTheme.palettes;
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await DesktopIcon.prepare();
   String? visualReviewRoute;
-  for (final argument in Platform.executableArguments) {
-    const prefix = '--hanasand-review-route=';
-    if (argument.startsWith(prefix)) {
-      visualReviewRoute = argument.substring(prefix.length);
-      break;
+  if (_visualReviewBuild) {
+    for (final argument in Platform.executableArguments) {
+      const prefix = '--hanasand-review-route=';
+      if (argument.startsWith(prefix)) {
+        visualReviewRoute = argument.substring(prefix.length);
+        break;
+      }
     }
   }
   runApp(DesktopApp(await SharedPreferences.getInstance(),
@@ -169,6 +174,23 @@ class _DesktopShellState extends State<DesktopShell> {
   @override
   void initState() {
     super.initState();
+    if (_visualReviewBuild && widget.visualReviewRoute == 'vm-inventory') {
+      session = DesktopSession.visualReview();
+      current = Destination.infra;
+      visited.add(Destination.infra);
+    }
+    if (_visualReviewBuild &&
+        const {'chat-vm-targets', 'chat-vm-targets-scrolled'}
+            .contains(widget.visualReviewRoute)) {
+      session = DesktopSession.visualReview();
+      current = Destination.chat;
+      visited.add(Destination.chat);
+      final store = ChatStore.of(session!);
+      store.selected = ChatThread('visual-review-vm-targets', 'List my VMs');
+      if (widget.visualReviewRoute == 'chat-vm-targets-scrolled') {
+        store.visualReviewTargetScrollOffset = 5 * 58;
+      }
+    }
     final reviewPage = switch (widget.visualReviewRoute) {
       'shared-album' => Destination.sharedAlbum,
       'file-preview' => Destination.cdnFile,

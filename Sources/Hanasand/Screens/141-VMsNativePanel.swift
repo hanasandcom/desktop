@@ -159,7 +159,7 @@ struct VMsNativePanel: View {
                 SearchFieldRow(placeholder: "Search VM names", text: $inventoryFilter.query)
                     .frame(minWidth: 220)
                 ActionButton(title: "Create VM", icon: "plus.circle") { showProvisioning = true; provisioningResumeName = nil }
-                    .disabled(!model.hasHanasandAuth || model.isProfileIdentityImpersonating)
+                    .disabled(model.isVisualFixture || !model.hasHanasandAuth || model.isProfileIdentityImpersonating)
                 inventoryRefreshButton
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -167,7 +167,7 @@ struct VMsNativePanel: View {
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
                     ActionButton(title: "Create VM", icon: "plus.circle") { showProvisioning = true; provisioningResumeName = nil }
-                        .disabled(!model.hasHanasandAuth || model.isProfileIdentityImpersonating)
+                        .disabled(model.isVisualFixture || !model.hasHanasandAuth || model.isProfileIdentityImpersonating)
                     inventoryRefreshButton
                 }
             }
@@ -327,7 +327,7 @@ struct VMsNativePanel: View {
         ActionButton(title: isRefreshingInventory ? "Refreshing…" : "Refresh", icon: "arrow.clockwise") {
             inventoryRefreshToken += 1
         }
-        .disabled(isRefreshingInventory || !model.hasHanasandAuth)
+        .disabled(model.isVisualFixture || isRefreshingInventory || !model.hasHanasandAuth)
     }
 
     private func vmHeading(_ vm: NativeVMInventoryItem) -> some View {
@@ -352,7 +352,7 @@ struct VMsNativePanel: View {
                 get: { selection.contains(vm.name) },
                 set: { if $0 { selection.insert(vm.name) } else { selection.remove(vm.name) } }
             )).toggleStyle(.checkbox)
-                .disabled(vm.isScheduledForDeletion || model.isProfileIdentityImpersonating || isRunningBatch)
+                .disabled(model.isVisualFixture || vm.isScheduledForDeletion || model.isProfileIdentityImpersonating || isRunningBatch)
             VMResourceSummary(vm: vm.dashboardVM)
             VMDeletionCountdown(vm: vm)
             if let description = vm.imageDescription, !description.isEmpty {
@@ -390,10 +390,10 @@ struct VMsNativePanel: View {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 8) {
                 ActionButton(title: "Details", icon: "info.circle") {
                     selectedVMName = vm.name
-                }
+                }.disabled(model.isVisualFixture)
                 ActionButton(title: "Console", icon: "terminal") {
                     model.openNativeDashboard(path: "/vms/console", label: "VM console", detailID: vm.name)
-                }
+                }.disabled(model.isVisualFixture)
             }
         }
     }
@@ -805,6 +805,48 @@ struct VMsNativePanel: View {
 
     @MainActor
     private func loadWorkspaceInventory() async {
+        if model.isVisualFixture {
+            let items = (model.infrastructureVMInventory ?? []).map { vm in
+                NativeVMInventoryItem(
+                    name: vm.name,
+                    owner: vm.owner ?? "visual-review",
+                    createdBy: vm.createdBy,
+                    organizationID: nil,
+                    organizationName: "Hanasand",
+                    accessUsers: vm.accessUsers ?? [],
+                    managed: true,
+                    canAssignOrganization: false,
+                    status: vm.status,
+                    statusReason: nil,
+                    statusCheckedAt: vm.lastChecked,
+                    deletedAt: nil,
+                    deleteAfter: nil,
+                    deletionError: nil,
+                    restoredInstanceMissing: nil,
+                    primaryHost: "Inspur",
+                    failoverHost: nil,
+                    failoverPremium: false,
+                    failoverEnabled: false,
+                    alwaysRunningPremium: false,
+                    alwaysRunningEnabled: false,
+                    type: vm.type,
+                    architecture: vm.architecture,
+                    created: vm.created,
+                    lastUsed: vm.lastUsed,
+                    cpuLimit: vm.cpuLimit,
+                    memoryLimit: vm.memoryLimit,
+                    imageDescription: vm.description,
+                    imageOS: vm.imageOS,
+                    imageVersion: vm.imageVersion,
+                    ipv4: vm.ipv4,
+                    lastChecked: vm.lastChecked
+                )
+            }
+            inventorySnapshot = NativeVMInventorySnapshot(items: items, isComplete: true, warnings: [])
+            inventoryError = ""
+            isRefreshingInventory = false
+            return
+        }
         guard model.hasHanasandAuth else {
             inventorySnapshot = nil
             inventoryError = ""

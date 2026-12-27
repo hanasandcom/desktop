@@ -22,6 +22,7 @@ class FollowUp {
 class ChatStore extends ChangeNotifier {
   ChatStore._(this.session);
   final DesktopSession session;
+  double visualReviewTargetScrollOffset = 0;
   final historyChanges = ChangeNotifier();
 
   @override
@@ -256,7 +257,7 @@ class ChatStore extends ChangeNotifier {
     if (_users == 1 && !_ended) {
       scheduleMicrotask(() {
         if (!_needed) return;
-        _connect();
+        if (!session.isVisualReview) _connect();
         _watchObserver();
         if (pending == null) reload();
       });
