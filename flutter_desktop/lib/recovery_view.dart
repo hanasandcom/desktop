@@ -119,8 +119,9 @@ class _RecoveryPageState extends State<_RecoveryPage> {
         isDense: true,
         filled: true,
         fillColor: theme.field,
+        constraints: const BoxConstraints(minHeight: 56),
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
         enabledBorder: border(theme.divider),
         disabledBorder: border(theme.divider),
         focusedBorder: border(theme.textSecondary));
@@ -214,7 +215,7 @@ class _RecoveryPageState extends State<_RecoveryPage> {
                                     enabled: !busy,
                                     autocorrect: false,
                                     style: TextStyle(
-                                        color: theme.text, fontSize: 16),
+                                        color: theme.text, fontSize: 17),
                                     decoration: input(tr(
                                         'Username', 'Brukernavn', 'Usuario')),
                                     onChanged: (_) => setState(() {
@@ -243,7 +244,7 @@ class _RecoveryPageState extends State<_RecoveryPage> {
                                     enabled: !busy,
                                     obscureText: true,
                                     style: TextStyle(
-                                        color: theme.text, fontSize: 16),
+                                        color: theme.text, fontSize: 17),
                                     textInputAction: TextInputAction.next,
                                     decoration: input(tr('New password',
                                         'Nytt passord', 'Nueva contraseña'))),

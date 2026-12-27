@@ -12,6 +12,8 @@ void main() {
     await tester.tap(find.byTooltip('Forgot password?'));
     await tester.pumpAndSettle();
 
+    expect(tester.getSize(find.byType(TextField).first).height, 56);
+
     final sendCode = find.widgetWithText(OutlinedButton, 'Send code');
     expect(tester.getSize(sendCode).height, 40);
 

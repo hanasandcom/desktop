@@ -15,7 +15,7 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: color));
     return SizedBox(
-      height: 48,
+      height: 56,
       child: TextField(
         key: ValueKey(secret ? 'login-password' : 'login-identifier'),
         controller: controller,
@@ -33,7 +33,7 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
               }
             : null,
         style: TextStyle(
-            color: theme.text, fontSize: 16, fontWeight: FontWeight.w500),
+            color: theme.text, fontSize: 17, fontWeight: FontWeight.w500),
         decoration: InputDecoration(
           hintText: label,
           hintStyle: TextStyle(color: theme.textSecondary),
@@ -41,7 +41,7 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
           fillColor: theme.field,
           isDense: true,
           contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
           enabledBorder: border(theme.divider),
           disabledBorder: border(theme.divider),
           focusedBorder: border(theme.textSecondary.withValues(alpha: .82)),
@@ -348,7 +348,7 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: color));
     return SizedBox(
-      height: 48,
+      height: 56,
       child: TextField(
         controller: controller,
         focusNode: focusNode,
@@ -373,7 +373,7 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
         onSubmitted: secret || numeric ? (_) => state.createAccount() : null,
         onChanged: (_) => state.signupFieldChanged(),
         style: TextStyle(
-            color: theme.text, fontSize: 16, fontWeight: FontWeight.w500),
+            color: theme.text, fontSize: 17, fontWeight: FontWeight.w500),
         decoration: InputDecoration(
           hintText: label,
           hintStyle: TextStyle(color: theme.textSecondary),
@@ -381,7 +381,7 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
           fillColor: theme.field,
           isDense: true,
           contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
           enabledBorder: border(theme.divider),
           disabledBorder: border(theme.divider),
           focusedBorder: border(theme.textSecondary.withValues(alpha: .82)),
