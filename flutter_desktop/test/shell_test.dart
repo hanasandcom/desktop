@@ -104,6 +104,40 @@ void main() {
     expect(card.top, closeTo(279, 2));
   });
 
+  testWidgets('Sign-up placement matches the Swift 1080x752 reference',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1080, 752);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Create an account'));
+    await tester.pumpAndSettle();
+
+    final card = tester.getRect(find.byKey(const ValueKey('signup-card')));
+    expect(card.width, 448);
+    expect(card.top, closeTo(295, 3));
+  });
+
+  testWidgets('Recovery placement matches the Swift 1080x752 reference',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1080, 752);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Forgot password?'));
+    await tester.pumpAndSettle();
+
+    final card = tester.getRect(find.byKey(const ValueKey('recovery-card')));
+    expect(card.width, 448);
+    expect(card.top, closeTo(291, 3));
+  });
+
   testWidgets('Signed-out Return advances and validates missing credentials',
       (tester) async {
     SharedPreferences.setMockInitialValues({});

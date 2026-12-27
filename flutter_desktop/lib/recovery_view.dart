@@ -151,9 +151,14 @@ class _RecoveryPageState extends State<_RecoveryPage> {
                           .clamp(0, double.infinity)
                           .toDouble()),
                   child: Center(
-                      child: ConstrainedBox(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                            top: ((limits.maxHeight - 600).clamp(0, 152) * .368)
+                                .toDouble()),
+                        child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 448),
                     child: DecoratedBox(
+                      key: const ValueKey('recovery-card'),
                       decoration: ShapeDecoration(
                           color: theme.card,
                           shape: RoundedSuperellipseBorder(
@@ -281,7 +286,7 @@ class _RecoveryPageState extends State<_RecoveryPage> {
                             ]),
                       ),
                     ),
-                  )),
+                  ))),
                 ),
               )),
     );

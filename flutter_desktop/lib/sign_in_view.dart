@@ -406,7 +406,12 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
                       .clamp(0, double.infinity)
                       .toDouble()),
               child: Center(
-                  child: ConstrainedBox(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                        top: (bounds.maxHeight - 600)
+                            .clamp(0, 152)
+                            .toDouble()),
+                    child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 448),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text('Hanasand',
@@ -427,6 +432,7 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
                       child: const SizedBox(width: 44, height: 1)),
                   const SizedBox(height: 30),
                   DecoratedBox(
+                    key: const ValueKey('signup-card'),
                     decoration: ShapeDecoration(
                         color: theme.card,
                         shape: RoundedSuperellipseBorder(
@@ -642,7 +648,7 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
                     ),
                   ),
                 ]),
-              )),
+              ))),
             ),
           ));
 }
