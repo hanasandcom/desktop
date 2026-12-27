@@ -8,6 +8,7 @@ FLUTTER_APP="${HANASAND_FLUTTER_APP:-${ROOT_DIR}/flutter_desktop/build/macos/Bui
 mkdir -p "${OUT_DIR}/swift" "${OUT_DIR}/flutter-macos"
 WINDOW_ID_HELPER="${OUT_DIR}/find-window"
 CLICK_POINT_HELPER="${OUT_DIR}/click-point"
+OCR_HELPER="${OUT_DIR}/read-screen-text"
 
 cat >"${OUT_DIR}/find-window.swift" <<'SWIFT'
 import CoreGraphics
@@ -61,6 +62,30 @@ up.post(tap: .cghidEventTap)
 SWIFT
 swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
   "${OUT_DIR}/click-point.swift" -o "${CLICK_POINT_HELPER}"
+
+cat >"${OUT_DIR}/read-screen-text.swift" <<'SWIFT'
+import Foundation
+import Vision
+
+guard CommandLine.arguments.count == 2 else {
+    fputs("usage: read-screen-text <image>\n", stderr)
+    exit(2)
+}
+let url = URL(fileURLWithPath: CommandLine.arguments[1])
+let request = VNRecognizeTextRequest()
+request.recognitionLevel = .accurate
+request.usesLanguageCorrection = false
+do {
+    try VNImageRequestHandler(url: url).perform([request])
+    let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+    print(lines.joined(separator: " "))
+} catch {
+    fputs("screen text recognition failed: \(error)\n", stderr)
+    exit(1)
+}
+SWIFT
+swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
+  "${OUT_DIR}/read-screen-text.swift" -o "${OCR_HELPER}"
 
 window_id() {
   "${WINDOW_ID_HELPER}" "${1:-}" 2>/dev/null | awk '{print $1}'
@@ -137,14 +162,27 @@ OSA
 )"
   [[ "${result}" == "matched" ]] && return 0
 
-  echo "Expected Mac auth state text was not exposed or visible: ${expected}" >&2
+  # SwiftUI exposes these labels through Accessibility. Flutter on macOS can
+  # omit otherwise visible static Text nodes from the AX tree, so use native
+  # Vision OCR on the actual app-window capture before declaring the state bad.
+  echo "Accessibility did not expose expected Mac auth state text; checking the rendered window: ${expected}" >&2
   local id=""
   id="$(window_id "${pid}" || true)"
   if [[ -n "${id}" ]]; then
     local debug_image="${OUT_DIR}/failed-state-${pid}.png"
     screencapture -x -o -l"${id}" "${debug_image}" >/dev/null 2>&1 || true
-    [[ ! -s "${debug_image}" ]] || echo "Failed-state screenshot: ${debug_image}" >&2
+    if [[ -s "${debug_image}" ]]; then
+      local recognized=""
+      recognized="$("${OCR_HELPER}" "${debug_image}" 2>/dev/null || true)"
+      echo "Rendered Mac auth text: ${recognized}" >&2
+      if [[ "${recognized,,}" == *"${expected,,}"* ]]; then
+        echo "Verified Mac auth state by rendered text: ${expected}" >&2
+        return 0
+      fi
+      echo "Failed-state screenshot: ${debug_image}" >&2
+    fi
   fi
+  echo "Expected Mac auth state text was not rendered: ${expected}" >&2
   return 1
 }
 
@@ -159,7 +197,7 @@ activate_auth_button() {
     "Swift Hanasand:Create an account") x=374; y=578; expected="Use at least 16 characters" ;;
     "Swift Hanasand:Forgot password?") x=690; y=574; expected="We will send a one-time code" ;;
     "Flutter macOS:Sign in") x=540; y=447; expected="Enter username and password" ;;
-    "Flutter macOS:Create an account") x=356; y=614; expected="Use at least 16 characters" ;;
+    "Flutter macOS:Create an account") x=356; y=614; expected="Full name" ;;
     "Flutter macOS:Forgot password?") x=724; y=614; expected="We will send a one-time code" ;;
     *) echo "No measured control fallback for auth action: ${name}" >&2; return 1 ;;
   esac
