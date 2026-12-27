@@ -85,91 +85,59 @@ end run
 OSA
 }
 
-click_accessible_button() {
-  local pid="$1" name="$2"
-  osascript - "$pid" "$name" <<'OSA'
+wait_for_visible_text() {
+  local pid="$1" expected="$2" result
+  result="$(osascript - "${pid}" "${expected}" <<'OSA'
 on run argv
   set targetPID to (item 1 of argv) as integer
-  set targetName to item 2 of argv
+  set expectedText to item 2 of argv
   tell application "System Events"
     set targetProcess to first application process whose unix id is targetPID
-    set frontmost of targetProcess to true
-    set lastError to "button was not exposed by Accessibility"
-    repeat 6 times
+    repeat 35 times
       if exists window 1 of targetProcess then
         try
-          -- SwiftUI often nests controls several containers below its top-level
-          -- window. Looking only at `buttons of window 1` misses these controls
-          -- even though VoiceOver exposes them to users.
-          set candidateElements to entire contents of window 1 of targetProcess
-          repeat with candidateButton in candidateElements
-            set candidateName to ""
-            set candidateDescription to ""
-            set candidateRole to ""
+          set candidates to entire contents of window 1 of targetProcess
+          repeat with candidate in candidates
+            set candidateText to ""
             try
-              set candidateRole to role of candidateButton
-            end try
-            if candidateRole is not "AXButton" then
-              -- Some SwiftUI buttons are bridged as generic AX elements.
-              -- Their accessible label is still authoritative, so inspect it.
-              set candidateRole to ""
-            end if
-            try
-              set candidateName to name of candidateButton
-            end try
-            try
-              set candidateDescription to description of candidateButton
+              set candidateText to (name of candidate) as text
             end try
             ignoring case
-              set matchesTarget to candidateName is targetName or candidateDescription is targetName
+              if candidateText contains expectedText then return "matched"
             end ignoring
-            if matchesTarget and (candidateRole is "AXButton" or candidateName is not "" or candidateDescription is not "") then
-              try
-                perform action "AXPress" of candidateButton
-                return
-              on error actionError
-                set lastError to actionError
-              end try
-              try
-                click candidateButton
-                return
-              on error clickError
-                set lastError to clickError
-              end try
-            end if
           end repeat
-        on error lookupError
-          set lastError to lookupError
         end try
       end if
       delay 0.2
     end repeat
   end tell
-  error "Could not activate accessible button " & targetName & ": " & lastError
+  return "not found"
 end run
 OSA
+)"
+  [[ "${result}" == "matched" ]] || {
+    echo "Expected Mac auth state text was not exposed: ${expected}" >&2
+    return 1
+  }
 }
 
 activate_auth_button() {
-  local pid="$1" owner="$2" name="$3" x="" y=""
-  if click_accessible_button "${pid}" "${name}" >/dev/null 2>&1; then
-    return 0
-  fi
-  # Some SwiftUI controls are missing from System Events' AX tree on hosted
-  # macOS. Use the same fixed 1080x752 native window and click the measured
-  # control center; no credentials or network requests are entered.
+  local pid="$1" owner="$2" name="$3" x="" y="" expected=""
+  # Always use the measured control center. AXPress can return success on a
+  # SwiftUI link without changing state, which previously mislabeled sign-in
+  # frames as signup. Verify a unique next-state label before saving the frame.
   activate_and_size "${pid}"
   case "${owner}:${name}" in
-    "Swift Hanasand:Sign in") x=540; y=420 ;;
-    "Swift Hanasand:Create an account") x=386; y=574 ;;
-    "Swift Hanasand:Forgot password?") x=690; y=574 ;;
-    "Flutter macOS:Sign in") x=540; y=383 ;;
-    "Flutter macOS:Create an account") x=356; y=550 ;;
-    "Flutter macOS:Forgot password?") x=724; y=550 ;;
+    "Swift Hanasand:Sign in") x=540; y=420; expected="Enter username and password" ;;
+    "Swift Hanasand:Create an account") x=386; y=574; expected="Full name" ;;
+    "Swift Hanasand:Forgot password?") x=690; y=574; expected="We will send a one-time code" ;;
+    "Flutter macOS:Sign in") x=540; y=383; expected="Enter username and password" ;;
+    "Flutter macOS:Create an account") x=356; y=550; expected="Full name" ;;
+    "Flutter macOS:Forgot password?") x=724; y=550; expected="We will send a one-time code" ;;
     *) echo "No measured control fallback for auth action: ${name}" >&2; return 1 ;;
   esac
   "${CLICK_POINT_HELPER}" "$((40 + x))" "$((40 + y))"
-  sleep 0.35
+  wait_for_visible_text "${pid}" "${expected}"
 }
 
 capture_state() {
