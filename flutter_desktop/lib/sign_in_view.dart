@@ -79,13 +79,13 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
               child: Center(
                   child: Padding(
                     padding: EdgeInsets.only(
-                        top: ((bounds.maxHeight - 600).clamp(0, 152) * .967)
+                        top: ((bounds.maxHeight - 600).clamp(0, 152) * .88)
                             .toDouble()),
                     child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 448),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Transform.translate(
-                    offset: const Offset(0, 6),
+                    offset: const Offset(0, 7),
                     child: Text(
                       'Hanasand',
                       style: TextStyle(
@@ -422,7 +422,7 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
                 constraints: const BoxConstraints(maxWidth: 448),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Transform.translate(
-                    offset: const Offset(0, 6),
+                    offset: const Offset(0, 7),
                     child: Text(
                       'Hanasand',
                       style: TextStyle(
