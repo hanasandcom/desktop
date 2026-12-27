@@ -65,7 +65,7 @@ gchar* next_token(Capture* capture, const char* prefix) {
 
 void fail_call(FlMethodCall* call, const char* code, const char* message) {
   fl_method_call_respond_error(call, code, message, nullptr, nullptr);
-  fl_method_call_unref(call);
+  g_object_unref(call);
 }
 
 void finish_portal_screenshot(FlMethodCall* call, const gchar* uri) {
@@ -98,7 +98,7 @@ void finish_portal_screenshot(FlMethodCall* call, const gchar* uri) {
       reinterpret_cast<const uint8_t*>(buffer), png_length);
   g_free(buffer);
   fl_method_call_respond_success(call, value, nullptr);
-  fl_method_call_unref(call);
+  g_object_unref(call);
 }
 
 struct PortalResponse {
@@ -154,7 +154,8 @@ void capture_screen_wayland(Capture* capture, FlMethodCall* call) {
   }
   g_autofree gchar* token = next_token(capture, "shot");
   g_autofree gchar* path = request_path(capture->portal, token);
-  auto* response = new PortalResponse{capture_ref(capture), fl_method_call_ref(call),
+  auto* response = new PortalResponse{capture_ref(capture),
+                                      FL_METHOD_CALL(g_object_ref(call)),
                                       g_strdup(path), 0};
   response->subscription = g_dbus_connection_signal_subscribe(
       capture->portal, kPortalName, kRequestInterface, "Response", path,
