@@ -243,7 +243,10 @@ launch_app() {
       return 1
     fi
     echo "Launching ${bundle} through LaunchServices (${bundle_id})" | tee -a "${log}" >&2
-    if ! /usr/bin/open -na "${bundle}" >>"${log}" 2>&1; then
+    # Flutter normally enters fullscreen at launch. The screenshot matrix must
+    # compare a resizable app window at the same logical size as the Swift
+    # reference, so disable that launch behavior in this capture-only process.
+    if ! /usr/bin/open -na "${bundle}" --args --windowed >>"${log}" 2>&1; then
       echo "LaunchServices could not open ${bundle}" >&2
       cat "${log}" >&2
       return 1
