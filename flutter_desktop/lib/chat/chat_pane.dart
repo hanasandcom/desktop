@@ -17,6 +17,7 @@ import 'chat_power.dart';
 import 'chat_markdown.dart';
 import 'chat_store.dart';
 
+part 'chat_agents.dart';
 part 'chat_history.dart';
 part 'chat_queue.dart';
 
@@ -231,6 +232,19 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
     final targets = line.targets;
     final thread = store.selected;
     final source = store;
+    bool targetIsCurrent(String id) {
+      final now = source.selected;
+      return mounted &&
+          attached &&
+          source == store &&
+          now != null &&
+          now.id == thread?.id &&
+          now.lines[line.id]?.targets.any((t) =>
+                  t['type'] == 'vm' &&
+                  t['id'] == id &&
+                  t['canManage'] == true) ==
+              true;
+    }
     final pages = widget.navigate == null || line.pending || line.failed
         ? <Destination>{}
         : line.destinations.intersection(widget.destinations);
@@ -238,7 +252,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (line.images.isNotEmpty) ChatImages(line.images, store.library),
-          if (line.content.isNotEmpty) ChatMarkdown(line.content),
+          _AgentMessage(line),
           if (targets.isNotEmpty)
             ChatTargets(targets,
                 key: ObjectKey(line),
@@ -246,20 +260,13 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                         thread.writable &&
                         widget.destinations.contains(Destination.infra)
                     ? (id) => ChatVmActions.of(source.session)
-                            .open(context, source.session, id, () {
-                          final now = source.selected;
-                          return mounted &&
-                              attached &&
-                              source == store &&
-                              now != null &&
-                              now.writable &&
-                              now.id == thread.id &&
-                              now.lines[line.id]?.targets.any((t) =>
-                                      t['type'] == 'vm' &&
-                                      t['id'] == id &&
-                                      t['canManage'] == true) ==
-                                  true;
-                        })
+                            .open(context, source.session, id,
+                                () => thread.writable && targetIsCurrent(id))
+                    : null,
+                console: thread != null &&
+                        widget.destinations.contains(Destination.infra)
+                    ? (id) => ChatVmActions.of(source.session).openConsole(
+                        context, source.session, id, () => targetIsCurrent(id))
                     : null,
                 open: widget.destinations.contains(Destination.infra) &&
                         widget.navigate != null

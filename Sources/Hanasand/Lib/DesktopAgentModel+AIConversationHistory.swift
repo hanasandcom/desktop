@@ -184,7 +184,9 @@ extension DesktopAgentModel {
             } else {
                 targets = []
             }
-            return AIToolActivity(id: id, label: label, state: state, targets: Array(targets.prefix(100)))
+            var activity = AIToolActivity(id: id, label: label, state: state, targets: Array(targets.prefix(100)))
+            if case .string(let reply)? = object["reply"] { activity.reply = reply }
+            return activity
         }
     }
 
@@ -280,6 +282,7 @@ extension DesktopAgentModel {
                 .object([
                     "id": .string(activity.id),
                     "label": .string(activity.label),
+                    "reply": activity.reply.map(DesktopAIJSONValue.string) ?? .null,
                     "state": .string(activity.state),
                     "targets": .array(activity.targets.map { target in
                         .object([

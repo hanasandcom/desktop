@@ -112,4 +112,5 @@ struct AIToolActivity: Identifiable, Equatable {
     var label: String
     var state: String
     var targets: [AIToolActivityTarget]
+    var reply: String? = nil
 }

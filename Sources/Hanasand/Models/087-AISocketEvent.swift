@@ -29,6 +29,7 @@ struct AISocketEvent: Decodable {
     let content: String?
     let error: String?
     let toolId: String?
+    let agentReply: String?
     let toolProgressLabel: String?
     let toolState: String?
     let toolTargets: [AISocketToolTarget]?

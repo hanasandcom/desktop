@@ -143,8 +143,12 @@ class ChatLine {
     if (meta is ChatJson && !user && !failed) {
       line.readArtifacts(meta['artifacts']);
       for (final activity in rows(meta['toolActivities']).take(80)) {
-        line._record(activity['id'], activity['state'],
-            activity['label'] ?? activity['name'], activity['targets']);
+        line._record(
+            activity['id'],
+            activity['state'],
+            activity['label'] ?? activity['name'],
+            activity['targets'],
+            activity['reply']);
       }
     }
     final attachments = meta is Map ? meta['files'] : row['files'];
@@ -160,11 +164,11 @@ class ChatLine {
         ? progressText(event['toolProgressLabel'])
         : '';
     _record(event['toolId'], event['toolState'], event['toolProgressLabel'],
-        event['toolTargets']);
+        event['toolTargets'], event['agentReply']);
   }
 
-  void _record(
-      Object? rawId, Object? rawState, Object? rawLabel, Object? rawTargets) {
+  void _record(Object? rawId, Object? rawState, Object? rawLabel,
+      Object? rawTargets, Object? reply) {
     final id = text(rawId);
     if (!RegExp(r'^[a-zA-Z0-9_.:-]{1,160}$').hasMatch(id)) return;
     final targets = safeTargets(rawTargets);
@@ -178,6 +182,7 @@ class ChatLine {
       return;
     activities[id] = {
       'id': id,
+      if (reply is String && id.startsWith('agent-')) 'reply': reply,
       'label': safe.isEmpty ? 'Working' : safe,
       'state': state,
       if (targets.isNotEmpty)

@@ -25,8 +25,10 @@ struct AIMessageBubble: View {
         }
     }
 
+    private var team: AgentTeam { AgentTeam(message) }
+
     private var showsMessageText: Bool {
-        let text = message.content.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = team.content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return false }
         guard message.role == .assistant else { return true }
         if message.artifacts.contains(where: { $0.kind == "visualization" && $0.title == text }) { return false }
@@ -43,7 +45,7 @@ struct AIMessageBubble: View {
                     if message.role == .assistant && message.isPending {
                         AIWorkingProgressView(message: message)
                     } else if showsMessageText {
-                        AIMessageContentView(content: message.content, isError: message.isError,
+                        AIMessageContentView(content: team.content, isError: message.isError,
                                              rendersMarkdown: message.role == .assistant)
                             .padding(message.role == .user ? 14 : 0)
                             .background {
@@ -53,6 +55,9 @@ struct AIMessageBubble: View {
                                         .strokeBorder(theme.divider, lineWidth: 1)
                                 }
                             }
+                    }
+                    if message.role == .assistant && !team.workers.isEmpty {
+                        AgentProfiles(team: team)
                     }
                     if message.role == .user && !message.attachments.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {

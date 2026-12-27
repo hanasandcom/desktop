@@ -374,7 +374,7 @@ extension DesktopAgentModel {
             )
         }
         let state = ["completed", "error"].contains(event.toolState ?? "") ? event.toolState! : "running"
-        let activity = AIToolActivity(id: activityID, label: String(label.prefix(120)), state: state, targets: Array(targets))
+        let activity = AIToolActivity(id: activityID, label: String(label.prefix(120)), state: state, targets: Array(targets), reply: event.agentReply)
         if let activityIndex = aiMessages[index].toolActivities.firstIndex(where: { $0.id == activityID }) {
             aiMessages[index].toolActivities[activityIndex] = activity
         } else {
