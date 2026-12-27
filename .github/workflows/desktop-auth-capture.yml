@@ -102,3 +102,39 @@ jobs:
           path: ${{ runner.temp }}\auth-captures\windows
           if-no-files-found: warn
           retention-days: 30
+  assemble:
+    if: ${{ success() }}
+    needs: [macos, linux, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install PDF assembly dependency
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-pil
+      - uses: actions/download-artifact@v4
+        with:
+          name: auth-captures-macos-${{ github.sha }}
+          path: ${{ runner.temp }}/comparison/macos
+      - uses: actions/download-artifact@v4
+        with:
+          name: auth-captures-linux-${{ github.sha }}
+          path: ${{ runner.temp }}/comparison/linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: auth-captures-windows-${{ github.sha }}
+          path: ${{ runner.temp }}/comparison/windows
+      - name: Assemble initial signed-out auth comparison
+        run: |
+          python3 scripts/assemble-auth-matrix.py \
+            "$RUNNER_TEMP/comparison" \
+            "$RUNNER_TEMP/auth-screenshot-matrix-initial.pdf"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auth-screenshot-matrix-initial-${{ github.sha }}
+          path: ${{ runner.temp }}/auth-screenshot-matrix-initial.pdf
+          if-no-files-found: error
+          retention-days: 30
