@@ -215,12 +215,23 @@ launch_app() {
   # its real PID through System Events; keep the Swift reference on direct exec.
   if [[ "${app_bin}" == *.app/Contents/MacOS/* ]]; then
     local bundle="${app_bin%%.app/Contents/MacOS/*}.app" bundle_id="" app_pid=""
-    bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
-      "${bundle}/Contents/Info.plist")"
-    echo "Launching ${bundle} through LaunchServices (${bundle_id})" >>"${log}"
-    /usr/bin/open -n "${bundle}" >>"${log}" 2>&1 || return 1
+    if ! bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
+      "${bundle}/Contents/Info.plist" 2>>"${log}")"; then
+      echo "Could not read CFBundleIdentifier from ${bundle}" >&2
+      cat "${log}" >&2
+      return 1
+    fi
+    echo "Launching ${bundle} through LaunchServices (${bundle_id})" | tee -a "${log}" >&2
+    if ! /usr/bin/open -na "${bundle}" >>"${log}" 2>&1; then
+      echo "LaunchServices could not open ${bundle}" >&2
+      cat "${log}" >&2
+      return 1
+    fi
     for _ in $(seq 1 40); do
       app_pid="$(osascript -e "tell application \"System Events\" to get unix id of first application process whose bundle identifier is \"${bundle_id}\"" 2>/dev/null || true)"
+      if [[ ! "${app_pid}" =~ ^[0-9]+$ ]]; then
+        app_pid="$(ps -axo pid=,command= | awk -v path="${app_bin}" '$2 == path {print $1; exit}')"
+      fi
       if [[ "${app_pid}" =~ ^[0-9]+$ ]] && kill -0 "${app_pid}" 2>/dev/null; then
         CAPTURE_PID="${app_pid}"
         return 0
@@ -229,6 +240,7 @@ launch_app() {
     done
     echo "LaunchServices did not expose a live process for ${bundle_id}" >>"${log}"
     pgrep -fl "${bundle_id}|${app_bin##*/}" >>"${log}" 2>&1 || true
+    cat "${log}" >&2
     return 1
   fi
   "${app_bin}" >"${log}" 2>&1 &
