@@ -7,6 +7,7 @@ SWIFT_BIN="${HANASAND_SWIFT_BIN:-${ROOT_DIR}/.build/release/Hanasand}"
 FLUTTER_APP="${HANASAND_FLUTTER_APP:-${ROOT_DIR}/flutter_desktop/build/macos/Build/Products/Release/hanasand_desktop.app}"
 mkdir -p "${OUT_DIR}/swift" "${OUT_DIR}/flutter-macos"
 WINDOW_ID_HELPER="${OUT_DIR}/find-window"
+CLICK_POINT_HELPER="${OUT_DIR}/click-point"
 
 cat >"${OUT_DIR}/find-window.swift" <<'SWIFT'
 import CoreGraphics
@@ -30,6 +31,32 @@ SWIFT
 mkdir -p "${OUT_DIR}/clang-module-cache"
 swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
   "${OUT_DIR}/find-window.swift" -o "${WINDOW_ID_HELPER}"
+
+cat >"${OUT_DIR}/click-point.swift" <<'SWIFT'
+import CoreGraphics
+import Foundation
+
+guard CommandLine.arguments.count == 3,
+      let x = Double(CommandLine.arguments[1]),
+      let y = Double(CommandLine.arguments[2]) else {
+    fputs("usage: click-point <screen-x> <screen-y>\n", stderr)
+    exit(2)
+}
+let point = CGPoint(x: x, y: y)
+guard let source = CGEventSource(stateID: .combinedSessionState),
+      let down = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown,
+                         mouseCursorPosition: point, mouseButton: .left),
+      let up = CGEvent(mouseEventSource: source, mouseType: .leftMouseUp,
+                       mouseCursorPosition: point, mouseButton: .left) else {
+    fputs("could not create mouse events\n", stderr)
+    exit(1)
+}
+down.post(tap: .cghidEventTap)
+Thread.sleep(forTimeInterval: 0.08)
+up.post(tap: .cghidEventTap)
+SWIFT
+swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
+  "${OUT_DIR}/click-point.swift" -o "${CLICK_POINT_HELPER}"
 
 window_id() {
   "${WINDOW_ID_HELPER}" "${1:-}" 2>/dev/null
@@ -58,34 +85,6 @@ end run
 OSA
 }
 
-key_tab() {
-  local pid="$1"
-  osascript - "$pid" <<'OSA'
-on run argv
-  set targetPID to (item 1 of argv) as integer
-  tell application "System Events"
-    set targetProcess to first application process whose unix id is targetPID
-    set frontmost of targetProcess to true
-    key code 48
-  end tell
-end run
-OSA
-}
-
-key_return() {
-  local pid="$1"
-  osascript - "$pid" <<'OSA'
-on run argv
-  set targetPID to (item 1 of argv) as integer
-  tell application "System Events"
-    set targetProcess to first application process whose unix id is targetPID
-    set frontmost of targetProcess to true
-    key code 36
-  end tell
-end run
-OSA
-}
-
 click_accessible_button() {
   local pid="$1" name="$2"
   osascript - "$pid" "$name" <<'OSA'
@@ -96,7 +95,7 @@ on run argv
     set targetProcess to first application process whose unix id is targetPID
     set frontmost of targetProcess to true
     set lastError to "button was not exposed by Accessibility"
-    repeat 30 times
+    repeat 6 times
       if exists window 1 of targetProcess then
         try
           -- SwiftUI often nests controls several containers below its top-level
@@ -149,6 +148,28 @@ on run argv
   error "Could not activate accessible button " & targetName & ": " & lastError
 end run
 OSA
+}
+
+activate_auth_button() {
+  local pid="$1" owner="$2" name="$3" x="" y=""
+  if click_accessible_button "${pid}" "${name}" >/dev/null 2>&1; then
+    return 0
+  fi
+  # Some SwiftUI controls are missing from System Events' AX tree on hosted
+  # macOS. Use the same fixed 1080x752 native window and click the measured
+  # control center; no credentials or network requests are entered.
+  activate_and_size "${pid}"
+  case "${owner}:${name}" in
+    "Swift Hanasand:Sign in") x=540; y=420 ;;
+    "Swift Hanasand:Create an account") x=386; y=574 ;;
+    "Swift Hanasand:Forgot password?") x=690; y=574 ;;
+    "Flutter macOS:Sign in") x=540; y=383 ;;
+    "Flutter macOS:Create an account") x=356; y=550 ;;
+    "Flutter macOS:Forgot password?") x=724; y=550 ;;
+    *) echo "No measured control fallback for auth action: ${name}" >&2; return 1 ;;
+  esac
+  "${CLICK_POINT_HELPER}" "$((40 + x))" "$((40 + y))"
+  sleep 0.35
 }
 
 capture_state() {
@@ -218,7 +239,7 @@ capture_three_states() {
   pid="${CAPTURE_PID}"
   capture_checked "${owner}" "${pid}" "${out}/sign-in.png" "${log}"
   # Click the named primary action; an empty form only shows local validation.
-  click_accessible_button "${pid}" "Sign in"
+  activate_auth_button "${pid}" "${owner}" "Sign in"
   sleep 0.5
   capture_checked "${owner}" "${pid}" "${out}/sign-in-empty-error.png" "${log}"
   kill "${pid}" >/dev/null 2>&1 || true
@@ -227,7 +248,7 @@ capture_three_states() {
   : >"${log}"
   launch_app "${app_bin}" "${log}"
   pid="${CAPTURE_PID}"
-  click_accessible_button "${pid}" "Create an account"
+  activate_auth_button "${pid}" "${owner}" "Create an account"
   sleep 0.8
   capture_checked "${owner}" "${pid}" "${out}/sign-up.png" "${log}"
   kill "${pid}" >/dev/null 2>&1 || true
@@ -236,7 +257,7 @@ capture_three_states() {
   : >"${log}"
   launch_app "${app_bin}" "${log}"
   pid="${CAPTURE_PID}"
-  click_accessible_button "${pid}" "Forgot password?"
+  activate_auth_button "${pid}" "${owner}" "Forgot password?"
   sleep 0.8
   capture_checked "${owner}" "${pid}" "${out}/recovery-code.png" "${log}"
   kill "${pid}" >/dev/null 2>&1 || true
