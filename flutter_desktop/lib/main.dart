@@ -167,10 +167,17 @@ class _DesktopShellState extends State<DesktopShell> {
   @override
   void initState() {
     super.initState();
-    if (widget.visualReviewRoute == 'help') {
+    final reviewPage = switch (widget.visualReviewRoute) {
+      'shared-album' => Destination.sharedAlbum,
+      'file-preview' => Destination.cdnFile,
+      'help' => Destination.help,
+      'service-status' => Destination.status,
+      _ => null,
+    };
+    if (reviewPage != null) {
       browsingPublicPages = true;
-      current = Destination.help;
-      visited.add(Destination.help);
+      current = reviewPage;
+      visited.add(reviewPage);
     }
     for (final group in _groups.entries) {
       if (group.value.contains(current)) collapsed.remove(group.key);
@@ -227,6 +234,15 @@ class _DesktopShellState extends State<DesktopShell> {
       (page != Destination.logs || session?.organization == logsOrganization);
   void select(Destination next) => setState(() {
         if (!available(next)) return;
+        // A public deep link can arrive while the app is still showing the
+        // standalone sign-in card. Move into the shared public shell before
+        // selecting it so albums, file previews, Help, and status all retain
+        // the same sidebar and top navigation as ordinary public browsing.
+        if (session == null &&
+            !next.requiresSession &&
+            next != Destination.settings) {
+          browsingPublicPages = true;
+        }
         if (next == Destination.chat) {
           showHistory = true;
           sidebarQuery.clear();

@@ -183,27 +183,33 @@ void main() {
     }
   });
 
-  testWidgets('native review route opens the real public Help shell',
+  testWidgets('public deep-link review routes share the same sidebar shell',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1080, 752);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance(),
-        visualReviewRoute: 'help'));
-    await tester.pumpAndSettle();
-    expect(find.byType(HelpPane), findsOneWidget);
-    expect(find.text('Sign in'), findsNothing);
-    final sidebar = find.byType(DesktopSidebar);
-    for (final label in [
-      'Shared album',
-      'File preview',
-      'Help',
-      'Service status',
-    ]) {
-      expect(find.descendant(of: sidebar, matching: find.text(label)),
-          findsOneWidget);
+    final preferences = await SharedPreferences.getInstance();
+    for (final route in ['shared-album', 'file-preview', 'help']) {
+      await tester.pumpWidget(DesktopApp(preferences,
+          key: ValueKey(route), visualReviewRoute: route));
+      await tester.pumpAndSettle();
+      expect(find.byType(DesktopSidebar), findsOneWidget,
+          reason: '$route must enter the common public navigation shell');
+      expect(find.text('Sign in'), findsNothing);
+      final sidebar = find.byType(DesktopSidebar);
+      for (final label in [
+        'Shared album',
+        'File preview',
+        'Help',
+        'Service status',
+      ]) {
+        expect(find.descendant(of: sidebar, matching: find.text(label)),
+            findsOneWidget,
+            reason: '$label must stay available from $route');
+      }
+      if (route == 'help') expect(find.byType(HelpPane), findsOneWidget);
     }
   });
 
