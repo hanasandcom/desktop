@@ -53,7 +53,9 @@ void main() {
     expect(find.bySemanticsLabel('Close'), findsOneWidget);
     expect(tester.getSize(find.byKey(const ValueKey('windows.content'))),
         const Size(800, 600));
-    await tester.tap(find.byKey(const ValueKey('windows.top.action')));
+    await tester.tapAt(
+        tester.getCenter(find.byKey(const ValueKey('windows.top.action'))),
+        kind: PointerDeviceKind.mouse);
     expect(topActionTapped, isTrue);
     await tester.dragFrom(const Offset(240, 16), const Offset(24, 12));
     await tester.pumpAndSettle();
