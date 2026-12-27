@@ -204,6 +204,43 @@ jobs:
         run: |
           ./packaging/build-msix.ps1
           python packaging/verify-msix.py build/Hanasand-Desktop-x64.msix --test-identity
+      - name: Probe Windows App Certification Kit on test identity
+        timeout-minutes: 12
+        continue-on-error: true
+        run: |
+          $resultDirectory = Join-Path $env:RUNNER_TEMP 'wack-test-identity'
+          New-Item -ItemType Directory -Path $resultDirectory -Force | Out-Null
+          $kitsRoot = Get-ItemPropertyValue -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots' -Name KitsRoot10 -ErrorAction SilentlyContinue
+          if (-not $kitsRoot) {
+            $kitsRoot = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10'
+          }
+          $appcert = Join-Path $kitsRoot 'App Certification Kit\appcert.exe'
+          if (-not (Test-Path -LiteralPath $appcert -PathType Leaf)) {
+            $message = "WACK_UNAVAILABLE: appcert.exe was not installed at $appcert. The unsigned test-identity MSIX received only structural validation."
+            Write-Output $message
+            Set-Content -LiteralPath (Join-Path $resultDirectory 'status.txt') -Value $message
+          } else {
+            $package = (Resolve-Path 'build\Hanasand-Desktop-x64.msix').Path
+            $report = Join-Path $resultDirectory 'report.xml'
+            Write-Output "WACK_TEST_IDENTITY_PACKAGE=$package"
+            Write-Output "WACK_EXECUTABLE=$appcert"
+            & $appcert test -appxpackagepath $package -reportoutputpath $report
+            $code = $LASTEXITCODE
+            $message = "WACK_EXIT_CODE=$code; package identity is Example.HanasandDesktopTest and is not Store-submittable."
+            Write-Output $message
+            Set-Content -LiteralPath (Join-Path $resultDirectory 'status.txt') -Value $message
+            if (Test-Path -LiteralPath $report -PathType Leaf) {
+              Write-Output "WACK_REPORT=$report"
+            }
+          }
+      - name: Upload Windows App Certification Kit result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wack-test-identity-${{ github.sha }}
+          path: ${{ runner.temp }}\wack-test-identity
+          if-no-files-found: ignore
+          retention-days: 30
       # Last step only. Build a separate test entrypoint after packaging.
       - name: Restore a disposable Windows device key in a second process
         env:
