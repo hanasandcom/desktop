@@ -206,6 +206,7 @@ try {
     } finally { Stop-Hanasand $process }
     Test-DistinctState (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory "$state.png") $state
   }
+  Test-DistinctState (Join-Path $OutputDirectory 'chat-vm-targets.png') (Join-Path $OutputDirectory 'chat-vm-targets-scrolled.png') 'chat-vm-targets-scrolled-from-first-page'
 } finally {
   Restore-CaptureDisplay $originalDisplay
 }

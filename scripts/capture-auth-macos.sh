@@ -430,6 +430,17 @@ for item in 'shared-album|Shared album' 'file-preview|File preview' 'help|Help' 
     "--hanasand-review-route=${state}"
 done
 
+for owner in swift flutter-macos; do
+  before="${OUT_DIR}/${owner}/chat-vm-targets.png"
+  after="${OUT_DIR}/${owner}/chat-vm-targets-scrolled.png"
+  changed="$(compare -metric AE "${before}" "${after}" null: 2>&1 || true)"
+  [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+    echo "${owner} scrolled VM target state did not visibly differ from the first page (changed pixels: ${changed})" >&2
+    exit 1
+  }
+  printf 'VM_TARGET_SCROLL_CHANGED_PIXELS platform=%s pixels=%s\n' "${owner}" "${changed}"
+done
+
 cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
