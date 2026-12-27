@@ -47,7 +47,7 @@ function Set-CaptureDisplay {
     if ($mode.PelsWidth -lt 1280 -or $mode.PelsHeight -lt 1024) { continue }
     if ($null -eq $best -or ($mode.PelsWidth * $mode.PelsHeight) -lt ($best.PelsWidth * $best.PelsHeight)) { $best = $mode }
   }
-  if ($null -eq $best) { throw "No supported Windows mode can fit 860x800 at y=40 (current $($current.PelsWidth)x$($current.PelsHeight))" }
+  if ($null -eq $best) { throw "No supported Windows mode can fit a 1080x752 capture at y=0 (current $($current.PelsWidth)x$($current.PelsHeight))" }
   if ([AuthCaptureNative]::ChangeDisplaySettings([ref]$best, 4) -ne 0) {
     throw "Could not switch Windows display to $($best.PelsWidth)x$($best.PelsHeight)"
   }
@@ -71,7 +71,7 @@ function Start-Hanasand {
     if ($p.MainWindowHandle -ne [IntPtr]::Zero -and $p.Responding) { break }
     if ([DateTime]::UtcNow -ge $deadline) { throw 'Desktop window did not appear' }
   } while ($true)
-  $moved = [AuthCaptureNative]::MoveWindow($p.MainWindowHandle, 40, 0, 860, 800, $true)
+  $moved = [AuthCaptureNative]::MoveWindow($p.MainWindowHandle, 40, 0, 1080, 752, $true)
   if (!$moved) { throw "MoveWindow failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
   $windowRect = [AuthCaptureNative+Rect]::new()
   $clientRect = [AuthCaptureNative+Rect]::new()
@@ -98,7 +98,7 @@ function Save-Window([System.Diagnostics.Process]$Process, [string]$Name) {
   Write-Host ("CAPTURE_GEOMETRY state={0} outer={1}x{2}+{3}+{4} client={5}x{6}" -f `
     $Name, $width, $height, $rect.Left, $rect.Top,
     ($client.Right - $client.Left), ($client.Bottom - $client.Top))
-  if ($width -lt 800 -or $height -lt 700) { throw "Unexpected Hanasand window size ${width}x${height}" }
+  if ($width -ne 1080 -or $height -ne 752) { throw "Unexpected Hanasand window size ${width}x${height}; expected 1080x752" }
   $bitmap = [System.Drawing.Bitmap]::new($width, $height)
   try {
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
@@ -145,5 +145,5 @@ try {
   Restore-CaptureDisplay $originalDisplay
 }
 
-@{capture_surface='native application window';logical_window_size=@{width=860;height=800};states=@('sign-in','sign-in-empty-error','sign-up','recovery-code')} |
+@{capture_surface='native application window';logical_window_size=@{width=1080;height=752};states=@('sign-in','sign-in-empty-error','sign-up','recovery-code')} |
   ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $OutputDirectory 'manifest.json')

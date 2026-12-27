@@ -34,8 +34,8 @@ start_app() {
     WINDOW_ID="$(wmctrl -lp | awk 'tolower($0) ~ /hanasand/ {print $1; exit}')"
     if [[ -n "${WINDOW_ID}" ]]; then
       wmctrl -ir "${WINDOW_ID}" -b remove,maximized_vert,maximized_horz || true
-      # Match the 860×800 application canvas used by the other platform captures.
-      wmctrl -ir "${WINDOW_ID}" -e 0,40,40,860,800
+      # Match Swift's minimum app window as rendered by the macOS capture runner.
+      wmctrl -ir "${WINDOW_ID}" -e 0,40,40,1080,752
       xdotool windowactivate --sync "${WINDOW_ID}"
       sleep 1
       return 0
@@ -94,5 +94,5 @@ capture recovery-code
 stop_app
 
 cat >"${OUT}/manifest.json" <<JSON
-{"capture_surface":"native application canvas","capture_size":{"width":860,"height":800},"states":["sign-in","sign-in-empty-error","sign-up","recovery-code"]}
+{"capture_surface":"native application canvas","capture_size":{"width":1080,"height":752},"states":["sign-in","sign-in-empty-error","sign-up","recovery-code"]}
 JSON

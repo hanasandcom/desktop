@@ -50,7 +50,7 @@ on run argv
       end repeat
       if exists window 1 then
         set position of window 1 to {40, 40}
-        set size of window 1 to {860, 800}
+        set size of window 1 to {1080, 752}
       end if
     end tell
   end tell
@@ -120,13 +120,37 @@ capture_checked() {
   return 1
 }
 
+launch_app() {
+  local app_bin="$1" log="$2" pid=""
+  if [[ "${app_bin}" == */Contents/MacOS/* ]]; then
+    local app_bundle="${app_bin%%/Contents/MacOS/*}"
+    if ! open -n "${app_bundle}" >/dev/null 2>"${log}"; then
+      echo "LaunchServices could not open Flutter macOS app: ${app_bundle}" >&2
+      return 1
+    fi
+    for _ in $(seq 1 40); do
+      pid="$(osascript -e 'tell application "System Events" to get unix id of first application process whose bundle identifier is "com.hanasand.hanasandDesktop"' 2>/dev/null || true)"
+      if [[ "${pid}" =~ ^[0-9]+$ ]] && kill -0 "${pid}" 2>/dev/null; then
+        CAPTURE_PID="${pid}"
+        return 0
+      fi
+      pid=""
+      sleep 0.25
+    done
+    echo "Could not find launched Flutter macOS process" >&2
+    return 1
+  fi
+  "${app_bin}" >"${log}" 2>&1 &
+  CAPTURE_PID="$!"
+}
+
 capture_three_states() {
   local app_bin="$1" owner="$2" out="$3"
   local pid=""
   local log="${out}/application.log"
   : >"${log}"
-  "${app_bin}" >"${log}" 2>&1 &
-  pid="$!"
+  launch_app "${app_bin}" "${log}"
+  pid="${CAPTURE_PID}"
   capture_checked "${owner}" "${pid}" "${out}/sign-in.png" "${log}"
   # Username is initially focused; two tabs reach the primary action. Empty-form
   # validation stays local and does not submit an authentication request.
@@ -139,8 +163,8 @@ capture_three_states() {
   wait "${pid}" >/dev/null 2>&1 || true
 
   : >"${log}"
-  "${app_bin}" >"${log}" 2>&1 &
-  pid="$!"
+  launch_app "${app_bin}" "${log}"
+  pid="${CAPTURE_PID}"
   # Initial username focus; password, primary action, Google, SSO, then Create account.
   for _ in 1 2 3 4 5; do key_tab "${pid}"; done
   key_return "${pid}"
@@ -150,8 +174,8 @@ capture_three_states() {
   wait "${pid}" >/dev/null 2>&1 || true
 
   : >"${log}"
-  "${app_bin}" >"${log}" 2>&1 &
-  pid="$!"
+  launch_app "${app_bin}" "${log}"
+  pid="${CAPTURE_PID}"
   # Initial username focus; the sixth tab reaches Forgot password?.
   for _ in 1 2 3 4 5 6; do key_tab "${pid}"; done
   key_return "${pid}"
@@ -172,7 +196,7 @@ capture_three_states "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter m
 cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
-  "logical_window_size": {"width": 860, "height": 800},
+  "logical_window_size": {"width": 1080, "height": 752},
   "states": ["sign-in", "sign-in-empty-error", "sign-up", "recovery-code"],
   "images": [
     "swift/sign-in.png", "flutter-macos/sign-in.png",

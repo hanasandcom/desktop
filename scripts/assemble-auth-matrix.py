@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 
 PLATFORMS = ("swift", "macOS", "Linux", "Windows")
-PANEL_SIZE = (860, 800)
+PANEL_SIZE = (1080, 752)
 PADDING = 24
 HEADER_HEIGHT = 58
 BACKGROUND = (16, 17, 16)
