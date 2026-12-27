@@ -83,13 +83,13 @@ void main() {
               .widget<TextField>(find.byKey(const ValueKey('login-identifier')))
               .style
               ?.fontSize,
-          11);
+          10);
       expect(
           tester
               .widget<TextField>(find.byKey(const ValueKey('login-password')))
               .style
               ?.fontSize,
-          11);
+          10);
       expect(tester.getSize(userDecoration).height, 54);
       expect(password.left, user.left);
       expect(submit.left, user.left);
@@ -287,7 +287,7 @@ void main() {
     expect(card.width, 448);
     expect(
         tester.widget<TextField>(find.byType(TextField).first).style?.fontSize,
-        12);
+        10);
     // Widget tests use different font metrics from the packaged native app;
     // exact card alignment is verified from the persisted platform captures.
     expect(card.top, greaterThan(0));
@@ -356,7 +356,7 @@ void main() {
     expect(find.widgetWithText(TextField, 'demo'), findsOneWidget);
     expect(
         tester.widget<TextField>(find.byType(TextField).first).style?.fontSize,
-        12);
+        10);
     final codeInput = find.byKey(const ValueKey('recovery-code'));
     expect(codeInput, findsOneWidget);
     expect(tester.widget<TextField>(codeInput).enabled, isTrue);
