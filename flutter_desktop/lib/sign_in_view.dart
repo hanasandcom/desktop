@@ -127,12 +127,12 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
               }
             : null,
         style: TextStyle(
-            color: theme.text, fontSize: 12, fontWeight: FontWeight.w500),
+            color: theme.text, fontSize: 11, fontWeight: FontWeight.w500),
         decoration: InputDecoration(
           hintText: label,
           hintStyle: TextStyle(
               color: theme.textSecondary,
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w500),
           filled: true,
           fillColor: theme.field,
@@ -507,12 +507,12 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
         onSubmitted: secret || numeric ? (_) => state.createAccount() : null,
         onChanged: (_) => state.signupFieldChanged(),
         style: TextStyle(
-            color: theme.text, fontSize: 13, fontWeight: FontWeight.w500),
+            color: theme.text, fontSize: 12, fontWeight: FontWeight.w500),
         decoration: InputDecoration(
           hintText: label,
           hintStyle: TextStyle(
               color: theme.textSecondary,
-              fontSize: 13,
+              fontSize: 12,
               fontWeight: FontWeight.w500),
           filled: true,
           fillColor: theme.field,
