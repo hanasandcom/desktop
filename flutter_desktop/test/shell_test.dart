@@ -75,8 +75,8 @@ void main() {
           matching: find.byType(InputDecorator));
       final submit = tester.getRect(find.byType(FilledButton));
       expect(user.width, 408);
-      expect(user.height, 48);
-      expect(tester.getSize(userDecoration).height, 48);
+      expect(user.height, 54);
+      expect(tester.getSize(userDecoration).height, 54);
       expect(password.left, user.left);
       expect(submit.left, user.left);
       expect(submit.right, user.right);
@@ -177,14 +177,14 @@ void main() {
     final signupFields = tester.widgetList<TextField>(find.byType(TextField));
     expect(signupFields, hasLength(4));
     for (final field in signupFields) {
-      expect(tester.getSize(find.byWidget(field)).height, 48);
+      expect(tester.getSize(find.byWidget(field)).height, 54);
       expect(
           tester
               .getSize(find.descendant(
                   of: find.byWidget(field),
                   matching: find.byType(InputDecorator)))
               .height,
-          48);
+          54);
     }
     expect(find.byKey(const ValueKey('login-password')), findsNothing);
     final create = find.widgetWithText(OutlinedButton, 'Create account');

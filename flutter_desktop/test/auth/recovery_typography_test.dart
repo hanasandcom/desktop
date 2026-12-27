@@ -12,7 +12,14 @@ void main() {
     await tester.tap(find.byTooltip('Forgot password?'));
     await tester.pumpAndSettle();
 
-    expect(tester.getSize(find.byType(TextField).first).height, 48);
+    final usernameField = find.byType(TextField).first;
+    expect(tester.getSize(usernameField).height, 54);
+    expect(
+        tester
+            .getSize(find.descendant(
+                of: usernameField, matching: find.byType(InputDecorator)))
+            .height,
+        54);
 
     final sendCode = find.widgetWithText(OutlinedButton, 'Send code');
     expect(tester.getSize(sendCode).height, 40);
