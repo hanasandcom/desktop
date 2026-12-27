@@ -22,7 +22,7 @@ public static class AuthCaptureNative {
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
   [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
   [DllImport("user32.dll", SetLastError=true)] public static extern bool MoveWindow(IntPtr hwnd, int x, int y, int w, int h, bool repaint);
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern bool EnumDisplaySettings(string deviceName, int modeNumber, ref DevMode mode);
+  [DllImport("user32.dll", EntryPoint="EnumDisplaySettingsW", ExactSpelling=true, SetLastError=true)] public static extern bool EnumDisplaySettings(IntPtr deviceName, int modeNumber, ref DevMode mode);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int ChangeDisplaySettings(ref DevMode mode, int flags);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
   [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
@@ -32,14 +32,18 @@ public static class AuthCaptureNative {
 
 function Set-CaptureDisplay {
   $current = [AuthCaptureNative+DevMode]::new()
-  $current.Size = [Runtime.InteropServices.Marshal]::SizeOf([type][AuthCaptureNative+DevMode])
-  if (![AuthCaptureNative]::EnumDisplaySettings($null, -1, [ref]$current)) { throw 'Could not read the current Windows display mode' }
+  $modeSize = [Runtime.InteropServices.Marshal]::SizeOf([type][AuthCaptureNative+DevMode])
+  $current.Size = $modeSize
+  if (![AuthCaptureNative]::EnumDisplaySettings([IntPtr]::Zero, -1, [ref]$current)) {
+    $win32 = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+    throw "Could not read current Windows display mode (DEVMODE size=$modeSize dmSize=$($current.Size) Win32=$win32)"
+  }
   $original = $current
   $best = $null
   for ($index = 0; $index -lt 256; $index++) {
     $mode = [AuthCaptureNative+DevMode]::new()
-    $mode.Size = [Runtime.InteropServices.Marshal]::SizeOf([type][AuthCaptureNative+DevMode])
-    if (![AuthCaptureNative]::EnumDisplaySettings($null, $index, [ref]$mode)) { break }
+    $mode.Size = $modeSize
+    if (![AuthCaptureNative]::EnumDisplaySettings([IntPtr]::Zero, $index, [ref]$mode)) { break }
     if ($mode.PelsWidth -lt 1280 -or $mode.PelsHeight -lt 1024) { continue }
     if ($null -eq $best -or ($mode.PelsWidth * $mode.PelsHeight) -lt ($best.PelsWidth * $best.PelsHeight)) { $best = $mode }
   }
