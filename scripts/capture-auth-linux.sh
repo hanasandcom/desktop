@@ -34,7 +34,9 @@ start_app() {
     WINDOW_ID="$(wmctrl -lp | awk 'tolower($0) ~ /hanasand/ {print $1; exit}')"
     if [[ -n "${WINDOW_ID}" ]]; then
       wmctrl -ir "${WINDOW_ID}" -b remove,maximized_vert,maximized_horz || true
-      wmctrl -ir "${WINDOW_ID}" -e 0,40,40,860,800
+      # Match the full outer-window capture size used by the Swift, macOS and
+      # Windows captures. Openbox adds 2 px horizontally and 25 px vertically.
+      wmctrl -ir "${WINDOW_ID}" -e 0,40,40,858,775
       xdotool windowactivate --sync "${WINDOW_ID}"
       sleep 1
       return 0
@@ -108,5 +110,5 @@ capture recovery-code
 stop_app
 
 cat >"${OUT}/manifest.json" <<JSON
-{"capture_surface":"native application window","logical_window_size":{"width":860,"height":800},"states":["sign-in","sign-in-empty-error","sign-up","recovery-code"]}
+{"capture_surface":"native application window including WM frame","capture_size":{"width":860,"height":800},"client_size":{"width":858,"height":775},"states":["sign-in","sign-in-empty-error","sign-up","recovery-code"]}
 JSON
