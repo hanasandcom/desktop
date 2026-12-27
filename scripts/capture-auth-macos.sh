@@ -6,26 +6,33 @@ OUT_DIR="${1:?output directory required}"
 SWIFT_BIN="${HANASAND_SWIFT_BIN:-${ROOT_DIR}/.build/release/Hanasand}"
 FLUTTER_APP="${HANASAND_FLUTTER_APP:-${ROOT_DIR}/flutter_desktop/build/macos/Build/Products/Release/hanasand_desktop.app}"
 mkdir -p "${OUT_DIR}/swift" "${OUT_DIR}/flutter-macos"
+WINDOW_ID_HELPER="${OUT_DIR}/find-window"
 
-window_id() {
-  local pid="${1:-}"
-  HANASAND_WINDOW_PID="${pid}" swift -e '
+cat >"${OUT_DIR}/find-window.swift" <<'SWIFT'
 import CoreGraphics
 import Foundation
-let pid = Int(ProcessInfo.processInfo.environment["HANASAND_WINDOW_PID"] ?? "")
-let opts: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
-let windows = CGWindowListCopyWindowInfo(opts, kCGNullWindowID) as? [[String: Any]] ?? []
-let matches = windows.compactMap { w -> (Int, Int)? in
-  guard let id = w[kCGWindowNumber as String] as? Int,
-        let process = w[kCGWindowOwnerPID as String] as? Int,
-        let bounds = w[kCGWindowBounds as String] as? [String: Any],
-        let width = bounds["Width"] as? Int, let height = bounds["Height"] as? Int,
-        width > 300, height > 250 else { return nil }
-  if let pid, process != pid { return nil }
-  return (id, width * height)
+
+let pid = Int(CommandLine.arguments.dropFirst().first ?? "")
+let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
+let matches = windows.compactMap { window -> (Int, Int)? in
+    guard let id = window[kCGWindowNumber as String] as? Int,
+          let process = window[kCGWindowOwnerPID as String] as? Int,
+          let bounds = window[kCGWindowBounds as String] as? [String: Any],
+          let width = bounds["Width"] as? Int,
+          let height = bounds["Height"] as? Int,
+          width > 300, height > 250 else { return nil }
+    if let pid, process != pid { return nil }
+    return (id, width * height)
 }.sorted { $0.1 > $1.1 }
 if let match = matches.first { print(match.0) }
-' 2>/dev/null
+SWIFT
+mkdir -p "${OUT_DIR}/clang-module-cache"
+swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
+  "${OUT_DIR}/find-window.swift" -o "${WINDOW_ID_HELPER}"
+
+window_id() {
+  "${WINDOW_ID_HELPER}" "${1:-}" 2>/dev/null
 }
 
 activate_and_size() {
@@ -83,6 +90,10 @@ capture_state() {
   local owner="$1" pid="$2" path="$3"
   local id=""
   for _ in $(seq 1 40); do
+    if ! kill -0 "${pid}" 2>/dev/null; then
+      echo "${owner} exited before a window appeared" >&2
+      return 1
+    fi
     id="$(window_id "$pid" || true)"
     [[ -n "${id}" ]] && break
     sleep 0.25
