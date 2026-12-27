@@ -127,10 +127,17 @@ on run argv
 end run
 OSA
 )"
-  [[ "${result}" == "matched" ]] || {
-    echo "Expected Mac auth state text was not exposed: ${expected}" >&2
-    return 1
-  }
+  [[ "${result}" == "matched" ]] && return 0
+
+  echo "Expected Mac auth state text was not exposed or visible: ${expected}" >&2
+  local id=""
+  id="$(window_id "${pid}" || true)"
+  if [[ -n "${id}" ]]; then
+    local debug_image="${OUT_DIR}/failed-state-${pid}.png"
+    screencapture -x -o -l"${id}" "${debug_image}" >/dev/null 2>&1 || true
+    [[ ! -s "${debug_image}" ]] || echo "Failed-state screenshot: ${debug_image}" >&2
+  fi
+  return 1
 }
 
 activate_auth_button() {
@@ -141,10 +148,10 @@ activate_auth_button() {
   activate_and_size "${pid}"
   case "${owner}:${name}" in
     "Swift Hanasand:Sign in") x=540; y=420; expected="Enter username and password" ;;
-    "Swift Hanasand:Create an account") x=386; y=574; expected="Full name" ;;
+    "Swift Hanasand:Create an account") x=386; y=574; expected="Use at least 16 characters" ;;
     "Swift Hanasand:Forgot password?") x=690; y=574; expected="We will send a one-time code" ;;
     "Flutter macOS:Sign in") x=540; y=383; expected="Enter username and password" ;;
-    "Flutter macOS:Create an account") x=356; y=550; expected="Full name" ;;
+    "Flutter macOS:Create an account") x=356; y=550; expected="Use at least 16 characters" ;;
     "Flutter macOS:Forgot password?") x=724; y=550; expected="We will send a one-time code" ;;
     *) echo "No measured control fallback for auth action: ${name}" >&2; return 1 ;;
   esac
