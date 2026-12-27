@@ -293,6 +293,10 @@ if [[ ! -x "${SWIFT_BIN}" ]]; then
 fi
 test -x "${SWIFT_BIN}"
 test -d "${FLUTTER_APP}"
+# The capture build has no distribution identity. Apply a local ad-hoc signature
+# so macOS LaunchServices can start the app under the hosted runner's policy.
+/usr/bin/codesign --force --deep --sign - "${FLUTTER_APP}"
+/usr/bin/codesign --verify --deep --strict "${FLUTTER_APP}"
 capture_three_states "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift"
 capture_three_states "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos"
 
