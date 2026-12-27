@@ -166,7 +166,8 @@ OSA
   # omit otherwise visible static Text nodes from the AX tree, so use native
   # Vision OCR on the actual app-window capture before declaring the state bad.
   echo "Accessibility did not expose expected Mac auth state text; checking the rendered window: ${expected}" >&2
-  local id=""
+  local id="" expected_lower="" recognized_lower=""
+  expected_lower="$(printf '%s' "${expected}" | tr '[:upper:]' '[:lower:]')"
   id="$(window_id "${pid}" || true)"
   if [[ -n "${id}" ]]; then
     local debug_image="${OUT_DIR}/failed-state-${pid}.png"
@@ -174,8 +175,9 @@ OSA
     if [[ -s "${debug_image}" ]]; then
       local recognized=""
       recognized="$("${OCR_HELPER}" "${debug_image}" 2>/dev/null || true)"
+      recognized_lower="$(printf '%s' "${recognized}" | tr '[:upper:]' '[:lower:]')"
       echo "Rendered Mac auth text: ${recognized}" >&2
-      if [[ "${recognized,,}" == *"${expected,,}"* ]]; then
+      if [[ "${recognized_lower}" == *"${expected_lower}"* ]]; then
         echo "Verified Mac auth state by rendered text: ${expected}" >&2
         return 0
       fi
