@@ -148,7 +148,7 @@ activate_auth_button() {
   activate_and_size "${pid}"
   case "${owner}:${name}" in
     "Swift Hanasand:Sign in") x=540; y=420; expected="Enter username and password" ;;
-    "Swift Hanasand:Create an account") x=386; y=574; expected="Use at least 16 characters" ;;
+    "Swift Hanasand:Create an account") x=374; y=578; expected="Use at least 16 characters" ;;
     "Swift Hanasand:Forgot password?") x=690; y=574; expected="We will send a one-time code" ;;
     "Flutter macOS:Sign in") x=540; y=383; expected="Enter username and password" ;;
     "Flutter macOS:Create an account") x=356; y=550; expected="Use at least 16 characters" ;;
