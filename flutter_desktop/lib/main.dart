@@ -727,8 +727,14 @@ class _DesktopShellState extends State<DesktopShell> {
                                     key: ValueKey(scope),
                                     session: s,
                                     showNew: true))
-                            : SingleChildScrollView(
-                                child: Column(children: navigationRows()))),
+                            : Builder(builder: (context) {
+                                final rows = navigationRows();
+                                return ListView.builder(
+                                  padding: EdgeInsets.zero,
+                                  itemCount: rows.length,
+                                  itemBuilder: (context, index) => rows[index],
+                                );
+                              })),
                     Divider(
                         height: 1,
                         thickness: 1,

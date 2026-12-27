@@ -178,7 +178,7 @@ class _ChatHistoryState extends State<ChatHistory> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-      listenable: store,
+      listenable: store.historyChanges,
       builder: (context, _) => Column(children: [
             if (widget.showNew)
               ListTile(

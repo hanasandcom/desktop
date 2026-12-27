@@ -1282,6 +1282,9 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(body: ChatPane(session: session, autofocus: true))));
     expect(session.sockets.length, 1);
+    var sidebarUpdates = 0;
+    store.historyChanges.addListener(() => sidebarUpdates++);
+    final sidebarBeforeStream = sidebarUpdates;
     socket.emit({
       ...base,
       'type': 'prompt_delta',
@@ -1295,12 +1298,16 @@ void main() {
       'delta': 'private'
     });
     socket.emit({...base, 'type': 'prompt_delta', 'delta': 'Good'});
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 33));
     await tester.pump();
     expect(find.text('Good'), findsOneWidget);
+    expect(sidebarUpdates, sidebarBeforeStream,
+        reason:
+            'stream chunks update the transcript without rebuilding history');
     socket.emit({...base, 'type': 'prompt_complete', 'content': 'Done'});
     await tester.pumpAndSettle();
     expect(find.text('Done'), findsOneWidget);
+    expect(sidebarUpdates, greaterThan(sidebarBeforeStream));
     expect(session.writes.last['pending'], false);
     expect(session.writes.last['metadata']['toolProgressLabel'], isNull);
     expect(session.writes.last['metadata']['toolActivities'].single['label'],

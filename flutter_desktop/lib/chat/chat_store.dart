@@ -22,6 +22,14 @@ class FollowUp {
 class ChatStore extends ChangeNotifier {
   ChatStore._(this.session);
   final DesktopSession session;
+  final historyChanges = ChangeNotifier();
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    historyChanges.notifyListeners();
+  }
+
   final powerRequests = PowerRequests();
   bool canRequestPower(String thread, String line, String host, String action) {
     final current = selected;
@@ -46,6 +54,7 @@ class ChatStore extends ChangeNotifier {
     store._disconnect();
     store._deadline?.cancel();
     store._observer?.cancel();
+    store._deltaNotification?.cancel();
   }
 
   late final library = GalleryLibrary(session);
@@ -113,8 +122,19 @@ class ChatStore extends ChangeNotifier {
   int _users = 0, _generation = 0, _revision = 0;
   String _model = '';
   WebSocket? _socket;
-  Timer? _retry, _deadline, _handshake;
+  Timer? _retry, _deadline, _handshake, _deltaNotification;
   Future<void> _writes = Future.value();
+
+  void _scheduleDeltaNotification() {
+    if (_deltaNotification != null) return;
+    _deltaNotification = Timer(const Duration(milliseconds: 32), () {
+      _deltaNotification = null;
+      // Stream deltas update the transcript at a steady cadence. The chat
+      // history sidebar only needs the completed message, so it does not
+      // rebuild its list and previews for every streamed chunk.
+      if (!_ended) super.notifyListeners();
+    });
+  }
 
   // The gateway renews a 12-minute idle lease on tool, browser and text events.
   // Allow its terminal event to arrive before inferring a local interruption.
@@ -604,6 +624,10 @@ class ChatStore extends ChangeNotifier {
         return;
     }
     ++_revision;
+    if (type != 'prompt_delta') {
+      _deltaNotification?.cancel();
+      _deltaNotification = null;
+    }
     if (type == 'prompt_tool') {
       line.tool(event);
       if (mine) _persist(thread, line);
@@ -614,6 +638,8 @@ class ChatStore extends ChangeNotifier {
       _buffers[id] = value;
       line.content = publicAnswer(value);
       line.label = '';
+      _scheduleDeltaNotification();
+      return;
     }
     if (type == 'prompt_complete' || type == 'prompt_error') {
       _clearBrowsers(id);

@@ -127,7 +127,7 @@ class _ChatTargetsState extends State<ChatTargets> {
             r['id'].toLowerCase().contains(_query))
         .toList();
     final height =
-        math.max(32.0, MediaQuery.textScalerOf(context).scale(14) * 1.5 + 10);
+        math.max(58.0, MediaQuery.textScalerOf(context).scale(13) * 1.35 + 28);
     return Container(
       constraints: const BoxConstraints(maxWidth: 620),
       margin: const EdgeInsets.only(top: 8),
@@ -178,13 +178,13 @@ class _ChatTargetsState extends State<ChatTargets> {
                   context.tr('No matches', 'Ingen treff', 'Sin resultados')))
         else
           SizedBox(
-              height: height * math.min(7, visible.length),
+              height: height * math.min(5, visible.length),
               child: ScrollConfiguration(
                   behavior: ScrollConfiguration.of(context)
                       .copyWith(scrollbars: false),
                   child: Scrollbar(
                       controller: _scroll,
-                      thumbVisibility: visible.length > 7,
+                      thumbVisibility: visible.length > 5,
                       child: ListView.builder(
                         padding: const EdgeInsets.only(right: 12),
                         controller: _scroll,
@@ -204,48 +204,95 @@ class _ChatTargetsState extends State<ChatTargets> {
     final host = row['type'] == 'host';
     final name = row['name'] as String;
     final status = _states[row['state']];
-    final tone = switch (row['state']) {
-      'running' || 'online' => colors.brightness == Brightness.dark
-          ? Colors.green.shade300
-          : Colors.green.shade800,
-      'error' || 'offline' => colors.error,
-      _ => colors.onSurfaceVariant,
-    };
-    return LayoutBuilder(
-        builder: (_, box) => Row(children: [
-              DesktopIcon(host ? Icons.dns_outlined : Icons.computer_outlined,
-                  size: 18,
-                  color: colors.onSurfaceVariant,
-                  semanticLabel: host
-                      ? context.tr('Host', 'Vert', 'Servidor')
-                      : context.tr('Virtual machine', 'Virtuell maskin',
-                          'Máquina virtual')),
-              const SizedBox(width: 10),
-              Expanded(
-                  child: Tooltip(
-                      message: name,
-                      child: Text(name,
-                          maxLines: 1, overflow: TextOverflow.ellipsis))),
-              if (status != null) ...[
-                const SizedBox(width: 8),
-                DesktopIcon(Icons.circle, size: 8, color: tone),
-                const SizedBox(width: 5),
-                ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: box.maxWidth * .43),
-                    child: Text(context.tr(status.$1, status.$2, status.$3),
-                        style: Theme.of(context).textTheme.bodySmall,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis)),
+    final statusText =
+        status == null ? null : context.tr(status.$1, status.$2, status.$3);
+    final canManage =
+        !host && row['canManage'] == true && widget.manage != null;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerLow.withValues(alpha: .72),
+          border:
+              Border.all(color: colors.outlineVariant.withValues(alpha: .72)),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.primary.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: DesktopIcon(
+              host ? Icons.dns_outlined : Icons.computer_outlined,
+              style: SymbolStyle.resultTarget,
+              size: 13,
+              color: colors.primary,
+              semanticLabel: host
+                  ? context.tr('Host', 'Vert', 'Servidor')
+                  : context.tr(
+                      'Virtual machine', 'Virtuell maskin', 'Máquina virtual'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Tooltip(
+                  message: name,
+                  child: Text(name,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
+                ),
+                Text(
+                  [
+                    host ? 'HOST' : 'VM',
+                    if (statusText != null) statusText,
+                  ].join(' · '),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: colors.onSurfaceVariant,
+                      ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
-              if (!host && row['canManage'] == true && widget.manage != null)
-                IconButton(
-                    constraints:
-                        const BoxConstraints.tightFor(width: 32, height: 32),
-                    padding: EdgeInsets.zero,
-                    tooltip: context.tr('Manage $name', 'Administrer $name',
-                        'Administrar $name'),
-                    icon: const DesktopIcon(Icons.more_horiz, size: 18),
-                    onPressed: () => widget.manage!(row['id'])),
-            ]));
+            ),
+          ),
+          Tooltip(
+            message: canManage
+                ? context.tr(
+                    'Manage $name', 'Administrer $name', 'Administrar $name')
+                : context.tr('Open $name', 'Åpne $name', 'Abrir $name'),
+            child: TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: colors.primary,
+                minimumSize: const Size(0, 30),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle:
+                    const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+              ),
+              onPressed:
+                  canManage ? () => widget.manage!(row['id']) : widget.open,
+              child: Text(canManage
+                  ? context.tr('Manage', 'Administrer', 'Administrar')
+                  : context.tr('Open', 'Åpne', 'Abrir')),
+            ),
+          ),
+        ]),
+      ),
+    );
   }
 }

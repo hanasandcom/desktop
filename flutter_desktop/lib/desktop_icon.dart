@@ -10,6 +10,7 @@ import 'destinations.dart';
 enum SymbolStyle {
   standard(''),
   run('13b'),
+  resultTarget('13s'),
   expand('14r'),
   mailEmpty('title2'),
   editorFile('11b'),
@@ -193,6 +194,7 @@ class DesktopIcon extends StatelessWidget {
         '14r:sidebar.left',
         'title2:tray',
         '13b:terminal', '13b:exclamationmark.triangle',
+        '13s:desktopcomputer', '13s:server.rack',
         // 214-IDEEditorTabButton and 210-IDEWorkspace Part06.
         '9b:xmark', '10s:infinity',
         for (final name in const [

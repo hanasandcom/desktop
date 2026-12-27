@@ -91,7 +91,7 @@ void main() {
   });
 
   testWidgets(
-      'seven visible at first, lazy scrolling, filter and explicit navigation',
+      'five visible at first, lazy scrolling, filter and explicit navigation',
       (t) async {
     int opens = 0;
     final rows =
@@ -102,7 +102,8 @@ void main() {
                 width: 290, child: ChatTargets(rows, open: () => opens++)))));
     await t.pumpAndSettle();
     expect(find.text('Node 0'), findsOneWidget);
-    expect(find.text('Node 6'), findsOneWidget);
+    expect(find.text('Node 4'), findsOneWidget);
+    expect(find.text('Node 5'), findsNothing);
     expect(find.text('Node 9'), findsNothing);
     await t.drag(find.byType(ListView), const Offset(0, -155));
     await t.pumpAndSettle();
@@ -135,8 +136,37 @@ void main() {
           home: const Scaffold(body: ChatTargets([vm, host]))));
       await t.pumpAndSettle();
       expect(
-          find.text(lang == 'es' ? 'En ejecución' : 'Kjører'), findsOneWidget);
+          find.byWidgetPredicate((widget) =>
+              widget is Text &&
+              widget.data?.contains(lang == 'es' ? 'En ejecución' : 'Kjører') ==
+                  true),
+          findsOneWidget);
       expect(find.byIcon(Icons.arrow_outward), findsNothing);
     });
   }
+
+  testWidgets('VM result controls match the Swift manage/open card actions',
+      (t) async {
+    var managed = '';
+    var opened = 0;
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: ChatTargets(
+      [
+        vm,
+        {...host, 'canManage': true}
+      ],
+      manage: (id) => managed = id,
+      open: () => opened++,
+    ))));
+    await t.pumpAndSettle();
+    expect(find.text('Manage'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
+    await t.tap(find.text('Manage'));
+    expect(managed, 'vm-1');
+    await t.tap(find.text('Open'));
+    expect(opened, 1);
+    expect(find.text('VM · Running'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
 }
