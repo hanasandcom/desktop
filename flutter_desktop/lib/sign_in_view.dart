@@ -299,15 +299,27 @@ Widget _signedOutTools(BuildContext context, _PreferencesState state) {
         for (final entry in languages.entries)
           PopupMenuItem(
               value: entry.key,
+              height: 36,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 SizedBox(
-                    width: 20,
+                    width: 22,
+                    child: Text(
+                      const {'en': '🇬🇧', 'es': '🇪🇸', 'nb': '🇳🇴'}[entry.key]!,
+                      style: const TextStyle(fontSize: 14),
+                    )),
+                const SizedBox(width: 8),
+                Text(entry.value,
+                    style: TextStyle(
+                        color: theme.text,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600)),
+                const SizedBox(width: 20),
+                SizedBox(
+                    width: 14,
                     child: entry.key == language
                         ? DesktopIcon(Icons.check,
-                            size: 14, color: theme.textSecondary)
+                            size: 13, color: theme.textSecondary)
                         : null),
-                const SizedBox(width: 8),
-                Text(entry.value),
               ])),
       ],
       icon: DesktopIcon(Icons.public, size: 18, semanticLabel: languageLabel),
