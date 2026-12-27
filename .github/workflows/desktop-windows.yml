@@ -215,9 +215,9 @@ jobs:
         timeout-minutes: 4
         run: |
           # video_player_win suppresses the failing CHECK_HR call by default. Enable
-          # its existing diagnostic form in the ephemeral pub cache so CI identifies
+          # its existing diagnostic form in the vendored source so CI identifies
           # the exact D3D11 or Media Foundation operation returning the HRESULT.
-          $pluginSource = 'third_party\video_player_win\windows\my_grabber_player.cpp'
+          $pluginSource = '..\third_party\video_player_win\windows\my_grabber_player.cpp'
           if (!(Test-Path $pluginSource)) { throw "video_player_win source not found: $pluginSource" }
           $nativeSource = [System.IO.File]::ReadAllText($pluginSource)
           $normalCheck = '#define CHECK_HR(x) if (FAILED(x)) { goto done; }'
