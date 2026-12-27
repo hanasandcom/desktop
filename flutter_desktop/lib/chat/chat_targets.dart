@@ -281,7 +281,7 @@ class _ChatTargetsState extends State<ChatTargets> {
             _targetControl(
               context,
               tooltip: context.tr('Open $name', 'Åpne $name', 'Abrir $name'),
-              icon: Icons.terminal,
+              icon: host ? Icons.dns_outlined : Icons.terminal,
               color: palette.textMuted,
               onPressed: widget.openTarget != null
                   ? () => widget.openTarget!(row['id'])

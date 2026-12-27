@@ -220,6 +220,12 @@ void main() {
         DesktopTheme.of(t.element(icon)).textSecondary,
       );
     }
+    final hostIcon = t.widget<DesktopIcon>(find.descendant(
+      of: find.byTooltip('Open Host 1'),
+      matching: find.byType(DesktopIcon),
+    ));
+    expect(hostIcon.icon, Icons.dns_outlined);
+    expect(hostIcon.style, SymbolStyle.resultTargetControl);
     await t.tap(find.byTooltip('Power options for Build VM'));
     expect(managed, 'vm-1');
     await t.tap(find.byTooltip('Open Host 1'));
