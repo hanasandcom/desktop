@@ -305,6 +305,8 @@ void main() {
     expect(find.text('Mail'), findsNothing);
     await tester.tap(find.byTooltip('Language'));
     await tester.pumpAndSettle();
+    final flagStyle = tester.widget<Text>(find.text('🇬🇧')).style;
+    expect(flagStyle?.fontFamilyFallback, contains('Segoe UI Emoji'));
     await tester.tap(find.text('Norsk'));
     await tester.pumpAndSettle();
     expect(find.text('Dokumenter'), findsNothing);

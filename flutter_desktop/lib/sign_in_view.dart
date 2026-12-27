@@ -305,7 +305,13 @@ Widget _signedOutTools(BuildContext context, _PreferencesState state) {
                     width: 22,
                     child: Text(
                       const {'en': '🇬🇧', 'es': '🇪🇸', 'nb': '🇳🇴'}[entry.key]!,
-                      style: const TextStyle(fontSize: 14),
+                      style: const TextStyle(
+                          fontSize: 14,
+                          fontFamilyFallback: [
+                            'Apple Color Emoji',
+                            'Segoe UI Emoji',
+                            'Noto Color Emoji'
+                          ]),
                     )),
                 const SizedBox(width: 8),
                 Text(entry.value,
