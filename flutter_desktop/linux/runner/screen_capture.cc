@@ -166,7 +166,7 @@ void capture_screen_wayland(Capture* capture, FlMethodCall* call) {
   g_variant_builder_add(&options, "{sv}", "handle_token",
                         g_variant_new_string(token));
   g_variant_builder_add(&options, "{sv}", "interactive",
-                        g_variant_new_boolean(TRUE));
+                        g_variant_new_boolean(FALSE));
   g_variant_builder_add(&options, "{sv}", "target",
                         g_variant_new_uint32(1));
   g_autoptr(GVariant) result = g_dbus_connection_call_sync(
