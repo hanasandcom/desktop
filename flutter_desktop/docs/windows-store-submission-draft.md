@@ -37,6 +37,12 @@ Confirm all copy against the release candidate before submission.
 - Store distribution is signed by Microsoft; a separate paid code-signing certificate is not required. Local unsigned/test-identity packages are for validation only.
 - Package icons in `packaging/build-msix.ps1` are not a complete set of Store listing assets.
 
+## Test-identity certification evidence
+
+- On 2026-12-27, GitHub Actions Windows run [52113693212](https://github.com/hanasandcom/desktop/actions/runs/52113693212) ran Windows App Certification Kit against the unsigned test-identity MSIX from commit `6d3749b944e003b4930018250d5a837c5d76a7dd`.
+- The runner log reports Windows Server 2025 (build 26100), WACK completion, `WACK_EXIT_CODE=0`, and success for each listed certification task. The report and status were uploaded as artifact `wack-test-identity-6d3749b944e003b4930018250d5a837c5d76a7dd` (artifact ID `17978750358`, SHA-256 `dfe5b93c00dbd7399f8e95f29de4f868913e35f678a1d9ac5b04c6d93c5ef210`).
+- This is validation of the placeholder `Example.HanasandDesktopTest` identity only. It does not establish Store identity readiness, certify a reserved-identity package, or authorize submission. The current runner log did not expose the installed WACK product version; the workflow now records that version on its next run.
+
 ## Required work after identity reservation
 
 1. Open a verified Company Partner Center account and reserve the app name.

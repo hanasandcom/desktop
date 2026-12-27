@@ -24,6 +24,7 @@ class _PlaybackSmokeApp extends StatefulWidget {
 class _PlaybackSmokeAppState extends State<_PlaybackSmokeApp> {
   late final VideoPlayerController _controller;
   final GlobalKey _videoFrameKey = GlobalKey();
+  bool _exiting = false;
 
   @override
   void initState() {
@@ -97,22 +98,37 @@ class _PlaybackSmokeAppState extends State<_PlaybackSmokeApp> {
       stdout.writeln(
           'NATIVE_VIDEO_PLAYBACK_PASS ${size.width.toInt()}x${size.height.toInt()}');
       await _controller.pause();
-      await _controller.dispose().timeout(const Duration(seconds: 5));
-      exit(0);
+      await _finish(0);
     } catch (error, stack) {
       stderr.writeln('NATIVE_VIDEO_PLAYBACK_FAIL $error\n$stack');
-      try {
-        await _controller.dispose().timeout(const Duration(seconds: 5));
-      } catch (_) {
-        // Preserve the original decoder failure as the process result.
-      }
-      exit(1);
+      await _finish(1);
     }
+  }
+
+  Future<void> _finish(int code) async {
+    if (_exiting) return;
+    _exiting = true;
+
+    // Remove VideoPlayer and its texture listener before disposing the native
+    // controller. Otherwise disposal notifies the still-mounted widget after
+    // its Windows texture has been unregistered, producing a teardown error
+    // after an otherwise successful playback assertion.
+    runApp(const SizedBox.shrink());
+    await WidgetsBinding.instance.endOfFrame;
+    try {
+      await _controller.dispose().timeout(const Duration(seconds: 5));
+    } catch (error, stack) {
+      if (code == 0) {
+        stderr.writeln('NATIVE_VIDEO_TEARDOWN_FAIL $error\n$stack');
+        code = 1;
+      }
+    }
+    exit(code);
   }
 
   @override
   void dispose() {
-    unawaited(_controller.dispose());
+    if (!_exiting) unawaited(_controller.dispose());
     super.dispose();
   }
 

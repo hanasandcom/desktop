@@ -224,6 +224,7 @@ jobs:
             $report = Join-Path $resultDirectory 'report.xml'
             Write-Output "WACK_TEST_IDENTITY_PACKAGE=$package"
             Write-Output "WACK_EXECUTABLE=$appcert"
+            Write-Output "WACK_PRODUCT_VERSION=$((Get-Item -LiteralPath $appcert).VersionInfo.ProductVersion)"
             & $appcert test -appxpackagepath $package -reportoutputpath $report
             $code = $LASTEXITCODE
             $message = "WACK_EXIT_CODE=$code; package identity is Example.HanasandDesktopTest and is not Store-submittable."
