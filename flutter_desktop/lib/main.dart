@@ -11,6 +11,7 @@ import 'organization_settings.dart';
 import 'control.dart';
 import 'desktop_style.dart';
 import 'desktop_theme.dart';
+import 'windows_window_chrome.dart';
 import 'desktop_icon.dart';
 import 'logs.dart';
 import 'monitoring/cases.dart';
@@ -82,6 +83,8 @@ class _DesktopAppState extends State<DesktopApp> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Hanasand',
+      builder: (context, child) =>
+          WindowsWindowChrome(child: child ?? const SizedBox.shrink()),
       locale: Locale(language),
       supportedLocales: languages.keys.map((code) => Locale(code)),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

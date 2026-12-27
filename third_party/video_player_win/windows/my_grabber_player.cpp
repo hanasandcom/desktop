@@ -13,8 +13,7 @@
 #define NO_FRAME -2
 #define TAG "[video_player_win][native] "
 
-#define CHECK_HR(x) if (FAILED(x)) { goto done; }
-//#define CHECK_HR(x) if (FAILED(x)) { std::cout << TAG "CHECK_HR() failed: hr=" << hr << ", at " << __FUNCTION__ << "():" << __LINE__ << std::endl; goto done; } // debug
+#define CHECK_HR(x) if (FAILED(x)) { std::cout << TAG "CHECK_HR() failed: hr=" << hr << ", at " << __FUNCTION__ << "():" << __LINE__ << std::endl; goto done; }
 
 // --------------------------------------------------------------------------
 
@@ -40,6 +39,7 @@ HRESULT MyPlayer::initD3D11()
         | D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS);
     
     HRESULT hr;
+    D3D_FEATURE_LEVEL featureLevel{};
     bool usedWarpFallback = false;
     wil::com_ptr<IDXGIDevice2> pDXGIDevice;
     wil::com_ptr<ID3D10Multithread> pMultithread;
@@ -52,9 +52,13 @@ HRESULT MyPlayer::initD3D11()
         0,
         D3D11_SDK_VERSION,
         &pDX11Device,
-        NULL,
+        &featureLevel,
         NULL
     );
+    const HRESULT hardwareHr = hr;
+    std::cout << TAG "D3D hardware create: hr=" << hardwareHr
+              << ", flags=" << creationFlags
+              << ", featureLevel=" << featureLevel << std::endl;
 
     // Some software/virtual display adapters cannot create a video-capable
     // D3D device. Media Foundation supports software video decode through WARP.
@@ -71,9 +75,12 @@ HRESULT MyPlayer::initD3D11()
             0,
             D3D11_SDK_VERSION,
             &pDX11Device,
-            NULL,
+            &featureLevel,
             NULL
         );
+        std::cout << TAG "D3D WARP create: hr=" << hr
+                  << ", flags=" << warpFlags
+                  << ", featureLevel=" << featureLevel << std::endl;
         usedWarpFallback = SUCCEEDED(hr);
     }
     CHECK_HR(hr);

@@ -1,0 +1,65 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:hanasand_desktop/desktop_theme.dart';
+import 'package:hanasand_desktop/windows_window_chrome.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('com.hanasand.desktop/window');
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+  });
+
+  testWidgets(
+      'Windows chrome exposes caption actions and tracks maximize state',
+      (tester) async {
+    final methods = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      methods.add(call.method);
+      return call.method == 'isMaximized'
+          ? false
+          : call.method == 'toggleMaximize'
+              ? true
+              : null;
+    });
+
+    await tester.pumpWidget(MaterialApp(
+      theme: DesktopTheme.palettes['Obsidian']!.data
+          .copyWith(platform: TargetPlatform.windows),
+      home: const WindowsWindowChrome(child: SizedBox.expand()),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel('Minimize'), findsOneWidget);
+    expect(find.bySemanticsLabel('Maximize'), findsOneWidget);
+    expect(find.bySemanticsLabel('Close'), findsOneWidget);
+    await tester
+        .tap(find.byKey(const ValueKey('windows.window.toggleMaximize')));
+    await tester.pumpAndSettle();
+
+    expect(methods, containsAllInOrder(['isMaximized', 'toggleMaximize']));
+    expect(find.bySemanticsLabel('Restore'), findsOneWidget);
+    expect(
+        tester
+            .getSize(find.byKey(const ValueKey('windows.window.titlebar')))
+            .height,
+        32);
+  });
+
+  testWidgets('non-Windows platforms keep the child layout unchanged',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: DesktopTheme.palettes['Obsidian']!.data
+          .copyWith(platform: TargetPlatform.linux),
+      home: const WindowsWindowChrome(child: Text('Content')),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Content'), findsOneWidget);
+    expect(find.bySemanticsLabel('Minimize'), findsNothing);
+  });
+}

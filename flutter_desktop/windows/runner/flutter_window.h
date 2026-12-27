@@ -32,6 +32,7 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> photo_channel_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> capture_channel_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> window_channel_;
   RECT capture_frame_{};
   WINDOWPLACEMENT previous_placement_{};
   LONG_PTR previous_style_ = 0;

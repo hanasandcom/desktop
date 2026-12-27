@@ -1,0 +1,151 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'desktop_theme.dart';
+import 'desktop_icon.dart';
+
+/// Compact Windows titlebar controls for the app's integrated titlebar.
+/// The native frame stays resizable; this strip owns drag and caption actions.
+class WindowsWindowChrome extends StatefulWidget {
+  const WindowsWindowChrome({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<WindowsWindowChrome> createState() => _WindowsWindowChromeState();
+}
+
+class _WindowsWindowChromeState extends State<WindowsWindowChrome> {
+  static const _channel = MethodChannel('com.hanasand.desktop/window');
+  bool _maximized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _channel.setMethodCallHandler(_onNativeCall);
+    unawaited(_loadWindowState());
+  }
+
+  Future<void> _loadWindowState() async {
+    try {
+      final maximized = await _channel.invokeMethod<bool>('isMaximized');
+      if (mounted && maximized != null) setState(() => _maximized = maximized);
+    } on MissingPluginException {
+      // The widget is omitted on non-Windows targets; this protects test hosts.
+    } on PlatformException {
+      // Keep the controls available if initial state inspection fails.
+    }
+  }
+
+  Future<void> _onNativeCall(MethodCall call) async {
+    if (call.method != 'windowStateChanged') return;
+    final args = call.arguments;
+    if (args is Map && args['maximized'] is bool && mounted) {
+      setState(() => _maximized = args['maximized'] as bool);
+    }
+  }
+
+  Future<void> _invoke(String method) async {
+    try {
+      final maximized = await _channel.invokeMethod<bool>(method);
+      if (method == 'toggleMaximize' && mounted && maximized != null) {
+        setState(() => _maximized = maximized);
+      }
+    } on MissingPluginException {
+      // Native window actions exist only in the Windows runner.
+    } on PlatformException {
+      // The OS remains responsible for the window if an action is unavailable.
+    }
+  }
+
+  Widget _captionButton(
+    BuildContext context, {
+    required String label,
+    required IconData icon,
+    required String method,
+    bool close = false,
+  }) {
+    final colors = DesktopTheme.of(context);
+    return IconButton(
+      key: ValueKey('windows.window.$method'),
+      tooltip: null,
+      onPressed: () => unawaited(_invoke(method)),
+      icon: DesktopIcon(icon,
+          size: 12,
+          color: close ? colors.text : colors.textMuted,
+          semanticLabel: label),
+      style: ButtonStyle(
+        fixedSize: const WidgetStatePropertyAll(Size(46, 32)),
+        minimumSize: const WidgetStatePropertyAll(Size(46, 32)),
+        maximumSize: const WidgetStatePropertyAll(Size(46, 32)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+        foregroundColor: WidgetStateProperty.resolveWith((states) =>
+            close && states.contains(WidgetState.hovered)
+                ? const Color(0xfff1f3ee)
+                : colors.textMuted),
+        backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => close && states.contains(WidgetState.hovered)
+                ? const Color(0xffc42b1c)
+                : states.contains(WidgetState.hovered)
+                    ? colors.accentSoft
+                    : Colors.transparent),
+        shape: const WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.zero)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (Theme.of(context).platform != TargetPlatform.windows) {
+      return widget.child;
+    }
+
+    final theme = DesktopTheme.of(context);
+    return Column(
+      children: [
+        SizedBox(
+          key: const ValueKey('windows.window.titlebar'),
+          height: 32,
+          child: ColoredBox(
+            color: theme.background,
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onPanStart: (_) => unawaited(_invoke('startDrag')),
+                    onDoubleTap: () => unawaited(_invoke('toggleMaximize')),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+                _captionButton(context,
+                    label: 'Minimize', icon: Icons.remove, method: 'minimize'),
+                _captionButton(context,
+                    label: _maximized ? 'Restore' : 'Maximize',
+                    icon: _maximized ? Icons.copy : Icons.crop_square,
+                    method: 'toggleMaximize'),
+                _captionButton(context,
+                    label: 'Close',
+                    icon: Icons.close,
+                    method: 'close',
+                    close: true),
+              ],
+            ),
+          ),
+        ),
+        Expanded(child: widget.child),
+      ],
+    );
+  }
+
+  @override
+  void dispose() {
+    _channel.setMethodCallHandler(null);
+    super.dispose();
+  }
+}

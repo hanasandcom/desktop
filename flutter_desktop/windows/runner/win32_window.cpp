@@ -2,6 +2,9 @@
 
 #include <dwmapi.h>
 #include <flutter_windows.h>
+#include <windowsx.h>
+
+#include <algorithm>
 
 #include "resource.h"
 
@@ -164,8 +167,13 @@ bool Win32Window::Create(const std::wstring& title,
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
   double scale_factor = dpi / 96.0;
 
+  // Match the integrated, hidden-titlebar desktop chrome on macOS. Flutter
+  // draws the titlebar controls; the native window keeps the normal resize,
+  // minimize, maximize and system-menu capabilities.
+  constexpr DWORD kFramelessResizableStyle =
+      WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU;
   HWND window = CreateWindow(
-      window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
+      window_class, title.c_str(), kFramelessResizableStyle,
       Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
       Scale(size.width, scale_factor), Scale(size.height, scale_factor),
       nullptr, nullptr, GetModuleHandle(nullptr), this);
@@ -209,6 +217,34 @@ Win32Window::MessageHandler(HWND hwnd,
                             WPARAM const wparam,
                             LPARAM const lparam) noexcept {
   switch (message) {
+    case WM_NCCALCSIZE:
+      // Let Flutter's client area fill the window. WM_NCHITTEST below restores
+      // the native resize affordance at the edges.
+      if (wparam) return 0;
+      break;
+    case WM_NCHITTEST: {
+      POINT point{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+      RECT frame{};
+      const LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+      if ((style & WS_THICKFRAME) && !IsZoomed(hwnd) && GetWindowRect(hwnd, &frame)) {
+        const HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        const UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
+        const int edge = std::max(5, Scale(7, dpi / 96.0));
+        const bool left = point.x < frame.left + edge;
+        const bool right = point.x >= frame.right - edge;
+        const bool top = point.y < frame.top + edge;
+        const bool bottom = point.y >= frame.bottom - edge;
+        if (top && left) return HTTOPLEFT;
+        if (top && right) return HTTOPRIGHT;
+        if (bottom && left) return HTBOTTOMLEFT;
+        if (bottom && right) return HTBOTTOMRIGHT;
+        if (left) return HTLEFT;
+        if (right) return HTRIGHT;
+        if (top) return HTTOP;
+        if (bottom) return HTBOTTOM;
+      }
+      return HTCLIENT;
+    }
     case WM_EXITSIZEMOVE:
     case WM_CLOSE:
       SaveNormalFrame(hwnd);

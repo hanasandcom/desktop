@@ -77,6 +77,31 @@ bool FlutterWindow::OnCreate() {
     const auto* path = std::get_if<std::string>(call.arguments());
     result->Success(flutter::EncodableValue(path && RecyclePhoto(GetHandle(), *path)));
   });
+  window_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "com.hanasand.desktop/window",
+      &flutter::StandardMethodCodec::GetInstance());
+  window_channel_->SetMethodCallHandler([this](const auto& call, auto result) {
+    HWND window = GetHandle();
+    const auto& method = call.method_name();
+    if (method == "isMaximized") {
+      result->Success(flutter::EncodableValue(IsZoomed(window) != FALSE));
+    } else if (method == "minimize") {
+      ShowWindow(window, SW_MINIMIZE);
+      result->Success();
+    } else if (method == "toggleMaximize") {
+      ShowWindow(window, IsZoomed(window) ? SW_RESTORE : SW_MAXIMIZE);
+      result->Success(flutter::EncodableValue(IsZoomed(window) != FALSE));
+    } else if (method == "close") {
+      PostMessageW(window, WM_CLOSE, 0, 0);
+      result->Success();
+    } else if (method == "startDrag") {
+      ReleaseCapture();
+      SendMessageW(window, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+      result->Success();
+    } else {
+      result->NotImplemented();
+    }
+  });
   capture_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       flutter_controller_->engine()->messenger(), "com.hanasand.desktop/capture",
       &flutter::StandardMethodCodec::GetInstance());
@@ -145,6 +170,7 @@ void FlutterWindow::OnDestroy() {
   if (flutter_controller_) {
     if (capture_hotkey_) UnregisterHotKey(GetHandle(), kCaptureHotkey);
     capture_channel_.reset();
+    window_channel_.reset();
     photo_channel_.reset();
     flutter_controller_ = nullptr;
   }
@@ -156,9 +182,21 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // Keep the frameless resize edges in native hit-testing before Flutter's
+  // child view handles client input.
+  if ((message == WM_NCCALCSIZE && wparam) || message == WM_NCHITTEST) {
+    return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+  }
   if (message == WM_HOTKEY && wparam == kCaptureHotkey && capture_channel_) {
     capture_channel_->InvokeMethod("globalCaptureRequested", nullptr);
     return 0;
+  }
+  if (message == WM_SIZE && window_channel_) {
+    flutter::EncodableMap state;
+    state[flutter::EncodableValue("maximized")] =
+        flutter::EncodableValue(IsZoomed(hwnd) != FALSE);
+    window_channel_->InvokeMethod(
+        "windowStateChanged", std::make_unique<flutter::EncodableValue>(state));
   }
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {

@@ -1,6 +1,6 @@
 # Local Windows video backend patch
 
-This is video_player_win 3.3.2 (MIT; see LICENSE) with a narrowly scoped
+This is video_player_win 3.3.2 (BSD-3-Clause; see LICENSE) with a narrowly scoped
 Windows robustness patch. If the Flutter-provided D3D adapter returns
 DXGI_ERROR_UNSUPPORTED while creating a video-capable device, the backend
 retries through D3D11 WARP so Media Foundation can use its software video
