@@ -16,17 +16,21 @@ import Foundation
 let pid = Int(CommandLine.arguments.dropFirst().first ?? "")
 let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
 let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
-let matches = windows.compactMap { window -> (Int, Int)? in
+let matches = windows.compactMap { window -> (Int, Int, Int, Int, Int, Int)? in
     guard let id = window[kCGWindowNumber as String] as? Int,
           let process = window[kCGWindowOwnerPID as String] as? Int,
           let bounds = window[kCGWindowBounds as String] as? [String: Any],
+          let x = bounds["X"] as? Int,
+          let y = bounds["Y"] as? Int,
           let width = bounds["Width"] as? Int,
           let height = bounds["Height"] as? Int,
           width > 300, height > 250 else { return nil }
     if let pid, process != pid { return nil }
-    return (id, width * height)
+    return (id, width * height, x, y, width, height)
 }.sorted { $0.1 > $1.1 }
-if let match = matches.first { print(match.0) }
+if let match = matches.first {
+    print("\(match.0) \(match.2) \(match.3) \(match.4) \(match.5)")
+}
 SWIFT
 mkdir -p "${OUT_DIR}/clang-module-cache"
 swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
@@ -59,7 +63,11 @@ swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
   "${OUT_DIR}/click-point.swift" -o "${CLICK_POINT_HELPER}"
 
 window_id() {
-  "${WINDOW_ID_HELPER}" "${1:-}" 2>/dev/null
+  "${WINDOW_ID_HELPER}" "${1:-}" 2>/dev/null | awk '{print $1}'
+}
+
+window_origin() {
+  "${WINDOW_ID_HELPER}" "${1:-}" 2>/dev/null | awk '{print $2, $3}'
 }
 
 activate_and_size() {
@@ -141,7 +149,7 @@ OSA
 }
 
 activate_auth_button() {
-  local pid="$1" owner="$2" name="$3" x="" y="" expected=""
+  local pid="$1" owner="$2" name="$3" x="" y="" expected="" origin="" origin_x="" origin_y=""
   # Always use the measured control center. AXPress can return success on a
   # SwiftUI link without changing state, which previously mislabeled sign-in
   # frames as signup. Verify a unique next-state label before saving the frame.
@@ -155,7 +163,14 @@ activate_auth_button() {
     "Flutter macOS:Forgot password?") x=724; y=550; expected="We will send a one-time code" ;;
     *) echo "No measured control fallback for auth action: ${name}" >&2; return 1 ;;
   esac
-  "${CLICK_POINT_HELPER}" "$((40 + x))" "$((40 + y))"
+  origin="$(window_origin "${pid}")"
+  read -r origin_x origin_y <<<"${origin}"
+  [[ -n "${origin_x}" && -n "${origin_y}" ]] || {
+    echo "Could not read the live Mac window origin for ${owner}" >&2
+    return 1
+  }
+  echo "Clicking ${owner} ${name} at window bounds ${origin_x},${origin_y} and local point ${x},${y}"
+  "${CLICK_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))"
   wait_for_visible_text "${pid}" "${expected}"
 }
 
