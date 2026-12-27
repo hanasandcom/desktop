@@ -102,6 +102,18 @@ on run argv
             try
               set candidateText to (name of candidate) as text
             end try
+            try
+              set candidateText to candidateText & " " & ((description of candidate) as text)
+            end try
+            try
+              set candidateText to candidateText & " " & ((value of candidate) as text)
+            end try
+            try
+              set candidateText to candidateText & " " & ((help of candidate) as text)
+            end try
+            try
+              set candidateText to candidateText & " " & ((title of candidate) as text)
+            end try
             ignoring case
               if candidateText contains expectedText then return "matched"
             end ignoring
