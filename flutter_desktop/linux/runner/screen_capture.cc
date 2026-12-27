@@ -140,7 +140,7 @@ void capture_screen_wayland(Capture* capture, FlMethodCall* call) {
   if (!capture->portal)
     capture->portal = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &error);
   if (!capture->portal) {
-    fail_call(fl_method_call_ref(call), "capture_failed",
+    fail_call(FL_METHOD_CALL(g_object_ref(call)), "capture_failed",
               "The desktop screenshot portal is unavailable.");
     return;
   }
