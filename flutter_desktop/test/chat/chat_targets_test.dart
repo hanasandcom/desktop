@@ -157,14 +157,18 @@ void main() {
         {...host, 'canManage': true}
       ],
       manage: (id) => managed = id,
-      open: () => opened++,
+      open: () {},
+      openTarget: (id) {
+        expect(id, 'vm-1');
+        opened++;
+      },
     ))));
     await t.pumpAndSettle();
     expect(find.text('Manage'), findsOneWidget);
     expect(find.text('Open'), findsOneWidget);
     await t.tap(find.text('Manage'));
     expect(managed, 'vm-1');
-    await t.tap(find.text('Open'));
+    await t.tap(find.byTooltip('Open Host 1'));
     expect(opened, 1);
     expect(find.text('VM · Running'), findsOneWidget);
     expect(t.takeException(), isNull);

@@ -80,9 +80,11 @@ const _states = <String, (String, String, String)>{
 };
 
 class ChatTargets extends StatefulWidget {
-  const ChatTargets(this.targets, {super.key, this.open, this.manage});
+  const ChatTargets(this.targets,
+      {super.key, this.open, this.openTarget, this.manage});
   final List<Map<String, dynamic>> targets;
   final VoidCallback? open;
+  final ValueChanged<String>? openTarget;
   final ValueChanged<String>? manage;
 
   @override
@@ -284,8 +286,11 @@ class _ChatTargetsState extends State<ChatTargets> {
                 textStyle:
                     const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
               ),
-              onPressed:
-                  canManage ? () => widget.manage!(row['id']) : widget.open,
+              onPressed: canManage
+                  ? () => widget.manage!(row['id'])
+                  : widget.openTarget != null
+                      ? () => widget.openTarget!(row['id'])
+                      : widget.open,
               child: Text(canManage
                   ? context.tr('Manage', 'Administrer', 'Administrar')
                   : context.tr('Open', 'Åpne', 'Abrir')),

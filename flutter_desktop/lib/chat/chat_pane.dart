@@ -275,6 +275,16 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                 open: widget.destinations.contains(Destination.infra) &&
                         widget.navigate != null
                     ? () => widget.navigate!(Destination.infra)
+                    : null,
+                openTarget: widget.destinations.contains(Destination.infra) &&
+                        widget.navigate != null
+                    ? (id) {
+                        if (widget.openVm case final openVm?) {
+                          openVm(id);
+                        } else {
+                          widget.navigate!(Destination.infra);
+                        }
+                      }
                     : null),
           if (thread != null &&
               thread.writable &&

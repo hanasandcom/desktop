@@ -471,6 +471,10 @@ void main() {
       final button = find.byTooltip('Manage Old name');
       if (mode == 'viewer') {
         expect(button, findsNothing);
+        await t.tap(find.byTooltip('Open Old name'));
+        await t.pumpAndSettle();
+        expect(find.byType(VmInventory), findsOneWidget);
+        expect(find.text('Test node'), findsOneWidget);
       } else {
         await t.tap(button);
         await t.pumpAndSettle();
