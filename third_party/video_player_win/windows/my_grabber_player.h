@@ -5,6 +5,7 @@
 #include <mfmediaengine.h>
 #include <dxgi1_2.h>
 #include <d3d11.h>
+#include <wincodec.h>
 
 #include <iostream>
 #include <functional>
@@ -77,8 +78,12 @@ private:
     wil::com_ptr<IMFMediaEngine> m_pEngine;
     wil::com_ptr<IMFMediaEngineEx> m_pEngineEx;
 	wil::com_ptr<ID3D11Texture2D> m_pTexture;
+	bool m_useWicFrameTransfer = false;
+    wil::com_ptr<IWICImagingFactory> m_pWicFactory;
+    wil::com_ptr<IWICBitmap> m_pSoftwareFrameBitmap;
 
 	std::mutex m_mutex;
+    std::mutex m_frameMutex;
 	bool m_hasVideo = false;
 	LONGLONG m_maxFrameInterval = 10;
 

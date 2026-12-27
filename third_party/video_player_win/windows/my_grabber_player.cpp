@@ -9,6 +9,7 @@
 
 #pragma comment(lib, "D3D11")
 #pragma comment(lib, "mfplat")
+#pragma comment(lib, "windowscodecs")
 
 #define NO_FRAME -2
 #define TAG "[video_player_win][native] "
@@ -113,6 +114,7 @@ HRESULT MyPlayer::initD3D11()
     CHECK_HR(hr = pDX11Device->QueryInterface(IID_PPV_ARGS(&pMultithread)));
     pMultithread->SetMultithreadProtected(TRUE);    
 
+    m_useWicFrameTransfer = softwareDecode;
     if (!softwareDecode) {
         UINT resetToken;
         CHECK_HR(hr = MFCreateDXGIDeviceManager(&resetToken, &m_pDXGIManager));
@@ -188,7 +190,7 @@ HRESULT MyPlayer::EventNotify(DWORD event, DWORD_PTR param1, DWORD param2)
             break;
 
         case MF_MEDIA_ENGINE_EVENT_FIRSTFRAMEREADY:
-            updateFrame(); // show first frame when ready
+            if (!m_useWicFrameTransfer) updateFrame(); // software transfer runs on its initialized worker thread
             startVideoThread();
             break;
 
@@ -210,9 +212,15 @@ HRESULT MyPlayer::EventNotify(DWORD event, DWORD_PTR param1, DWORD param2)
         case MF_MEDIA_ENGINE_EVENT_SEEKED:
             if (!m_isPlaying && m_hasVideo) // video scrubbing in pause state
             {
-                m_seekingToPts = -1;
-                ResetEvent(m_playingEvent);
-                updateFrame(); // TODO: seems not scrubbing during pause after seek...
+                if (m_useWicFrameTransfer) {
+                    // Keep WIC access on the worker's initialized MTA thread.
+                    // Seek() already woke it and set m_seekingToPts.
+                    SetEvent(m_playingEvent);
+                } else {
+                    m_seekingToPts = -1;
+                    ResetEvent(m_playingEvent);
+                    updateFrame(); // TODO: seems not scrubbing during pause after seek...
+                }
             }
             break;
 
@@ -340,6 +348,29 @@ HRESULT MyPlayer::startVideoThread()
 
 void MyPlayer::priv__videoThreadFunc()
 {
+    const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    const bool initializedCom = SUCCEEDED(comResult);
+    bool canTransferFrames = initializedCom;
+    if (!initializedCom) {
+        std::cout << TAG "Video worker COM initialization failed: hr=" << comResult << std::endl;
+    } else if (m_useWicFrameTransfer) {
+        HRESULT wicResult = CoCreateInstance(CLSID_WICImagingFactory, nullptr,
+            CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&m_pWicFactory));
+        if (SUCCEEDED(wicResult)) {
+            wicResult = m_pWicFactory->CreateBitmap(
+                m_VideoWidth,
+                m_VideoHeight,
+                GUID_WICPixelFormat32bppBGRA,
+                WICBitmapCacheOnDemand,
+                &m_pSoftwareFrameBitmap);
+        }
+        canTransferFrames = SUCCEEDED(wicResult);
+        if (!canTransferFrames) {
+            std::cout << TAG "WIC software frame target creation failed: hr="
+                      << wicResult << std::endl;
+        }
+    }
+
     wil::com_ptr<IDXGIOutput> pDXGIOutput;
     bool waitForVBlank =
         m_adapter && SUCCEEDED(m_adapter->EnumOutputs(0, &pDXGIOutput)) && pDXGIOutput;
@@ -349,6 +380,7 @@ void MyPlayer::priv__videoThreadFunc()
     //std::cout << "priv__videoThreadFunc() start" << std::endl;
     do
     {
+        if (!canTransferFrames) break;
         if (waitForVBlank) {
             if (FAILED(pDXGIOutput->WaitForVBlank())) waitForVBlank = false;
         }
@@ -370,6 +402,9 @@ void MyPlayer::priv__videoThreadFunc()
 
     } while (true);
 
+    m_pSoftwareFrameBitmap.reset();
+    m_pWicFactory.reset();
+    if (initializedCom) CoUninitialize();
     //std::cout << "priv__videoThreadFunc() exit" << std::endl;
     CloseHandle(m_threadHandle);
     m_threadHandle = NULL;
@@ -377,6 +412,8 @@ void MyPlayer::priv__videoThreadFunc()
 
 LONGLONG MyPlayer::updateFrame()
 {
+    std::lock_guard<std::mutex> frameGuard(m_frameMutex);
+    if (m_isShutdown || !m_pEngine) return NO_FRAME;
     HRESULT hr;
     LONGLONG pts;
     bool bFound;
@@ -396,7 +433,37 @@ LONGLONG MyPlayer::updateFrame()
             s_lastPts = pts;
             */
 
-            hr = m_pEngine->TransferVideoFrame(m_pTexture.get(), &m_frameRectSrc, &m_frameRectDst, NULL);
+            if (m_pDXGIManager) {
+                hr = m_pEngine->TransferVideoFrame(m_pTexture.get(), &m_frameRectSrc, &m_frameRectDst, NULL);
+            } else if (m_pSoftwareFrameBitmap && pDX11Device && m_pTexture) {
+                hr = m_pEngine->TransferVideoFrame(m_pSoftwareFrameBitmap.get(), &m_frameRectSrc, &m_frameRectDst, NULL);
+                if (SUCCEEDED(hr)) {
+                    WICRect rect = { 0, 0, static_cast<INT>(m_VideoWidth), static_cast<INT>(m_VideoHeight) };
+                    wil::com_ptr<IWICBitmapLock> bitmapLock;
+                    hr = m_pSoftwareFrameBitmap->Lock(&rect, WICBitmapLockRead, &bitmapLock);
+                    if (SUCCEEDED(hr)) {
+                        UINT stride = 0;
+                        UINT dataSize = 0;
+                        BYTE* pixels = nullptr;
+                        hr = bitmapLock->GetStride(&stride);
+                        if (SUCCEEDED(hr)) hr = bitmapLock->GetDataPointer(&dataSize, &pixels);
+                        if (SUCCEEDED(hr) && pixels && stride >= m_VideoWidth * 4 &&
+                            dataSize >= stride * m_VideoHeight) {
+                            wil::com_ptr<ID3D11DeviceContext> context;
+                            pDX11Device->GetImmediateContext(&context);
+                            if (context) {
+                                context->UpdateSubresource(m_pTexture.get(), 0, nullptr, pixels, stride, 0);
+                            } else {
+                                hr = E_FAIL;
+                            }
+                        } else if (SUCCEEDED(hr)) {
+                            hr = E_INVALIDARG;
+                        }
+                    }
+                }
+            } else {
+                hr = E_UNEXPECTED;
+            }
             if (FAILED(hr)) {
                 std::cout << TAG "TransferVideoFrame failed !!!!!!!!!!!! hr = " << hr << std::endl;
             }
