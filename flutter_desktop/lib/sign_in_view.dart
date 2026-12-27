@@ -42,7 +42,7 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
           isDense: true,
           constraints: const BoxConstraints(minHeight: 54),
           contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
           enabledBorder: border(theme.divider),
           disabledBorder: border(theme.divider),
           focusedBorder: border(theme.textSecondary.withValues(alpha: .82)),
@@ -383,7 +383,7 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
           isDense: true,
           constraints: const BoxConstraints(minHeight: 54),
           contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
           enabledBorder: border(theme.divider),
           disabledBorder: border(theme.divider),
           focusedBorder: border(theme.textSecondary.withValues(alpha: .82)),

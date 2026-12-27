@@ -121,7 +121,7 @@ class _RecoveryPageState extends State<_RecoveryPage> {
         fillColor: theme.field,
         constraints: const BoxConstraints(minHeight: 54),
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
         enabledBorder: border(theme.divider),
         disabledBorder: border(theme.divider),
         focusedBorder: border(theme.textSecondary));
