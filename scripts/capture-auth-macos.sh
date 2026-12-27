@@ -158,9 +158,9 @@ activate_auth_button() {
     "Swift Hanasand:Sign in") x=540; y=420; expected="Enter username and password" ;;
     "Swift Hanasand:Create an account") x=374; y=578; expected="Use at least 16 characters" ;;
     "Swift Hanasand:Forgot password?") x=690; y=574; expected="We will send a one-time code" ;;
-    "Flutter macOS:Sign in") x=540; y=383; expected="Enter username and password" ;;
-    "Flutter macOS:Create an account") x=356; y=550; expected="Use at least 16 characters" ;;
-    "Flutter macOS:Forgot password?") x=724; y=550; expected="We will send a one-time code" ;;
+    "Flutter macOS:Sign in") x=540; y=447; expected="Enter username and password" ;;
+    "Flutter macOS:Create an account") x=356; y=614; expected="Use at least 16 characters" ;;
+    "Flutter macOS:Forgot password?") x=724; y=614; expected="We will send a one-time code" ;;
     *) echo "No measured control fallback for auth action: ${name}" >&2; return 1 ;;
   esac
   origin="$(window_origin "${pid}")"

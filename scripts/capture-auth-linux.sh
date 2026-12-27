@@ -89,13 +89,13 @@ stop_app
 start_app
 # Use the account icon instead of tab-order assumptions; platform focus order
 # differs and the old sequence opened SSO on Linux while claiming signup.
-click_window_point 356 550
+click_window_point 356 614
 sleep 0.5
 capture sign-up
 stop_app
 
 start_app
-click_window_point 724 550
+click_window_point 724 614
 sleep 0.5
 capture recovery-code
 stop_app
