@@ -136,6 +136,11 @@ bool FlutterWindow::OnCreate() {
                      SWP_FRAMECHANGED | SWP_SHOWWINDOW);
         SetForegroundWindow(window);
       }
+      if (capture_overlay_ && window_channel_) {
+        window_channel_->InvokeMethod(
+            "captureOverlayChanged",
+            std::make_unique<flutter::EncodableValue>(true));
+      }
       result->Success(flutter::EncodableValue(capture_overlay_));
     } else if (method == "exitCaptureOverlay") {
       if (capture_overlay_) {
@@ -144,6 +149,11 @@ bool FlutterWindow::OnCreate() {
         SetWindowPlacement(window, &previous_placement_);
         SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0,
                      SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+      }
+      if (window_channel_) {
+        window_channel_->InvokeMethod(
+            "captureOverlayChanged",
+            std::make_unique<flutter::EncodableValue>(false));
       }
       result->Success(flutter::EncodableValue(true));
     } else {

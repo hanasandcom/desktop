@@ -20,6 +20,7 @@ class WindowsWindowChrome extends StatefulWidget {
 class _WindowsWindowChromeState extends State<WindowsWindowChrome> {
   static const _channel = MethodChannel('com.hanasand.desktop/window');
   bool _maximized = false;
+  bool _captureOverlay = false;
 
   @override
   void initState() {
@@ -40,9 +41,13 @@ class _WindowsWindowChromeState extends State<WindowsWindowChrome> {
   }
 
   Future<void> _onNativeCall(MethodCall call) async {
-    if (call.method != 'windowStateChanged') return;
     final args = call.arguments;
-    if (args is Map && args['maximized'] is bool && mounted) {
+    if (!mounted) return;
+    if (call.method == 'captureOverlayChanged') {
+      if (args is bool) setState(() => _captureOverlay = args);
+    } else if (call.method == 'windowStateChanged' &&
+        args is Map &&
+        args['maximized'] is bool) {
       setState(() => _maximized = args['maximized'] as bool);
     }
   }
@@ -104,6 +109,7 @@ class _WindowsWindowChromeState extends State<WindowsWindowChrome> {
     if (Theme.of(context).platform != TargetPlatform.windows) {
       return widget.child;
     }
+    if (_captureOverlay) return widget.child;
 
     final theme = DesktopTheme.of(context);
     return Column(

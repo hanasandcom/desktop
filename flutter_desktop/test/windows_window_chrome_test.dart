@@ -48,6 +48,27 @@ void main() {
             .getSize(find.byKey(const ValueKey('windows.window.titlebar')))
             .height,
         32);
+
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+      channel.name,
+      const StandardMethodCodec()
+          .encodeMethodCall(const MethodCall('captureOverlayChanged', true)),
+      (_) {},
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('windows.window.titlebar')), findsNothing);
+
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+      channel.name,
+      const StandardMethodCodec()
+          .encodeMethodCall(const MethodCall('captureOverlayChanged', false)),
+      (_) {},
+    );
+    await tester.pump();
+    expect(
+        find.byKey(const ValueKey('windows.window.titlebar')), findsOneWidget);
   });
 
   testWidgets('non-Windows platforms keep the child layout unchanged',
