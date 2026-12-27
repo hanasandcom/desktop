@@ -123,16 +123,19 @@ for state in sign-up recovery-code; do
   printf 'AUTH_STATE_CHANGED_PIXELS state=%s pixels=%s\n' "${state}" "${changed}"
 done
 
-start_app --hanasand-review-route=help
-sleep 0.7
-capture help
-help_delta="$(compare -metric AE "${OUT}/sign-in.png" "${OUT}/help.png" null: 2>&1 || true)"
-[[ "${help_delta}" =~ ^[0-9]+$ ]] && (( help_delta > 1000 )) || {
-  echo "Help review route did not visibly open (changed pixels: ${help_delta})" >&2
-  exit 1
-}
-printf 'PUBLIC_REVIEW_STATE_CHANGED_PIXELS state=help pixels=%s\n' "${help_delta}"
+for state in shared-album file-preview help service-status; do
+  start_app "--hanasand-review-route=${state}"
+  sleep 0.7
+  capture "${state}"
+  changed="$(compare -metric AE "${OUT}/sign-in.png" "${OUT}/${state}.png" null: 2>&1 || true)"
+  [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+    echo "${state} review route did not visibly open (changed pixels: ${changed})" >&2
+    exit 1
+  }
+  printf 'PUBLIC_REVIEW_STATE_CHANGED_PIXELS state=%s pixels=%s\n' "${state}" "${changed}"
+  stop_app
+done
 
 cat >"${OUT}/manifest.json" <<JSON
-{"capture_surface":"native application canvas","capture_size":{"width":1080,"height":752},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code","help"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.","help":"Actual Help page in the native application, launched with an isolated local visual-review fixture."}}
+{"capture_surface":"native application canvas","capture_size":{"width":1080,"height":752},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code","shared-album","file-preview","help","service-status"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.","shared-album":"Empty public album link entry; no token or private media supplied.","file-preview":"Empty public file link entry; no private file ID supplied.","help":"Actual Help page in the native application, launched with an isolated local visual-review fixture.","service-status":"Public read-only service status view; content may change between captures."}}
 JSON

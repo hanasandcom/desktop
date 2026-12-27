@@ -192,15 +192,17 @@ try {
   Test-DistinctState (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory 'sign-up.png') 'sign-up'
   Test-DistinctState (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory 'recovery-code.png') 'recovery-code'
 
-  $process = Start-Hanasand -Arguments @('--hanasand-review-route=help')
-  try {
-    Start-Sleep -Milliseconds 700
-    Save-Window $process 'help'
-  } finally { Stop-Hanasand $process }
-  Test-DistinctState (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory 'help.png') 'help'
+  foreach ($state in @('shared-album', 'file-preview', 'help', 'service-status')) {
+    $process = Start-Hanasand -Arguments @("--hanasand-review-route=$state")
+    try {
+      Start-Sleep -Milliseconds 700
+      Save-Window $process $state
+    } finally { Stop-Hanasand $process }
+    Test-DistinctState (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory "$state.png") $state
+  }
 } finally {
   Restore-CaptureDisplay $originalDisplay
 }
 
-@{capture_surface='native application window';logical_window_size=@{width=1080;height=752};states=@('sign-in','language-menu','sign-in-empty-error','sign-up','recovery-code','help');state_notes=@{ 'language-menu'='The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.'; 'help'='Actual Help page in the native application, launched with an isolated local visual-review fixture.' }} |
+@{capture_surface='native application window';logical_window_size=@{width=1080;height=752};states=@('sign-in','language-menu','sign-in-empty-error','sign-up','recovery-code','shared-album','file-preview','help','service-status');state_notes=@{ 'language-menu'='The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.'; 'shared-album'='Empty public album link entry; no token or private media supplied.'; 'file-preview'='Empty public file link entry; no private file ID supplied.'; 'help'='Actual Help page in the native application, launched with an isolated local visual-review fixture.'; 'service-status'='Public read-only service status view; content may change between captures.' }} |
   ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $OutputDirectory 'manifest.json')

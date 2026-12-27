@@ -16,14 +16,22 @@ struct Hanasand: App {
 
     private static func makeModel() -> DesktopAgentModel {
 #if DEBUG
-        if CommandLine.arguments.contains("--hanasand-review-route=help") {
+        let reviewRoutes: [String: (path: String, title: String)] = [
+            "help": ("/faq", "Help"),
+            "shared-album": ("/shared/album", "Shared album"),
+            "file-preview": ("/cdn/files", "File preview"),
+            "service-status": ("/status", "Service status"),
+        ]
+        if let argument = CommandLine.arguments.first(where: {
+            $0.hasPrefix("--hanasand-review-route=")
+        }), let route = reviewRoutes[String(argument.dropFirst("--hanasand-review-route=".count))] {
             let fixture = DesktopAgentModel(visualFixture: ())
             fixture.appearancePreference = .obsidian
             fixture.settings.authToken = "visual-review-only"
             fixture.settings.userID = "visual-review"
             fixture.selectedSection = .dashboard
-            fixture.selectedDashboardPath = "/faq"
-            fixture.selectedDashboardTitle = "Help"
+            fixture.selectedDashboardPath = route.path
+            fixture.selectedDashboardTitle = route.title
             return fixture
         }
         if CommandLine.arguments.contains("--signed-out-review") ||

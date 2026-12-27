@@ -387,14 +387,19 @@ capture_three_states() {
   done
 }
 
-capture_help_route() {
-  local app_bin="$1" owner="$2" out="$3" log="${3}/help-application.log"
-  shift 3
+capture_public_route() {
+  local app_bin="$1" owner="$2" out="$3" state="$4" expected="$5"
+  local log="${3}/${4}-application.log"
+  shift 5
   : >"${log}"
   launch_app "${app_bin}" "${log}" "$@" || return 1
   local pid="${CAPTURE_PID}"
-  wait_for_visible_text "${pid}" "Help"
-  capture_checked "${owner}" "${pid}" "${out}/help.png" "${log}"
+  wait_for_visible_text "${pid}" "${expected}"
+  capture_checked "${owner}" "${pid}" "${out}/${state}.png" "${log}"
+  if cmp -s "${out}/sign-in.png" "${out}/${state}.png"; then
+    echo "${owner} public review route did not visibly open: ${state}" >&2
+    return 1
+  fi
   kill "${pid}" >/dev/null 2>&1 || true
   wait "${pid}" >/dev/null 2>&1 || true
 }
@@ -410,22 +415,31 @@ test -d "${FLUTTER_APP}"
 /usr/bin/codesign --verify --deep --strict "${FLUTTER_APP}"
 capture_three_states "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift"
 capture_three_states "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos"
-capture_help_route "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" --hanasand-review-route=help
-capture_help_route "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos" --hanasand-review-route=help
+for item in 'shared-album|Shared album' 'file-preview|File preview' 'help|Help' 'service-status|Service status'; do
+  state="${item%%|*}"
+  expected="${item#*|}"
+  capture_public_route "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" "${state}" "${expected}" \
+    "--hanasand-review-route=${state}"
+  capture_public_route "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos" "${state}" "${expected}" \
+    "--hanasand-review-route=${state}"
+done
 
 cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": 1080, "height": 752},
-  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "help"],
-  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data."},
+  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "shared-album", "file-preview", "help", "service-status"],
+  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures."},
   "images": [
     "swift/sign-in.png", "flutter-macos/sign-in.png",
     "swift/language-menu.png", "flutter-macos/language-menu.png",
     "swift/sign-in-empty-error.png", "flutter-macos/sign-in-empty-error.png",
     "swift/sign-up.png", "flutter-macos/sign-up.png",
     "swift/recovery-code.png", "flutter-macos/recovery-code.png",
-    "swift/help.png", "flutter-macos/help.png"
+    "swift/shared-album.png", "flutter-macos/shared-album.png",
+    "swift/file-preview.png", "flutter-macos/file-preview.png",
+    "swift/help.png", "flutter-macos/help.png",
+    "swift/service-status.png", "flutter-macos/service-status.png"
   ]
 }
 JSON
