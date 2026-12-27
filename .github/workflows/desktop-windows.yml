@@ -233,9 +233,12 @@ jobs:
           $nativeSource = [System.IO.File]::ReadAllText($pluginSource)
           $normalCheck = '#define CHECK_HR(x) if (FAILED(x)) { goto done; }'
           $diagnosticCheck = '#define CHECK_HR(x) if (FAILED(x)) { std::cout << TAG "CHECK_HR() failed: hr=" << hr << ", at " << __FUNCTION__ << "():" << __LINE__ << std::endl; goto done; }'
-          if (!$nativeSource.Contains($normalCheck)) { throw 'video_player_win CHECK_HR macro changed; update the diagnostic patch' }
-          $nativeSource = $nativeSource.Replace($normalCheck, $diagnosticCheck)
-          [System.IO.File]::WriteAllText($pluginSource, $nativeSource, [System.Text.UTF8Encoding]::new($false))
+          if ($nativeSource.Contains($normalCheck)) {
+            $nativeSource = $nativeSource.Replace($normalCheck, $diagnosticCheck)
+            [System.IO.File]::WriteAllText($pluginSource, $nativeSource, [System.Text.UTF8Encoding]::new($false))
+          } elseif (!$nativeSource.Contains('CHECK_HR() failed: hr=')) {
+            throw 'video_player_win CHECK_HR macro changed; update the diagnostic patch'
+          }
           $videoPath = (Resolve-Path 'test/fixtures/native-playback.mp4').Path
           flutter build windows --release --no-pub `
             --target tool/native_video_playback_smoke.dart `
