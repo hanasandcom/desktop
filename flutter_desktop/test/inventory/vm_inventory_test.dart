@@ -12,10 +12,10 @@ void main() {
       'owner': 'sam',
       'device_eth0_ipv4_address': '10.0.0.1',
       'limits_cpu': '2',
-      'limits_memory': '8GiB'
+      'limits_memory': '8GiB',
     },
     {'name': 'beta', 'status': 'Stopped'},
-    {'name': 'deleted', 'deleted_at': '2026-01-02'}
+    {'name': 'deleted', 'deleted_at': '2026-01-02'},
   ];
   test('Filters and malformed data', () {
     final rows = Machine.parse(data);
@@ -28,12 +28,14 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(360, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     Widget view(String key, Object rows) => MaterialApp(
-        home: Scaffold(
-            body: VmInventory(key: ValueKey(key), load: () async => rows)));
+          home: Scaffold(
+            body: VmInventory(key: ValueKey(key), load: () async => rows),
+          ),
+        );
     await tester.pumpWidget(view('one', data));
     await tester.pumpAndSettle();
     expect(find.text('bakery'), findsOneWidget);
-    await tester.tap(find.text('Stopped'));
+    await tester.tap(find.text('Stopped').first);
     await tester.pumpAndSettle();
     expect(find.text('bakery'), findsNothing);
     await tester.enterText(find.byType(TextField), 'none');
@@ -45,15 +47,68 @@ void main() {
     expect(find.text('beta'), findsNothing);
   });
 
-  testWidgets('a requested VM opens its filtered inventory detail',
-      (tester) async {
-    await tester.pumpWidget(MaterialApp(
+  testWidgets('VM inventory shows five compact rows then scrolls', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(860, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final rows = List.generate(
+      12,
+      (index) => {
+        'name': 'node-${index.toString().padLeft(2, '0')}',
+        'display_name': 'Node ${index.toString().padLeft(2, '0')}',
+        'status': 'Stopped',
+        'organization_name': 'Hanasand',
+        'owner': 'eirikhanasand',
+        'limits_cpu': '1',
+        'limits_memory': '1GB',
+        'can_manage': true,
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
         home: Scaffold(
-            body: VmInventory(
-      targetID: 'id1',
-      targetRequest: 1,
-      load: () async => data,
-    ))));
+          body: VmInventory(
+            load: () async => rows,
+            post: (path, body) async => <String, Object?>{},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Node 00'), findsOneWidget);
+    expect(find.text('Node 04'), findsOneWidget);
+    expect(find.text('Node 05'), findsNothing);
+    expect(find.text('1 CPU'), findsNWidgets(5));
+    expect(find.text('1GB'), findsNWidgets(5));
+    expect(find.byTooltip('Start Node 00'), findsOneWidget);
+    expect(
+      tester.widget<Scrollbar>(find.byType(Scrollbar)).thumbVisibility,
+      isTrue,
+    );
+
+    await tester.drag(find.byType(ListView), const Offset(0, -320));
+    await tester.pumpAndSettle();
+    expect(find.text('Node 00'), findsNothing);
+    expect(find.text('Node 05'), findsOneWidget);
+    expect(find.text('Node 06'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a requested VM opens its filtered inventory detail', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VmInventory(
+            targetID: 'id1',
+            targetRequest: 1,
+            load: () async => data,
+          ),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('bakery'), findsOneWidget);
     expect(find.text('beta'), findsNothing);

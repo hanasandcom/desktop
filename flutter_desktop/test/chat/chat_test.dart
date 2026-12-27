@@ -1445,7 +1445,7 @@ void main() {
     expect(session.writes.last['pending'], false);
     expect(session.writes.last['metadata']['toolProgressLabel'], isNull);
     expect(session.writes.last['metadata']['toolActivities'].single['label'],
-        'Checking access');
+        'Reading inventory');
     expect(jsonEncode(session.writes), isNot(contains('private')));
     await tester.pumpWidget(const SizedBox());
   });
