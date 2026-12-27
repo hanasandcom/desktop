@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Assemble the initial signed-out native screenshot comparison PDF."""
+"""Assemble one four-platform screenshot page for every captured app state.
+
+The manifests define the available state coverage. This script deliberately
+does not infer or claim that the manifests cover every screen in the app.
+"""
 
 from __future__ import annotations
 
@@ -11,7 +15,6 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 
 PLATFORMS = ("swift", "macOS", "Linux", "Windows")
-PANEL_SIZE = (1080, 752)
 PADDING = 24
 HEADER_HEIGHT = 58
 BACKGROUND = (16, 17, 16)
@@ -40,12 +43,30 @@ def load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default()
 
 
-def contain(path: Path) -> Image.Image:
+def contain(path: Path, logical_size: tuple[int, int]) -> Image.Image:
     if not path.is_file() or path.stat().st_size == 0:
         raise FileNotFoundError(f"Missing native capture: {path}")
     with Image.open(path) as source:
+        width, height = source.size
+        scale_x = width / logical_size[0]
+        scale_y = height / logical_size[1]
+        if abs(scale_x - scale_y) > 0.02:
+            raise ValueError(
+                f"Screenshot aspect ratio does not match its logical viewport: {path} "
+                f"pixels={source.size} logical={logical_size}"
+            )
         image = source.convert("RGB")
-    return ImageOps.contain(image, PANEL_SIZE, method=Image.Resampling.LANCZOS)
+    return ImageOps.contain(image, logical_size, method=Image.Resampling.LANCZOS)
+
+
+def manifest_size(manifest: dict, path: Path) -> tuple[int, int]:
+    value = manifest.get("logical_window_size") or manifest.get("capture_size")
+    if not isinstance(value, dict):
+        raise ValueError(f"Capture manifest has no viewport size: {path}")
+    width, height = value.get("width"), value.get("height")
+    if not isinstance(width, int) or not isinstance(height, int) or width <= 0 or height <= 0:
+        raise ValueError(f"Invalid capture viewport size: {path}")
+    return width, height
 
 
 def main() -> int:
@@ -59,15 +80,19 @@ def main() -> int:
     states = mac_manifest["states"]
     if states != linux_manifest["states"] or states != windows_manifest["states"]:
         raise ValueError("Native capture state lists differ across platforms")
-    expected_states = ["sign-in", "sign-in-empty-error", "sign-up", "recovery-code"]
-    if states != expected_states:
-        raise ValueError(f"Unexpected signed-out auth state list: {states!r}")
+    if not states or any(not isinstance(state, str) or not state for state in states):
+        raise ValueError(f"Capture manifest has no valid states: {states!r}")
+
+    expected_size = manifest_size(mac_manifest, root / "macos" / "manifest.json")
+    if manifest_size(linux_manifest, root / "linux" / "manifest.json") != expected_size:
+        raise ValueError("macOS and Linux logical capture sizes differ")
+    if manifest_size(windows_manifest, root / "windows" / "manifest.json") != expected_size:
+        raise ValueError("macOS and Windows logical capture sizes differ")
 
     font = load_font(28)
     small = load_font(20)
     pages: list[Image.Image] = []
-    page_width = PADDING * 5 + PANEL_SIZE[0] * 4
-    page_height = PADDING * 2 + HEADER_HEIGHT + PANEL_SIZE[1]
+    panel_size = expected_size
     roots = (
         root / "macos" / "swift",
         root / "macos" / "flutter-macos",
@@ -76,25 +101,27 @@ def main() -> int:
     )
 
     for state in states:
+        images = [contain(folder / f"{state}.png", panel_size) for folder in roots]
+        page_width = PADDING * 5 + panel_size[0] * 4
+        page_height = PADDING * 2 + HEADER_HEIGHT + panel_size[1]
         page = Image.new("RGB", (page_width, page_height), BACKGROUND)
         draw = ImageDraw.Draw(page)
-        draw.text((PADDING, 10), f"Signed-out auth comparison · {state}",
+        draw.text((PADDING, 10), f"Desktop comparison · captured state · {state}",
                   font=font, fill=TEXT)
         y = PADDING + HEADER_HEIGHT
         for index, (name, folder) in enumerate(zip(PLATFORMS, roots, strict=True)):
-            x = PADDING + index * (PANEL_SIZE[0] + PADDING)
+            x = PADDING + index * (panel_size[0] + PADDING)
             draw.text((x + 4, PADDING), name, font=small, fill=MUTED)
-            image = contain(folder / f"{state}.png")
-            panel = Image.new("RGB", PANEL_SIZE, PANEL_BACKGROUND)
-            panel.paste(image, ((PANEL_SIZE[0] - image.width) // 2,
-                                (PANEL_SIZE[1] - image.height) // 2))
+            image = images[index]
+            panel = Image.new("RGB", panel_size, PANEL_BACKGROUND)
+            panel.paste(image, (0, 0))
             page.paste(panel, (x, y))
         pages.append(page)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     pages[0].save(output, "PDF", resolution=120, save_all=True,
                   append_images=pages[1:])
-    print(f"AUTH_MATRIX_PREVIEW_PDF_OK states={len(states)} output={output}")
+    print(f"DESKTOP_MATRIX_PDF_OK captured_states={len(states)} output={output}")
     return 0
 
 
