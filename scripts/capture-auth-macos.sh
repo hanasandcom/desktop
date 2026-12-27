@@ -183,7 +183,7 @@ activate_auth_button() {
 
 capture_state() {
   local owner="$1" pid="$2" path="$3"
-  local id=""
+  local id="" attempt="" capture_error="${path%.png}.capture-error.txt"
   for _ in $(seq 1 40); do
     if ! kill -0 "${pid}" 2>/dev/null; then
       echo "${owner} exited before a window appeared" >&2
@@ -195,9 +195,23 @@ capture_state() {
   done
   [[ -n "${id}" ]] || { echo "No visible window for ${owner}" >&2; return 1; }
   activate_and_size "${pid}"
-  sleep 0.5
-  screencapture -x -o -l"${id}" "${path}"
-  test -s "${path}"
+  # A newly launched Flutter window can be listed by CoreGraphics before the
+  # WindowServer has a capturable surface. Retry the exact app-window capture
+  # briefly instead of treating that transient as a broken page state.
+  for attempt in $(seq 1 12); do
+    id="$(window_id "${pid}" || true)"
+    if [[ -n "${id}" ]]; then
+      rm -f "${path}" "${capture_error}"
+      if screencapture -x -o -l"${id}" "${path}" 2>"${capture_error}" && [[ -s "${path}" ]]; then
+        rm -f "${capture_error}"
+        return 0
+      fi
+    fi
+    sleep 0.5
+  done
+  echo "Could not capture the ${owner} window after 12 attempts (last window id: ${id:-none})." >&2
+  if [[ -s "${capture_error}" ]]; then cat "${capture_error}" >&2; fi
+  return 1
 }
 
 capture_checked() {
