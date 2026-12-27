@@ -99,10 +99,22 @@ on run argv
     repeat 30 times
       if exists window 1 of targetProcess then
         try
-          set candidateButtons to buttons of window 1 of targetProcess
-          repeat with candidateButton in candidateButtons
+          -- SwiftUI often nests controls several containers below its top-level
+          -- window. Looking only at `buttons of window 1` misses these controls
+          -- even though VoiceOver exposes them to users.
+          set candidateElements to entire contents of window 1 of targetProcess
+          repeat with candidateButton in candidateElements
             set candidateName to ""
             set candidateDescription to ""
+            set candidateRole to ""
+            try
+              set candidateRole to role of candidateButton
+            end try
+            if candidateRole is not "AXButton" then
+              -- Some SwiftUI buttons are bridged as generic AX elements.
+              -- Their accessible label is still authoritative, so inspect it.
+              set candidateRole to ""
+            end if
             try
               set candidateName to name of candidateButton
             end try
@@ -112,7 +124,7 @@ on run argv
             ignoring case
               set matchesTarget to candidateName is targetName or candidateDescription is targetName
             end ignoring
-            if matchesTarget then
+            if matchesTarget and (candidateRole is "AXButton" or candidateName is not "" or candidateDescription is not "") then
               try
                 perform action "AXPress" of candidateButton
                 return

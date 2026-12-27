@@ -40,6 +40,7 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
           filled: true,
           fillColor: theme.field,
           isDense: true,
+          constraints: const BoxConstraints(minHeight: 48),
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           enabledBorder: border(theme.divider),
@@ -380,6 +381,7 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
           filled: true,
           fillColor: theme.field,
           isDense: true,
+          constraints: const BoxConstraints(minHeight: 48),
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           enabledBorder: border(theme.divider),
