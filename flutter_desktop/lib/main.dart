@@ -48,7 +48,7 @@ part 'sign_in_view.dart';
 part 'recovery_view.dart';
 part 'explore.dart';
 
-const version = '0.1.174';
+const version = '0.1.176';
 const languages = {'en': 'English', 'es': 'Español', 'nb': 'Norsk'};
 final palettes = DesktopTheme.palettes;
 Future<void> main() async {

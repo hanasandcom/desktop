@@ -36,3 +36,12 @@ jobs:
           test -f "$PDFIUM_PATH"
           export DESKTOP_RELEASE_ASSETS="build/macos/Build/Products/Release/hanasand_desktop.app/Contents/Frameworks/App.framework/Resources/flutter_assets"
           flutter test --no-pub
+      - name: Archive macOS app for release signing
+        run: ditto -c -k --keepParent build/macos/Build/Products/Release/hanasand_desktop.app "$RUNNER_TEMP/Hanasand-Desktop-macos-unsigned.zip"
+      - name: Preserve macOS app for release signing
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-macos-app-${{ github.sha }}
+          path: ${{ runner.temp }}/Hanasand-Desktop-macos-unsigned.zip
+          if-no-files-found: error
+          retention-days: 14
