@@ -24,7 +24,8 @@ class ChatStore extends ChangeNotifier {
   final DesktopSession session;
   double visualReviewTargetScrollOffset = 0;
   final historyChanges = ChangeNotifier();
-  final transcriptChanges = ChangeNotifier();
+  final _lineChanges = <String, ValueNotifier<int>>{};
+  final _pendingLineNotifications = <String>{};
   ChatThread? _transcriptThread;
   int _transcriptLength = -1;
   List<ChatLine>? _transcriptOrder;
@@ -40,6 +41,9 @@ class ChatStore extends ChangeNotifier {
     }
     return _transcriptOrder!;
   }
+
+  Listenable lineChanges(String lineID) =>
+      _lineChanges.putIfAbsent(lineID, () => ValueNotifier<int>(0));
 
   @override
   void notifyListeners() {
@@ -75,6 +79,11 @@ class ChatStore extends ChangeNotifier {
     store._deadline?.cancel();
     store._observer?.cancel();
     store._deltaNotification?.cancel();
+    for (final notifier in store._lineChanges.values) {
+      notifier.dispose();
+    }
+    store._lineChanges.clear();
+    store._pendingLineNotifications.clear();
   }
 
   late final library = GalleryLibrary(session);
@@ -145,14 +154,18 @@ class ChatStore extends ChangeNotifier {
   Timer? _retry, _deadline, _handshake, _deltaNotification;
   Future<void> _writes = Future.value();
 
-  void _scheduleDeltaNotification() {
+  void _scheduleDeltaNotification(String lineID) {
+    _pendingLineNotifications.add(lineID);
     if (_deltaNotification != null) return;
     _deltaNotification = Timer(const Duration(milliseconds: 32), () {
       _deltaNotification = null;
-      // Stream deltas update the transcript at a steady cadence. The chat
-      // history sidebar and composer don't need to rebuild for every chunk.
-      // Keep these updates scoped to the transcript subtree.
-      if (!_ended) transcriptChanges.notifyListeners();
+      if (_ended) return;
+      final changed = _pendingLineNotifications.toList(growable: false);
+      _pendingLineNotifications.clear();
+      for (final id in changed) {
+        final notifier = _lineChanges[id];
+        if (notifier != null) notifier.value++;
+      }
     });
   }
 
@@ -658,7 +671,7 @@ class ChatStore extends ChangeNotifier {
       _buffers[id] = value;
       line.content = publicAnswer(value);
       line.label = '';
-      _scheduleDeltaNotification();
+      _scheduleDeltaNotification(id);
       return;
     }
     if (type == 'prompt_complete' || type == 'prompt_error') {

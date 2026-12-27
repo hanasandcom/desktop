@@ -1383,12 +1383,18 @@ void main() {
         home: Scaffold(body: ChatPane(session: session, autofocus: true))));
     expect(session.sockets.length, 1);
     var sidebarUpdates = 0;
-    var transcriptUpdates = 0;
+    var activeLineUpdates = 0;
+    var unrelatedLineUpdates = 0;
     store.historyChanges.addListener(() => sidebarUpdates++);
-    store.transcriptChanges.addListener(() => transcriptUpdates++);
+    store
+        .lineChanges(request['assistantMessageId'] as String)
+        .addListener(() => activeLineUpdates++);
+    final otherLine = store.selected!.lines.values
+        .firstWhere((line) => line.id != request['assistantMessageId']);
+    store.lineChanges(otherLine.id).addListener(() => unrelatedLineUpdates++);
     final lineOrderBeforeStream = store.transcriptLines(store.selected);
     final sidebarBeforeStream = sidebarUpdates;
-    final transcriptBeforeStream = transcriptUpdates;
+    final lineBeforeStream = activeLineUpdates;
     socket.emit({
       ...base,
       'type': 'prompt_delta',
@@ -1408,8 +1414,10 @@ void main() {
     expect(sidebarUpdates, sidebarBeforeStream,
         reason:
             'stream chunks update the transcript without rebuilding history');
-    expect(transcriptUpdates, greaterThan(transcriptBeforeStream),
-        reason: 'stream chunks notify only the transcript subtree');
+    expect(activeLineUpdates, greaterThan(lineBeforeStream),
+        reason: 'stream chunks notify only the active transcript row');
+    expect(unrelatedLineUpdates, 0,
+        reason: 'stream chunks do not rebuild other transcript rows');
     expect(
         identical(store.transcriptLines(store.selected), lineOrderBeforeStream),
         isTrue,

@@ -176,31 +176,30 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                       session: widget.session,
                       onOpen: () => setState(() => history = false)))
             else ...[
-              Expanded(
-                  child: ListenableBuilder(
-                      listenable: store.transcriptChanges,
-                      builder: (context, _) {
-                        final lines = store.transcriptLines(store.selected);
-                        return lines.isEmpty
-                            ? Center(
-                                child: Text(
-                                    context.copy(
-                                        'What can I help with?',
-                                        'Hva kan jeg hjelpe med?',
-                                        '¿En qué puedo ayudarte?'),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .headlineSmall,
-                                    textAlign: TextAlign.center))
-                            : ListView.builder(
-                                key: ValueKey(store.selected?.id),
-                                reverse: true,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 10),
-                                itemCount: lines.length,
-                                itemBuilder: (context, i) => _bubble(
-                                    context, lines[lines.length - 1 - i]));
-                      })),
+              Expanded(child: Builder(builder: (context) {
+                final lines = store.transcriptLines(store.selected);
+                return lines.isEmpty
+                    ? Center(
+                        child: Text(
+                            context.copy(
+                                'What can I help with?',
+                                'Hva kan jeg hjelpe med?',
+                                '¿En qué puedo ayudarte?'),
+                            style: Theme.of(context).textTheme.headlineSmall,
+                            textAlign: TextAlign.center))
+                    : ListView.builder(
+                        key: ValueKey(store.selected?.id),
+                        reverse: true,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 10),
+                        itemCount: lines.length,
+                        itemBuilder: (context, i) {
+                          final line = lines[lines.length - 1 - i];
+                          return ListenableBuilder(
+                              listenable: store.lineChanges(line.id),
+                              builder: (context, _) => _bubble(context, line));
+                        });
+              })),
               if (selected?.writable == false)
                 Text(context.copy(
                     'Read only', 'Skrivebeskyttet', 'Solo lectura'))
