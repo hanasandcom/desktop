@@ -15,7 +15,7 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: color));
     return SizedBox(
-      height: 56,
+      height: 48,
       child: TextField(
         key: ValueKey(secret ? 'login-password' : 'login-identifier'),
         controller: controller,
@@ -41,7 +41,7 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
           fillColor: theme.field,
           isDense: true,
           contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           enabledBorder: border(theme.divider),
           disabledBorder: border(theme.divider),
           focusedBorder: border(theme.textSecondary.withValues(alpha: .82)),
@@ -348,7 +348,7 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: color));
     return SizedBox(
-      height: 56,
+      height: 48,
       child: TextField(
         controller: controller,
         focusNode: focusNode,
@@ -381,7 +381,7 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
           fillColor: theme.field,
           isDense: true,
           contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           enabledBorder: border(theme.divider),
           disabledBorder: border(theme.divider),
           focusedBorder: border(theme.textSecondary.withValues(alpha: .82)),

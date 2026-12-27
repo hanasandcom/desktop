@@ -119,9 +119,9 @@ class _RecoveryPageState extends State<_RecoveryPage> {
         isDense: true,
         filled: true,
         fillColor: theme.field,
-        constraints: const BoxConstraints(minHeight: 56),
+        constraints: const BoxConstraints(minHeight: 48),
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         enabledBorder: border(theme.divider),
         disabledBorder: border(theme.divider),
         focusedBorder: border(theme.textSecondary));
