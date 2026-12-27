@@ -41,9 +41,16 @@ flutter:
     - assets/hanasand-logo.png
     - assets/articles/
     - assets/fonts/LICENSE.txt
+    - assets/fonts/PT-Serif-OFL.txt
   fonts:
     - family: Hanasand Inter
       fonts:
         - asset: assets/fonts/InterVariable.ttf
         - asset: assets/fonts/InterVariable-Italic.ttf
           style: italic
+    - family: Hanasand Serif
+      fonts:
+        - asset: assets/fonts/PT_Serif-Web-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/PT_Serif-Web-Bold.ttf
+          weight: 700

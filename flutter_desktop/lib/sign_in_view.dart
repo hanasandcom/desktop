@@ -1,13 +1,14 @@
 part of 'main.dart';
 
+String _authWordmarkFont(TargetPlatform platform) =>
+    platform == TargetPlatform.macOS
+        ? '.AppleSystemUIFontSerif'
+        : 'Hanasand Serif';
+
 Widget _signInPage(BuildContext context, _PreferencesState state) {
   if (state.showSignup) return _signUpPage(context, state);
   final theme = DesktopTheme.of(context);
-  final serif = switch (Theme.of(context).platform) {
-    TargetPlatform.macOS => '.AppleSystemUIFontSerif',
-    TargetPlatform.windows => 'Georgia',
-    _ => 'Liberation Serif',
-  };
+  final serif = _authWordmarkFont(Theme.of(context).platform);
   final signIn = context.tr('Sign in', 'Logg inn', 'Iniciar sesión');
   Widget field(String label, TextEditingController controller,
       {bool secret = false}) {
@@ -406,11 +407,8 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text('Hanasand',
                       style: TextStyle(
-                          fontFamily: switch (Theme.of(context).platform) {
-                            TargetPlatform.macOS => '.AppleSystemUIFontSerif',
-                            TargetPlatform.windows => 'Georgia',
-                            _ => 'Liberation Serif',
-                          },
+                          fontFamily:
+                              _authWordmarkFont(Theme.of(context).platform),
                           fontFamilyFallback: const [
                             'Georgia',
                             'Times New Roman'

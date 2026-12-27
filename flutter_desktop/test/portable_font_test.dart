@@ -17,6 +17,14 @@ void main() {
     'LICENSE.txt':
         '262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a',
   };
+  const serifFiles = {
+    'PT_Serif-Web-Regular.ttf':
+        'a4951fade06ff8f09b7673aa81ffb65a8cd409e24d3289a6dc670bc4dda2557a',
+    'PT_Serif-Web-Bold.ttf':
+        '038ba7336bd7ea14f12ad155bed51a4345cac5153275d521dec3ba04021c526e',
+    'PT-Serif-OFL.txt':
+        'ddf311c28ddf5a5ad9747649837346b67bed9d356789c3072bb27dbce49e514d',
+  };
   for (final palette in DesktopTheme.palettes.values) {
     test(
         'Headings, labels and body select the intended face in ${palette.name}',
@@ -76,5 +84,41 @@ void main() {
       const sample = 'Repository · Søk i filer · Configuración';
       expect(width(sample, 700, style), greaterThan(width(sample, 400, style)));
     }
+  });
+  test('PT Serif wordmark font and license ship with Swift-matched metrics',
+      () async {
+    final loader = FontLoader('Hanasand Serif');
+    for (final entry in serifFiles.entries) {
+      final data = await rootBundle.load('assets/fonts/${entry.key}');
+      expect(
+          sha256
+              .convert(data.buffer
+                  .asUint8List(data.offsetInBytes, data.lengthInBytes))
+              .toString(),
+          entry.value,
+          reason: entry.key);
+      if (entry.key.endsWith('.ttf')) {
+        final glyphs = TtfParser(data).charToGlyphIndexMap;
+        const localized = 'Hanasand ÆØÅæøåÉéÁáÍíÓóÚúÜüÑñ';
+        expect(localized.runes.where((r) => (glyphs[r] ?? 0) == 0), isEmpty,
+            reason: entry.key);
+        loader.addFont(Future.value(data));
+      }
+    }
+    await loader.load();
+    final painter = TextPainter(
+        text: const TextSpan(
+            text: 'Hanasand',
+            style: TextStyle(
+                fontFamily: 'Hanasand Serif',
+                fontSize: 46,
+                fontWeight: FontWeight.w600)),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    addTearDown(painter.dispose);
+    // Swift's 46pt system serif measures 218pt locally. PT Serif is within
+    // 2pt at the same point size and keeps Windows/Linux independent of host
+    // installed fonts.
+    expect(painter.width, closeTo(218, 3));
   });
 }
