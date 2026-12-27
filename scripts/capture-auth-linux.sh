@@ -81,6 +81,20 @@ stop_app() {
 
 start_app
 capture sign-in
+# The globe is the centered control in the signed-out footer (1080x752 app
+# window). Capture the actual open popup, not a widget fixture.
+click_window_point 540 692
+sleep 0.35
+capture language-menu
+menu_delta="$(compare -metric AE -crop 220x140+430+550 \
+  "${OUT}/sign-in.png" "${OUT}/language-menu.png" null: 2>&1 || true)"
+[[ "${menu_delta}" =~ ^[0-9]+$ ]] && (( menu_delta > 500 )) || {
+  echo "Language popup did not visibly open (changed pixels: ${menu_delta})" >&2
+  exit 1
+}
+click_window_point 540 692
+sleep 0.15
+click_window_point 540 323
 xdotool key --clearmodifiers Tab Tab Return
 sleep 0.5
 capture sign-in-empty-error
@@ -101,5 +115,5 @@ capture recovery-code
 stop_app
 
 cat >"${OUT}/manifest.json" <<JSON
-{"capture_surface":"native application canvas","capture_size":{"width":1080,"height":752},"states":["sign-in","sign-in-empty-error","sign-up","recovery-code"]}
+{"capture_surface":"native application canvas","capture_size":{"width":1080,"height":752},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control."}}
 JSON

@@ -124,6 +124,9 @@ def main() -> int:
         draw = ImageDraw.Draw(page)
         draw.text((PADDING, 10), f"Desktop comparison · captured state · {state}",
                   font=font, fill=TEXT)
+        note = mac_manifest.get("state_notes", {}).get(state)
+        if isinstance(note, str) and note:
+            draw.text((PADDING, 42), note, font=small, fill=MUTED)
         y = PADDING + HEADER_HEIGHT
         for index, (name, folder) in enumerate(zip(PLATFORMS, roots)):
             x = PADDING + index * (panel_size[0] + PADDING)

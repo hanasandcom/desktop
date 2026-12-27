@@ -319,6 +319,21 @@ capture_three_states() {
   launch_app "${app_bin}" "${log}" || return 1
   pid="${CAPTURE_PID}"
   capture_checked "${owner}" "${pid}" "${out}/sign-in.png" "${log}"
+  local origin="" origin_x="" origin_y="" menu_text=""
+  origin="$(window_origin "${pid}")"
+  read -r origin_x origin_y <<<"${origin}"
+  [[ -n "${origin_x}" && -n "${origin_y}" ]] || { echo "Could not read ${owner} window origin for language popup" >&2; return 1; }
+  "${CLICK_POINT_HELPER}" "$((origin_x + 540))" "$((origin_y + 692))"
+  sleep 0.35
+  capture_checked "${owner}" "${pid}" "${out}/language-menu.png" "${log}"
+  if [[ "${owner}" == "Flutter macOS" ]]; then
+    menu_text="$("${OCR_HELPER}" "${out}/language-menu.png" 2>/dev/null || true)"
+    for label in English Español Norsk; do
+      [[ "${menu_text}" == *"${label}"* ]] || { echo "Flutter language popup is missing ${label}: ${menu_text}" >&2; return 1; }
+    done
+  fi
+  "${CLICK_POINT_HELPER}" "$((origin_x + 540))" "$((origin_y + 692))"
+  sleep 0.15
   # Click the named primary action; an empty form only shows local validation.
   activate_auth_button "${pid}" "${owner}" "Sign in"
   sleep 0.5
@@ -368,9 +383,11 @@ cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": 1080, "height": 752},
-  "states": ["sign-in", "sign-in-empty-error", "sign-up", "recovery-code"],
+  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code"],
+  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control."},
   "images": [
     "swift/sign-in.png", "flutter-macos/sign-in.png",
+    "swift/language-menu.png", "flutter-macos/language-menu.png",
     "swift/sign-in-empty-error.png", "flutter-macos/sign-in-empty-error.png",
     "swift/sign-up.png", "flutter-macos/sign-up.png",
     "swift/recovery-code.png", "flutter-macos/recovery-code.png"

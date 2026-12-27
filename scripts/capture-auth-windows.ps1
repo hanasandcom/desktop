@@ -25,8 +25,11 @@ public static class AuthCaptureNative {
   [DllImport("user32.dll", EntryPoint="EnumDisplaySettingsW", ExactSpelling=true, SetLastError=true)] public static extern bool EnumDisplaySettings(IntPtr deviceName, int modeNumber, ref DevMode mode);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int ChangeDisplaySettings(ref DevMode mode, int flags);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
   public static void Tap(byte key) { keybd_event(key, 0, 0, UIntPtr.Zero); keybd_event(key, 0, 2, UIntPtr.Zero); }
+  public static void Click(int x, int y) { SetCursorPos(x, y); mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero); mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); }
 }
 '@
 
@@ -112,11 +115,36 @@ function Stop-Hanasand([System.Diagnostics.Process]$Process) {
   $Process.Dispose()
 }
 
+function Test-LanguagePopup([string]$Baseline, [string]$Popup) {
+  $before = [System.Drawing.Bitmap]::new($Baseline)
+  $after = [System.Drawing.Bitmap]::new($Popup)
+  try {
+    $changed = 0
+    for ($y = 550; $y -lt 690; $y++) {
+      for ($x = 430; $x -lt 650; $x++) {
+        $a = $before.GetPixel($x, $y); $b = $after.GetPixel($x, $y)
+        if ([Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B) -gt 24) { $changed++ }
+      }
+    }
+    if ($changed -le 500) { throw "Language popup did not visibly open (changed pixels: $changed)" }
+    Write-Host "LANGUAGE_POPUP_CHANGED_PIXELS=$changed"
+  } finally { $before.Dispose(); $after.Dispose() }
+}
+
 $originalDisplay = Set-CaptureDisplay
 try {
   $process = Start-Hanasand
   try {
     Save-Window $process 'sign-in'
+    $rect = [AuthCaptureNative+Rect]::new()
+    if (![AuthCaptureNative]::GetWindowRect($process.MainWindowHandle, [ref]$rect)) { throw 'Could not read window origin for language menu' }
+    [AuthCaptureNative]::Click($rect.Left + 540, $rect.Top + 692)
+    Start-Sleep -Milliseconds 350
+    Save-Window $process 'language-menu'
+    Test-LanguagePopup (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory 'language-menu.png')
+    [AuthCaptureNative]::Tap(0x1B)
+    Start-Sleep -Milliseconds 150
+    [AuthCaptureNative]::Click($rect.Left + 540, $rect.Top + 323)
     # Username is initially focused; two tabs reach Sign in. Empty-form validation
     # is local and does not submit an authentication request.
     [AuthCaptureNative]::Tap(0x09)
@@ -145,5 +173,5 @@ try {
   Restore-CaptureDisplay $originalDisplay
 }
 
-@{capture_surface='native application window';logical_window_size=@{width=1080;height=752};states=@('sign-in','sign-in-empty-error','sign-up','recovery-code')} |
+@{capture_surface='native application window';logical_window_size=@{width=1080;height=752};states=@('sign-in','language-menu','sign-in-empty-error','sign-up','recovery-code');state_notes=@{ 'language-menu'='The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.' }} |
   ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $OutputDirectory 'manifest.json')
