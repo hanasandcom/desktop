@@ -19,6 +19,8 @@ class WindowsWindowChrome extends StatefulWidget {
 
 class _WindowsWindowChromeState extends State<WindowsWindowChrome> {
   static const _channel = MethodChannel('com.hanasand.desktop/window');
+  static const _captionControlsWidth = 46.0 * 3;
+  static const _titlebarHeight = 32.0;
   bool _maximized = false;
   bool _captureOverlay = false;
 
@@ -111,41 +113,48 @@ class _WindowsWindowChromeState extends State<WindowsWindowChrome> {
     }
     if (_captureOverlay) return widget.child;
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        widget.child,
-        Positioned(
-          key: const ValueKey('windows.window.titlebar'),
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 32,
-          child: Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onPanStart: (_) => unawaited(_invoke('startDrag')),
-                  onDoubleTap: () => unawaited(_invoke('toggleMaximize')),
-                  child: const SizedBox.expand(),
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onPanStart: (details) {
+          final point = details.localPosition;
+          if (point.dy <= _titlebarHeight &&
+              point.dx < constraints.maxWidth - _captionControlsWidth) {
+            unawaited(_invoke('startDrag'));
+          }
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            widget.child,
+            Positioned(
+              key: const ValueKey('windows.window.titlebar'),
+              top: 0,
+              left: 0,
+              right: 0,
+              height: _titlebarHeight,
+              child: Row(
+                children: [
+                  const Expanded(child: SizedBox.expand()),
+                  _captionButton(context,
+                      label: 'Minimize',
+                      icon: Icons.remove,
+                      method: 'minimize'),
+                  _captionButton(context,
+                      label: _maximized ? 'Restore' : 'Maximize',
+                      icon: _maximized ? Icons.copy : Icons.crop_square,
+                      method: 'toggleMaximize'),
+                  _captionButton(context,
+                      label: 'Close',
+                      icon: Icons.close,
+                      method: 'close',
+                      close: true),
+                ],
               ),
-              _captionButton(context,
-                  label: 'Minimize', icon: Icons.remove, method: 'minimize'),
-              _captionButton(context,
-                  label: _maximized ? 'Restore' : 'Maximize',
-                  icon: _maximized ? Icons.copy : Icons.crop_square,
-                  method: 'toggleMaximize'),
-              _captionButton(context,
-                  label: 'Close',
-                  icon: Icons.close,
-                  method: 'close',
-                  close: true),
-            ],
-          ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 

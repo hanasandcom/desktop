@@ -17,6 +17,7 @@ void main() {
       'Windows chrome exposes caption actions and tracks maximize state',
       (tester) async {
     final methods = <String>[];
+    var topActionTapped = false;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       methods.add(call.method);
@@ -30,8 +31,19 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: DesktopTheme.palettes['Obsidian']!.data
           .copyWith(platform: TargetPlatform.windows),
-      home: const WindowsWindowChrome(
-          child: SizedBox.expand(key: ValueKey('windows.content'))),
+      home: WindowsWindowChrome(
+        child: SizedBox.expand(
+          key: ValueKey('windows.content'),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: TextButton(
+              key: const ValueKey('windows.top.action'),
+              onPressed: () => topActionTapped = true,
+              child: const Text('App action'),
+            ),
+          ),
+        ),
+      ),
     ));
     await tester.pumpAndSettle();
 
@@ -40,7 +52,9 @@ void main() {
     expect(find.bySemanticsLabel('Close'), findsOneWidget);
     expect(tester.getSize(find.byKey(const ValueKey('windows.content'))),
         const Size(800, 600));
-    await tester.dragFrom(const Offset(120, 16), const Offset(24, 12));
+    await tester.tap(find.byKey(const ValueKey('windows.top.action')));
+    expect(topActionTapped, isTrue);
+    await tester.dragFrom(const Offset(240, 16), const Offset(24, 12));
     await tester.pumpAndSettle();
     expect(methods, contains('startDrag'));
     await tester
