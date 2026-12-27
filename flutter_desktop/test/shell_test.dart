@@ -141,6 +141,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('login-password')), findsOneWidget);
     expect(find.widgetWithText(TextField, 'demo'), findsOneWidget);
+    final username = find.byKey(const ValueKey('login-identifier'));
+    final usernameEditor = find.descendant(
+        of: username, matching: find.byType(EditableText));
+    expect(
+        tester.widget<EditableText>(usernameEditor).focusNode.hasFocus, isTrue);
   });
 
   testWidgets('Recovery completion returns the account to sign-in',
@@ -204,6 +209,11 @@ void main() {
     await tester.tap(find.byTooltip('Sign in'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('login-password')), findsOneWidget);
+    final username = find.byKey(const ValueKey('login-identifier'));
+    final usernameEditor = find.descendant(
+        of: username, matching: find.byType(EditableText));
+    expect(
+        tester.widget<EditableText>(usernameEditor).focusNode.hasFocus, isTrue);
   });
 
   testWidgets('Sign out clears local state before remote confirmation',

@@ -821,6 +821,7 @@ class Preferences extends StatefulWidget {
 
 class _PreferencesState extends State<Preferences> {
   final name = TextEditingController(), password = TextEditingController();
+  final nameFocus = FocusNode(debugLabel: 'Sign-in username');
   final passwordFocus = FocusNode(debugLabel: 'Sign-in password');
   final signupName = TextEditingController();
   final signupUsername = TextEditingController();
@@ -843,6 +844,9 @@ class _PreferencesState extends State<Preferences> {
   void initState() {
     super.initState();
     if (!widget.signInPage) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !showSignup) nameFocus.requestFocus();
+    });
     final links = AppLinks();
     _authLinkSubscription = links.uriLinkStream.listen(
       _handleOAuthLink,
@@ -879,6 +883,7 @@ class _PreferencesState extends State<Preferences> {
     _pendingOAuth = null;
     unawaited(_authLinkSubscription?.cancel());
     name.dispose();
+    nameFocus.dispose();
     password.dispose();
     passwordFocus.dispose();
     signupName.dispose();
@@ -1083,7 +1088,11 @@ class _PreferencesState extends State<Preferences> {
         builder: (_) => _RecoveryPage(identifier: name.text.trim()),
       ),
     );
-    if (!mounted || recoveredUsername == null || recoveredUsername.isEmpty) {
+    if (!mounted) return;
+    if (recoveredUsername == null || recoveredUsername.isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !showSignup) nameFocus.requestFocus();
+      });
       return;
     }
     setState(() {
@@ -1151,19 +1160,26 @@ class _PreferencesState extends State<Preferences> {
     }
   }
 
-  void setSignupMode(bool enabled) => setState(() {
-        showSignup = enabled;
-        issue = null;
-        signupNotice = false;
-        signupChallenge = null;
-        signupCode.clear();
-        if (!enabled) {
-          signupName.clear();
-          signupUsername.clear();
-          signupEmail.clear();
-          signupPassword.clear();
-        }
+  void setSignupMode(bool enabled) {
+    setState(() {
+      showSignup = enabled;
+      issue = null;
+      signupNotice = false;
+      signupChallenge = null;
+      signupCode.clear();
+      if (!enabled) {
+        signupName.clear();
+        signupUsername.clear();
+        signupEmail.clear();
+        signupPassword.clear();
+      }
+    });
+    if (!enabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) nameFocus.requestFocus();
       });
+    }
+  }
 
   void editSignupDetails() {
     setState(() {

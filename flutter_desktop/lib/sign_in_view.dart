@@ -20,8 +20,7 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
       child: TextField(
         key: ValueKey(secret ? 'login-password' : 'login-identifier'),
         controller: controller,
-        focusNode: secret ? state.passwordFocus : null,
-        autofocus: !secret,
+        focusNode: secret ? state.passwordFocus : state.nameFocus,
         obscureText: secret,
         autocorrect: false,
         enableSuggestions: false,
