@@ -210,9 +210,27 @@ capture_checked() {
 
 launch_app() {
   local app_bin="$1" log="$2"
-  # LaunchServices can fail to spawn the Flutter .app on hosted macOS runners
-  # even after the app builds. Direct execution works for both bundle binaries
-  # and gives the capture harness the exact process ID.
+  # Flutter's packaged macOS executable can be SIGKILLed when started directly
+  # from the Actions shell. Launch the bundle through LaunchServices and resolve
+  # its real PID through System Events; keep the Swift reference on direct exec.
+  if [[ "${app_bin}" == *.app/Contents/MacOS/* ]]; then
+    local bundle="${app_bin%%.app/Contents/MacOS/*}.app" bundle_id="" app_pid=""
+    bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
+      "${bundle}/Contents/Info.plist")"
+    echo "Launching ${bundle} through LaunchServices (${bundle_id})" >>"${log}"
+    /usr/bin/open -n "${bundle}" >>"${log}" 2>&1 || return 1
+    for _ in $(seq 1 40); do
+      app_pid="$(osascript -e "tell application \"System Events\" to get unix id of first application process whose bundle identifier is \"${bundle_id}\"" 2>/dev/null || true)"
+      if [[ "${app_pid}" =~ ^[0-9]+$ ]] && kill -0 "${app_pid}" 2>/dev/null; then
+        CAPTURE_PID="${app_pid}"
+        return 0
+      fi
+      sleep 0.25
+    done
+    echo "LaunchServices did not expose a live process for ${bundle_id}" >>"${log}"
+    pgrep -fl "${bundle_id}|${app_bin##*/}" >>"${log}" 2>&1 || true
+    return 1
+  fi
   "${app_bin}" >"${log}" 2>&1 &
   CAPTURE_PID="$!"
 }
@@ -222,7 +240,7 @@ capture_three_states() {
   local pid=""
   local log="${out}/application.log"
   : >"${log}"
-  launch_app "${app_bin}" "${log}"
+  launch_app "${app_bin}" "${log}" || return 1
   pid="${CAPTURE_PID}"
   capture_checked "${owner}" "${pid}" "${out}/sign-in.png" "${log}"
   # Click the named primary action; an empty form only shows local validation.
@@ -233,7 +251,7 @@ capture_three_states() {
   wait "${pid}" >/dev/null 2>&1 || true
 
   : >"${log}"
-  launch_app "${app_bin}" "${log}"
+  launch_app "${app_bin}" "${log}" || return 1
   pid="${CAPTURE_PID}"
   activate_auth_button "${pid}" "${owner}" "Create an account"
   sleep 0.8
@@ -242,7 +260,7 @@ capture_three_states() {
   wait "${pid}" >/dev/null 2>&1 || true
 
   : >"${log}"
-  launch_app "${app_bin}" "${log}"
+  launch_app "${app_bin}" "${log}" || return 1
   pid="${CAPTURE_PID}"
   activate_auth_button "${pid}" "${owner}" "Forgot password?"
   sleep 0.8
