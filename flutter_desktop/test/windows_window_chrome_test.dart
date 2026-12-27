@@ -30,13 +30,19 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: DesktopTheme.palettes['Obsidian']!.data
           .copyWith(platform: TargetPlatform.windows),
-      home: const WindowsWindowChrome(child: SizedBox.expand()),
+      home: const WindowsWindowChrome(
+          child: SizedBox.expand(key: ValueKey('windows.content'))),
     ));
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Minimize'), findsOneWidget);
     expect(find.bySemanticsLabel('Maximize'), findsOneWidget);
     expect(find.bySemanticsLabel('Close'), findsOneWidget);
+    expect(tester.getSize(find.byKey(const ValueKey('windows.content'))),
+        const Size(800, 600));
+    await tester.dragFrom(const Offset(120, 16), const Offset(24, 12));
+    await tester.pumpAndSettle();
+    expect(methods, contains('startDrag'));
     await tester
         .tap(find.byKey(const ValueKey('windows.window.toggleMaximize')));
     await tester.pumpAndSettle();

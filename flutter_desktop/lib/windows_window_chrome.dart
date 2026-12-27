@@ -6,8 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'desktop_theme.dart';
 import 'desktop_icon.dart';
 
-/// Compact Windows titlebar controls for the app's integrated titlebar.
-/// The native frame stays resizable; this strip owns drag and caption actions.
+/// Windows caption controls overlay the full app content like Swift's hidden
+/// titlebar. The overlay doesn't reserve vertical space from the route.
 class WindowsWindowChrome extends StatefulWidget {
   const WindowsWindowChrome({required this.child, super.key});
 
@@ -111,40 +111,40 @@ class _WindowsWindowChromeState extends State<WindowsWindowChrome> {
     }
     if (_captureOverlay) return widget.child;
 
-    final theme = DesktopTheme.of(context);
-    return Column(
+    return Stack(
+      fit: StackFit.expand,
       children: [
-        SizedBox(
+        widget.child,
+        Positioned(
           key: const ValueKey('windows.window.titlebar'),
+          top: 0,
+          left: 0,
+          right: 0,
           height: 32,
-          child: ColoredBox(
-            color: theme.background,
-            child: Row(
-              children: [
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onPanStart: (_) => unawaited(_invoke('startDrag')),
-                    onDoubleTap: () => unawaited(_invoke('toggleMaximize')),
-                    child: const SizedBox.expand(),
-                  ),
+          child: Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onPanStart: (_) => unawaited(_invoke('startDrag')),
+                  onDoubleTap: () => unawaited(_invoke('toggleMaximize')),
+                  child: const SizedBox.expand(),
                 ),
-                _captionButton(context,
-                    label: 'Minimize', icon: Icons.remove, method: 'minimize'),
-                _captionButton(context,
-                    label: _maximized ? 'Restore' : 'Maximize',
-                    icon: _maximized ? Icons.copy : Icons.crop_square,
-                    method: 'toggleMaximize'),
-                _captionButton(context,
-                    label: 'Close',
-                    icon: Icons.close,
-                    method: 'close',
-                    close: true),
-              ],
-            ),
+              ),
+              _captionButton(context,
+                  label: 'Minimize', icon: Icons.remove, method: 'minimize'),
+              _captionButton(context,
+                  label: _maximized ? 'Restore' : 'Maximize',
+                  icon: _maximized ? Icons.copy : Icons.crop_square,
+                  method: 'toggleMaximize'),
+              _captionButton(context,
+                  label: 'Close',
+                  icon: Icons.close,
+                  method: 'close',
+                  close: true),
+            ],
           ),
         ),
-        Expanded(child: widget.child),
       ],
     );
   }
