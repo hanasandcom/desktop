@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,6 +58,13 @@ void main() {
     await tester.dragFrom(const Offset(240, 16), const Offset(24, 12));
     await tester.pumpAndSettle();
     expect(methods, contains('startDrag'));
+
+    await tester.tapAt(const Offset(240, 16), kind: PointerDeviceKind.mouse);
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tapAt(const Offset(240, 16), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(methods.where((method) => method == 'toggleMaximize').length, 1);
+
     await tester
         .tap(find.byKey(const ValueKey('windows.window.toggleMaximize')));
     await tester.pumpAndSettle();

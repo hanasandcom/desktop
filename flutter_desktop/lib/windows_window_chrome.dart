@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,6 +24,9 @@ class _WindowsWindowChromeState extends State<WindowsWindowChrome> {
   static const _titlebarHeight = 32.0;
   bool _maximized = false;
   bool _captureOverlay = false;
+  final Set<int> _titlebarMousePointers = <int>{};
+  Duration? _lastTitlebarClickAt;
+  Offset? _lastTitlebarClickPosition;
 
   @override
   void initState() {
@@ -52,6 +56,43 @@ class _WindowsWindowChromeState extends State<WindowsWindowChrome> {
         args['maximized'] is bool) {
       setState(() => _maximized = args['maximized'] as bool);
     }
+  }
+
+  bool _isInDragRegion(Offset point, double width) =>
+      point.dy >= 0 &&
+      point.dy <= _titlebarHeight &&
+      point.dx >= 0 &&
+      point.dx < width - _captionControlsWidth;
+
+  void _onPointerDown(PointerDownEvent event, double width) {
+    if (event.kind != PointerDeviceKind.mouse ||
+        event.buttons & kPrimaryButton == 0 ||
+        !_isInDragRegion(event.localPosition, width)) {
+      _lastTitlebarClickAt = null;
+      _lastTitlebarClickPosition = null;
+      return;
+    }
+    _titlebarMousePointers.add(event.pointer);
+  }
+
+  void _onPointerUp(PointerUpEvent event, double width) {
+    if (!_titlebarMousePointers.remove(event.pointer) ||
+        !_isInDragRegion(event.localPosition, width)) {
+      return;
+    }
+    final previousAt = _lastTitlebarClickAt;
+    final previousPosition = _lastTitlebarClickPosition;
+    if (previousAt != null &&
+        previousPosition != null &&
+        event.timeStamp - previousAt <= const Duration(milliseconds: 500) &&
+        (event.localPosition - previousPosition).distance <= 8) {
+      _lastTitlebarClickAt = null;
+      _lastTitlebarClickPosition = null;
+      unawaited(_invoke('toggleMaximize'));
+      return;
+    }
+    _lastTitlebarClickAt = event.timeStamp;
+    _lastTitlebarClickPosition = event.localPosition;
   }
 
   Future<void> _invoke(String method) async {
@@ -114,45 +155,55 @@ class _WindowsWindowChromeState extends State<WindowsWindowChrome> {
     if (_captureOverlay) return widget.child;
 
     return LayoutBuilder(
-      builder: (context, constraints) => GestureDetector(
+      builder: (context, constraints) => Listener(
         behavior: HitTestBehavior.translucent,
-        onPanStart: (details) {
-          final point = details.localPosition;
-          if (point.dy <= _titlebarHeight &&
-              point.dx < constraints.maxWidth - _captionControlsWidth) {
-            unawaited(_invoke('startDrag'));
-          }
+        onPointerDown: (event) => _onPointerDown(event, constraints.maxWidth),
+        onPointerUp: (event) => _onPointerUp(event, constraints.maxWidth),
+        onPointerCancel: (event) {
+          _titlebarMousePointers.remove(event.pointer);
+          _lastTitlebarClickAt = null;
+          _lastTitlebarClickPosition = null;
         },
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            widget.child,
-            Positioned(
-              key: const ValueKey('windows.window.titlebar'),
-              top: 0,
-              left: 0,
-              right: 0,
-              height: _titlebarHeight,
-              child: Row(
-                children: [
-                  const Expanded(child: SizedBox.expand()),
-                  _captionButton(context,
-                      label: 'Minimize',
-                      icon: Icons.remove,
-                      method: 'minimize'),
-                  _captionButton(context,
-                      label: _maximized ? 'Restore' : 'Maximize',
-                      icon: _maximized ? Icons.copy : Icons.crop_square,
-                      method: 'toggleMaximize'),
-                  _captionButton(context,
-                      label: 'Close',
-                      icon: Icons.close,
-                      method: 'close',
-                      close: true),
-                ],
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onPanStart: (details) {
+            _lastTitlebarClickAt = null;
+            _lastTitlebarClickPosition = null;
+            if (_isInDragRegion(details.localPosition, constraints.maxWidth)) {
+              unawaited(_invoke('startDrag'));
+            }
+          },
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              widget.child,
+              Positioned(
+                key: const ValueKey('windows.window.titlebar'),
+                top: 0,
+                left: 0,
+                right: 0,
+                height: _titlebarHeight,
+                child: Row(
+                  children: [
+                    const Expanded(child: SizedBox.expand()),
+                    _captionButton(context,
+                        label: 'Minimize',
+                        icon: Icons.remove,
+                        method: 'minimize'),
+                    _captionButton(context,
+                        label: _maximized ? 'Restore' : 'Maximize',
+                        icon: _maximized ? Icons.copy : Icons.crop_square,
+                        method: 'toggleMaximize'),
+                    _captionButton(context,
+                        label: 'Close',
+                        icon: Icons.close,
+                        method: 'close',
+                        close: true),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
