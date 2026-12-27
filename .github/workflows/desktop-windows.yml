@@ -214,6 +214,17 @@ jobs:
       - name: Verify native H.264 video playback
         timeout-minutes: 4
         run: |
+          # video_player_win suppresses the failing CHECK_HR call by default. Enable
+          # its existing diagnostic form in the ephemeral pub cache so CI identifies
+          # the exact D3D11 or Media Foundation operation returning the HRESULT.
+          $pluginSource = Join-Path $env:LOCALAPPDATA 'Pub\Cache\hosted\pub.dev\video_player_win-3.3.2\windows\my_grabber_player.cpp'
+          if (!(Test-Path $pluginSource)) { throw "video_player_win source not found: $pluginSource" }
+          $nativeSource = [System.IO.File]::ReadAllText($pluginSource)
+          $normalCheck = '#define CHECK_HR(x) if (FAILED(x)) { goto done; }'
+          $diagnosticCheck = '#define CHECK_HR(x) if (FAILED(x)) { std::cout << TAG "CHECK_HR() failed: hr=" << hr << ", at " << __FUNCTION__ << "():" << __LINE__ << std::endl; goto done; }'
+          if (!$nativeSource.Contains($normalCheck)) { throw 'video_player_win CHECK_HR macro changed; update the diagnostic patch' }
+          $nativeSource = $nativeSource.Replace($normalCheck, $diagnosticCheck)
+          [System.IO.File]::WriteAllText($pluginSource, $nativeSource, [System.Text.UTF8Encoding]::new($false))
           $videoPath = (Resolve-Path 'test/fixtures/native-playback.mp4').Path
           flutter build windows --release --no-pub `
             --target tool/native_video_playback_smoke.dart `
