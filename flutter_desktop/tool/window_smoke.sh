@@ -22,7 +22,10 @@ for width in 1280 860 1340; do
     fixture=$!
     fixture_id=$(timeout 10 xdotool search --sync --onlyvisible --name '^CaptureShortcutFixture$' | head -1)
     xdotool windowactivate --sync "$fixture_id"
+    # Let the activated window settle before sending the global accelerator.
+    sleep 1.2
     xdotool mousemove 500 400 key ctrl+shift+s
+    echo "CAPTURE_SHORTCUT_SENT window=$id fixture=$fixture_id"
 
     # The app window covers the entire Xvfb display when capture opens.
     for attempt in {1..100}; do
@@ -30,8 +33,10 @@ for width in 1280 860 1340; do
       if [[ "$state" == *"_NET_WM_STATE_FULLSCREEN"* ]]; then break; fi
       sleep 0.1
     done
-    [[ "$state" == *"_NET_WM_STATE_FULLSCREEN"* ]]
+    echo "CAPTURE_OPEN_STATE=$state"
     geometry=$(xdotool getwindowgeometry --shell "$id")
+    echo "CAPTURE_OPEN_GEOMETRY=$geometry"
+    [[ "$state" == *"_NET_WM_STATE_FULLSCREEN"* ]]
     grep -qx "WIDTH=1600" <<< "$geometry"
     grep -qx "HEIGHT=1000" <<< "$geometry"
     xdotool key Escape
@@ -42,6 +47,8 @@ for width in 1280 860 1340; do
          grep -qx "WIDTH=1280" <<< "$geometry"; then break; fi
       sleep 0.1
     done
+    echo "CAPTURE_RESTORE_STATE=$state"
+    echo "CAPTURE_RESTORE_GEOMETRY=$geometry"
     [[ "$state" != *"_NET_WM_STATE_FULLSCREEN"* ]]
     grep -qx "WIDTH=1280" <<< "$geometry"
     grep -qx "HEIGHT=720" <<< "$geometry"
