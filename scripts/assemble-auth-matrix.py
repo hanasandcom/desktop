@@ -7,11 +7,12 @@ does not infer or claim that the manifests cover every screen in the app.
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps
 
 
 PLATFORMS = ("swift", "macOS", "Linux", "Windows")
@@ -55,7 +56,22 @@ def contain(path: Path, logical_size: tuple[int, int]) -> Image.Image:
                 f"Screenshot aspect ratio does not match its logical viewport: {path} "
                 f"pixels={source.size} logical={logical_size}"
             )
-        image = source.convert("RGB")
+        profile = source.info.get("icc_profile")
+        if profile:
+            try:
+                image = ImageCms.profileToProfile(
+                    source.convert("RGB"),
+                    ImageCms.ImageCmsProfile(io.BytesIO(profile)),
+                    ImageCms.createProfile("sRGB"),
+                    outputMode="RGB",
+                )
+            except ImageCms.PyCMSError as error:
+                raise ValueError(
+                    f"Cannot normalize screenshot color profile: {path}"
+                ) from error
+        else:
+            # Flutter's Linux and Windows capture APIs emit untagged sRGB PNGs.
+            image = source.convert("RGB")
     return ImageOps.contain(image, logical_size, method=Image.Resampling.LANCZOS)
 
 
@@ -109,7 +125,7 @@ def main() -> int:
         draw.text((PADDING, 10), f"Desktop comparison · captured state · {state}",
                   font=font, fill=TEXT)
         y = PADDING + HEADER_HEIGHT
-        for index, (name, folder) in enumerate(zip(PLATFORMS, roots, strict=True)):
+        for index, (name, folder) in enumerate(zip(PLATFORMS, roots)):
             x = PADDING + index * (panel_size[0] + PADDING)
             draw.text((x + 4, PADDING), name, font=small, fill=MUTED)
             image = images[index]
