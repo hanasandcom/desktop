@@ -207,25 +207,10 @@ capture_checked() {
 }
 
 launch_app() {
-  local app_bin="$1" log="$2" pid=""
-  if [[ "${app_bin}" == */Contents/MacOS/* ]]; then
-    local app_bundle="${app_bin%%/Contents/MacOS/*}"
-    if ! open -n "${app_bundle}" >/dev/null 2>"${log}"; then
-      echo "LaunchServices could not open Flutter macOS app: ${app_bundle}" >&2
-      return 1
-    fi
-    for _ in $(seq 1 40); do
-      pid="$(osascript -e 'tell application "System Events" to get unix id of first application process whose bundle identifier is "com.hanasand.hanasandDesktop"' 2>/dev/null || true)"
-      if [[ "${pid}" =~ ^[0-9]+$ ]] && kill -0 "${pid}" 2>/dev/null; then
-        CAPTURE_PID="${pid}"
-        return 0
-      fi
-      pid=""
-      sleep 0.25
-    done
-    echo "Could not find launched Flutter macOS process" >&2
-    return 1
-  fi
+  local app_bin="$1" log="$2"
+  # LaunchServices can fail to spawn the Flutter .app on hosted macOS runners
+  # even after the app builds. Direct execution works for both bundle binaries
+  # and gives the capture harness the exact process ID.
   "${app_bin}" >"${log}" 2>&1 &
   CAPTURE_PID="$!"
 }
