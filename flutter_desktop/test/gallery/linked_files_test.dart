@@ -81,6 +81,32 @@ void main() {
     expect(result!.take(), token);
     expect(result!.take(), isNull);
   });
+  testWidgets('shared album separates an absent link from an empty album',
+      (t) async {
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: LinkedFiles(
+                album: true, get: (uri, _) async => page(total: 0)))));
+    expect(find.text('Shared album'), findsOneWidget);
+    expect(find.text('Album'), findsNothing,
+        reason: 'the shell already owns the page heading');
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(find.text('Search photos'), findsNothing,
+        reason: 'filters do not apply before an album is selected');
+    expect(find.byTooltip('Month'), findsNothing);
+    expect(find.text('No album selected'), findsOneWidget);
+    expect(find.byTooltip('Open shared album link'), findsOneWidget);
+    await t.tap(find.byTooltip('Open shared album link'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, token);
+    await t.tap(find.text('Open'));
+    await t.pumpAndSettle();
+    expect(find.text('Search photos'), findsOneWidget);
+    expect(find.byTooltip('Month'), findsOneWidget);
+    expect(find.text('All months'), findsOneWidget);
+    expect(find.text('first.mp4'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
   test('four thumbnail reads at most, full preview skips the queue', () async {
     int active = 0, peak = 0;
     final gate = Completer<void>();
@@ -188,7 +214,9 @@ void main() {
                     if (uri.path.endsWith('first')) return slow.future;
                     return data('second sample', type: 'video/mp4');
                   }))));
-      await t.enterText(find.byType(TextField), token);
+      await t.tap(find.byTooltip('Open shared album link'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField).last, token);
       await t.tap(find.text('Open'));
       await t.pumpAndSettle();
       expect(find.textContaining(token), findsNothing);

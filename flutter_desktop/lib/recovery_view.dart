@@ -116,6 +116,10 @@ class _RecoveryPageState extends State<_RecoveryPage> {
         borderSide: BorderSide(color: color));
     InputDecoration input(String label) => InputDecoration(
         hintText: label,
+        hintStyle: TextStyle(
+            color: theme.textSecondary,
+            fontSize: 13,
+            fontWeight: FontWeight.w500),
         isDense: true,
         filled: true,
         fillColor: theme.field,
@@ -152,141 +156,159 @@ class _RecoveryPageState extends State<_RecoveryPage> {
                           .toDouble()),
                   child: Center(
                       child: Padding(
-                        padding: EdgeInsets.only(
-                            top: ((limits.maxHeight - 600).clamp(0, 152) * .368)
-                                .toDouble()),
-                        child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 448),
-                    child: DecoratedBox(
-                      key: const ValueKey('recovery-card'),
-                      decoration: ShapeDecoration(
-                          color: theme.card,
-                          shape: RoundedSuperellipseBorder(
-                              borderRadius: BorderRadius.circular(20),
-                              side: BorderSide(color: theme.divider)),
-                          shadows: [
-                            BoxShadow(
-                                color: Colors.black.withValues(
-                                    alpha: theme.isLight ? .08 : .24),
-                                blurRadius: 22,
-                                offset: const Offset(0, 14))
-                          ]),
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(children: [
-                                Expanded(
-                                    child: Text(
-                                        tr(
-                                            'Account recovery',
-                                            'Kontogjenoppretting',
-                                            'Recuperar cuenta'),
-                                        style: TextStyle(
-                                            fontSize: 17,
-                                            fontWeight: FontWeight.w600,
-                                            color: theme.text))),
-                                IconButton(
-                                    tooltip: tr('Sign in', 'Logg inn',
-                                        'Iniciar sesión'),
-                                    constraints: const BoxConstraints.tightFor(
-                                        width: 32, height: 32),
-                                    padding: EdgeInsets.zero,
-                                    onPressed: busy
-                                        ? null
-                                        : () => Navigator.of(context).pop(),
-                                    icon: DesktopIcon(Icons.arrow_back,
-                                        size: 16,
-                                        color: theme.textSoft,
-                                        semanticLabel: tr('Sign in', 'Logg inn',
-                                            'Iniciar sesión'))),
-                              ]),
-                              const SizedBox(height: 13),
-                              if (!choosingPassword) ...[
-                                Text(
-                                    tr(
-                                        'We will send a one-time code to continue.',
-                                        'Vi sender en engangskode for å fortsette.',
-                                        'Te enviaremos un código de un solo uso.'),
-                                    style: TextStyle(
-                                        fontSize: 12, color: theme.textSoft)),
-                                const SizedBox(height: 13),
-                                Row(children: [
-                                  Expanded(
-                                      child: TextField(
-                                    controller: identifier,
-                                    enabled: !busy,
-                                    autocorrect: false,
-                                    style: TextStyle(
-                                        color: theme.text, fontSize: 17),
-                                    decoration: input(tr(
-                                        'Username', 'Brukernavn', 'Usuario')),
-                                    onChanged: (_) => setState(() {
-                                      requestedFor = null;
-                                      code.clear();
-                                      status = null;
-                                    }),
-                                    onSubmitted: (_) => sendCode(),
-                                  )),
-                                  const SizedBox(width: 8),
-                                  action(
-                                      tr('Send code', 'Send kode',
-                                          'Enviar código'),
-                                      sendCode),
-                                ]),
-                                const SizedBox(height: 13),
-                                _RecoveryCode(
-                                    controller: code,
-                                    focus: codeFocus,
-                                    enabled: !busy,
-                                    onChanged: verify),
-                              ] else ...[
-                                TextField(
-                                    controller: password,
-                                    autofocus: true,
-                                    enabled: !busy,
-                                    obscureText: true,
-                                    style: TextStyle(
-                                        color: theme.text, fontSize: 17),
-                                    textInputAction: TextInputAction.next,
-                                    decoration: input(tr('New password',
-                                        'Nytt passord', 'Nueva contraseña'))),
-                                const SizedBox(height: 13),
-                                TextField(
-                                    controller: confirm,
-                                    enabled: !busy,
-                                    obscureText: true,
-                                    style: TextStyle(
-                                        color: theme.text, fontSize: 16),
-                                    decoration: input(tr(
-                                        'Confirm new password',
-                                        'Bekreft nytt passord',
-                                        'Confirma la nueva contraseña')),
-                                    onSubmitted: (_) => complete()),
-                                const SizedBox(height: 13),
-                                action(
-                                    tr('Set password', 'Angi passord',
-                                        'Guardar contraseña'),
-                                    complete),
-                              ],
-                              if (busy || status != null) ...[
-                                const SizedBox(height: 13),
-                                Semantics(
-                                    liveRegion: true,
-                                    child: Text(
-                                        status ??
-                                            tr('Please wait…', 'Vent litt…',
-                                                'Espera…'),
-                                        style: TextStyle(
-                                            fontSize: 12,
-                                            color: theme.textSoft))),
-                              ],
-                            ]),
-                      ),
-                    ),
-                  ))),
+                          padding: EdgeInsets.only(
+                              top: ((limits.maxHeight - 600).clamp(0, 152) *
+                                      .368)
+                                  .toDouble()),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 448),
+                            child: DecoratedBox(
+                              key: const ValueKey('recovery-card'),
+                              decoration: ShapeDecoration(
+                                  color: theme.card,
+                                  shape: RoundedSuperellipseBorder(
+                                      borderRadius: BorderRadius.circular(20),
+                                      side: BorderSide(color: theme.divider)),
+                                  shadows: [
+                                    BoxShadow(
+                                        color: Colors.black.withValues(
+                                            alpha: theme.isLight ? .08 : .24),
+                                        blurRadius: 22,
+                                        offset: const Offset(0, 14))
+                                  ]),
+                              child: Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(children: [
+                                        Expanded(
+                                            child: Text(
+                                                tr(
+                                                    'Account recovery',
+                                                    'Kontogjenoppretting',
+                                                    'Recuperar cuenta'),
+                                                style: TextStyle(
+                                                    fontSize: 17,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: theme.text))),
+                                        IconButton(
+                                            tooltip: tr('Sign in', 'Logg inn',
+                                                'Iniciar sesión'),
+                                            constraints:
+                                                const BoxConstraints.tightFor(
+                                                    width: 32, height: 32),
+                                            padding: EdgeInsets.zero,
+                                            onPressed: busy
+                                                ? null
+                                                : () =>
+                                                    Navigator.of(context).pop(),
+                                            icon: DesktopIcon(Icons.arrow_back,
+                                                size: 16,
+                                                color: theme.textSoft,
+                                                semanticLabel: tr(
+                                                    'Sign in',
+                                                    'Logg inn',
+                                                    'Iniciar sesión'))),
+                                      ]),
+                                      const SizedBox(height: 13),
+                                      if (!choosingPassword) ...[
+                                        Text(
+                                            tr(
+                                                'We will send a one-time code to continue.',
+                                                'Vi sender en engangskode for å fortsette.',
+                                                'Te enviaremos un código de un solo uso.'),
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                color: theme.textSoft)),
+                                        const SizedBox(height: 13),
+                                        Row(children: [
+                                          Expanded(
+                                              child: TextField(
+                                            controller: identifier,
+                                            enabled: !busy,
+                                            autocorrect: false,
+                                            style: TextStyle(
+                                                color: theme.text,
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w500),
+                                            decoration: input(tr('Username',
+                                                'Brukernavn', 'Usuario')),
+                                            onChanged: (_) => setState(() {
+                                              requestedFor = null;
+                                              code.clear();
+                                              status = null;
+                                            }),
+                                            onSubmitted: (_) => sendCode(),
+                                          )),
+                                          const SizedBox(width: 8),
+                                          action(
+                                              tr('Send code', 'Send kode',
+                                                  'Enviar código'),
+                                              sendCode),
+                                        ]),
+                                        const SizedBox(height: 13),
+                                        _RecoveryCode(
+                                            controller: code,
+                                            focus: codeFocus,
+                                            enabled: !busy,
+                                            onChanged: verify),
+                                      ] else ...[
+                                        TextField(
+                                            controller: password,
+                                            autofocus: true,
+                                            enabled: !busy,
+                                            obscureText: true,
+                                            style: TextStyle(
+                                                color: theme.text,
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w500),
+                                            textInputAction:
+                                                TextInputAction.next,
+                                            decoration: input(tr(
+                                                'New password',
+                                                'Nytt passord',
+                                                'Nueva contraseña'))),
+                                        const SizedBox(height: 13),
+                                        TextField(
+                                            controller: confirm,
+                                            enabled: !busy,
+                                            obscureText: true,
+                                            style: TextStyle(
+                                                color: theme.text,
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w500),
+                                            decoration: input(tr(
+                                                'Confirm new password',
+                                                'Bekreft nytt passord',
+                                                'Confirma la nueva contraseña')),
+                                            onSubmitted: (_) => complete()),
+                                        const SizedBox(height: 13),
+                                        action(
+                                            tr('Set password', 'Angi passord',
+                                                'Guardar contraseña'),
+                                            complete),
+                                      ],
+                                      if (busy || status != null) ...[
+                                        const SizedBox(height: 13),
+                                        Semantics(
+                                            liveRegion: true,
+                                            child: Text(
+                                                status ??
+                                                    tr(
+                                                        'Please wait…',
+                                                        'Vent litt…',
+                                                        'Espera…'),
+                                                style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: theme.textSoft))),
+                                      ],
+                                    ]),
+                              ),
+                            ),
+                          ))),
                 ),
               )),
     );

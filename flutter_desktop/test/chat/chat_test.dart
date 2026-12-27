@@ -210,6 +210,10 @@ void main() {
     final session = await signIn(t, 860);
     await t.tap(find.byTooltip('Home'));
     await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Tools'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Tools').first);
+    await t.pumpAndSettle();
     await t.tap(find.byTooltip('Explore'));
     await t.pumpAndSettle();
     final search = find.widgetWithText(TextField, 'Find a tool');
@@ -266,10 +270,9 @@ void main() {
     final session = await signIn(t, 860);
     await t.tap(find.byTooltip('Home'));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Security & intelligence'));
+    await t.ensureVisible(find.text('Monitoring'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Security & intelligence'));
-    await t.pumpAndSettle();
+    // Secondary groups start collapsed as in Swift's Sidebar.
     expect(find.text('Monitoring cases'), findsNothing);
     await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await t.sendKeyEvent(LogicalKeyboardKey.keyK);
