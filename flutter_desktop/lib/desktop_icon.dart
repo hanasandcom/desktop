@@ -308,7 +308,7 @@ class DesktopIcon extends StatelessWidget {
     // the AppKit image path and the portable outline path.
     final tint = inherited.color == theme.textSoft
         ? theme.textSoft
-        : color ?? theme.textMuted;
+        : color ?? inherited.color ?? theme.textMuted;
     if (data != null)
       return Image.memory(data,
           width: side,

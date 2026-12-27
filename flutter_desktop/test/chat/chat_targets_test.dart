@@ -3,6 +3,8 @@ import 'package:hanasand_desktop/chat/chat_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hanasand_desktop/chat/chat_targets.dart';
+import 'package:hanasand_desktop/desktop_icon.dart';
+import 'package:hanasand_desktop/desktop_theme.dart';
 
 const vm = {
   'type': 'vm',
@@ -143,6 +145,28 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('a pointer drag scrolls from the first five VMs to the rest',
+      (t) async {
+    final rows =
+        List.generate(12, (i) => {...vm, 'id': 'node-$i', 'name': 'Node $i'});
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SizedBox(
+                width: 290,
+                child: ChatTargets(rows)))));
+    await t.pumpAndSettle();
+    expect(find.text('Node 0'), findsOneWidget);
+    expect(find.text('Node 4'), findsOneWidget);
+    expect(find.text('Node 5'), findsNothing);
+
+    await t.drag(find.byType(ListView), const Offset(0, -330));
+    await t.pumpAndSettle();
+    expect(find.text('Node 0'), findsNothing);
+    expect(find.text('Node 5'), findsOneWidget);
+    expect(find.text('Node 6'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   for (final lang in ['es', 'nb']) {
     testWidgets('localized $lang with no available destination', (t) async {
       await t.pumpWidget(MaterialApp(
@@ -183,6 +207,19 @@ void main() {
     expect(find.text('Manage'), findsNothing);
     expect(find.byTooltip('Power options for Build VM'), findsOneWidget);
     expect(find.byTooltip('Open Build VM'), findsOneWidget);
+    for (final label in ['Open Build VM', 'Power options for Build VM']) {
+      final icon = find.descendant(
+        of: find.byTooltip(label),
+        matching: find.byType(DesktopIcon),
+      );
+      expect(t.widget<DesktopIcon>(icon).style,
+          SymbolStyle.resultTargetControl);
+      expect(t.widget<DesktopIcon>(icon).size, 16);
+      expect(
+        IconTheme.of(t.element(icon)).color,
+        DesktopTheme.of(t.element(icon)).textSecondary,
+      );
+    }
     await t.tap(find.byTooltip('Power options for Build VM'));
     expect(managed, 'vm-1');
     await t.tap(find.byTooltip('Open Host 1'));
