@@ -77,7 +77,9 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
                       .clamp(0, double.infinity)
                       .toDouble()),
               child: Center(
-                  child: ConstrainedBox(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 128),
+                    child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 448),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text('Hanasand',
@@ -97,6 +99,7 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
                       child: const SizedBox(width: 44, height: 1)),
                   const SizedBox(height: 30),
                   DecoratedBox(
+                    key: const ValueKey('sign-in-card'),
                     decoration: ShapeDecoration(
                         color: theme.card,
                         shape: RoundedSuperellipseBorder(
@@ -255,7 +258,7 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
                   const SizedBox(height: 16),
                   _signedOutTools(context, state),
                 ]),
-              )),
+              ))),
             ),
           ));
 }

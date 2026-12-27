@@ -89,6 +89,21 @@ void main() {
     });
   }
 
+  testWidgets('Sign-in placement matches the Swift 1080x752 reference',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1080, 752);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+    await tester.pumpAndSettle();
+
+    final card = tester.getRect(find.byKey(const ValueKey('sign-in-card')));
+    expect(card.width, 448);
+    expect(card.top, closeTo(279, 2));
+  });
+
   testWidgets('Signed-out Return advances and validates missing credentials',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
