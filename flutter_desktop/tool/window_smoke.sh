@@ -39,6 +39,8 @@ for width in 1280 860 1340; do
     [[ "$state" == *"_NET_WM_STATE_FULLSCREEN"* ]]
     grep -qx "WIDTH=1600" <<< "$geometry"
     grep -qx "HEIGHT=1000" <<< "$geometry"
+    xdotool windowactivate --sync "$id"
+    echo "CAPTURE_ESCAPE_ACTIVE_WINDOW=$(xdotool getactivewindow)"
     xdotool key Escape
     for attempt in {1..100}; do
       state=$(xprop -id "$id" _NET_WM_STATE)
