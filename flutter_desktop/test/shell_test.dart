@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:hanasand_desktop/desktop_sidebar.dart';
 import 'package:hanasand_desktop/desktop_theme.dart';
 import 'package:hanasand_desktop/session.dart';
+import 'package:hanasand_desktop/public/help_pane.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hanasand_desktop/main.dart';
@@ -145,6 +146,7 @@ void main() {
       expect(sidebarText(page), findsOneWidget,
           reason: '$page should be visible without opening a category');
     }
+
     expect(sidebarText('Mail'), findsNothing);
     expect(sidebarText('Files'), findsNothing);
     expect(sidebarText('Servers'), findsNothing);
@@ -178,6 +180,30 @@ void main() {
       expect(find.byTooltip(page), findsOneWidget,
           reason: '$page should remain reachable in the shared sidebar');
       expect(sidebarText(page), findsOneWidget);
+    }
+  });
+
+  testWidgets('native review route opens the real public Help shell',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1080, 752);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance(),
+        visualReviewRoute: 'help'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HelpPane), findsOneWidget);
+    expect(find.text('Sign in'), findsNothing);
+    final sidebar = find.byType(DesktopSidebar);
+    for (final label in [
+      'Shared album',
+      'File preview',
+      'Help',
+      'Service status',
+    ]) {
+      expect(find.descendant(of: sidebar, matching: find.text(label)),
+          findsOneWidget);
     }
   });
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'capture/launch_capture.dart';
 import 'auth/native_oauth.dart';
 import 'gallery/linked_files.dart';
@@ -54,12 +55,22 @@ final palettes = DesktopTheme.palettes;
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await DesktopIcon.prepare();
-  runApp(DesktopApp(await SharedPreferences.getInstance()));
+  String? visualReviewRoute;
+  for (final argument in Platform.executableArguments) {
+    const prefix = '--hanasand-review-route=';
+    if (argument.startsWith(prefix)) {
+      visualReviewRoute = argument.substring(prefix.length);
+      break;
+    }
+  }
+  runApp(DesktopApp(await SharedPreferences.getInstance(),
+      visualReviewRoute: visualReviewRoute));
 }
 
 class DesktopApp extends StatefulWidget {
-  const DesktopApp(this.preferences, {super.key});
+  const DesktopApp(this.preferences, {super.key, this.visualReviewRoute});
   final SharedPreferences preferences;
+  final String? visualReviewRoute;
   @override
   State<DesktopApp> createState() => _DesktopAppState();
 }
@@ -89,14 +100,18 @@ class _DesktopAppState extends State<DesktopApp> {
       supportedLocales: languages.keys.map((code) => Locale(code)),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: (palettes[palette] ?? palettes.values.first).data,
-      home: DesktopShell(palette, change, preferences: widget.preferences),
+      home: DesktopShell(palette, change,
+          preferences: widget.preferences,
+          visualReviewRoute: widget.visualReviewRoute),
     );
   }
 }
 
 class DesktopShell extends StatefulWidget {
-  const DesktopShell(this.palette, this.change, {super.key, this.preferences});
+  const DesktopShell(this.palette, this.change,
+      {super.key, this.preferences, this.visualReviewRoute});
   final SharedPreferences? preferences;
+  final String? visualReviewRoute;
   final String palette;
   final void Function(String, String) change;
   @override
@@ -152,6 +167,11 @@ class _DesktopShellState extends State<DesktopShell> {
   @override
   void initState() {
     super.initState();
+    if (widget.visualReviewRoute == 'help') {
+      browsingPublicPages = true;
+      current = Destination.help;
+      visited.add(Destination.help);
+    }
     for (final group in _groups.entries) {
       if (group.value.contains(current)) collapsed.remove(group.key);
     }

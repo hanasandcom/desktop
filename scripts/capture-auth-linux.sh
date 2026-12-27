@@ -28,7 +28,7 @@ cleanup() {
 trap cleanup EXIT
 
 start_app() {
-  "${APP}" >/dev/null 2>&1 &
+  "${APP}" "$@" >/dev/null 2>&1 &
   APP_PID="$!"
   for _ in $(seq 1 100); do
     WINDOW_ID="$(wmctrl -lp | awk 'tolower($0) ~ /hanasand/ {print $1; exit}')"
@@ -123,6 +123,16 @@ for state in sign-up recovery-code; do
   printf 'AUTH_STATE_CHANGED_PIXELS state=%s pixels=%s\n' "${state}" "${changed}"
 done
 
+start_app --hanasand-review-route=help
+sleep 0.7
+capture help
+help_delta="$(compare -metric AE "${OUT}/sign-in.png" "${OUT}/help.png" null: 2>&1 || true)"
+[[ "${help_delta}" =~ ^[0-9]+$ ]] && (( help_delta > 1000 )) || {
+  echo "Help review route did not visibly open (changed pixels: ${help_delta})" >&2
+  exit 1
+}
+printf 'PUBLIC_REVIEW_STATE_CHANGED_PIXELS state=help pixels=%s\n' "${help_delta}"
+
 cat >"${OUT}/manifest.json" <<JSON
-{"capture_surface":"native application canvas","capture_size":{"width":1080,"height":752},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control."}}
+{"capture_surface":"native application canvas","capture_size":{"width":1080,"height":752},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code","help"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.","help":"Actual Help page in the native application, launched with an isolated local visual-review fixture."}}
 JSON

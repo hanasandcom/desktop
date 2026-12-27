@@ -1,4 +1,4 @@
-name: Signed-out native screenshot matrix
+name: Initial native desktop screenshot matrix
 on:
   push:
     branches:
@@ -30,7 +30,7 @@ jobs:
           test "$(git -C "$sdk" rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
           echo "$sdk/bin" >> "$GITHUB_PATH"
       - name: Build the Swift reference app
-        run: swift build -c release
+        run: swift build
       - name: Build Flutter macOS app
         working-directory: flutter_desktop
         run: |
@@ -135,14 +135,14 @@ jobs:
         with:
           name: auth-captures-windows-${{ github.sha }}
           path: ${{ runner.temp }}/comparison/windows
-      - name: Assemble initial signed-out auth comparison
+      - name: Assemble partial desktop comparison
         run: |
           python3 scripts/assemble-auth-matrix.py \
             "$RUNNER_TEMP/comparison" \
-            "$RUNNER_TEMP/auth-screenshot-matrix-initial.pdf"
+            "$RUNNER_TEMP/desktop-screenshot-matrix-initial.pdf"
       - uses: actions/upload-artifact@v4
         with:
-          name: auth-screenshot-matrix-initial-${{ github.sha }}
-          path: ${{ runner.temp }}/auth-screenshot-matrix-initial.pdf
+          name: desktop-screenshot-matrix-initial-${{ github.sha }}
+          path: ${{ runner.temp }}/desktop-screenshot-matrix-initial.pdf
           if-no-files-found: error
           retention-days: 30

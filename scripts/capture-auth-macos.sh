@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="${1:?output directory required}"
-SWIFT_BIN="${HANASAND_SWIFT_BIN:-${ROOT_DIR}/.build/release/Hanasand}"
+SWIFT_BIN="${HANASAND_SWIFT_BIN:-${ROOT_DIR}/.build/debug/Hanasand}"
 FLUTTER_APP="${HANASAND_FLUTTER_APP:-${ROOT_DIR}/flutter_desktop/build/macos/Build/Products/Release/hanasand_desktop.app}"
 mkdir -p "${OUT_DIR}/swift" "${OUT_DIR}/flutter-macos"
 WINDOW_ID_HELPER="${OUT_DIR}/find-window"
@@ -304,7 +304,8 @@ launch_app() {
     # Flutter normally enters fullscreen at launch. The screenshot matrix must
     # compare a resizable app window at the same logical size as the Swift
     # reference, so disable that launch behavior in this capture-only process.
-    if ! /usr/bin/open -na "${bundle}" --args --windowed >>"${log}" 2>&1; then
+    shift 2
+    if ! /usr/bin/open -na "${bundle}" --args --windowed "$@" >>"${log}" 2>&1; then
       echo "LaunchServices could not open ${bundle}" >&2
       cat "${log}" >&2
       return 1
@@ -325,7 +326,8 @@ launch_app() {
     cat "${log}" >&2
     return 1
   fi
-  "${app_bin}" >"${log}" 2>&1 &
+  shift 2
+  "${app_bin}" "$@" >"${log}" 2>&1 &
   CAPTURE_PID="$!"
 }
 
@@ -385,8 +387,20 @@ capture_three_states() {
   done
 }
 
+capture_help_route() {
+  local app_bin="$1" owner="$2" out="$3" log="${3}/help-application.log"
+  shift 3
+  : >"${log}"
+  launch_app "${app_bin}" "${log}" "$@" || return 1
+  local pid="${CAPTURE_PID}"
+  wait_for_visible_text "${pid}" "Help"
+  capture_checked "${owner}" "${pid}" "${out}/help.png" "${log}"
+  kill "${pid}" >/dev/null 2>&1 || true
+  wait "${pid}" >/dev/null 2>&1 || true
+}
+
 if [[ ! -x "${SWIFT_BIN}" ]]; then
-  SWIFT_BIN="$(find "${ROOT_DIR}/.build" -path '*/release/Hanasand' -type f -perm -111 -print -quit)"
+  SWIFT_BIN="$(find "${ROOT_DIR}/.build" -path '*/debug/Hanasand' -type f -perm -111 -print -quit)"
 fi
 test -x "${SWIFT_BIN}"
 test -d "${FLUTTER_APP}"
@@ -396,19 +410,22 @@ test -d "${FLUTTER_APP}"
 /usr/bin/codesign --verify --deep --strict "${FLUTTER_APP}"
 capture_three_states "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift"
 capture_three_states "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos"
+capture_help_route "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" --hanasand-review-route=help
+capture_help_route "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos" --hanasand-review-route=help
 
 cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": 1080, "height": 752},
-  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code"],
-  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control."},
+  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "help"],
+  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data."},
   "images": [
     "swift/sign-in.png", "flutter-macos/sign-in.png",
     "swift/language-menu.png", "flutter-macos/language-menu.png",
     "swift/sign-in-empty-error.png", "flutter-macos/sign-in-empty-error.png",
     "swift/sign-up.png", "flutter-macos/sign-up.png",
-    "swift/recovery-code.png", "flutter-macos/recovery-code.png"
+    "swift/recovery-code.png", "flutter-macos/recovery-code.png",
+    "swift/help.png", "flutter-macos/help.png"
   ]
 }
 JSON
