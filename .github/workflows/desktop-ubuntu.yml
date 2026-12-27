@@ -62,7 +62,7 @@ jobs:
       - name: Preserve release package for signed publication
         uses: actions/upload-artifact@v4
         with:
-          name: flutter-linux-amd64-0.1.174-${{ github.sha }}
+          name: flutter-linux-amd64-${{ github.sha }}
           path: flutter_desktop/build/hanasand-desktop_amd64.deb
           if-no-files-found: error
           retention-days: 14
