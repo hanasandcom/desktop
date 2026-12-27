@@ -194,8 +194,26 @@ activate_auth_button() {
   # SwiftUI link without changing state, which previously mislabeled sign-in
   # frames as signup. Verify a unique next-state label before saving the frame.
   activate_and_size "${pid}"
+  if [[ "${owner}:${name}" == "Swift Hanasand:Sign in" ]]; then
+    # HanasandLoginGate focuses username on appear. The stable native tab order
+    # is username, password, primary Sign in. Avoid a guessed point that can
+    # move when the standalone Swift card is vertically centered at this size.
+    osascript - "${pid}" <<'OSA'
+on run argv
+  set targetPID to (item 1 of argv) as integer
+  tell application "System Events"
+    set targetProcess to first application process whose unix id is targetPID
+    set frontmost of targetProcess to true
+    key code 48
+    key code 48
+    key code 36
+  end tell
+end run
+OSA
+    wait_for_visible_text "${pid}" "Enter username and password"
+    return 0
+  fi
   case "${owner}:${name}" in
-    "Swift Hanasand:Sign in") x=540; y=420; expected="Enter username and password" ;;
     "Swift Hanasand:Create an account") x=374; y=578; expected="Use at least 16 characters" ;;
     "Swift Hanasand:Forgot password?") x=690; y=574; expected="We will send a one-time code" ;;
     "Flutter macOS:Sign in") x=540; y=447; expected="Enter username and password" ;;
