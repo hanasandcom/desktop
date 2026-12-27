@@ -301,3 +301,10 @@ jobs:
           $output
           if ($process.ExitCode -ne 0) { throw "Native video playback smoke failed ($($process.ExitCode))" }
           if (!$output.Contains('NATIVE_VIDEO_PLAYBACK_PASS 160x90')) { throw 'Native decoder success marker was not emitted' }
+      - name: Preserve non-Store installer for publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-windows-x64-0.1.174-${{ github.sha }}
+          path: flutter_desktop/build/Hanasand-Desktop-x64.exe
+          if-no-files-found: error
+          retention-days: 14

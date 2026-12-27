@@ -59,3 +59,10 @@ jobs:
             timeout 45s xvfb-run -a -s "-screen 0 800x600x24" \
             dbus-run-session -- ./hanasand_desktop) 2>&1 | tee "$log_path"
           grep -F 'NATIVE_VIDEO_PLAYBACK_PASS 160x90' "$log_path"
+      - name: Preserve release package for signed publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-linux-amd64-0.1.174-${{ github.sha }}
+          path: flutter_desktop/build/hanasand-desktop_amd64.deb
+          if-no-files-found: error
+          retention-days: 14
