@@ -54,6 +54,17 @@ function Stop-Hanasand([System.Diagnostics.Process]$Process) {
 $process = Start-Hanasand
 try {
   Save-Window $process 'sign-in'
+  # Username is initially focused; two tabs reach Sign in. Empty-form validation
+  # is local and does not submit an authentication request.
+  [AuthCaptureNative]::Tap(0x09)
+  [AuthCaptureNative]::Tap(0x09)
+  [AuthCaptureNative]::Tap(0x0D)
+  Start-Sleep -Milliseconds 500
+  Save-Window $process 'sign-in-empty-error'
+} finally { Stop-Hanasand $process }
+
+$process = Start-Hanasand
+try {
   foreach ($key in 1..5) { [AuthCaptureNative]::Tap(0x09); Start-Sleep -Milliseconds 100 }
   [AuthCaptureNative]::Tap(0x0D)
   Start-Sleep -Seconds 1
@@ -68,5 +79,5 @@ try {
   Save-Window $process 'recovery-code'
 } finally { Stop-Hanasand $process }
 
-@{capture_surface='native application window';logical_window_size=@{width=860;height=800};states=@('sign-in','sign-up','recovery-code')} |
+@{capture_surface='native application window';logical_window_size=@{width=860;height=800};states=@('sign-in','sign-in-empty-error','sign-up','recovery-code')} |
   ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $OutputDirectory 'manifest.json')

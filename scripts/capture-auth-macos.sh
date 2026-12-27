@@ -117,6 +117,19 @@ capture_three_states() {
   "${app_bin}" >"${log}" 2>&1 &
   pid="$!"
   capture_checked "${owner}" "${pid}" "${out}/sign-in.png" "${log}"
+  # Username is initially focused; two tabs reach the primary action. Empty-form
+  # validation stays local and does not submit an authentication request.
+  key_tab "${pid}"
+  key_tab "${pid}"
+  key_return "${pid}"
+  sleep 0.5
+  capture_checked "${owner}" "${pid}" "${out}/sign-in-empty-error.png" "${log}"
+  kill "${pid}" >/dev/null 2>&1 || true
+  wait "${pid}" >/dev/null 2>&1 || true
+
+  : >"${log}"
+  "${app_bin}" >"${log}" 2>&1 &
+  pid="$!"
   # Initial username focus; password, primary action, Google, SSO, then Create account.
   for _ in 1 2 3 4 5; do key_tab "${pid}"; done
   key_return "${pid}"
@@ -149,9 +162,10 @@ cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": 860, "height": 800},
-  "states": ["sign-in", "sign-up", "recovery-code"],
+  "states": ["sign-in", "sign-in-empty-error", "sign-up", "recovery-code"],
   "images": [
     "swift/sign-in.png", "flutter-macos/sign-in.png",
+    "swift/sign-in-empty-error.png", "flutter-macos/sign-in-empty-error.png",
     "swift/sign-up.png", "flutter-macos/sign-up.png",
     "swift/recovery-code.png", "flutter-macos/recovery-code.png"
   ]

@@ -59,8 +59,9 @@ def main() -> int:
     states = mac_manifest["states"]
     if states != linux_manifest["states"] or states != windows_manifest["states"]:
         raise ValueError("Native capture state lists differ across platforms")
-    if states != ["sign-in", "sign-up", "recovery-code"]:
-        raise ValueError(f"Unexpected initial auth state list: {states!r}")
+    expected_states = ["sign-in", "sign-in-empty-error", "sign-up", "recovery-code"]
+    if states != expected_states:
+        raise ValueError(f"Unexpected signed-out auth state list: {states!r}")
 
     font = load_font(28)
     small = load_font(20)
@@ -77,7 +78,7 @@ def main() -> int:
     for state in states:
         page = Image.new("RGB", (page_width, page_height), BACKGROUND)
         draw = ImageDraw.Draw(page)
-        draw.text((PADDING, 10), f"Initial signed-out auth comparison · {state}",
+        draw.text((PADDING, 10), f"Signed-out auth comparison · {state}",
                   font=font, fill=TEXT)
         y = PADDING + HEADER_HEIGHT
         for index, (name, folder) in enumerate(zip(PLATFORMS, roots, strict=True)):

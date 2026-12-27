@@ -58,6 +58,12 @@ stop_app() {
 
 start_app
 capture sign-in
+xdotool key --clearmodifiers Tab Tab Return
+sleep 0.5
+capture sign-in-empty-error
+stop_app
+
+start_app
 xdotool key --clearmodifiers Tab Tab Tab Tab Tab Return
 sleep 1
 capture sign-up
@@ -70,5 +76,5 @@ capture recovery-code
 stop_app
 
 cat >"${OUT}/manifest.json" <<JSON
-{"capture_surface":"native application window","logical_window_size":{"width":860,"height":800},"states":["sign-in","sign-up","recovery-code"]}
+{"capture_surface":"native application window","logical_window_size":{"width":860,"height":800},"states":["sign-in","sign-in-empty-error","sign-up","recovery-code"]}
 JSON
