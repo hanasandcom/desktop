@@ -41,6 +41,7 @@ HRESULT MyPlayer::initD3D11()
     HRESULT hr;
     D3D_FEATURE_LEVEL featureLevel{};
     bool usedWarpFallback = false;
+    bool softwareDecode = false;
     wil::com_ptr<IDXGIDevice2> pDXGIDevice;
     wil::com_ptr<ID3D10Multithread> pMultithread;
     hr = D3D11CreateDevice(
@@ -82,6 +83,29 @@ HRESULT MyPlayer::initD3D11()
                   << ", flags=" << warpFlags
                   << ", featureLevel=" << featureLevel << std::endl;
         usedWarpFallback = SUCCEEDED(hr);
+        if (FAILED(hr) && (warpFlags & D3D11_CREATE_DEVICE_VIDEO_SUPPORT)) {
+            // Some virtualized Windows adapters cannot create a video device
+            // even through WARP. A plain WARP render device can still receive
+            // frames from Media Foundation's software decoder.
+            const UINT softwareFlags = warpFlags & ~D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
+            hr = D3D11CreateDevice(
+                NULL,
+                D3D_DRIVER_TYPE_WARP,
+                NULL,
+                softwareFlags,
+                NULL,
+                0,
+                D3D11_SDK_VERSION,
+                &pDX11Device,
+                &featureLevel,
+                NULL
+            );
+            std::cout << TAG "D3D WARP render-only create: hr=" << hr
+                      << ", flags=" << softwareFlags
+                      << ", featureLevel=" << featureLevel << std::endl;
+            usedWarpFallback = SUCCEEDED(hr);
+            softwareDecode = usedWarpFallback;
+        }
     }
     CHECK_HR(hr);
    
@@ -89,9 +113,11 @@ HRESULT MyPlayer::initD3D11()
     CHECK_HR(hr = pDX11Device->QueryInterface(IID_PPV_ARGS(&pMultithread)));
     pMultithread->SetMultithreadProtected(TRUE);    
 
-    UINT resetToken;
-    CHECK_HR(hr = MFCreateDXGIDeviceManager(&resetToken, &m_pDXGIManager));
-    CHECK_HR(hr = m_pDXGIManager->ResetDevice(pDX11Device.get(), resetToken));
+    if (!softwareDecode) {
+        UINT resetToken;
+        CHECK_HR(hr = MFCreateDXGIDeviceManager(&resetToken, &m_pDXGIManager));
+        CHECK_HR(hr = m_pDXGIManager->ResetDevice(pDX11Device.get(), resetToken));
+    }
 
     CHECK_HR(hr = pDX11Device->QueryInterface(IID_PPV_ARGS(&pDXGIDevice)));
     if (usedWarpFallback) {
@@ -254,7 +280,9 @@ HRESULT MyPlayer::OpenURL(const WCHAR* pszFileName, MyPlayerCallback* playerCall
     CHECK_HR(hr = CoCreateInstance(CLSID_MFMediaEngineClassFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&pFactory)));
 
     CHECK_HR(hr = MFCreateAttributes(&pAttributes, 3));
-    CHECK_HR(hr = pAttributes->SetUnknown(MF_MEDIA_ENGINE_DXGI_MANAGER, (IUnknown*)m_pDXGIManager.get()));
+    if (m_pDXGIManager) {
+        CHECK_HR(hr = pAttributes->SetUnknown(MF_MEDIA_ENGINE_DXGI_MANAGER, (IUnknown*)m_pDXGIManager.get()));
+    }
     CHECK_HR(hr = pAttributes->SetUnknown(MF_MEDIA_ENGINE_CALLBACK, (IUnknown*)this));
     CHECK_HR(hr = pAttributes->SetUINT32(MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM));
     CHECK_HR(hr = pFactory->CreateInstance(0, pAttributes.get(), &m_pEngine));
