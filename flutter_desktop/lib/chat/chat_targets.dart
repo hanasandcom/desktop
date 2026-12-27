@@ -295,7 +295,7 @@ class _ChatTargetsState extends State<ChatTargets> {
                   'Strømalternativer for $name',
                   'Opciones de energía para $name'),
               icon: isRunning ? Icons.stop_outlined : Icons.play_arrow_outlined,
-              color: isRunning ? palette.danger : palette.success,
+              color: isRunning ? palette.textSecondary : palette.success,
               onPressed: widget.controlsEnabled
                   ? () => widget.manage!(row['id'])
                   : null,
