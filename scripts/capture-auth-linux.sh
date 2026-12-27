@@ -67,6 +67,11 @@ capture() {
   }
   test -s "${OUT}/${name}.png"
 }
+click_window_point() {
+  local x="$1" y="$2"
+  xdotool windowactivate --sync "${WINDOW_ID}"
+  xdotool mousemove --window "${WINDOW_ID}" "${x}" "${y}" click 1
+}
 stop_app() {
   kill "${APP_PID}" >/dev/null 2>&1 || true
   wait "${APP_PID}" >/dev/null 2>&1 || true
@@ -82,14 +87,16 @@ capture sign-in-empty-error
 stop_app
 
 start_app
-xdotool key --clearmodifiers Tab Tab Tab Tab Tab Return
-sleep 1
+# Use the account icon instead of tab-order assumptions; platform focus order
+# differs and the old sequence opened SSO on Linux while claiming signup.
+click_window_point 356 550
+sleep 0.5
 capture sign-up
 stop_app
 
 start_app
-xdotool key --clearmodifiers Tab Tab Tab Tab Tab Tab Return
-sleep 1
+click_window_point 724 550
+sleep 0.5
 capture recovery-code
 stop_app
 
