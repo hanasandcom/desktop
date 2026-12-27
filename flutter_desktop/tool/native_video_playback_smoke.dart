@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
@@ -20,6 +23,7 @@ class _PlaybackSmokeApp extends StatefulWidget {
 
 class _PlaybackSmokeAppState extends State<_PlaybackSmokeApp> {
   late final VideoPlayerController _controller;
+  final GlobalKey _videoFrameKey = GlobalKey();
 
   @override
   void initState() {
@@ -61,6 +65,35 @@ class _PlaybackSmokeAppState extends State<_PlaybackSmokeApp> {
       }
       if (!advanced) throw StateError('Playback position did not advance');
 
+      // Verify the decoded native texture is composited into Flutter, not just
+      // that metadata loads and the playback clock advances.
+      await WidgetsBinding.instance.endOfFrame;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final renderObject = _videoFrameKey.currentContext?.findRenderObject();
+      if (renderObject is! RenderRepaintBoundary) {
+        throw StateError('Video frame boundary was not mounted');
+      }
+      final frame = await renderObject.toImage(pixelRatio: 1);
+      try {
+        final rgba = await frame.toByteData(format: ui.ImageByteFormat.rawRgba);
+        if (rgba == null)
+          throw StateError('Could not read rendered video frame');
+        final pixels =
+            rgba.buffer.asUint8List(rgba.offsetInBytes, rgba.lengthInBytes);
+        var visiblePixels = 0;
+        for (var i = 0; i < pixels.length; i += 4) {
+          if (pixels[i] > 24 || pixels[i + 1] > 24 || pixels[i + 2] > 24) {
+            visiblePixels++;
+          }
+        }
+        if (visiblePixels < frame.width * frame.height ~/ 10) {
+          throw StateError(
+              'Native video texture rendered as a black/empty frame');
+        }
+      } finally {
+        frame.dispose();
+      }
+
       stdout.writeln(
           'NATIVE_VIDEO_PLAYBACK_PASS ${size.width.toInt()}x${size.height.toInt()}');
       await _controller.pause();
@@ -98,7 +131,10 @@ class _PlaybackSmokeAppState extends State<_PlaybackSmokeApp> {
                 return SizedBox(
                   width: value.size.width,
                   height: value.size.height,
-                  child: VideoPlayer(_controller),
+                  child: RepaintBoundary(
+                    key: _videoFrameKey,
+                    child: VideoPlayer(_controller),
+                  ),
                 );
               },
             ),

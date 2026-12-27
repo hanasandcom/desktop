@@ -28,6 +28,10 @@ dependencies:
   video_player: ^2.14.1
   video_player_linux: ^0.1.1
   video_player_win: ^3.3.2
+dependency_overrides:
+  video_player_win:
+    path: ../third_party/video_player_win
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
