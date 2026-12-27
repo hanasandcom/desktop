@@ -343,10 +343,25 @@ enum ThesisWorkspaceCodec {
     }
 
     static func replacing(_ table: ThesisTable, in body: String, with cells: [[String]]) -> String {
-        let normalized = cells.map { row in row + Array(repeating: "", count: max(0, (cells.first?.count ?? 1) - row.count)) }
-        let markdown = normalized.enumerated().map { row, cells in
-            "| " + cells.map(escape).joined(separator: " | ") + " |" + (row == 0 ? "\n| " + cells.map { _ in "---" }.joined(separator: " | ") + " |" : "")
-        }.joined(separator: "\n")
+        let columnCount = max(1, cells.first?.count ?? 1)
+        var normalized: [[String]] = []
+        normalized.reserveCapacity(cells.count)
+        for row in cells {
+            let paddingCount = max(0, columnCount - row.count)
+            normalized.append(row + Array(repeating: "", count: paddingCount))
+        }
+        var markdownRows: [String] = []
+        markdownRows.reserveCapacity(normalized.count)
+        for (index, row) in normalized.enumerated() {
+            let escapedCells = row.map { escape($0) }
+            var rendered = "| " + escapedCells.joined(separator: " | ") + " |"
+            if index == 0 {
+                let separators = row.map { _ in "---" }.joined(separator: " | ")
+                rendered += "\n| " + separators + " |"
+            }
+            markdownRows.append(rendered)
+        }
+        let markdown = markdownRows.joined(separator: "\n")
         let metadata = "\n<!-- thesis-table:\(jsonSizes(widths: table.widths, heights: table.heights)) -->\n"
         let ns = body as NSString
         guard table.start >= 0, table.end >= table.start, table.end <= ns.length else { return body }
@@ -354,10 +369,24 @@ enum ThesisWorkspaceCodec {
     }
 
     static func appendingTable(to body: String, headers: [String], rowCount: Int = 2) -> String {
-        let rows = [headers] + (1..<max(1, rowCount)).map { _ in Array(repeating: "", count: headers.count) }
-        let rendered = rows.enumerated().map { index, row in
-            "| " + row.map(escape).joined(separator: " | ") + " |" + (index == 0 ? "\n| " + row.map { _ in "---" }.joined(separator: " | ") + " |" : "")
-        }.joined(separator: "\n")
+        var rows: [[String]] = [headers]
+        if rowCount > 1 {
+            for _ in 1..<rowCount {
+                rows.append(Array(repeating: "", count: headers.count))
+            }
+        }
+        var renderedRows: [String] = []
+        renderedRows.reserveCapacity(rows.count)
+        for (index, row) in rows.enumerated() {
+            let escapedCells = row.map { escape($0) }
+            var rendered = "| " + escapedCells.joined(separator: " | ") + " |"
+            if index == 0 {
+                let separators = row.map { _ in "---" }.joined(separator: " | ")
+                rendered += "\n| " + separators + " |"
+            }
+            renderedRows.append(rendered)
+        }
+        let rendered = renderedRows.joined(separator: "\n")
         return body + (body.isEmpty ? "" : "\n\n") + rendered + "\n<!-- thesis-table:{\"widths\":[],\"heights\":[]} -->\n"
     }
 

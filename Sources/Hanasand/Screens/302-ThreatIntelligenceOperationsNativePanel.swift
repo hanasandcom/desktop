@@ -486,25 +486,7 @@ struct ThreatIntelligenceOperationsNativePanel: View {
                 Text("Evidence unavailable. Refresh to try again.").font(.system(size: 10)).foregroundStyle(theme.textSecondary)
             } else if let captures = focusedSourceCaptures, !captures.isEmpty {
                 ForEach(captures) { capture in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(capture.metadata?.title ?? capture.metadata?.headline ?? capture.normalizedEvidence?.title ?? capture.sourceName ?? "Source capture")
-                            .font(.system(size: 10, weight: .medium)).foregroundStyle(theme.text)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let excerpt = capture.safeExcerpt {
-                            Text(excerpt).font(.system(size: 10)).foregroundStyle(theme.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-                        }
-                        Text("\(capture.metadata?.actor ?? capture.metadata?.threatActor ?? "Source") · published \(date(capture.publishedAt ?? capture.normalizedEvidence?.publishedAt ?? "")) · captured \(date(capture.collectedAt ?? ""))")
-                            .font(.system(size: 10)).foregroundStyle(theme.textTertiary).fixedSize(horizontal: false, vertical: true)
-                        if let domain = capture.metadata?.domain, !domain.isEmpty {
-                            Text(domain).font(.system(size: 10)).foregroundStyle(theme.textSecondary)
-                        }
-                        if let screenshotLabel = capture.screenshotLabel {
-                            Text("Screenshot: \(screenshotLabel) · \(date(capture.metadata?.screenshotTakenAt ?? capture.collectedAt ?? ""))")
-                                .font(.system(size: 10)).foregroundStyle(theme.textTertiary).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    focusedSourceCaptureRow(capture)
                 }
             } else {
                 Text("No evidence collected for this source.").font(.system(size: 10)).foregroundStyle(theme.textTertiary)
@@ -512,6 +494,47 @@ struct ThreatIntelligenceOperationsNativePanel: View {
         }
         .task(id: "\(source.id)|\(requestID.uuidString)") { await loadFocusedSourceCaptures(source.id) }
         .padding(.top, 6)
+    }
+
+    private func focusedSourceCaptureRow(_ capture: ThreatIntelligenceCapturePage.Capture) -> some View {
+        let title = capture.metadata?.title
+            ?? capture.metadata?.headline
+            ?? capture.normalizedEvidence?.title
+            ?? capture.sourceName
+            ?? "Source capture"
+        let actor = capture.metadata?.actor ?? capture.metadata?.threatActor ?? "Source"
+        let publishedAt = capture.publishedAt ?? capture.normalizedEvidence?.publishedAt ?? ""
+        let collectedAt = capture.collectedAt ?? ""
+        let details = "\(actor) · published \(date(publishedAt)) · captured \(date(collectedAt))"
+
+        return VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(theme.text)
+                .fixedSize(horizontal: false, vertical: true)
+            if let excerpt = capture.safeExcerpt {
+                Text(excerpt)
+                    .font(.system(size: 10))
+                    .foregroundStyle(theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+            Text(details)
+                .font(.system(size: 10))
+                .foregroundStyle(theme.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let domain = capture.metadata?.domain, !domain.isEmpty {
+                Text(domain).font(.system(size: 10)).foregroundStyle(theme.textSecondary)
+            }
+            if let screenshotLabel = capture.screenshotLabel {
+                let screenshotDate = capture.metadata?.screenshotTakenAt ?? collectedAt
+                Text("Screenshot: \(screenshotLabel) · \(date(screenshotDate))")
+                    .font(.system(size: 10))
+                    .foregroundStyle(theme.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @MainActor private func loadFocusedSourceRuns(_ sourceID: String) async {
