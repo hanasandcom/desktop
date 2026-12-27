@@ -27,7 +27,7 @@ function Start-Hanasand {
     if ($p.MainWindowHandle -ne [IntPtr]::Zero -and $p.Responding) { break }
     if ([DateTime]::UtcNow -ge $deadline) { throw 'Desktop window did not appear' }
   } while ($true)
-  $moved = [AuthCaptureNative]::MoveWindow($p.MainWindowHandle, 40, 40, 860, 800, $true)
+  $moved = [AuthCaptureNative]::MoveWindow($p.MainWindowHandle, 40, 0, 860, 800, $true)
   if (!$moved) { throw "MoveWindow failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
   $windowRect = [AuthCaptureNative+Rect]::new()
   $clientRect = [AuthCaptureNative+Rect]::new()
