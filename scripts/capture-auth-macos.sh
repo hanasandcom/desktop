@@ -86,6 +86,30 @@ end run
 OSA
 }
 
+click_accessible_button() {
+  local pid="$1" name="$2"
+  osascript - "$pid" "$name" <<'OSA'
+on run argv
+  set targetPID to (item 1 of argv) as integer
+  set targetName to item 2 of argv
+  tell application "System Events"
+    set targetProcess to first application process whose unix id is targetPID
+    set frontmost of targetProcess to true
+    repeat 30 times
+      try
+        set targetButton to first button of window 1 of targetProcess whose name is targetName
+        click targetButton
+        return
+      on error
+        delay 0.2
+      end try
+    end repeat
+  end tell
+  error "Could not activate accessible button: " & targetName
+end run
+OSA
+}
+
 capture_state() {
   local owner="$1" pid="$2" path="$3"
   local id=""
@@ -152,11 +176,8 @@ capture_three_states() {
   launch_app "${app_bin}" "${log}"
   pid="${CAPTURE_PID}"
   capture_checked "${owner}" "${pid}" "${out}/sign-in.png" "${log}"
-  # Username is initially focused; two tabs reach the primary action. Empty-form
-  # validation stays local and does not submit an authentication request.
-  key_tab "${pid}"
-  key_tab "${pid}"
-  key_return "${pid}"
+  # Click the named primary action; an empty form only shows local validation.
+  click_accessible_button "${pid}" "Sign in"
   sleep 0.5
   capture_checked "${owner}" "${pid}" "${out}/sign-in-empty-error.png" "${log}"
   kill "${pid}" >/dev/null 2>&1 || true
@@ -165,9 +186,7 @@ capture_three_states() {
   : >"${log}"
   launch_app "${app_bin}" "${log}"
   pid="${CAPTURE_PID}"
-  # Initial username focus; password, primary action, Google, SSO, then Create account.
-  for _ in 1 2 3 4 5; do key_tab "${pid}"; done
-  key_return "${pid}"
+  click_accessible_button "${pid}" "Create an account"
   sleep 0.8
   capture_checked "${owner}" "${pid}" "${out}/sign-up.png" "${log}"
   kill "${pid}" >/dev/null 2>&1 || true
@@ -176,13 +195,18 @@ capture_three_states() {
   : >"${log}"
   launch_app "${app_bin}" "${log}"
   pid="${CAPTURE_PID}"
-  # Initial username focus; the sixth tab reaches Forgot password?.
-  for _ in 1 2 3 4 5 6; do key_tab "${pid}"; done
-  key_return "${pid}"
+  click_accessible_button "${pid}" "Forgot password?"
   sleep 0.8
   capture_checked "${owner}" "${pid}" "${out}/recovery-code.png" "${log}"
   kill "${pid}" >/dev/null 2>&1 || true
   wait "${pid}" >/dev/null 2>&1 || true
+
+  for state in sign-in-empty-error sign-up recovery-code; do
+    if cmp -s "${out}/sign-in.png" "${out}/${state}.png"; then
+      echo "Swift/Flutter auth capture did not reach ${state}" >&2
+      return 1
+    fi
+  done
 }
 
 if [[ ! -x "${SWIFT_BIN}" ]]; then
