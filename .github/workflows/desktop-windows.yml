@@ -100,6 +100,7 @@ jobs:
               keybd_event(0x1b, 0, 2, UIntPtr.Zero);
             }
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+            [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
             [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hwnd, int x, int y, int w, int h, bool repaint);
           }
           '@
@@ -151,7 +152,9 @@ jobs:
                   do {
                     Start-Sleep -Milliseconds 100
                     if ([DateTime]::UtcNow -ge $deadline) { throw 'Global capture did not open the overlay' }
-                  } until ([Frame]::GetForegroundWindow() -eq $window -and [Frame]::GetWindowLongW($window, -16) -lt 0)
+                  } until ([Frame]::GetForegroundWindow() -eq $window -and
+                      (([Frame]::GetWindowLongW($window, -16) -band [int]::MinValue) -ne 0) -and
+                      (([Frame]::GetWindowLongW($window, -16) -band 0x000F0000) -eq 0))
                   $fixture.CloseMainWindow() | Out-Null
                   # The native WS_POPUP style is set before Dart finishes
                   # pushing CaptureEditor and focusing its Escape shortcut.
@@ -160,15 +163,23 @@ jobs:
                   $deadline = [DateTime]::UtcNow.AddSeconds(15)
                   do {
                     Start-Sleep -Milliseconds 100
+                    $style = [Frame]::GetWindowLongW($window, -16)
                     [Frame]::GetWindowRect($window, [ref]$rect) | Out-Null
+                    $client = [Frame+Rect]::new()
+                    [Frame]::GetClientRect($window, [ref]$client) | Out-Null
                     if ([DateTime]::UtcNow -ge $deadline) {
-                      $style = [Frame]::GetWindowLongW($window, -16)
                       $size = "$($rect.right - $rect.left)x$($rect.bottom - $rect.top)"
+                      $clientSize = "$($client.right - $client.left)x$($client.bottom - $client.top)"
                       $foreground = [Frame]::GetForegroundWindow()
-                      throw "Capture overlay did not restore the app window (style=$style, size=$size, foreground=$foreground)"
+                      throw "Capture overlay did not restore the app window (style=$style, size=$size, client=$clientSize, foreground=$foreground)"
                     }
-                  } until ([Frame]::GetWindowLongW($window, -16) -ge 0 -and
-                      ($rect.right - $rect.left) -eq 860 -and ($rect.bottom - $rect.top) -eq 600)
+                  } until (((($style -band [int]::MinValue) -ne 0) -and
+                      (($style -band 0x000F0000) -eq 0x000F0000)) -and
+                      ($rect.right - $rect.left) -eq 860 -and ($rect.bottom - $rect.top) -eq 600 -and
+                      ($client.right - $client.left) -eq 860 -and ($client.bottom - $client.top) -eq 600)
+                  Write-Output ("CAPTURE_OVERLAY_RESTORED style={0} outer={1}x{2} client={3}x{4}" -f `
+                    $style, ($rect.right - $rect.left), ($rect.bottom - $rect.top),
+                    ($client.right - $client.left), ($client.bottom - $client.top))
                 } finally {
                   if (!$fixture.HasExited) { $fixture.Kill() }
                   $fixture.Dispose()
