@@ -370,9 +370,11 @@ class _DesktopShellState extends State<DesktopShell> {
     List<Widget> navigationRows() {
       final items = Destination.matches(labels.keys, expanded ? filter : '')
         ..remove(Destination.settings);
-      // Public pages keep the same direct, compact navigation rows as the
-      // signed-out shell. Group disclosures are for authenticated workspaces.
-      if (!expanded || filter.isNotEmpty || s == null) {
+      // The expanded shell keeps Swift's grouped navigation for both public
+      // browsing and authenticated workspaces. Narrow windows and active
+      // search results use direct rows so every matching destination remains
+      // immediately reachable.
+      if (!expanded || filter.isNotEmpty) {
         return items.map(destination).toList();
       }
       final groups = {

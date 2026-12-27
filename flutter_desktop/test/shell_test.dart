@@ -103,7 +103,7 @@ void main() {
     });
   }
 
-  testWidgets('public destinations keep the direct signed-out sidebar',
+  testWidgets('public destinations keep the Swift grouped signed-out sidebar',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1080, 752);
@@ -128,34 +128,36 @@ void main() {
     final sidebar = find.byType(DesktopSidebar);
     Finder sidebarText(String label) =>
         find.descendant(of: sidebar, matching: find.text(label));
-    expect(sidebarText('Files'), findsNothing);
-    expect(sidebarText('Servers'), findsNothing);
-    expect(sidebarText('Shared album'), findsOneWidget);
-    expect(sidebarText('File preview'), findsOneWidget);
-    expect(sidebarText('Help'), findsOneWidget);
-    expect(sidebarText('Service status'), findsOneWidget);
-    expect(sidebarText('Articles'), findsOneWidget);
-    expect(sidebarText('Documents'), findsOneWidget);
-    expect(sidebarText('Support Desk'), findsOneWidget);
+    expect(sidebarText('Files'), findsOneWidget);
+    expect(sidebarText('Servers'), findsOneWidget);
+    expect(sidebarText('Shared album'), findsNothing,
+        reason: 'Files stays collapsed until opened or selected');
+    expect(sidebarText('File preview'), findsNothing);
+    expect(sidebarText('Help'), findsNothing);
+    expect(sidebarText('Service status'), findsNothing);
     expect(sidebarText('Mail'), findsNothing);
-    expect(sidebarText('API reference'), findsOneWidget);
+    expect(sidebarText('Account & API'), findsOneWidget);
+    expect(sidebarText('API reference'), findsNothing);
     expect(find.text('Search tools and pages'), findsOneWidget);
 
-    final orderedRows = [
-      tester.getTopLeft(sidebarText('Shared album').first).dy,
-      tester.getTopLeft(find.byTooltip('Updates')).dy,
-      tester.getTopLeft(sidebarText('Help').first).dy,
-      tester.getTopLeft(sidebarText('Service status').first).dy,
-    ];
-    expect(orderedRows, orderedRows.toList()..sort());
-
-    // Public destinations keep the same shell and navigation after selection.
+    // Public destinations retain the same grouped shell. Selecting a route
+    // reveals its category, as it does in the authenticated Swift sidebar.
     for (final page in [
       'Shared album',
       'File preview',
       'Help',
       'Service status',
     ]) {
+      if (find.byTooltip(page).evaluate().isEmpty) {
+        final group = switch (page) {
+          'Shared album' || 'File preview' => 'Files',
+          'Help' => 'Shortcuts',
+          'Service status' => 'Servers',
+          _ => throw StateError('Missing public sidebar group for $page'),
+        };
+        await tester.tap(sidebarText(group));
+        await tester.pumpAndSettle();
+      }
       await tester.ensureVisible(find.byTooltip(page));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(page));
@@ -175,10 +177,13 @@ void main() {
           reason: '$page should retain the shared native top bar');
       expect(find.byTooltip(page), findsOneWidget,
           reason: '$page should remain reachable in the shared sidebar');
-      expect(sidebarText('Shared album'), findsOneWidget);
-      expect(sidebarText('File preview'), findsOneWidget);
-      expect(sidebarText('Help'), findsOneWidget);
-      expect(sidebarText('Service status'), findsOneWidget);
+      final selectedGroup = switch (page) {
+        'Shared album' || 'File preview' => 'Files',
+        'Help' => 'Shortcuts',
+        'Service status' => 'Servers',
+        _ => throw StateError('Missing public sidebar group for $page'),
+      };
+      expect(sidebarText(selectedGroup), findsOneWidget);
     }
   });
 
@@ -212,8 +217,9 @@ void main() {
     }
     await tester.tap(find.text('Norsk'));
     await tester.pumpAndSettle();
-    expect(find.text('Filer'), findsNothing);
-    expect(find.text('Delt album'), findsOneWidget);
+    expect(find.text('Filer'), findsOneWidget);
+    expect(find.text('Delt album'), findsNothing,
+        reason: 'the Files group stays collapsed while Explore is selected');
     expect(find.byType(DesktopSidebar), findsOneWidget,
         reason: 'changing language must keep the shared public sidebar');
   });
@@ -495,8 +501,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Ver herramientas públicas'));
     await tester.pumpAndSettle();
-    expect(find.text('Álbum compartido'), findsWidgets);
-    expect(find.text('Estado de servicios'), findsWidgets);
+    expect(find.text('Archivos'), findsOneWidget);
+    expect(find.text('Servidores'), findsOneWidget);
+    expect(find.text('Álbum compartido'), findsNothing,
+        reason: 'the localized Files group remains collapsed');
     expect(find.text('Buscar herramienta'), findsOneWidget);
     expect(prefs.getString('language'), 'es');
   });
