@@ -8,6 +8,18 @@ export XDG_CONFIG_HOME="$(mktemp -d)"
 export XDG_DATA_HOME="$(mktemp -d)"
 openbox >/dev/null 2>&1 &
 WM_PID="$!"
+for _ in $(seq 1 50); do
+  if wmctrl -m >/dev/null 2>&1; then break; fi
+  if ! kill -0 "${WM_PID}" >/dev/null 2>&1; then
+    echo "Openbox exited before it became ready" >&2
+    exit 1
+  fi
+  sleep 0.1
+done
+wmctrl -m >/dev/null 2>&1 || {
+  echo "Openbox did not publish its window-manager state" >&2
+  exit 1
+}
 cleanup() {
   if [[ -n "${APP_PID:-}" ]]; then kill "${APP_PID}" >/dev/null 2>&1 || true; fi
   kill "${WM_PID}" >/dev/null 2>&1 || true
