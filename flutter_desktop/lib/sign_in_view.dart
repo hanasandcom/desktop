@@ -84,17 +84,23 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
                     child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 448),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Hanasand',
+                  Transform.translate(
+                    offset: const Offset(0, 6),
+                    child: Text(
+                      'Hanasand',
                       style: TextStyle(
-                          fontFamily: serif,
-                          fontFamilyFallback: const [
-                            'Georgia',
-                            'Times New Roman'
-                          ],
-                          fontSize: 46,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: .5,
-                          color: theme.text)),
+                        fontFamily: serif,
+                        fontFamilyFallback: const [
+                          'Georgia',
+                          'Times New Roman'
+                        ],
+                        fontSize: 46,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: .5,
+                        color: theme.text,
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 9),
                   ColoredBox(
                       color: theme.text.withValues(alpha: .22),
@@ -350,9 +356,10 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
       bool autofocus = false,
       bool enabled = true,
       FocusNode? focusNode}) {
-    OutlineInputBorder border(Color color) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: color));
+    OutlineInputBorder border(Color color, {double width = 1}) =>
+        OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: color, width: width));
     return SizedBox(
       height: 54,
       child: TextField(
@@ -391,7 +398,7 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
               const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
           enabledBorder: border(theme.divider),
           disabledBorder: border(theme.divider),
-          focusedBorder: border(theme.textSecondary.withValues(alpha: .82)),
+          focusedBorder: border(const Color(0xFF0A84FF), width: 2),
         ),
       ),
     );
@@ -414,18 +421,24 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
                     child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 448),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Hanasand',
+                  Transform.translate(
+                    offset: const Offset(0, 6),
+                    child: Text(
+                      'Hanasand',
                       style: TextStyle(
-                          fontFamily:
-                              _authWordmarkFont(Theme.of(context).platform),
-                          fontFamilyFallback: const [
-                            'Georgia',
-                            'Times New Roman'
-                          ],
-                          fontSize: 46,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: .5,
-                          color: theme.text)),
+                        fontFamily:
+                            _authWordmarkFont(Theme.of(context).platform),
+                        fontFamilyFallback: const [
+                          'Georgia',
+                          'Times New Roman'
+                        ],
+                        fontSize: 46,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: .5,
+                        color: theme.text,
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 9),
                   ColoredBox(
                       color: theme.text.withValues(alpha: .22),
