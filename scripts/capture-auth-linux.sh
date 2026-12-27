@@ -34,9 +34,8 @@ start_app() {
     WINDOW_ID="$(wmctrl -lp | awk 'tolower($0) ~ /hanasand/ {print $1; exit}')"
     if [[ -n "${WINDOW_ID}" ]]; then
       wmctrl -ir "${WINDOW_ID}" -b remove,maximized_vert,maximized_horz || true
-      # Match the full outer-window capture size used by the Swift, macOS and
-      # Windows captures. Openbox adds 2 px horizontally and 25 px vertically.
-      wmctrl -ir "${WINDOW_ID}" -e 0,40,40,858,775
+      # Match the 860×800 application canvas used by the other platform captures.
+      wmctrl -ir "${WINDOW_ID}" -e 0,40,40,860,800
       xdotool windowactivate --sync "${WINDOW_ID}"
       sleep 1
       return 0
@@ -48,15 +47,7 @@ start_app() {
 }
 capture() {
   local name="$1"
-  local extents geometry left right top bottom window_x window_y width height
-  extents="$(xprop -id "${WINDOW_ID}" _NET_FRAME_EXTENTS)"
-  read -r left right top bottom <<<"$(sed -nE \
-    's/.*= ([0-9]+), ([0-9]+), ([0-9]+), ([0-9]+).*/\1 \2 \3 \4/p' \
-    <<<"${extents}")"
-  if [[ -z "${left:-}" || -z "${right:-}" || -z "${top:-}" || -z "${bottom:-}" ]]; then
-    echo "The window manager did not report native frame extents for ${WINDOW_ID}: ${extents}" >&2
-    return 1
-  fi
+  local geometry window_x window_y width height
   geometry="$(xdotool getwindowgeometry --shell "${WINDOW_ID}")"
   read -r window_x window_y width height <<<"$(awk -F= '
     /^X=/ { x = $2 }
@@ -65,19 +56,12 @@ capture() {
     /^HEIGHT=/ { h = $2 }
     END { print x, y, w, h }
   ' <<<"${geometry}")"
-  local frame_x=$((window_x - left))
-  local frame_y=$((window_y - top))
-  local frame_width=$((width + left + right))
-  local frame_height=$((height + top + bottom))
-  printf 'CAPTURE_GEOMETRY state=%s client=%sx%s+%s+%s frame=%sx%s+%s+%s extents=%s,%s,%s,%s\n' \
-    "${name}" "${width}" "${height}" "${window_x}" "${window_y}" \
-    "${frame_width}" "${frame_height}" "${frame_x}" "${frame_y}" \
-    "${left}" "${right}" "${top}" "${bottom}"
-  import -window root -crop "${frame_width}x${frame_height}+${frame_x}+${frame_y}" \
-    +repage "${OUT}/${name}.png"
+  printf 'CAPTURE_GEOMETRY state=%s client=%sx%s+%s+%s\n' \
+    "${name}" "${width}" "${height}" "${window_x}" "${window_y}"
+  import -window "${WINDOW_ID}" "${OUT}/${name}.png"
   local captured
   captured="$(identify -format '%wx%h' "${OUT}/${name}.png")"
-  [[ "${captured}" == "${frame_width}x${frame_height}" ]] || {
+  [[ "${captured}" == "${width}x${height}" ]] || {
     echo "Unexpected native-window capture size: ${captured}" >&2
     return 1
   }
@@ -110,5 +94,5 @@ capture recovery-code
 stop_app
 
 cat >"${OUT}/manifest.json" <<JSON
-{"capture_surface":"native application window including WM frame","capture_size":{"width":860,"height":800},"client_size":{"width":858,"height":775},"states":["sign-in","sign-in-empty-error","sign-up","recovery-code"]}
+{"capture_surface":"native application canvas","capture_size":{"width":860,"height":800},"states":["sign-in","sign-in-empty-error","sign-up","recovery-code"]}
 JSON
