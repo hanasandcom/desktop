@@ -55,19 +55,32 @@ const version = '0.1.176';
 const languages = {'en': 'English', 'es': 'Español', 'nb': 'Norsk'};
 const _visualReviewBuild = bool.fromEnvironment('HANASAND_VISUAL_REVIEW');
 final palettes = DesktopTheme.palettes;
+
+String? resolveVisualReviewRoute({
+  required bool enabled,
+  required Map<String, String> environment,
+  required List<String> executableArguments,
+}) {
+  if (!enabled) return null;
+  final fromEnvironment = environment['HANASAND_REVIEW_ROUTE'];
+  if (fromEnvironment != null && fromEnvironment.isNotEmpty) {
+    return fromEnvironment;
+  }
+  for (final argument in executableArguments) {
+    const prefix = '--hanasand-review-route=';
+    if (argument.startsWith(prefix)) return argument.substring(prefix.length);
+  }
+  return null;
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await DesktopIcon.prepare();
-  String? visualReviewRoute;
-  if (_visualReviewBuild) {
-    for (final argument in Platform.executableArguments) {
-      const prefix = '--hanasand-review-route=';
-      if (argument.startsWith(prefix)) {
-        visualReviewRoute = argument.substring(prefix.length);
-        break;
-      }
-    }
-  }
+  final visualReviewRoute = resolveVisualReviewRoute(
+    enabled: _visualReviewBuild,
+    environment: Platform.environment,
+    executableArguments: Platform.executableArguments,
+  );
   runApp(DesktopApp(await SharedPreferences.getInstance(),
       visualReviewRoute: visualReviewRoute));
 }

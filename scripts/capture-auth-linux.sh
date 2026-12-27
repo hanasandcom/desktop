@@ -28,7 +28,14 @@ cleanup() {
 trap cleanup EXIT
 
 start_app() {
-  "${APP}" "$@" >/dev/null 2>&1 &
+  local review_route=""
+  local arg
+  for arg in "$@"; do
+    if [[ "${arg}" == --hanasand-review-route=* ]]; then
+      review_route="${arg#--hanasand-review-route=}"
+    fi
+  done
+  HANASAND_REVIEW_ROUTE="${review_route}" "${APP}" "$@" >/dev/null 2>&1 &
   APP_PID="$!"
   for _ in $(seq 1 100); do
     WINDOW_ID="$(wmctrl -lp | awk 'tolower($0) ~ /hanasand/ {print $1; exit}')"

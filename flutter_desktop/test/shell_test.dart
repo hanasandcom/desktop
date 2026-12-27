@@ -23,6 +23,33 @@ class LogoutFixture extends Fake implements DesktopSession {
 }
 
 void main() {
+  test('visual review route prefers the process environment and is gated', () {
+    expect(
+      resolveVisualReviewRoute(
+        enabled: true,
+        environment: const {'HANASAND_REVIEW_ROUTE': 'vm-inventory'},
+        executableArguments: const ['--hanasand-review-route=help'],
+      ),
+      'vm-inventory',
+    );
+    expect(
+      resolveVisualReviewRoute(
+        enabled: true,
+        environment: const {},
+        executableArguments: const ['--hanasand-review-route=help'],
+      ),
+      'help',
+    );
+    expect(
+      resolveVisualReviewRoute(
+        enabled: false,
+        environment: const {'HANASAND_REVIEW_ROUTE': 'vm-inventory'},
+        executableArguments: const [],
+      ),
+      isNull,
+    );
+  });
+
   testWidgets(
       'Navigate opens only available sections and leaves modal focus intact',
       (tester) async {

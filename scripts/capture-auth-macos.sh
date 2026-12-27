@@ -289,6 +289,12 @@ capture_checked() {
 
 launch_app() {
   local app_bin="$1" log="$2"
+  local review_route="" arg
+  for arg in "${@:3}"; do
+    if [[ "${arg}" == --hanasand-review-route=* ]]; then
+      review_route="${arg#--hanasand-review-route=}"
+    fi
+  done
   # Flutter's packaged macOS executable can be SIGKILLed when started directly
   # from the Actions shell. Launch the bundle through LaunchServices and resolve
   # its real PID through System Events; keep the Swift reference on direct exec.
@@ -305,7 +311,7 @@ launch_app() {
     # compare a resizable app window at the same logical size as the Swift
     # reference, so disable that launch behavior in this capture-only process.
     shift 2
-    if ! /usr/bin/open -na "${bundle}" --args --windowed "$@" >>"${log}" 2>&1; then
+    if ! HANASAND_REVIEW_ROUTE="${review_route}" /usr/bin/open -na "${bundle}" --args --windowed "$@" >>"${log}" 2>&1; then
       echo "LaunchServices could not open ${bundle}" >&2
       cat "${log}" >&2
       return 1
@@ -327,7 +333,7 @@ launch_app() {
     return 1
   fi
   shift 2
-  "${app_bin}" "$@" >"${log}" 2>&1 &
+  HANASAND_REVIEW_ROUTE="${review_route}" "${app_bin}" "$@" >"${log}" 2>&1 &
   CAPTURE_PID="$!"
 }
 

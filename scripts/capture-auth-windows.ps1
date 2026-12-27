@@ -64,8 +64,14 @@ function Restore-CaptureDisplay([AuthCaptureNative+DevMode]$Mode) {
   if ([AuthCaptureNative]::ChangeDisplaySettings([ref]$Mode, 4) -ne 0) { throw 'Could not restore the original Windows display mode' }
 }
 
-function Start-Hanasand([string[]]$Arguments = @()) {
-  $p = Start-Process -FilePath $appPath -WorkingDirectory (Split-Path $appPath) -ArgumentList $Arguments -PassThru
+function Start-Hanasand([string[]]$Arguments = @(), [string]$ReviewRoute = '') {
+  $previousRoute = [Environment]::GetEnvironmentVariable('HANASAND_REVIEW_ROUTE', 'Process')
+  [Environment]::SetEnvironmentVariable('HANASAND_REVIEW_ROUTE', $ReviewRoute, 'Process')
+  try {
+    $p = Start-Process -FilePath $appPath -WorkingDirectory (Split-Path $appPath) -ArgumentList $Arguments -PassThru
+  } finally {
+    [Environment]::SetEnvironmentVariable('HANASAND_REVIEW_ROUTE', $previousRoute, 'Process')
+  }
   $deadline = [DateTime]::UtcNow.AddSeconds(35)
   do {
     Start-Sleep -Milliseconds 200
@@ -193,7 +199,7 @@ try {
   Test-DistinctState (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory 'recovery-code.png') 'recovery-code'
 
   foreach ($state in @('shared-album', 'file-preview', 'help', 'service-status', 'vm-inventory', 'chat-vm-targets', 'chat-vm-targets-scrolled')) {
-    $process = Start-Hanasand -Arguments @("--hanasand-review-route=$state")
+    $process = Start-Hanasand -Arguments @("--hanasand-review-route=$state") -ReviewRoute $state
     try {
       Start-Sleep -Milliseconds 700
       Save-Window $process $state
