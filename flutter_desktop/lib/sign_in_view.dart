@@ -78,7 +78,9 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
                       .toDouble()),
               child: Center(
                   child: Padding(
-                    padding: const EdgeInsets.only(top: 128),
+                    padding: EdgeInsets.only(
+                        top: ((bounds.maxHeight - 600).clamp(0, 152) * .967)
+                            .toDouble()),
                     child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 448),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
