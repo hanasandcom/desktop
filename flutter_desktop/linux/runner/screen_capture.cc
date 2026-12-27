@@ -140,7 +140,8 @@ void capture_screen_wayland(Capture* capture, FlMethodCall* call) {
   if (!capture->portal)
     capture->portal = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &error);
   if (!capture->portal) {
-    fail_call(call, "capture_failed", "The desktop screenshot portal is unavailable.");
+    fail_call(fl_method_call_ref(call), "capture_failed",
+              "The desktop screenshot portal is unavailable.");
     return;
   }
   GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(capture->window));
@@ -170,7 +171,7 @@ void capture_screen_wayland(Capture* capture, FlMethodCall* call) {
   g_autoptr(GVariant) result = g_dbus_connection_call_sync(
       capture->portal, kPortalName, kPortalPath, kScreenshotInterface,
       "Screenshot", g_variant_new("(s@a{sv})", "", g_variant_builder_end(&options)),
-      G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE, 30000, nullptr, &error);
+      G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE, 5000, nullptr, &error);
   if (!result) {
     g_dbus_connection_signal_unsubscribe(capture->portal, response->subscription);
     fail_call(response->call, "capture_failed", "The desktop screenshot portal is unavailable.");
@@ -190,7 +191,6 @@ void capture_screen_wayland(Capture* capture, FlMethodCall* call) {
         nullptr, G_DBUS_SIGNAL_FLAGS_NONE, portal_screenshot_response,
         response, nullptr);
   }
-  fl_method_call_unref(call);
 }
 
 enum class ShortcutRequestKind { kCreateSession, kBindShortcuts };
@@ -311,7 +311,7 @@ void bind_wayland_shortcut(Capture* capture) {
       g_variant_new("(o@a(sa{sv})s@a{sv})", capture->portal_session,
                     g_variant_builder_end(&shortcuts), "",
                     g_variant_builder_end(&options)),
-      G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE, 30000, nullptr, &error);
+      G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE, 5000, nullptr, &error);
   if (!result) {
     g_dbus_connection_signal_unsubscribe(capture->portal, request->subscription);
     g_free(request->request);
@@ -356,7 +356,7 @@ void create_wayland_shortcut_session(Capture* capture) {
   g_autoptr(GVariant) result = g_dbus_connection_call_sync(
       capture->portal, kPortalName, kPortalPath, kShortcutsInterface,
       "CreateSession", g_variant_new("(@a{sv})", g_variant_builder_end(&options)),
-      G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE, 30000, nullptr, &error);
+      G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE, 5000, nullptr, &error);
   if (!result) {
     g_dbus_connection_signal_unsubscribe(capture->portal, request->subscription);
     g_free(request->request);
