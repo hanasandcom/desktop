@@ -16,7 +16,9 @@ extension Hanasand {
             DesktopShell()
                 .environmentObject(model)
                 .frame(minWidth: 1080, minHeight: 720)
-                .task { await model.start() }
+                .task {
+                    if !model.isVisualFixture { await model.start() }
+                }
         }
         .windowStyle(.hiddenTitleBar)
         .commands { appCommands }

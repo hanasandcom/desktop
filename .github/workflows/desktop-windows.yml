@@ -1,5 +1,8 @@
 name: Native Windows desktop checks
 on:
+  push:
+    branches:
+      - codex-lock-bootstrap
   workflow_dispatch:
 permissions:
   contents: read

@@ -152,6 +152,7 @@ class DesktopIcon extends StatelessWidget {
     Icons.play_arrow_outlined: 'play',
     Icons.power_settings_new: 'power',
     Icons.public: 'globe',
+    Icons.explore_outlined: 'safari',
     Icons.push_pin: 'pin.fill',
     Icons.push_pin_outlined: 'pin',
     Icons.radio_button_unchecked: 'circle',

@@ -15,14 +15,9 @@ extension HanasandLoginGate {
     var recoveryCard: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Account recovery")
-                        .font(.system(size: 17, weight: .semibold, design: .serif))
-                        .foregroundStyle(theme.text)
-                    Text(LocalizedStringKey(recoveryDetail))
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(theme.textTertiary)
-                }
+                Text("Account recovery")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(theme.text)
                 Spacer()
                 Button {
                     withAnimation(.spring(response: 0.24, dampingFraction: 0.9)) {
@@ -30,12 +25,15 @@ extension HanasandLoginGate {
                         focusedField = .username
                     }
                 } label: {
-                    Text("Never mind")
-                        .font(.system(size: 11, weight: .semibold))
+                    Text("Sign in")
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(theme.textTertiary)
                 }
                 .buttonStyle(.plain)
             }
+            Text(LocalizedStringKey(recoveryDetail))
+                .font(.system(size: 12))
+                .foregroundStyle(theme.textTertiary)
 
             if model.passwordResetStep == .code {
                 HStack(spacing: 8) {
@@ -54,6 +52,7 @@ extension HanasandLoginGate {
                             }
                         }
                     )
+                    .fixedSize(horizontal: true, vertical: false)
                     .disabled(model.isResettingPassword)
                 }
 
@@ -90,14 +89,14 @@ extension HanasandLoginGate {
                 statusText(model.passwordResetStatus, isSuccess: recoveryStatusLooksHelpful)
             }
         }
-        .padding(14)
-        .background(theme.backgroundElevated.opacity(theme.isLight ? 0.92 : 0.62))
+        .padding(20)
+        .background(theme.card)
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(theme.accent.opacity(0.32), lineWidth: 1)
+                .stroke(theme.divider, lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .shadow(color: .black.opacity(theme.isLight ? 0.08 : 0.20), radius: 20, x: 0, y: 12)
+        .shadow(color: .black.opacity(theme.isLight ? 0.08 : 0.24), radius: 22, x: 0, y: 14)
     }
 
     var recoveryDetail: String {

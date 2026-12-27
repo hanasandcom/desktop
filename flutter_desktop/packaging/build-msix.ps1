@@ -101,6 +101,18 @@ try {
     <Application Id="HanasandDesktop" Executable="App\hanasand_desktop.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="Hanasand Desktop" Description="Hanasand Desktop"
         Square150x150Logo="Assets\Logo150.png" Square44x44Logo="Assets\Logo44.png" BackgroundColor="transparent" />
+      <Extensions>
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="hanasand">
+            <uap:DisplayName>Hanasand sign-in</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="hanasand-desktop">
+            <uap:DisplayName>Hanasand desktop sign-in</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
+      </Extensions>
     </Application>
   </Applications>
   <Capabilities>

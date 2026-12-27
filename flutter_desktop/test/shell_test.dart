@@ -26,7 +26,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Browse public tools'));
+    await tester.tap(find.byTooltip('Browse public tools'));
     await tester.pumpAndSettle();
     final mac = Theme.of(tester.element(find.byType(DesktopShell))).platform ==
         TargetPlatform.macOS;
@@ -78,8 +78,121 @@ void main() {
       expect(find.text('Settings'), findsNothing);
       expect(find.text('Hanasand'), findsOneWidget);
       expect(submit.bottom, lessThan(720));
+      expect(find.bySemanticsLabel('Browse public tools'), findsOneWidget);
+      expect(find.bySemanticsLabel('Language'), findsOneWidget);
+      expect(find.bySemanticsLabel('Theme: Obsidian'), findsOneWidget);
     });
   }
+
+  testWidgets('Signed-out Return advances and validates missing credentials',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+    await tester.pumpAndSettle();
+    final identifier = find.byKey(const ValueKey('login-identifier'));
+    final password = find.byKey(const ValueKey('login-password'));
+    FocusNode inputFocus(Finder field) => tester
+        .widget<EditableText>(
+            find.descendant(of: field, matching: find.byType(EditableText)))
+        .focusNode;
+    expect(inputFocus(identifier).hasFocus, isTrue);
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    expect(inputFocus(password).hasFocus, isTrue);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('Enter username and password.'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Continue with SSO'), findsOneWidget);
+    expect(inputFocus(password).hasFocus, isTrue);
+  });
+
+  testWidgets('Recovery opens a standalone card and returns to sign-in',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('login-identifier')), 'demo');
+    await tester.tap(find.byTooltip('Forgot password?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Account recovery'), findsOneWidget);
+    expect(find.text('Send code'), findsOneWidget);
+    final sendCode = find.widgetWithText(OutlinedButton, 'Send code');
+    expect(tester.getSize(sendCode).height, 40);
+    expect(tester.getSize(sendCode).width, lessThan(150));
+    expect(find.text('Hanasand'), findsNothing);
+    expect(find.byKey(const ValueKey('login-password')), findsNothing);
+    expect(find.widgetWithText(TextField, 'demo'), findsOneWidget);
+    final codeInput = find.byKey(const ValueKey('recovery-code'));
+    expect(codeInput, findsOneWidget);
+    expect(tester.widget<TextField>(codeInput).enabled, isTrue);
+    final codeFocus = tester
+        .widget<EditableText>(
+            find.descendant(of: codeInput, matching: find.byType(EditableText)))
+        .focusNode;
+    expect(codeFocus.hasFocus, isTrue);
+    await tester.tap(find.byTooltip('Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('login-password')), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'demo'), findsOneWidget);
+  });
+
+  testWidgets('Recovery completion returns the account to sign-in',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Forgot password?'));
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.text('Account recovery')))
+        .pop('restored-user');
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'restored-user'), findsOneWidget);
+    expect(
+        find.text('Password reset. Sign in with the new one.'), findsOneWidget);
+  });
+
+  testWidgets('Create account opens the native compact signup card',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Create an account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create an account'), findsOneWidget);
+    expect(find.byTooltip('Language'), findsNothing);
+    expect(find.byTooltip('Browse public tools'), findsNothing);
+    expect(find.text('Full name'), findsOneWidget);
+    expect(find.text('Email address'), findsOneWidget);
+    expect(
+        find.text(
+            'Use at least 16 characters with an uppercase letter, lowercase letter, number, and symbol.'),
+        findsOneWidget);
+    final signupFields = tester.widgetList<TextField>(find.byType(TextField));
+    expect(signupFields, hasLength(4));
+    for (final field in signupFields) {
+      expect(tester.getSize(find.byWidget(field)).height, 48);
+    }
+    expect(find.byKey(const ValueKey('login-password')), findsNothing);
+    final create = find.widgetWithText(OutlinedButton, 'Create account');
+    expect(tester.getSize(create).height, 32);
+    expect(tester.getSize(create).width, lessThan(448));
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'new-user');
+    await tester.enterText(fields.at(1), 'New User');
+    await tester.enterText(fields.at(2), 'new-user@example.test');
+    await tester.enterText(fields.at(3), 'StrongPassword42!');
+    await tester.pumpAndSettle();
+    expect(tester.widget<OutlinedButton>(create).onPressed, isNotNull);
+    await tester.enterText(fields.at(0), 'admin');
+    await tester.pumpAndSettle();
+    expect(find.text('Reserved username.'), findsOneWidget);
+    expect(tester.widget<OutlinedButton>(create).onPressed, isNull);
+    await tester.tap(find.byTooltip('Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('login-password')), findsOneWidget);
+  });
 
   testWidgets('Sign out clears local state before remote confirmation',
       (tester) async {
@@ -108,22 +221,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Documents'), findsNothing);
     expect(find.text('Mail'), findsNothing);
-    await tester.tap(find.text('Appearance and language'));
+    await tester.tap(find.byTooltip('Language'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Norsk'));
     await tester.pumpAndSettle();
     expect(find.text('Dokumenter'), findsNothing);
-    await tester.tap(find.text('Utseende og språk'));
+    await tester.tap(find.byTooltip('Tema: Obsidian'));
     await tester.pumpAndSettle();
-    expect(find.text('Logg inn'), findsOneWidget);
-    await tester.tap(find.text('Lys'));
+    expect(prefs.getString('theme'), 'Graphite');
+    await tester.tap(find.byTooltip('Tema: Graphite'));
     await tester.pumpAndSettle();
     expect(prefs.getString('theme'), 'Light');
-    await tester.tap(find.text('Utseende og språk'));
+    await tester.tap(find.byTooltip('Språk'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Español'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver herramientas públicas'));
+    await tester.tap(find.byTooltip('Ver herramientas públicas'));
     await tester.pumpAndSettle();
     expect(find.text('Documentos'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);

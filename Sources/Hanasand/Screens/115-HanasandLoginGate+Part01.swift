@@ -33,17 +33,17 @@ extension HanasandLoginGate {
                 ScrollViewReader { scrollProxy in
                     ScrollView(.vertical) {
                         VStack(alignment: .leading, spacing: 16) {
-                            masthead
+                            if model.passwordResetStep == .idle { masthead }
                             if model.pendingDeletionUserID.isEmpty {
                                 if showsSignupForm {
                                     signupCard
                                         .transition(.opacity.combined(with: .move(edge: .top)))
+                                } else if model.passwordResetStep != .idle {
+                                    recoveryCard
+                                        .transition(.opacity.combined(with: .move(edge: .top)))
                                 } else {
                                     loginCard
-                                    if model.passwordResetStep != .idle {
-                                        recoveryCard
-                                            .transition(.opacity.combined(with: .move(edge: .top)))
-                                    }
+                                        .transition(.opacity)
                                 }
                             } else {
                                 pendingDeletionCard
@@ -269,10 +269,16 @@ private struct AccountSignupForm: View {
                         if model.isLoggingIn { ProgressView().controlSize(.small) }
                         Text(LocalizedStringKey(waitingForCode ? "Verify email and create account" : "Create account"))
                     }
-                    .frame(maxWidth: .infinity)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(canSubmit ? theme.text : theme.textTertiary)
+                    .padding(.horizontal, 12)
+                    .frame(height: 32)
+                    .background(theme.field, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .stroke(theme.divider, lineWidth: 1))
+                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderedProminent)
-                .frame(maxWidth: .infinity)
+                .buttonStyle(.plain)
                 .disabled(model.isLoggingIn || !canSubmit)
 
                 if waitingForCode {

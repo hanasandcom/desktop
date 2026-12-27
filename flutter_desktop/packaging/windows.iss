@@ -14,3 +14,10 @@ UninstallDisplayIcon={app}\hanasand_desktop.exe
 Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 [Icons]
 Name: "{userprograms}\Hanasand"; Filename: "{app}\hanasand_desktop.exe"
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\hanasand"; ValueType: string; ValueName: ""; ValueData: "URL:Hanasand sign-in"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\hanasand"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\hanasand\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\hanasand_desktop.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\hanasand-desktop"; ValueType: string; ValueName: ""; ValueData: "URL:Hanasand Desktop sign-in"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\hanasand-desktop"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\hanasand-desktop\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\hanasand_desktop.exe"" ""%1"""

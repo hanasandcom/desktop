@@ -28,9 +28,10 @@ cat > "$root/usr/share/applications/com.hanasand.hanasand_desktop.desktop" <<DES
 Type=Application
 Name=Hanasand
 Icon=hanasand
-Exec=/opt/hanasand/hanasand_desktop
+Exec=/opt/hanasand/hanasand_desktop %u
 Terminal=false
 Categories=Office;
+MimeType=x-scheme-handler/hanasand;x-scheme-handler/hanasand-desktop;
 DESKTOP
 chmod 755 "$root"
 out=build/hanasand-desktop_amd64.deb

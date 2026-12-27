@@ -61,7 +61,7 @@ struct PasswordResetCodeBoxes: View {
             .font(.system(size: 18, weight: .semibold, design: .rounded))
             .monospacedDigit()
             .foregroundStyle(theme.text)
-            .frame(width: 80, height: 46)
+            .frame(width: 42, height: 46)
             .background(theme.field)
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)

@@ -1,5 +1,6 @@
-import 'package:url_launcher/url_launcher.dart';
+import 'dart:async';
 import 'capture/launch_capture.dart';
+import 'auth/native_oauth.dart';
 import 'gallery/linked_files.dart';
 import 'public/articles.dart';
 import 'public/support_pane.dart';
@@ -16,8 +17,10 @@ import 'monitoring/cases.dart';
 import 'profile_ssh.dart';
 import 'inventory/vm_console.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:app_links/app_links.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'documents/documents_pane.dart';
 import 'gallery/gallery_pane.dart';
 import 'chat/chat_pane.dart';
@@ -41,6 +44,7 @@ export 'destinations.dart' show Destination;
 part 'navigation.dart';
 part 'settings_view.dart';
 part 'sign_in_view.dart';
+part 'recovery_view.dart';
 part 'explore.dart';
 
 const version = '0.1.174';
@@ -814,13 +818,193 @@ class Preferences extends StatefulWidget {
 
 class _PreferencesState extends State<Preferences> {
   final name = TextEditingController(), password = TextEditingController();
+  final passwordFocus = FocusNode(debugLabel: 'Sign-in password');
+  final signupName = TextEditingController();
+  final signupUsername = TextEditingController();
+  final signupUsernameFocus = FocusNode(debugLabel: 'Signup username');
+  final signupEmail = TextEditingController();
+  final signupPassword = TextEditingController();
+  final signupCode = TextEditingController();
+  bool showSignup = false;
+  bool signupNotice = false;
+  bool signInNotice = false;
+  String? signupChallenge;
   bool busy = false;
   String? issue;
+  StreamSubscription<Uri>? _authLinkSubscription;
+  Timer? _oauthTimeout;
+  NativeOAuthAttempt? _pendingOAuth;
+  bool get oauthPending => _pendingOAuth != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.signInPage) return;
+    final links = AppLinks();
+    _authLinkSubscription = links.uriLinkStream.listen(
+      _handleOAuthLink,
+      onError: (_) => _finishOAuthFailure(),
+    );
+    unawaited(links.getInitialLink().then<void>((uri) {
+      if (uri != null) _handleOAuthLink(uri);
+    }).catchError((Object _) {}));
+  }
+
+  @override
+  void didUpdateWidget(covariant Preferences oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.signInPage != widget.signInPage) {
+      if (widget.signInPage) {
+        final links = AppLinks();
+        _authLinkSubscription = links.uriLinkStream.listen(
+          _handleOAuthLink,
+          onError: (_) => _finishOAuthFailure(),
+        );
+      } else {
+        _oauthTimeout?.cancel();
+        _oauthTimeout = null;
+        _pendingOAuth = null;
+        unawaited(_authLinkSubscription?.cancel());
+        _authLinkSubscription = null;
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _oauthTimeout?.cancel();
+    _pendingOAuth = null;
+    unawaited(_authLinkSubscription?.cancel());
     name.dispose();
     password.dispose();
+    passwordFocus.dispose();
+    signupName.dispose();
+    signupUsername.dispose();
+    signupUsernameFocus.dispose();
+    signupEmail.dispose();
+    signupPassword.dispose();
+    signupCode.dispose();
     super.dispose();
+  }
+
+  Future<void> startOAuth(NativeOAuthProvider provider) async {
+    if (busy || !widget.signInPage) return;
+    final attempt = NativeOAuthAttempt.create(provider, DateTime.now().toUtc());
+    _oauthTimeout?.cancel();
+    _oauthTimeout = Timer(const Duration(minutes: 10), _finishOAuthFailure);
+    setState(() {
+      busy = true;
+      issue = context.tr('Opening secure sign-in…', 'Åpner sikker innlogging…',
+          'Abriendo el inicio de sesión seguro…');
+      signInNotice = true;
+      _pendingOAuth = attempt;
+    });
+    try {
+      if (provider == NativeOAuthProvider.google &&
+          !await DesktopSession.googleSignInConfigured()) {
+        throw const SessionFailure(503);
+      }
+      final opened = await launchUrl(attempt.authorizationUri,
+          mode: LaunchMode.externalApplication);
+      if (!opened) throw const FormatException('Browser unavailable');
+    } catch (error) {
+      if (!mounted || !identical(_pendingOAuth, attempt)) return;
+      _oauthTimeout?.cancel();
+      _oauthTimeout = null;
+      setState(() {
+        busy = false;
+        _pendingOAuth = null;
+        signInNotice = false;
+        issue = error is SessionFailure
+            ? context.tr(
+                'This sign-in option is unavailable right now.',
+                'Dette innloggingsvalget er ikke tilgjengelig nå.',
+                'Esta opción de inicio de sesión no está disponible ahora.')
+            : context.tr(
+                'Could not open secure sign-in.',
+                'Kunne ikke åpne sikker innlogging.',
+                'No se pudo abrir el inicio de sesión seguro.');
+      });
+    }
+  }
+
+  void cancelOAuth() {
+    if (_pendingOAuth == null) return;
+    _oauthTimeout?.cancel();
+    _oauthTimeout = null;
+    setState(() {
+      _pendingOAuth = null;
+      busy = false;
+      signInNotice = false;
+      issue = null;
+    });
+  }
+
+  void _handleOAuthLink(Uri uri) {
+    final attempt = _pendingOAuth;
+    if (attempt == null || !mounted) return;
+    final now = DateTime.now().toUtc();
+    if (attempt.isExpired(now)) {
+      _finishOAuthFailure();
+      return;
+    }
+    final callback = attempt.callbackFrom(uri, now);
+    if (callback == null) return;
+    if (callback.failed || callback.value == null) {
+      _finishOAuthFailure();
+      return;
+    }
+    _oauthTimeout?.cancel();
+    _oauthTimeout = null;
+    _pendingOAuth = null;
+    setState(() {
+      issue = context.tr('Completing sign-in…', 'Fullfører innlogging…',
+          'Completando el inicio de sesión…');
+      signInNotice = true;
+    });
+    unawaited(_completeOAuth(callback.value!, attempt.verifier));
+  }
+
+  Future<void> _completeOAuth(String code, String verifier) async {
+    try {
+      final authenticated =
+          await DesktopSession.exchangeMobileSsoCode(code, verifier);
+      if (mounted) widget.authenticate(authenticated);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        busy = false;
+        signInNotice = false;
+        issue = error is DeviceKeyUnavailable
+            ? context.tr(
+                'Check that your system keyring is available and unlocked.',
+                'Kontroller at nøkkelringen er tilgjengelig og låst opp.',
+                'Comprueba que el llavero esté disponible y desbloqueado.')
+            : context.tr(
+                'Secure sign-in could not be completed. Try again.',
+                'Sikker innlogging kunne ikke fullføres. Prøv igjen.',
+                'No se pudo completar el inicio de sesión seguro. Inténtalo de nuevo.');
+      });
+    } finally {
+      if (mounted && _pendingOAuth == null && busy) {
+        setState(() => busy = false);
+      }
+    }
+  }
+
+  void _finishOAuthFailure() {
+    if (!mounted || _pendingOAuth == null) return;
+    _oauthTimeout?.cancel();
+    _oauthTimeout = null;
+    setState(() {
+      _pendingOAuth = null;
+      busy = false;
+      signInNotice = false;
+      issue = context.tr(
+          'Secure sign-in was canceled or could not be completed.',
+          'Sikker innlogging ble avbrutt eller kunne ikke fullføres.',
+          'Se canceló el inicio de sesión seguro o no se pudo completar.');
+    });
   }
 
   Future<void> logout() async {
@@ -829,6 +1013,7 @@ class _PreferencesState extends State<Preferences> {
     setState(() {
       busy = true;
       issue = null;
+      signInNotice = false;
       name.clear();
       password.clear();
     });
@@ -848,10 +1033,21 @@ class _PreferencesState extends State<Preferences> {
   }
 
   Future<void> login() async {
-    if (busy || name.text.trim().isEmpty || password.text.isEmpty) return;
+    if (busy) return;
+    if (name.text.trim().isEmpty || password.text.isEmpty) {
+      setState(() {
+        signInNotice = false;
+        issue = context.tr(
+            'Enter username and password.',
+            'Skriv inn brukernavn og passord.',
+            'Introduce el usuario y la contraseña.');
+      });
+      return;
+    }
     setState(() {
       busy = true;
       issue = null;
+      signInNotice = false;
     });
     try {
       final s = await DesktopSession.login(name.text, password.text);
@@ -876,6 +1072,112 @@ class _PreferencesState extends State<Preferences> {
         setState(() => busy = false);
       }
     }
+  }
+
+  Future<void> openRecovery() async {
+    final recoveredUsername = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => _RecoveryPage(identifier: name.text.trim()),
+      ),
+    );
+    if (!mounted || recoveredUsername == null || recoveredUsername.isEmpty) {
+      return;
+    }
+    setState(() {
+      name.text = recoveredUsername;
+      password.clear();
+      issue = context.tr(
+        'Password reset. Sign in with the new one.',
+        'Passordet er tilbakestilt. Logg inn med det nye.',
+        'Contraseña restablecida. Inicia sesión con la nueva.',
+      );
+      signInNotice = true;
+    });
+    passwordFocus.requestFocus();
+  }
+
+  Future<void> createAccount({bool resendVerification = false}) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      issue = null;
+      signInNotice = false;
+      signupNotice = false;
+    });
+    try {
+      final result = await DesktopSession.createAccount(
+        name: signupName.text,
+        username: signupUsername.text,
+        email: signupEmail.text,
+        password: signupPassword.text,
+        challengeId: resendVerification ? null : signupChallenge,
+        code: resendVerification || signupChallenge == null
+            ? null
+            : signupCode.text.trim(),
+      );
+      if (!mounted) return;
+      if (result.session case final session?) {
+        widget.authenticate(session);
+        return;
+      }
+      setState(() {
+        signupChallenge = result.challengeId;
+        signupCode.clear();
+        issue = context.tr(
+            'Verification code sent. Check your email and enter the six-digit code.',
+            'Bekreftelseskode sendt. Sjekk e-posten og skriv inn den sekssifrede koden.',
+            'Código de verificación enviado. Revisa tu correo e introduce los seis dígitos.');
+        signupNotice = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is AccountSignupFailure
+          ? error.message
+          : error is DeviceKeyUnavailable
+              ? context.tr(
+                  'Check that your system keyring is available and unlocked.',
+                  'Kontroller at nøkkelringen er tilgjengelig og låst opp.',
+                  'Comprueba que el llavero esté disponible y desbloqueado.')
+              : context.tr(
+                  'Could not create the account. Try again.',
+                  'Kunne ikke opprette kontoen. Prøv igjen.',
+                  'No se pudo crear la cuenta. Inténtalo de nuevo.');
+      setState(() => issue = message);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  void setSignupMode(bool enabled) => setState(() {
+        showSignup = enabled;
+        issue = null;
+        signupNotice = false;
+        signupChallenge = null;
+        signupCode.clear();
+        if (!enabled) {
+          signupName.clear();
+          signupUsername.clear();
+          signupEmail.clear();
+          signupPassword.clear();
+        }
+      });
+
+  void editSignupDetails() {
+    setState(() {
+      signupChallenge = null;
+      signupCode.clear();
+      issue = null;
+      signupNotice = false;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) signupUsernameFocus.requestFocus();
+    });
+  }
+
+  void signupFieldChanged() {
+    setState(() {
+      issue = null;
+    });
   }
 
   @override

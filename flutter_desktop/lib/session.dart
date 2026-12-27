@@ -1,4 +1,5 @@
 import 'gallery/cdn_preview.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -8,6 +9,53 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jose/jose.dart';
 import 'chat_upload.dart';
+
+const Set<String> reservedSignupUsernames = {
+  'abuse',
+  'admin',
+  'administrator',
+  'billing',
+  'bookkeeper',
+  'cdc',
+  'ceo',
+  'cfo',
+  'chairman',
+  'compliance',
+  'contact',
+  'controller',
+  'coo',
+  'cto',
+  'director',
+  'eirikhanasand',
+  'executive',
+  'facebook',
+  'finance',
+  'google',
+  'hanasand',
+  'help',
+  'hr',
+  'legal',
+  'management',
+  'manager',
+  'meta',
+  'microsoft',
+  'noreply',
+  'owner',
+  'paypal',
+  'postmaster',
+  'president',
+  'root',
+  'security',
+  'soc',
+  'spam',
+  'staff',
+  'support',
+  'sysadmin',
+  'treasurer',
+  'trust',
+  'twitter',
+  'x',
+};
 
 String _encode(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
 String _part(Object data) => _encode(utf8.encode(jsonEncode(data)));
@@ -105,6 +153,21 @@ class SessionFailure implements Exception {
   const SessionFailure(this.status);
 }
 
+class AccountSignupFailure implements Exception {
+  const AccountSignupFailure(this.message, {this.statusCode});
+  final String message;
+  final int? statusCode;
+  @override
+  String toString() => message;
+}
+
+class AccountSignupOutcome {
+  const AccountSignupOutcome.verification(this.challengeId) : session = null;
+  const AccountSignupOutcome.authenticated(this.session) : challengeId = null;
+  final String? challengeId;
+  final DesktopSession? session;
+}
+
 class DesktopSession {
   final DeviceIdentity _device;
   final String userId;
@@ -145,6 +208,198 @@ class DesktopSession {
         data['token'].isEmpty ||
         data['id'].isEmpty) throw const SessionFailure(401);
     return DesktopSession._(identity, data['id'], data['token'], 'personal');
+  }
+
+  static Future<bool> googleSignInConfigured() async {
+    final result = await _send(
+        Uri.https('hanasand.com', '/api/auth/social/providers'), const {}, null,
+        method: 'GET');
+    if (result is! Map || result['providers'] is! List) {
+      throw const SessionFailure(502);
+    }
+    return (result['providers'] as List).any((provider) =>
+        provider is Map &&
+        provider['provider'] == 'google' &&
+        provider['configured'] == true);
+  }
+
+  static Future<DesktopSession> exchangeMobileSsoCode(
+      String code, String verifier) async {
+    if (!RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(code) ||
+        !RegExp(r'^[A-Za-z0-9_-]{43,128}$').hasMatch(verifier)) {
+      throw const SessionFailure(400);
+    }
+    final DeviceIdentity identity;
+    try {
+      identity = await DeviceIdentity.open();
+    } catch (_) {
+      throw const DeviceKeyUnavailable();
+    }
+    final result = await _send(
+        Uri.https('hanasand.com', '/api/auth/mobile/sso/exchange'),
+        {'x-device-public-jwk': jsonEncode(identity.publicKey)},
+        {'code': code, 'verifier': verifier});
+    if (result is! Map ||
+        result['token'] is! String ||
+        (result['token'] as String).isEmpty ||
+        result['id'] is! String ||
+        (result['id'] as String).isEmpty) {
+      throw const SessionFailure(401);
+    }
+    return DesktopSession._(identity, result['id'] as String,
+        result['token'] as String, 'personal');
+  }
+
+  static Future<AccountSignupOutcome> createAccount({
+    required String name,
+    required String username,
+    required String email,
+    required String password,
+    String? challengeId,
+    String? code,
+  }) async {
+    final cleanName = name.trim();
+    final cleanUsername = username.trim().toLowerCase();
+    final cleanEmail = email.trim().toLowerCase();
+    if (cleanName.isEmpty || cleanName.length > 100) {
+      throw const AccountSignupFailure(
+          'Enter your name (up to 100 characters).');
+    }
+    if (!RegExp(r'^[a-z0-9][a-z0-9._-]{2,39}$').hasMatch(cleanUsername)) {
+      throw const AccountSignupFailure(
+          'Use 3–40 letters, numbers, dots, underscores or hyphens for your username.');
+    }
+    if (reservedSignupUsernames.contains(cleanUsername)) {
+      throw const AccountSignupFailure('Reserved username.');
+    }
+    if (cleanEmail.length > 254 ||
+        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(cleanEmail)) {
+      throw const AccountSignupFailure('Enter a valid email address.');
+    }
+    if (password.length < 16 ||
+        !RegExp('[A-Z]').hasMatch(password) ||
+        !RegExp('[a-z]').hasMatch(password) ||
+        !RegExp('[0-9]').hasMatch(password) ||
+        !RegExp(r'[^a-zA-Z0-9\s]').hasMatch(password)) {
+      throw const AccountSignupFailure(
+          'Use at least 16 characters, including one uppercase letter, one lowercase letter, one number, and one special character.');
+    }
+    if (challengeId != null || code != null) {
+      if (challengeId == null ||
+          !RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+                  caseSensitive: false)
+              .hasMatch(challengeId) ||
+          code == null ||
+          !RegExp(r'^\d{6}$').hasMatch(code)) {
+        throw const AccountSignupFailure(
+            'Enter the six-digit code sent to your email.');
+      }
+    }
+
+    final DeviceIdentity identity;
+    try {
+      identity = await DeviceIdentity.open();
+    } catch (_) {
+      throw const DeviceKeyUnavailable();
+    }
+    final uri = Uri.https('identity.hanasand.com', '/api/user');
+    final payload = <String, String>{
+      'id': cleanUsername,
+      'name': cleanName,
+      'email': cleanEmail,
+      'password': password,
+      if (challengeId != null) 'challengeId': challengeId,
+      if (code != null) 'code': code,
+    };
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final request = await client.postUrl(uri);
+      request
+        ..followRedirects = false
+        ..maxRedirects = 0
+        ..headers.set(HttpHeaders.acceptHeader, 'application/json')
+        ..headers.set(HttpHeaders.contentTypeHeader, 'application/json')
+        ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
+        ..headers.set('x-device-public-jwk', jsonEncode(identity.publicKey))
+        ..add(utf8.encode(jsonEncode(payload)));
+      final response =
+          await request.close().timeout(const Duration(seconds: 20));
+      final body = await utf8.decoder.bind(response).join();
+      Object? decoded;
+      try {
+        decoded = jsonDecode(body);
+      } on FormatException {
+        decoded = null;
+      }
+      if (decoded is Map &&
+          response.statusCode == 202 &&
+          decoded['verificationRequired'] == true &&
+          decoded['challengeId'] is String &&
+          RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+                  caseSensitive: false)
+              .hasMatch(decoded['challengeId'] as String)) {
+        return AccountSignupOutcome.verification(
+            decoded['challengeId'] as String);
+      }
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded is Map &&
+          decoded['id'] is String &&
+          decoded['token'] is String &&
+          (decoded['token'] as String).isNotEmpty) {
+        return AccountSignupOutcome.authenticated(DesktopSession._(identity,
+            decoded['id'] as String, decoded['token'] as String, 'personal'));
+      }
+      final message = decoded is Map && decoded['error'] is String
+          ? (decoded['error'] as String).trim()
+          : '';
+      throw AccountSignupFailure(
+          message.isNotEmpty && response.statusCode < 500
+              ? message
+              : 'Account creation failed. Try again.',
+          statusCode: response.statusCode);
+    } catch (error) {
+      if (error is AccountSignupFailure || error is DeviceKeyUnavailable) {
+        rethrow;
+      }
+      if (error is TimeoutException) {
+        throw const AccountSignupFailure(
+            'Account creation timed out. Try again.');
+      }
+      throw const AccountSignupFailure('Could not reach the account service.');
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  static Future<void> requestRecoveryCode(String identifier) async {
+    await _recover('request', {'id': identifier});
+  }
+
+  static Future<String> verifyRecoveryCode(
+      String identifier, String code) async {
+    final result = await _recover('verify', {'id': identifier, 'code': code});
+    final token = result['resetToken'];
+    if (token is! String || token.isEmpty) throw const FormatException();
+    return token;
+  }
+
+  static Future<void> completeRecovery(
+      String identifier, String token, String password) async {
+    await _recover('complete',
+        {'id': identifier, 'resetToken': token, 'password': password});
+  }
+
+  static Future<Map> _recover(
+      String operation, Map<String, dynamic> body) async {
+    final result = await _send(
+        Uri.https(
+            'identity.hanasand.com', '/api/auth/password-reset/$operation'),
+        const {},
+        body);
+    if (result is! Map || result['ok'] != true) throw const FormatException();
+    return result;
   }
 
   Future<void> logout() async {
