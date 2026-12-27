@@ -114,6 +114,15 @@ sleep 0.5
 capture recovery-code
 stop_app
 
+for state in sign-up recovery-code; do
+  changed="$(compare -metric AE "${OUT}/sign-in.png" "${OUT}/${state}.png" null: 2>&1 || true)"
+  [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+    echo "${state} capture did not visibly differ from sign-in (changed pixels: ${changed})" >&2
+    exit 1
+  }
+  printf 'AUTH_STATE_CHANGED_PIXELS state=%s pixels=%s\n' "${state}" "${changed}"
+done
+
 cat >"${OUT}/manifest.json" <<JSON
 {"capture_surface":"native application canvas","capture_size":{"width":1080,"height":752},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control."}}
 JSON

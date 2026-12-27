@@ -131,6 +131,23 @@ function Test-LanguagePopup([string]$Baseline, [string]$Popup) {
   } finally { $before.Dispose(); $after.Dispose() }
 }
 
+function Test-DistinctState([string]$Baseline, [string]$Candidate, [string]$State) {
+  $before = [System.Drawing.Bitmap]::new($Baseline)
+  $after = [System.Drawing.Bitmap]::new($Candidate)
+  try {
+    if ($before.Size -ne $after.Size) { throw "$State capture has a different window size" }
+    $changed = 0
+    for ($y = 0; $y -lt $before.Height; $y++) {
+      for ($x = 0; $x -lt $before.Width; $x++) {
+        $a = $before.GetPixel($x, $y); $b = $after.GetPixel($x, $y)
+        if ([Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B) -gt 24) { $changed++ }
+      }
+    }
+    if ($changed -le 1000) { throw "$State capture did not visibly differ from sign-in (changed pixels: $changed)" }
+    Write-Host ("AUTH_STATE_CHANGED_PIXELS state={0} pixels={1}" -f $State, $changed)
+  } finally { $before.Dispose(); $after.Dispose() }
+}
+
 $originalDisplay = Set-CaptureDisplay
 try {
   $process = Start-Hanasand
@@ -156,19 +173,24 @@ try {
 
   $process = Start-Hanasand
   try {
-    foreach ($key in 1..5) { [AuthCaptureNative]::Tap(0x09); Start-Sleep -Milliseconds 100 }
-    [AuthCaptureNative]::Tap(0x0D)
-    Start-Sleep -Seconds 1
+    $rect = [AuthCaptureNative+Rect]::new()
+    if (![AuthCaptureNative]::GetWindowRect($process.MainWindowHandle, [ref]$rect)) { throw 'Could not read window origin for signup' }
+    [AuthCaptureNative]::Click($rect.Left + 356, $rect.Top + 614)
+    Start-Sleep -Milliseconds 800
     Save-Window $process 'sign-up'
   } finally { Stop-Hanasand $process }
 
   $process = Start-Hanasand
   try {
-    foreach ($key in 1..6) { [AuthCaptureNative]::Tap(0x09); Start-Sleep -Milliseconds 100 }
-    [AuthCaptureNative]::Tap(0x0D)
-    Start-Sleep -Seconds 1
+    $rect = [AuthCaptureNative+Rect]::new()
+    if (![AuthCaptureNative]::GetWindowRect($process.MainWindowHandle, [ref]$rect)) { throw 'Could not read window origin for recovery' }
+    [AuthCaptureNative]::Click($rect.Left + 724, $rect.Top + 614)
+    Start-Sleep -Milliseconds 800
     Save-Window $process 'recovery-code'
   } finally { Stop-Hanasand $process }
+
+  Test-DistinctState (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory 'sign-up.png') 'sign-up'
+  Test-DistinctState (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory 'recovery-code.png') 'recovery-code'
 } finally {
   Restore-CaptureDisplay $originalDisplay
 }
