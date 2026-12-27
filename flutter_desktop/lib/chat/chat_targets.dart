@@ -324,7 +324,11 @@ class _ChatTargetsState extends State<ChatTargets> {
             side: BorderSide(color: DesktopTheme.of(context).surfaceBorderSoft),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          icon: DesktopIcon(icon, size: 17),
+          icon: DesktopIcon(
+            icon,
+            size: 16,
+            style: SymbolStyle.resultTargetControl,
+          ),
         ),
       );
 }

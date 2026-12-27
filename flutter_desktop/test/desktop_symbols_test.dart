@@ -34,6 +34,9 @@ void main() {
     expect(DesktopIcon.requests.length, lessThanOrEqualTo(260));
     expect(DesktopIcon.requests, contains('13s:desktopcomputer'));
     expect(DesktopIcon.requests, contains('13s:server.rack'));
+    for (final symbol in ['terminal', 'server.rack', 'play', 'stop']) {
+      expect(DesktopIcon.requests, contains('16m:$symbol'));
+    }
     expect(DesktopIcon.symbols[Icons.key_outlined], 'key.horizontal');
     expect(DesktopIcon.symbols[Icons.public], 'globe');
     final files = Directory('lib')

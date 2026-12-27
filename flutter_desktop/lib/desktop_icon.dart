@@ -11,6 +11,7 @@ enum SymbolStyle {
   standard(''),
   run('13b'),
   resultTarget('13s'),
+  resultTargetControl('16m'),
   expand('14r'),
   mailEmpty('title2'),
   editorFile('11b'),
@@ -195,6 +196,7 @@ class DesktopIcon extends StatelessWidget {
         'title2:tray',
         '13b:terminal', '13b:exclamationmark.triangle',
         '13s:desktopcomputer', '13s:server.rack',
+        '16m:terminal', '16m:server.rack', '16m:play', '16m:stop',
         // 214-IDEEditorTabButton and 210-IDEWorkspace Part06.
         '9b:xmark', '10s:infinity',
         for (final name in const [
