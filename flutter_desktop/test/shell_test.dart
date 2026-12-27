@@ -238,8 +238,8 @@ void main() {
     final signupFields = tester.widgetList<TextField>(find.byType(TextField));
     expect(signupFields, hasLength(4));
     final focusedSignup = signupFields.first.decoration!.focusedBorder!;
-    expect(focusedSignup.borderSide.color, const Color(0xFF0A84FF));
-    expect(focusedSignup.borderSide.width, 2);
+    expect(focusedSignup.borderSide.color, const Color(0xFF23769D));
+    expect(focusedSignup.borderSide.width, 4);
     expect(signupFields.first.focusNode!.hasFocus, isTrue);
     for (final field in signupFields) {
       expect(tester.getSize(find.byWidget(field)).height, 54);

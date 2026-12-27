@@ -79,13 +79,13 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
               child: Center(
                   child: Padding(
                     padding: EdgeInsets.only(
-                        top: ((bounds.maxHeight - 600).clamp(0, 152) * .88)
+                        top: ((bounds.maxHeight - 600).clamp(0, 152) * .87)
                             .toDouble()),
                     child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 448),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Transform.translate(
-                    offset: const Offset(0, 7),
+                    offset: const Offset(0, 6),
                     child: Text(
                       'Hanasand',
                       style: TextStyle(
@@ -398,7 +398,7 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
               const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
           enabledBorder: border(theme.divider),
           disabledBorder: border(theme.divider),
-          focusedBorder: border(const Color(0xFF0A84FF), width: 2),
+          focusedBorder: border(const Color(0xFF23769D), width: 4),
         ),
       ),
     );
