@@ -124,17 +124,37 @@ class _DesktopShellState extends State<DesktopShell> {
 
   int feedRequest = 0;
   int hostRequest = 0;
-  final collapsed = <String>{};
+  // Swift's Sidebar starts with every secondary group collapsed, then reveals
+  // the selected route's group. Keep that same initial navigation density.
+  final collapsed = <String>{
+    'tools',
+    'files',
+    'servers',
+    'automation',
+    'traffic',
+    'monitoring',
+    'logs',
+    'intelligence',
+    'security',
+    'organization',
+    'account',
+    'administration',
+    'shortcuts',
+  };
   final selectedRow = GlobalKey();
   final shellFocus = FocusNode(debugLabel: "Desktop navigation");
   final sidebarQuery = TextEditingController();
   String get filter => sidebarQuery.text;
   late final VoidCallback stopListeningForCapture;
   bool browsingPublicPages = false;
+  Destination? previousDestination;
 
   @override
   void initState() {
     super.initState();
+    for (final group in _groups.entries) {
+      if (group.value.contains(current)) collapsed.remove(group.key);
+    }
     stopListeningForCapture = listenForGlobalCapture(context, () => session);
   }
 
@@ -178,7 +198,9 @@ class _DesktopShellState extends State<DesktopShell> {
   bool wide = true, showHistory = true;
   final visited = {Destination.settings};
   bool available(Destination page) =>
-      (!page.requiresSession || session != null) &&
+      (!page.requiresSession ||
+          session != null ||
+          (page == Destination.explore && browsingPublicPages)) &&
       ((page != Destination.team && page != Destination.orgSettings) ||
           (session!.organization.isNotEmpty &&
               session!.organization != 'personal')) &&
@@ -191,10 +213,41 @@ class _DesktopShellState extends State<DesktopShell> {
         }
         if (!Destination.matches([next], filter).contains(next))
           sidebarQuery.clear();
+        if (next != current) previousDestination = current;
         reveal(next);
         visited.add(next);
         current = next;
       });
+
+  void backFromExplore() {
+    if (session == null) {
+      setState(() {
+        browsingPublicPages = false;
+        current = Destination.settings;
+      });
+      return;
+    }
+    select(previousDestination ?? Destination.chat);
+  }
+
+  Future<void> signOutFromShell() async {
+    final currentSession = session;
+    if (currentSession == null) return;
+    authenticate(null);
+    try {
+      await currentSession.logout().timeout(const Duration(seconds: 15));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(context.tr(
+          'Signed out locally. Server logout could not be confirmed.',
+          'Logget ut lokalt. Utlogging på serveren kunne ikke bekreftes.',
+          'Sesión cerrada localmente. No se pudo confirmar el cierre en el servidor.',
+        )),
+      ));
+    }
+  }
+
   void authenticate(DesktopSession? value) {
     if (session != null) ChatPane.endSession(session!);
     setState(() {
@@ -230,8 +283,15 @@ class _DesktopShellState extends State<DesktopShell> {
         },
         child: Scaffold(
           body: Preferences(widget.palette, widget.change, null, authenticate,
-              signInPage: true,
-              onBrowse: () => setState(() => browsingPublicPages = true)),
+              signInPage: true, onBrowse: () {
+            setState(() {
+              browsingPublicPages = true;
+            });
+            // Like Swift, selecting a route opens its category while other
+            // sidebar groups stay collapsed. Public routes remain available
+            // through their group, Explore, and sidebar search.
+            select(Destination.explore);
+          }),
         ),
       );
     }
@@ -240,7 +300,10 @@ class _DesktopShellState extends State<DesktopShell> {
         if (available(page)) page: (page.icon, page.title(context)),
     };
     final colors = Theme.of(context).colorScheme;
-    final expanded = wide && MediaQuery.sizeOf(context).width >= 800;
+    // The Swift sidebar stays expanded until its own toggle is used; width is
+    // not an automatic collapse signal. Keep the compact mode reachable below
+    // 700 logical points where the content pane would otherwise be unusable.
+    final expanded = wide && MediaQuery.sizeOf(context).width >= 700;
     final style = DesktopTheme.of(context);
     final scope = (s?.userId, s?.organization);
     Widget sidebarToggle() => IconButton(
@@ -307,43 +370,105 @@ class _DesktopShellState extends State<DesktopShell> {
     List<Widget> navigationRows() {
       final items = Destination.matches(labels.keys, expanded ? filter : '')
         ..remove(Destination.settings);
-      if (!expanded || filter.isNotEmpty || s == null)
+      // Public pages keep the same direct, compact navigation rows as the
+      // signed-out shell. Group disclosures are for authenticated workspaces.
+      if (!expanded || filter.isNotEmpty || s == null) {
         return items.map(destination).toList();
+      }
       final groups = {
         for (final entry in _groups.entries)
           entry.key: (_groupName(context, entry.key), entry.value)
       };
+      const primary = [
+        Destination.chat,
+        Destination.mail,
+        Destination.gallery,
+        Destination.infra,
+        Destination.workspace,
+        Destination.updates,
+      ];
+      if (filter.isNotEmpty) return items.map(destination).toList();
       final grouped = groups.values.expand((group) => group.$2).toSet();
+      if (!expanded) {
+        return [
+          for (final page in primary.where(items.contains)) destination(page),
+          if (items.contains(current) && !primary.contains(current))
+            destination(current),
+          if (groups.values.any((group) => group.$2.any(items.contains)))
+            MenuAnchor(
+              menuChildren: [
+                for (final entry in groups.entries)
+                  if (entry.value.$2.any(items.contains))
+                    SubmenuButton(
+                      menuChildren: [
+                        for (final page in entry.value.$2.where(items.contains))
+                          MenuItemButton(
+                            onPressed: () => select(page),
+                            child: Row(children: [
+                              DesktopIcon(labels[page]!.$1,
+                                  size: 16, color: style.textSecondary),
+                              const SizedBox(width: 9),
+                              Text(labels[page]!.$2),
+                            ]),
+                          ),
+                      ],
+                      child: Text(entry.value.$1),
+                    ),
+              ],
+              builder: (context, controller, _) => IconButton(
+                tooltip: context.tr('More', 'Mer', 'Más'),
+                icon: DesktopIcon(Icons.more_horiz,
+                    size: 18, color: style.textSecondary),
+                onPressed: () =>
+                    controller.isOpen ? controller.close() : controller.open(),
+              ),
+            ),
+        ];
+      }
       return [
-        for (final page in items.where((p) => !grouped.contains(p))) ...[
-          if (page == Destination.control)
-            const Divider(height: 16, indent: 16, endIndent: 16),
+        for (final page in primary.where(items.contains)) destination(page),
+        for (final page in items
+            .where((p) => !primary.contains(p) && !grouped.contains(p))) ...[
           destination(page)
         ],
         for (final entry in groups.entries)
           if (entry.value.$2.any(items.contains)) ...[
-            InkWell(
-                onTap: () => setState(() {
-                      if (!collapsed.remove(entry.key))
-                        collapsed.add(entry.key);
-                    }),
-                child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
-                    child: Row(children: [
-                      Expanded(
-                          child: Text(entry.value.$1,
-                              style: DesktopStyle.label.copyWith(
-                                  fontSize: 11,
-                                  color: style.textSoft,
-                                  fontWeight: FontWeight.w600))),
-                      DesktopIcon(
-                          collapsed.contains(entry.key)
-                              ? Icons.chevron_right
-                              : Icons.expand_more,
-                          size: 18,
-                          style: SymbolStyle.disclosure,
-                          color: style.textSecondary)
-                    ]))),
+            Semantics(
+                button: true,
+                label: entry.value.$1,
+                value: context.tr(
+                    collapsed.contains(entry.key) ? 'Expand' : 'Collapse',
+                    collapsed.contains(entry.key) ? 'Vis' : 'Skjul',
+                    collapsed.contains(entry.key) ? 'Expandir' : 'Contraer'),
+                child: Tooltip(
+                    message: context.tr(
+                        collapsed.contains(entry.key) ? 'Expand' : 'Collapse',
+                        collapsed.contains(entry.key) ? 'Vis' : 'Skjul',
+                        collapsed.contains(entry.key)
+                            ? 'Expandir'
+                            : 'Contraer'),
+                    child: InkWell(
+                        onTap: () => setState(() {
+                              if (!collapsed.remove(entry.key))
+                                collapsed.add(entry.key);
+                            }),
+                        child: Padding(
+                            padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
+                            child: Row(children: [
+                              Expanded(
+                                  child: Text(entry.value.$1,
+                                      style: DesktopStyle.label.copyWith(
+                                          fontSize: 12,
+                                          color: style.textSecondary,
+                                          fontWeight: FontWeight.w500))),
+                              DesktopIcon(
+                                  collapsed.contains(entry.key)
+                                      ? Icons.chevron_right
+                                      : Icons.expand_more,
+                                  size: 14,
+                                  style: SymbolStyle.disclosure,
+                                  color: style.textSecondary)
+                            ]))))),
             if (!collapsed.contains(entry.key))
               for (final page in entry.value.$2.where(items.contains))
                 destination(page)
@@ -496,8 +621,9 @@ class _DesktopShellState extends State<DesktopShell> {
                                                 Navigator.pop(ctx)))));
                           }),
                     if (expanded &&
-                        s != null &&
-                        !(current == Destination.chat && showHistory))
+                        !(s != null &&
+                            current == Destination.chat &&
+                            showHistory))
                       Padding(
                           padding: const EdgeInsets.fromLTRB(16, 7, 16, 4),
                           child: SizedBox(
@@ -539,16 +665,17 @@ class _DesktopShellState extends State<DesktopShell> {
                                               'Søk i verktøy og sider',
                                               'Buscar herramientas y páginas'))
                                           .copyWith(
-                                              hintStyle: DesktopStyle.label.copyWith(
-                                                  fontSize: 12,
-                                                  color: style.textSoft),
+                                              hintStyle: DesktopStyle.label
+                                                  .copyWith(
+                                                      fontSize: 12,
+                                                      color: style.textSoft),
                                               prefixIcon: Center(
-                                                  child: DesktopIcon(Icons.search,
+                                                  child: DesktopIcon(
+                                                      Icons.search,
                                                       size: 15,
                                                       color: style.textSoft)),
                                               prefixIconConstraints:
-                                                  const BoxConstraints.tightFor(
-                                                      width: 26, height: 30),
+                                                  const BoxConstraints.tightFor(width: 26, height: 30),
                                               filled: true,
                                               fillColor: style.surface,
                                               enabledBorder: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: DesktopStyle.radius)))))),
@@ -587,89 +714,126 @@ class _DesktopShellState extends State<DesktopShell> {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                    if (current == Destination.settings && s != null) ...[
+                    if (current != Destination.chat) ...[
                       Container(
-                          height: 47,
-                          color: style.commandBar,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Row(children: [
-                            Text(labels[current]!.$2,
-                                style: DesktopStyle.label
-                                    .copyWith(fontWeight: FontWeight.w600)),
-                            const SizedBox(width: 16),
-                            TextButton.icon(
-                                onPressed: () => showDialog<void>(
-                                    context: context,
-                                    builder: (ctx) => Dialog(
-                                        child: ConstrainedBox(
-                                            constraints: const BoxConstraints(
-                                                maxWidth: 560),
-                                            child: SingleChildScrollView(
-                                                child: ProfileSsh(
-                                                    key: ObjectKey(s),
-                                                    session: s))))),
-                                icon: const DesktopIcon(
-                                    Icons.view_sidebar_outlined,
-                                    size: 17),
-                                label: Text(
-                                    context.tr(
-                                        'Tools', 'Verktøy', 'Herramientas'),
-                                    style: DesktopStyle.label
-                                        .copyWith(color: style.textSecondary))),
-                            ConstrainedBox(
-                                constraints:
-                                    const BoxConstraints(maxWidth: 164),
-                                child: TextButton.icon(
-                                    onPressed: () =>
-                                        select(Destination.workspace),
-                                    icon: DesktopIcon(Icons.expand_more,
-                                        color: style.accent, size: 17),
-                                    label: Text(
-                                        s.organization.isEmpty ||
-                                                s.organization == 'personal'
-                                            ? context.tr('Personal',
-                                                'Personlig', 'Personal')
-                                            : labels[Destination.workspace]!.$2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: DesktopStyle.label))),
+                        key: const ValueKey('desktop-page-header'),
+                        height: 48,
+                        color: style.commandBar,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Text(
+                              current == Destination.sharedAlbum
+                                  ? context.tr('Album', 'Album', 'Álbum')
+                                  : labels[current]!.$2,
+                              style: DesktopStyle.label.copyWith(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                             const Spacer(),
-                            if (MediaQuery.sizeOf(context).width >= 800)
-                              MenuAnchor(
-                                  menuChildren: [
-                                    for (final lang in languages.entries)
-                                      MenuItemButton(
-                                          onPressed: () => widget.change(
-                                              'language', lang.key),
-                                          child: Text(lang.value))
-                                  ],
-                                  builder: (context, c, _) => IconButton(
-                                      tooltip: context.tr(
-                                          'Language', 'Språk', 'Idioma'),
-                                      onPressed: () =>
-                                          c.isOpen ? c.close() : c.open(),
-                                      icon: DesktopIcon(Icons.expand_more,
-                                          size: 15, color: style.accent))),
-                            IconButton(
-                                style: IconButton.styleFrom(
-                                    backgroundColor: style.card,
-                                    shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(9))),
+                            if (current == Destination.settings && s != null)
+                              IconButton(
                                 tooltip: context.tr(
-                                    'Search tools and pages',
-                                    'Søk i verktøy og sider',
-                                    'Buscar herramientas y páginas'),
-                                onPressed: shortcut,
+                                  'SSH keys',
+                                  'SSH-nøkler',
+                                  'Claves SSH',
+                                ),
+                                onPressed: () => showDialog<void>(
+                                  context: context,
+                                  builder: (ctx) => Dialog(
+                                    child: ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(maxWidth: 560),
+                                      child: SingleChildScrollView(
+                                        child: ProfileSsh(
+                                          key: ObjectKey(s),
+                                          session: s,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                icon: const DesktopIcon(
+                                  Icons.key_outlined,
+                                  size: 16,
+                                ),
+                              ),
+                            MenuAnchor(
+                              menuChildren: [
+                                for (final language in languages.entries)
+                                  MenuItemButton(
+                                    onPressed: () =>
+                                        widget.change('language', language.key),
+                                    leadingIcon: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _LocaleFlag(language.key),
+                                        const SizedBox(width: 8),
+                                        language.key ==
+                                                Localizations.localeOf(context)
+                                                    .languageCode
+                                            ? const DesktopIcon(Icons.check,
+                                                size: 14)
+                                            : const SizedBox(width: 14),
+                                      ],
+                                    ),
+                                    child: Text(language.value),
+                                  ),
+                              ],
+                              builder: (context, controller, _) => IconButton(
+                                tooltip:
+                                    context.tr('Language', 'Språk', 'Idioma'),
+                                onPressed: () => controller.isOpen
+                                    ? controller.close()
+                                    : controller.open(),
+                                icon: const DesktopIcon(Icons.public, size: 17),
+                              ),
+                            ),
+                            MenuAnchor(
+                              menuChildren: [
+                                MenuItemButton(
+                                  onPressed: () => select(Destination.settings),
+                                  child: Row(
+                                    children: [
+                                      DesktopIcon(Destination.settings.icon,
+                                          size: 16, color: style.textSecondary),
+                                      const SizedBox(width: 8),
+                                      Text(Destination.settings.title(context)),
+                                    ],
+                                  ),
+                                ),
+                                if (s != null)
+                                  MenuItemButton(
+                                    onPressed: signOutFromShell,
+                                    leadingIcon: const DesktopIcon(Icons.logout,
+                                        size: 16),
+                                    child: Text(context.tr('Sign out',
+                                        'Logg ut', 'Cerrar sesión')),
+                                  ),
+                              ],
+                              builder: (context, controller, _) => IconButton(
+                                style: IconButton.styleFrom(
+                                  backgroundColor: style.card,
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8)),
+                                ),
+                                tooltip: context.tr(
+                                  'More options',
+                                  'Flere valg',
+                                  'Más opciones',
+                                ),
+                                onPressed: () => controller.isOpen
+                                    ? controller.close()
+                                    : controller.open(),
                                 icon: const DesktopIcon(Icons.more_horiz,
-                                    size: 18))
-                          ])),
-                      const Divider(height: 1)
-                    ] else if (current != Destination.chat) ...[
-                      Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Text(labels[current]!.$2,
-                              style: Theme.of(context).textTheme.titleMedium)),
-                      const Divider(height: 1)
+                                    size: 18),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(height: 1, color: style.divider),
                     ],
                     Expanded(
                         child: IndexedStack(
@@ -696,8 +860,9 @@ class _DesktopShellState extends State<DesktopShell> {
                                             key: ValueKey(scope),
                                             allowed: labels.keys.toSet(),
                                             open: select),
-                                        Destination.explore =>
-                                          _Explore(labels.keys.toSet(), select),
+                                        Destination.explore => _Explore(
+                                            labels.keys.toSet(), select,
+                                            back: backFromExplore),
                                         Destination.chat => ChatPane(
                                             inlineHistory: false,
                                             destinations: labels.keys.toSet(),
@@ -722,7 +887,10 @@ class _DesktopShellState extends State<DesktopShell> {
                                             album: true,
                                             intent: pendingFile?.album == true
                                                 ? pendingFile
-                                                : null),
+                                                : null,
+                                            onBack: () => select(
+                                                previousDestination ??
+                                                    Destination.explore)),
                                         Destination.cdnFile => LinkedFiles(
                                             key: ObjectKey(
                                                 pendingFile?.album == false
@@ -732,7 +900,10 @@ class _DesktopShellState extends State<DesktopShell> {
                                             session: s,
                                             intent: pendingFile?.album == false
                                                 ? pendingFile
-                                                : null),
+                                                : null,
+                                            onBack: () => select(
+                                                previousDestination ??
+                                                    Destination.explore)),
                                         Destination.gallery => GalleryPane(
                                             key: ValueKey(scope), session: s!),
                                         Destination.workspace => Workspaces(

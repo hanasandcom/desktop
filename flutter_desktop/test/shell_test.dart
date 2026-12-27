@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:hanasand_desktop/documents/documents_pane.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
+import 'package:hanasand_desktop/desktop_sidebar.dart';
+import 'package:hanasand_desktop/desktop_theme.dart';
 import 'package:hanasand_desktop/session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,7 +43,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await navigate(LogicalKeyboardKey.digit7);
+    await navigate(LogicalKeyboardKey.comma);
     expect(find.byType(Preferences), findsOneWidget);
     await navigate(LogicalKeyboardKey.digit8);
     expect(find.byType(DocumentsPane), findsOneWidget);
@@ -76,6 +78,18 @@ void main() {
       final submit = tester.getRect(find.byType(FilledButton));
       expect(user.width, 408);
       expect(user.height, 54);
+      expect(
+          tester
+              .widget<TextField>(find.byKey(const ValueKey('login-identifier')))
+              .style
+              ?.fontSize,
+          12);
+      expect(
+          tester
+              .widget<TextField>(find.byKey(const ValueKey('login-password')))
+              .style
+              ?.fontSize,
+          12);
       expect(tester.getSize(userDecoration).height, 54);
       expect(password.left, user.left);
       expect(submit.left, user.left);
@@ -88,6 +102,158 @@ void main() {
       expect(find.bySemanticsLabel('Theme: Obsidian'), findsOneWidget);
     });
   }
+
+  testWidgets('public destinations keep the direct signed-out sidebar',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1080, 752);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Browse public tools'));
+    await tester.pumpAndSettle();
+    expect(find.text('Find a tool'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(
+        tester
+            .getSize(find.byKey(const ValueKey('desktop-page-header')))
+            .height,
+        48);
+    expect(find.text('Sign in'), findsNothing,
+        reason:
+            'Public browsing opens Explore, not a login form under Settings');
+
+    final sidebar = find.byType(DesktopSidebar);
+    Finder sidebarText(String label) =>
+        find.descendant(of: sidebar, matching: find.text(label));
+    expect(sidebarText('Files'), findsNothing);
+    expect(sidebarText('Servers'), findsNothing);
+    expect(sidebarText('Shared album'), findsOneWidget);
+    expect(sidebarText('File preview'), findsOneWidget);
+    expect(sidebarText('Help'), findsOneWidget);
+    expect(sidebarText('Service status'), findsOneWidget);
+    expect(sidebarText('Articles'), findsOneWidget);
+    expect(sidebarText('Documents'), findsOneWidget);
+    expect(sidebarText('Support Desk'), findsOneWidget);
+    expect(sidebarText('Mail'), findsNothing);
+    expect(sidebarText('API reference'), findsOneWidget);
+    expect(find.text('Search tools and pages'), findsOneWidget);
+
+    final orderedRows = [
+      tester.getTopLeft(sidebarText('Shared album').first).dy,
+      tester.getTopLeft(find.byTooltip('Updates')).dy,
+      tester.getTopLeft(sidebarText('Help').first).dy,
+      tester.getTopLeft(sidebarText('Service status').first).dy,
+    ];
+    expect(orderedRows, orderedRows.toList()..sort());
+
+    // Public destinations keep the same shell and navigation after selection.
+    for (final page in [
+      'Shared album',
+      'File preview',
+      'Help',
+      'Service status',
+    ]) {
+      await tester.ensureVisible(find.byTooltip(page));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(page));
+      await tester.pumpAndSettle();
+      if (page == 'Shared album') {
+        expect(find.text('Album'), findsOneWidget,
+            reason: 'the shell owns the single page heading');
+        expect(find.byTooltip('Back'), findsOneWidget);
+      }
+      expect(find.text('Search tools and pages'), findsOneWidget,
+          reason: '$page should retain the shared sidebar');
+      expect(
+          tester
+              .getSize(find.byKey(const ValueKey('desktop-page-header')))
+              .height,
+          48,
+          reason: '$page should retain the shared native top bar');
+      expect(find.byTooltip(page), findsOneWidget,
+          reason: '$page should remain reachable in the shared sidebar');
+      expect(sidebarText('Shared album'), findsOneWidget);
+      expect(sidebarText('File preview'), findsOneWidget);
+      expect(sidebarText('Help'), findsOneWidget);
+      expect(sidebarText('Service status'), findsOneWidget);
+    }
+  });
+
+  testWidgets('public Explore Back returns to the standalone sign-in page',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Browse public tools'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DesktopSidebar), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DesktopSidebar), findsNothing);
+    expect(find.byKey(const ValueKey('login-identifier')), findsOneWidget);
+  });
+
+  testWidgets('public page header uses the globe for language choices',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Browse public tools'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Language'), findsOneWidget);
+    await tester.tap(find.byTooltip('Language'));
+    await tester.pumpAndSettle();
+    for (final locale in ['en', 'es', 'nb']) {
+      expect(find.byKey(ValueKey('locale-flag-$locale')), findsOneWidget);
+    }
+    await tester.tap(find.text('Norsk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Filer'), findsNothing);
+    expect(find.text('Delt album'), findsOneWidget);
+    expect(find.byType(DesktopSidebar), findsOneWidget,
+        reason: 'changing language must keep the shared public sidebar');
+  });
+
+  testWidgets('Explore tiles use the raised native card surface',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Browse public tools'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byWidgetPredicate((widget) =>
+          widget is Material &&
+          widget.color == DesktopTheme.palettes['Obsidian']!.cardRaised),
+      findsWidgets,
+    );
+  });
+
+  testWidgets('narrow signed-out sidebar keeps direct public routes',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(680, 752);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Browse public tools'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Updates'), findsOneWidget);
+    expect(find.byTooltip('More'), findsNothing);
+    expect(find.byTooltip('Shared album'), findsOneWidget);
+    expect(find.byTooltip('File preview'), findsOneWidget);
+    expect(find.byTooltip('Help'), findsOneWidget);
+    expect(find.byTooltip('Service status'), findsOneWidget);
+    expect(find.byType(DesktopSidebar), findsOneWidget);
+  });
 
   testWidgets('Sign-in card stays in the visible signed-out layout',
       (tester) async {
@@ -119,6 +285,9 @@ void main() {
 
     final card = tester.getRect(find.byKey(const ValueKey('signup-card')));
     expect(card.width, 448);
+    expect(
+        tester.widget<TextField>(find.byType(TextField).first).style?.fontSize,
+        13);
     // Widget tests use different font metrics from the packaged native app;
     // exact card alignment is verified from the persisted platform captures.
     expect(card.top, greaterThan(0));
@@ -185,6 +354,9 @@ void main() {
     expect(find.text('Hanasand'), findsNothing);
     expect(find.byKey(const ValueKey('login-password')), findsNothing);
     expect(find.widgetWithText(TextField, 'demo'), findsOneWidget);
+    expect(
+        tester.widget<TextField>(find.byType(TextField).first).style?.fontSize,
+        13);
     final codeInput = find.byKey(const ValueKey('recovery-code'));
     expect(codeInput, findsOneWidget);
     expect(tester.widget<TextField>(codeInput).enabled, isTrue);
@@ -198,8 +370,8 @@ void main() {
     expect(find.byKey(const ValueKey('login-password')), findsOneWidget);
     expect(find.widgetWithText(TextField, 'demo'), findsOneWidget);
     final username = find.byKey(const ValueKey('login-identifier'));
-    final usernameEditor = find.descendant(
-        of: username, matching: find.byType(EditableText));
+    final usernameEditor =
+        find.descendant(of: username, matching: find.byType(EditableText));
     expect(
         tester.widget<EditableText>(usernameEditor).focusNode.hasFocus, isTrue);
   });
@@ -270,8 +442,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('login-password')), findsOneWidget);
     final username = find.byKey(const ValueKey('login-identifier'));
-    final usernameEditor = find.descendant(
-        of: username, matching: find.byType(EditableText));
+    final usernameEditor =
+        find.descendant(of: username, matching: find.byType(EditableText));
     expect(
         tester.widget<EditableText>(usernameEditor).focusNode.hasFocus, isTrue);
   });
@@ -323,8 +495,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Ver herramientas públicas'));
     await tester.pumpAndSettle();
-    expect(find.text('Documentos'), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Álbum compartido'), findsWidgets);
+    expect(find.text('Estado de servicios'), findsWidgets);
+    expect(find.text('Buscar herramienta'), findsOneWidget);
     expect(prefs.getString('language'), 'es');
   });
 }

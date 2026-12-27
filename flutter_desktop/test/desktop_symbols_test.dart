@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hanasand_desktop/desktop_icon.dart';
 import 'package:hanasand_desktop/desktop_theme.dart';
@@ -30,7 +31,9 @@ void main() {
         expect(DesktopIcon.requests, contains('$key:$symbol'));
       }
     }
-    expect(DesktopIcon.requests.length, lessThanOrEqualTo(256));
+    expect(DesktopIcon.requests.length, lessThanOrEqualTo(260));
+    expect(DesktopIcon.symbols[Icons.key_outlined], 'key.horizontal');
+    expect(DesktopIcon.symbols[Icons.public], 'globe');
     final files = Directory('lib')
         .listSync(recursive: true)
         .whereType<File>()
