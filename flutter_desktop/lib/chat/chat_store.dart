@@ -25,9 +25,27 @@ class ChatStore extends ChangeNotifier {
   double visualReviewTargetScrollOffset = 0;
   final historyChanges = ChangeNotifier();
   final transcriptChanges = ChangeNotifier();
+  ChatThread? _transcriptThread;
+  int _transcriptLength = -1;
+  List<ChatLine>? _transcriptOrder;
+
+  List<ChatLine> transcriptLines(ChatThread? thread) {
+    if (thread == null) return const [];
+    if (_transcriptThread != thread ||
+        _transcriptLength != thread.lines.length ||
+        _transcriptOrder == null) {
+      _transcriptThread = thread;
+      _transcriptLength = thread.lines.length;
+      _transcriptOrder = thread.lines.values.toList(growable: false);
+    }
+    return _transcriptOrder!;
+  }
 
   @override
   void notifyListeners() {
+    _transcriptThread = null;
+    _transcriptLength = -1;
+    _transcriptOrder = null;
     super.notifyListeners();
     historyChanges.notifyListeners();
   }

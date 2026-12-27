@@ -180,11 +180,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                   child: ListenableBuilder(
                       listenable: store.transcriptChanges,
                       builder: (context, _) {
-                        final lines = store.selected?.lines.values
-                                .toList()
-                                .reversed
-                                .toList() ??
-                            <ChatLine>[];
+                        final lines = store.transcriptLines(store.selected);
                         return lines.isEmpty
                             ? Center(
                                 child: Text(
@@ -202,8 +198,8 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 16, vertical: 10),
                                 itemCount: lines.length,
-                                itemBuilder: (context, i) =>
-                                    _bubble(context, lines[i]));
+                                itemBuilder: (context, i) => _bubble(
+                                    context, lines[lines.length - 1 - i]));
                       })),
               if (selected?.writable == false)
                 Text(context.copy(

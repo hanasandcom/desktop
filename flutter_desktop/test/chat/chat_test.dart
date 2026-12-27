@@ -1386,6 +1386,7 @@ void main() {
     var transcriptUpdates = 0;
     store.historyChanges.addListener(() => sidebarUpdates++);
     store.transcriptChanges.addListener(() => transcriptUpdates++);
+    final lineOrderBeforeStream = store.transcriptLines(store.selected);
     final sidebarBeforeStream = sidebarUpdates;
     final transcriptBeforeStream = transcriptUpdates;
     socket.emit({
@@ -1409,6 +1410,10 @@ void main() {
             'stream chunks update the transcript without rebuilding history');
     expect(transcriptUpdates, greaterThan(transcriptBeforeStream),
         reason: 'stream chunks notify only the transcript subtree');
+    expect(
+        identical(store.transcriptLines(store.selected), lineOrderBeforeStream),
+        isTrue,
+        reason: 'stream deltas reuse the unchanged transcript line order');
     socket.emit({...base, 'type': 'prompt_complete', 'content': 'Done'});
     await tester.pumpAndSettle();
     expect(find.text('Done'), findsOneWidget);
