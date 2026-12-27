@@ -203,3 +203,30 @@ jobs:
               $probe.Dispose()
             }
           }
+      - name: Verify native H.264 video playback
+        timeout-minutes: 4
+        run: |
+          $videoPath = (Resolve-Path 'test/fixtures/native-playback.mp4').Path
+          flutter build windows --release --no-pub `
+            --target tool/native_video_playback_smoke.dart `
+            --dart-define="VIDEO_SMOKE_PATH=$videoPath"
+          if ($LASTEXITCODE) { throw 'Native video smoke build failed' }
+          $runner = (Resolve-Path 'build/windows/x64/runner/Release/hanasand_desktop.exe').Path
+          $stdout = Join-Path $env:RUNNER_TEMP 'native-video-smoke.stdout.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'native-video-smoke.stderr.log'
+          $process = Start-Process -FilePath $runner -WorkingDirectory (Split-Path $runner) `
+            -NoNewWindow -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          $deadline = [DateTime]::UtcNow.AddSeconds(45)
+          while (!$process.HasExited -and [DateTime]::UtcNow -lt $deadline) {
+            Start-Sleep -Milliseconds 250
+            $process.Refresh()
+          }
+          if (!$process.HasExited) {
+            Stop-Process -Id $process.Id -Force
+            Get-Content $stdout,$stderr -ErrorAction SilentlyContinue
+            throw 'Native video playback smoke timed out'
+          }
+          $output = @(Get-Content $stdout,$stderr -ErrorAction SilentlyContinue) -join "`n"
+          $output
+          if ($process.ExitCode -ne 0) { throw "Native video playback smoke failed ($($process.ExitCode))" }
+          if (!$output.Contains('NATIVE_VIDEO_PLAYBACK_PASS 160x90')) { throw 'Native decoder success marker was not emitted' }

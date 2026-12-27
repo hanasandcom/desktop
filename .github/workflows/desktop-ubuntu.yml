@@ -20,7 +20,7 @@ jobs:
       - name: Install native libraries
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libjsoncpp-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good xvfb xauth openbox xdotool x11-utils wmctrl libgl1-mesa-dri dbus-daemon
+          sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libjsoncpp-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good gstreamer1.0-libav xvfb xauth openbox xdotool x11-utils wmctrl libgl1-mesa-dri dbus-daemon
       - name: Install pinned Flutter SDK
         run: |
           sdk="$RUNNER_TEMP/flutter"
@@ -45,3 +45,17 @@ jobs:
         run: |
           bash packaging/ubuntu.sh
           test "$(dpkg-deb -f build/hanasand-desktop_amd64.deb Architecture)" = amd64
+      - name: Verify native H.264 video playback
+        timeout-minutes: 4
+        run: |
+          video_path="$PWD/test/fixtures/native-playback.mp4"
+          flutter build linux --release --no-pub \
+            --target tool/native_video_playback_smoke.dart \
+            --dart-define="VIDEO_SMOKE_PATH=$video_path"
+          log_path="$RUNNER_TEMP/native-video-smoke.log"
+          set -o pipefail
+          (cd build/linux/x64/release/bundle && \
+            XDG_CONFIG_HOME="$(mktemp -d)" LIBGL_ALWAYS_SOFTWARE=1 \
+            timeout 45s xvfb-run -a -s "-screen 0 800x600x24" \
+            dbus-run-session -- ./hanasand_desktop) 2>&1 | tee "$log_path"
+          grep -F 'NATIVE_VIDEO_PLAYBACK_PASS 160x90' "$log_path"
