@@ -37,6 +37,7 @@ class ChatPane extends StatefulWidget {
       this.destinations = const {},
       this.navigate,
       this.openMail,
+      this.openVm,
       this.autofocus = false,
       this.active = true,
       this.initialPrompt = ''});
@@ -45,6 +46,7 @@ class ChatPane extends StatefulWidget {
   final Set<Destination> destinations;
   final ValueChanged<Destination>? navigate;
   final ValueChanged<ChatJson>? openMail;
+  final ValueChanged<String>? openVm;
   final String initialPrompt;
 
   static void endSession(DesktopSession session) =>
@@ -245,8 +247,8 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                 manage: thread != null &&
                         thread.writable &&
                         widget.destinations.contains(Destination.infra)
-                    ? (id) => ChatVmActions.of(source.session)
-                            .open(context, source.session, id, () {
+                    ? (id) {
+                        bool active() {
                           final now = source.selected;
                           return mounted &&
                               attached &&
@@ -259,7 +261,16 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                                       t['id'] == id &&
                                       t['canManage'] == true) ==
                                   true;
-                        })
+                        }
+
+                        if (!active()) return;
+                        if (widget.openVm case final openVm?) {
+                          openVm(id);
+                        } else {
+                          ChatVmActions.of(source.session)
+                              .open(context, source.session, id, active);
+                        }
+                      }
                     : null,
                 open: widget.destinations.contains(Destination.infra) &&
                         widget.navigate != null

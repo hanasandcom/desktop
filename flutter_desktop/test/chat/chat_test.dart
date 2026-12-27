@@ -430,7 +430,7 @@ void main() {
     'viewer',
     'changed'
   ]) {
-    testWidgets('VM menu uses current authorized canonical ID: $mode',
+    testWidgets('Manage opens the exact VM in Infrastructure: $mode',
         (t) async {
       final session = await signIn(t, 860);
       final store = ChatStore.of(session);
@@ -474,33 +474,62 @@ void main() {
       } else {
         await t.tap(button);
         await t.pumpAndSettle();
-        if (mode == 'revoked') {
-          expect(find.byType(SimpleDialog), findsNothing);
-        } else {
-          final action = ['stale', 'changed'].contains(mode) ? 'Restart' : mode;
-          expect(find.text('Test node'), findsOneWidget);
-          await t.tap(find.text(action).last);
-          await t.pumpAndSettle();
-          expect(session.vmWrites, isEmpty);
-          expect(find.text('Instance: vm-1'), findsOneWidget);
-          if (mode == 'stale')
-            session.inventory = [
-              {...vm, 'can_manage': false}
-            ];
-          if (mode == 'changed') store.select(null);
-          await t.tap(find.widgetWithText(FilledButton, action));
-          await t.pumpAndSettle();
-        }
+        expect(find.byType(VmInventory), findsOneWidget);
+        expect(find.text('Test node'), findsOneWidget);
+        expect(find.byType(SimpleDialog), findsNothing);
+        expect(session.vmWrites, isEmpty);
       }
-      expect(
-          session.vmWrites,
-          ['Start', 'Stop', 'Restart'].contains(mode)
-              ? ['vm/vm-1/${mode.toLowerCase()}']
-              : []);
+      expect(session.vmWrites, isEmpty);
       await t.pumpWidget(const SizedBox());
       ChatStore.endSession(session);
     });
   }
+
+  testWidgets('Manage result forwards the canonical VM ID', (tester) async {
+    final session = await signIn(tester, 860);
+    final store = ChatStore.of(session);
+    final thread = ChatThread('manage-route', 'VMs');
+    thread.lines['reply'] = ChatLine.read({
+      'role': 'assistant',
+      'id': 'reply',
+      'content': 'Found the VM.',
+      'metadata': {
+        'toolActivities': [
+          {
+            'id': 'inventory',
+            'state': 'completed',
+            'label': 'VM inventory',
+            'targets': [
+              {
+                'id': 'vm-1',
+                'name': 'Bakery',
+                'type': 'vm',
+                'state': 'running',
+                'canManage': true
+              }
+            ]
+          }
+        ]
+      }
+    })!;
+    store.threads[thread.id] = thread;
+    store.select(thread);
+    var opened = '';
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: ChatPane(
+      session: session,
+      active: true,
+      destinations: const {Destination.infra},
+      openVm: (id) => opened = id,
+    ))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Manage Bakery'));
+    expect(opened, 'vm-1');
+    expect(session.vmWrites, isEmpty);
+    expect(find.byType(SimpleDialog), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   const proposal = {
     'kind': 'host_power_preview',

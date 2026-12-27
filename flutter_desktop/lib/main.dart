@@ -139,6 +139,8 @@ class _DesktopShellState extends State<DesktopShell> {
 
   int feedRequest = 0;
   int hostRequest = 0;
+  String? vmTargetID;
+  int vmTargetRequest = 0;
   // Swift's Sidebar starts with every secondary group collapsed, then reveals
   // the selected route's group. Keep that same initial navigation density.
   final collapsed = <String>{
@@ -219,6 +221,12 @@ class _DesktopShellState extends State<DesktopShell> {
     if (session == null) return;
     mailTarget = Map.unmodifiable(target);
     select(Destination.mail);
+  }
+
+  void openVMFromChat(String id) {
+    vmTargetID = id;
+    vmTargetRequest++;
+    select(Destination.infra);
   }
 
   DesktopSession? session;
@@ -911,6 +919,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                             destinations: labels.keys.toSet(),
                                             navigate: select,
                                             openMail: openMail,
+                                            openVm: openVMFromChat,
                                             key: ValueKey(scope),
                                             session: s!,
                                             active: current == page),
@@ -992,6 +1001,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                             key: ValueKey(scope), session: s!),
                                         Destination.infra => VmInventory(
                                             hostRequest: hostRequest,
+                                            targetID: vmTargetID,
+                                            targetRequest: vmTargetRequest,
                                             key: ValueKey(scope),
                                             changes:
                                                 ChatVmActions.of(s!).revision,

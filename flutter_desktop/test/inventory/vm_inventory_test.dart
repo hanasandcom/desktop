@@ -44,4 +44,21 @@ void main() {
     expect(find.text('No virtual machines'), findsOneWidget);
     expect(find.text('beta'), findsNothing);
   });
+
+  testWidgets('a requested VM opens its filtered inventory detail',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: VmInventory(
+      targetID: 'id1',
+      targetRequest: 1,
+      load: () async => data,
+    ))));
+    await tester.pumpAndSettle();
+    expect(find.text('bakery'), findsOneWidget);
+    expect(find.text('beta'), findsNothing);
+    final row = tester.widget<ExpansionTile>(find.byType(ExpansionTile));
+    expect(row.initiallyExpanded, isTrue);
+    expect(tester.takeException(), isNull);
+  });
 }

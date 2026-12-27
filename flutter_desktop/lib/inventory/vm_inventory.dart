@@ -20,6 +20,8 @@ class VmInventory extends StatefulWidget {
       required this.load,
       this.userId,
       this.authorizeCreation,
+      this.targetID,
+      this.targetRequest = 0,
       this.hostRequest = 0,
       this.hostConsole,
       this.updates,
@@ -34,6 +36,8 @@ class VmInventory extends StatefulWidget {
   final ServiceControls? services;
   final ConsoleTransport? console;
   final int hostRequest;
+  final String? targetID;
+  final int targetRequest;
   final ConsoleOpen? hostConsole;
   final HostRead? updates;
   final Future<void> Function()? authorizeCreation;
@@ -125,6 +129,7 @@ class _VmInventoryState extends State<VmInventory> {
   void initState() {
     super.initState();
     widget.changes?.addListener(_refresh);
+    if (widget.targetRequest > 0) search.text = widget.targetID ?? '';
     data = fetch();
     if (widget.hostRequest > 0) scheduleHosts();
   }
@@ -162,6 +167,13 @@ class _VmInventoryState extends State<VmInventory> {
   @override
   void didUpdateWidget(VmInventory oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.targetRequest != oldWidget.targetRequest &&
+        widget.targetRequest > 0) {
+      search.text = widget.targetID ?? '';
+      filter = MachineFilter.all;
+      selected.clear();
+      data = fetch();
+    }
     if (widget.hostRequest > 0 && widget.hostRequest != oldWidget.hostRequest)
       scheduleHosts();
     if (widget.changes != oldWidget.changes) {
@@ -340,8 +352,10 @@ class _VmInventoryState extends State<VmInventory> {
                           itemBuilder: (context, i) {
                             final vm = rows[i];
                             return _MachineRow(
-                                key: ValueKey(vm.id),
+                                key: ValueKey((vm.id, widget.targetRequest)),
                                 machine: vm,
+                                expand: widget.targetRequest > 0 &&
+                                    vm.id == widget.targetID,
                                 resume: widget.userId != null &&
                                         vm.owner == widget.userId &&
                                         vm.organizationId ==
@@ -399,6 +413,7 @@ class _MachineRow extends StatelessWidget {
       {super.key,
       this.resume,
       required this.machine,
+      required this.expand,
       required this.services,
       this.post,
       this.put,
@@ -419,6 +434,7 @@ class _MachineRow extends StatelessWidget {
   final List<String> actions;
   final ValueChanged<String>? act;
   final Machine machine;
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
@@ -436,6 +452,7 @@ class _MachineRow extends StatelessWidget {
         .where((s) => s.isNotEmpty)
         .join('  ·  ');
     return ExpansionTile(
+      initiallyExpanded: expand,
       tilePadding: const EdgeInsets.symmetric(horizontal: 8),
       leading: Row(mainAxisSize: MainAxisSize.min, children: [
         if (checkbox != null) checkbox!,
