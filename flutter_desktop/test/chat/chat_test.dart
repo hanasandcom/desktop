@@ -1383,8 +1383,11 @@ void main() {
         home: Scaffold(body: ChatPane(session: session, autofocus: true))));
     expect(session.sockets.length, 1);
     var sidebarUpdates = 0;
+    var transcriptUpdates = 0;
     store.historyChanges.addListener(() => sidebarUpdates++);
+    store.transcriptChanges.addListener(() => transcriptUpdates++);
     final sidebarBeforeStream = sidebarUpdates;
+    final transcriptBeforeStream = transcriptUpdates;
     socket.emit({
       ...base,
       'type': 'prompt_delta',
@@ -1404,6 +1407,8 @@ void main() {
     expect(sidebarUpdates, sidebarBeforeStream,
         reason:
             'stream chunks update the transcript without rebuilding history');
+    expect(transcriptUpdates, greaterThan(transcriptBeforeStream),
+        reason: 'stream chunks notify only the transcript subtree');
     socket.emit({...base, 'type': 'prompt_complete', 'content': 'Done'});
     await tester.pumpAndSettle();
     expect(find.text('Done'), findsOneWidget);

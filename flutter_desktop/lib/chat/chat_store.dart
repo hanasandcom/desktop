@@ -24,6 +24,7 @@ class ChatStore extends ChangeNotifier {
   final DesktopSession session;
   double visualReviewTargetScrollOffset = 0;
   final historyChanges = ChangeNotifier();
+  final transcriptChanges = ChangeNotifier();
 
   @override
   void notifyListeners() {
@@ -131,9 +132,9 @@ class ChatStore extends ChangeNotifier {
     _deltaNotification = Timer(const Duration(milliseconds: 32), () {
       _deltaNotification = null;
       // Stream deltas update the transcript at a steady cadence. The chat
-      // history sidebar only needs the completed message, so it does not
-      // rebuild its list and previews for every streamed chunk.
-      if (!_ended) super.notifyListeners();
+      // history sidebar and composer don't need to rebuild for every chunk.
+      // Keep these updates scoped to the transcript subtree.
+      if (!_ended) transcriptChanges.notifyListeners();
     });
   }
 

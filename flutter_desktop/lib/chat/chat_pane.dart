@@ -128,11 +128,9 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-        listenable: store,
+        listenable: store.historyChanges,
         builder: (context, _) {
           final selected = store.selected;
-          final lines =
-              selected?.lines.values.toList().reversed.toList() ?? <ChatLine>[];
           final newChat = context.copy('New chat', 'Ny samtale', 'Nuevo chat');
           final title = context.copy('History', 'Historikk', 'Historial');
           return Column(children: [
@@ -179,23 +177,34 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                       onOpen: () => setState(() => history = false)))
             else ...[
               Expanded(
-                  child: lines.isEmpty
-                      ? Center(
-                          child: Text(
-                              context.copy(
-                                  'What can I help with?',
-                                  'Hva kan jeg hjelpe med?',
-                                  '¿En qué puedo ayudarte?'),
-                              style: Theme.of(context).textTheme.headlineSmall,
-                              textAlign: TextAlign.center))
-                      : ListView.builder(
-                          key: ValueKey(selected?.id),
-                          reverse: true,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 10),
-                          itemCount: lines.length,
-                          itemBuilder: (context, i) =>
-                              _bubble(context, lines[i]))),
+                  child: ListenableBuilder(
+                      listenable: store.transcriptChanges,
+                      builder: (context, _) {
+                        final lines = store.selected?.lines.values
+                                .toList()
+                                .reversed
+                                .toList() ??
+                            <ChatLine>[];
+                        return lines.isEmpty
+                            ? Center(
+                                child: Text(
+                                    context.copy(
+                                        'What can I help with?',
+                                        'Hva kan jeg hjelpe med?',
+                                        '¿En qué puedo ayudarte?'),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineSmall,
+                                    textAlign: TextAlign.center))
+                            : ListView.builder(
+                                key: ValueKey(store.selected?.id),
+                                reverse: true,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 10),
+                                itemCount: lines.length,
+                                itemBuilder: (context, i) =>
+                                    _bubble(context, lines[i]));
+                      })),
               if (selected?.writable == false)
                 Text(context.copy(
                     'Read only', 'Skrivebeskyttet', 'Solo lectura'))
