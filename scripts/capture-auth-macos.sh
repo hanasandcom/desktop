@@ -95,17 +95,46 @@ on run argv
   tell application "System Events"
     set targetProcess to first application process whose unix id is targetPID
     set frontmost of targetProcess to true
+    set lastError to "button was not exposed by Accessibility"
     repeat 30 times
-      try
-        set targetButton to first button of window 1 of targetProcess whose name is targetName
-        click targetButton
-        return
-      on error
-        delay 0.2
-      end try
+      if exists window 1 of targetProcess then
+        try
+          set candidateButtons to buttons of window 1 of targetProcess
+          repeat with candidateButton in candidateButtons
+            set candidateName to ""
+            set candidateDescription to ""
+            try
+              set candidateName to name of candidateButton
+            end try
+            try
+              set candidateDescription to description of candidateButton
+            end try
+            ignoring case
+              set matchesTarget to candidateName is targetName or candidateDescription is targetName
+            end ignoring
+            if matchesTarget then
+              try
+                perform action "AXPress" of candidateButton
+                return
+              on error actionError
+                set lastError to actionError
+              end try
+              try
+                click candidateButton
+                return
+              on error clickError
+                set lastError to clickError
+              end try
+            end if
+          end repeat
+        on error lookupError
+          set lastError to lookupError
+        end try
+      end if
+      delay 0.2
     end repeat
   end tell
-  error "Could not activate accessible button: " & targetName
+  error "Could not activate accessible button " & targetName & ": " & lastError
 end run
 OSA
 }
