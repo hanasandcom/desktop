@@ -171,6 +171,13 @@ activate_auth_button() {
   }
   echo "Clicking ${owner} ${name} at window bounds ${origin_x},${origin_y} and local point ${x},${y}"
   "${CLICK_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))"
+  # Flutter renders the local empty-credential notice, but its macOS semantics
+  # tree may omit that Text node. Capture it and verify the resulting frame
+  # differs from the base sign-in frame below instead of rejecting on AX alone.
+  if [[ "${owner}:${name}" == "Flutter macOS:Sign in" ]]; then
+    sleep 0.5
+    return 0
+  fi
   wait_for_visible_text "${pid}" "${expected}"
 }
 
@@ -282,7 +289,7 @@ capture_three_states() {
 
   for state in sign-in-empty-error sign-up recovery-code; do
     if cmp -s "${out}/sign-in.png" "${out}/${state}.png"; then
-      echo "Swift/Flutter auth capture did not reach ${state}" >&2
+      echo "${owner} auth capture did not reach ${state}; frame is identical to sign-in: ${out}/${state}.png" >&2
       return 1
     fi
   done
