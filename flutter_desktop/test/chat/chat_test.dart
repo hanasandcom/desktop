@@ -1393,6 +1393,22 @@ void main() {
         .firstWhere((line) => line.id != request['assistantMessageId']);
     store.lineChanges(otherLine.id).addListener(() => unrelatedLineUpdates++);
     final lineOrderBeforeStream = store.transcriptLines(store.selected);
+    final sidebarBeforeTool = sidebarUpdates;
+    final lineBeforeTool = activeLineUpdates;
+    socket.emit({
+      ...base,
+      'type': 'prompt_tool',
+      'toolId': 'abc',
+      'toolState': 'running',
+      'toolProgressLabel': 'Reading inventory'
+    });
+    await tester.pump(const Duration(milliseconds: 33));
+    await tester.pump();
+    expect(find.text('Reading inventory'), findsOneWidget);
+    expect(sidebarUpdates, sidebarBeforeTool,
+        reason: 'tool progress does not rebuild the history sidebar');
+    expect(activeLineUpdates, greaterThan(lineBeforeTool),
+        reason: 'tool progress rebuilds only its transcript row');
     final sidebarBeforeStream = sidebarUpdates;
     final lineBeforeStream = activeLineUpdates;
     socket.emit({

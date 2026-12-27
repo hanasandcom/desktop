@@ -154,7 +154,7 @@ class ChatStore extends ChangeNotifier {
   Timer? _retry, _deadline, _handshake, _deltaNotification;
   Future<void> _writes = Future.value();
 
-  void _scheduleDeltaNotification(String lineID) {
+  void _scheduleLineNotification(String lineID) {
     _pendingLineNotifications.add(lineID);
     if (_deltaNotification != null) return;
     _deltaNotification = Timer(const Duration(milliseconds: 32), () {
@@ -664,6 +664,11 @@ class ChatStore extends ChangeNotifier {
     if (type == 'prompt_tool') {
       line.tool(event);
       if (mine) _persist(thread, line);
+      // Tool progress belongs to this transcript row. Rebuilding the chat
+      // history for every progress event makes both sidebar and transcript
+      // scrolling do unnecessary work during a streamed response.
+      _scheduleLineNotification(id);
+      return;
     }
     if (type == 'prompt_delta') {
       final value = (_buffers[id] ?? line.content) + text(event['delta']);
@@ -671,7 +676,7 @@ class ChatStore extends ChangeNotifier {
       _buffers[id] = value;
       line.content = publicAnswer(value);
       line.label = '';
-      _scheduleDeltaNotification(id);
+      _scheduleLineNotification(id);
       return;
     }
     if (type == 'prompt_complete' || type == 'prompt_error') {
