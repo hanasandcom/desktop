@@ -2,7 +2,6 @@ import '../desktop_icon.dart';
 import '../desktop_theme.dart';
 import 'dart:math' as math;
 
-import 'package:flutter/rendering.dart' as rendering;
 import 'package:material_ui/material_ui.dart';
 
 import '../destinations.dart';
@@ -201,8 +200,6 @@ class _ChatTargetsState extends State<ChatTargets> {
                         controller: _scroll,
                         primary: false,
                         itemExtent: height,
-                        scrollCacheExtent:
-                            const rendering.ScrollCacheExtent.pixels(0),
                         itemCount: visible.length,
                         itemBuilder: (_, index) =>
                             _row(context, visible[index]),
