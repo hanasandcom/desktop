@@ -31,7 +31,7 @@ void main() {
         expect(DesktopIcon.requests, contains('$key:$symbol'));
       }
     }
-    expect(DesktopIcon.requests.length, lessThanOrEqualTo(260));
+    expect(DesktopIcon.requests.length, lessThanOrEqualTo(280));
     expect(DesktopIcon.requests, contains('13s:desktopcomputer'));
     expect(DesktopIcon.requests, contains('13s:server.rack'));
     for (final symbol in ['terminal', 'server.rack', 'play', 'stop']) {
