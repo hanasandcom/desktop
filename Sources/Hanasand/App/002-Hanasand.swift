@@ -62,6 +62,7 @@ struct Hanasand: App {
             "file-preview": ("/cdn/files", "File preview"),
             "service-status": ("/status", "Service status"),
             "vm-inventory": ("/vms", "VMs"),
+            "vm-inventory-scrolled": ("/vms", "VMs"),
         ]
         if let argument = CommandLine.arguments.first(where: {
             $0.hasPrefix("--hanasand-review-route=")
@@ -74,6 +75,7 @@ struct Hanasand: App {
             fixture.selectedDashboardPath = route.path
             fixture.selectedDashboardTitle = route.title
             if route.path == "/vms" {
+                fixture.visualFixtureScrolledVMInventory = argument.hasSuffix("-scrolled")
                 fixture.prepareVisualVMInventoryFixture()
             }
             return fixture

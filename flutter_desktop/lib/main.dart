@@ -187,7 +187,9 @@ class _DesktopShellState extends State<DesktopShell> {
   @override
   void initState() {
     super.initState();
-    if (_visualReviewBuild && widget.visualReviewRoute == 'vm-inventory') {
+    if (_visualReviewBuild &&
+        const {'vm-inventory', 'vm-inventory-scrolled'}
+            .contains(widget.visualReviewRoute)) {
       session = DesktopSession.visualReview();
       current = Destination.infra;
       visited.add(Destination.infra);
@@ -1035,6 +1037,11 @@ class _DesktopShellState extends State<DesktopShell> {
                                         Destination.cases => MonitoringCases(
                                             key: ValueKey(scope), session: s!),
                                         Destination.infra => VmInventory(
+                                            initialScrollOffset:
+                                                widget.visualReviewRoute ==
+                                                        'vm-inventory-scrolled'
+                                                    ? 5 * 80.0
+                                                    : 0,
                                             hostRequest: hostRequest,
                                             targetID: vmTargetID,
                                             targetRequest: vmTargetRequest,

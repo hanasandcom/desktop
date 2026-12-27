@@ -93,6 +93,23 @@ void main() {
     expect(find.text('Node 05'), findsOneWidget);
     expect(find.text('Node 06'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VmInventory(
+            initialScrollOffset: 5 * 80.0,
+            load: () async => rows,
+            post: (path, body) async => <String, Object?>{},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Node 00'), findsNothing);
+    expect(find.text('Node 05'), findsOneWidget);
+    expect(find.text('Node 09'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a requested VM opens its filtered inventory detail', (

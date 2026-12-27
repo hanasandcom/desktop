@@ -35,6 +35,7 @@ class VmInventory extends StatefulWidget {
     this.organization = "personal",
     this.services,
     this.console,
+    this.initialScrollOffset = 0,
     this.changes,
     this.get,
     this.post,
@@ -43,6 +44,7 @@ class VmInventory extends StatefulWidget {
   });
   final ServiceControls? services;
   final ConsoleTransport? console;
+  final double initialScrollOffset;
   final int hostRequest;
   final String? targetID;
   final int targetRequest;
@@ -62,7 +64,7 @@ class VmInventory extends StatefulWidget {
 
 class _VmInventoryState extends State<VmInventory> {
   final search = TextEditingController();
-  final vmScroll = ScrollController(keepScrollOffset: true);
+  late final ScrollController vmScroll;
   final hostDialogs = HostDialogs();
   DialogRoute<bool>? creation;
   DialogRoute<void>? consoleRoute;
@@ -148,6 +150,10 @@ class _VmInventoryState extends State<VmInventory> {
   @override
   void initState() {
     super.initState();
+    vmScroll = ScrollController(
+      initialScrollOffset: widget.initialScrollOffset,
+      keepScrollOffset: true,
+    );
     widget.changes?.addListener(_refresh);
     if (widget.targetRequest > 0) search.text = widget.targetID ?? '';
     data = fetch();
@@ -435,11 +441,13 @@ class _VmInventoryState extends State<VmInventory> {
                         )
                       : LayoutBuilder(
                           builder: (context, constraints) {
-                            final visibleRows =
-                                rows.length > 5 ? 5 : rows.length;
-                            // Each VM tile is 72 px tall with 8 px of card spacing.
-                            // Five complete cards remain visible before scrolling.
-                            final desiredHeight = visibleRows * 80.0;
+                            // Five cards form the compact list viewport only
+                            // when there are more rows to scroll. Short
+                            // inventories keep the full panel height so
+                            // expanded VM details remain visible.
+                            final desiredHeight = rows.length > 5
+                                ? 5 * 80.0
+                                : constraints.maxHeight;
                             final listHeight =
                                 constraints.maxHeight < desiredHeight
                                     ? constraints.maxHeight

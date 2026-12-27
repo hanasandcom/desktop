@@ -421,7 +421,7 @@ test -d "${FLUTTER_APP}"
 /usr/bin/codesign --verify --deep --strict "${FLUTTER_APP}"
 capture_three_states "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift"
 capture_three_states "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos"
-for item in 'shared-album|Shared album' 'file-preview|File preview' 'help|Help' 'service-status|Service status' 'vm-inventory|aaSylh' 'chat-vm-targets|which vms do I have access to?' 'chat-vm-targets-scrolled|codex-mouiy4'; do
+for item in 'shared-album|Shared album' 'file-preview|File preview' 'help|Help' 'service-status|Service status' 'vm-inventory|aaSylh' 'vm-inventory-scrolled|codex-mouiy4' 'chat-vm-targets|which vms do I have access to?' 'chat-vm-targets-scrolled|codex-mouiy4'; do
   state="${item%%|*}"
   expected="${item#*|}"
   capture_public_route "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" "${state}" "${expected}" \
@@ -431,6 +431,14 @@ for item in 'shared-album|Shared album' 'file-preview|File preview' 'help|Help' 
 done
 
 for owner in swift flutter-macos; do
+  before="${OUT_DIR}/${owner}/vm-inventory.png"
+  after="${OUT_DIR}/${owner}/vm-inventory-scrolled.png"
+  changed="$(compare -metric AE "${before}" "${after}" null: 2>&1 || true)"
+  [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+    echo "${owner} scrolled VM inventory state did not visibly differ from the first page (changed pixels: ${changed})" >&2
+    exit 1
+  }
+  printf '%s scrolled VM inventory changed pixels=%s\n' "${owner}" "${changed}"
   before="${OUT_DIR}/${owner}/chat-vm-targets.png"
   after="${OUT_DIR}/${owner}/chat-vm-targets-scrolled.png"
   changed="$(compare -metric AE "${before}" "${after}" null: 2>&1 || true)"
@@ -445,8 +453,8 @@ cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": 1080, "height": 752},
-  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "shared-album", "file-preview", "help", "service-status", "vm-inventory", "chat-vm-targets", "chat-vm-targets-scrolled"],
-  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "vm-inventory": "Authenticated UI state backed only by deterministic local visual fixtures. No account, VM, or service was contacted.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
+  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "shared-album", "file-preview", "help", "service-status", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
+  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "vm-inventory": "Authenticated VM inventory with first five rows and scrollbar; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
   "images": [
     "swift/sign-in.png", "flutter-macos/sign-in.png",
     "swift/language-menu.png", "flutter-macos/language-menu.png",
@@ -458,6 +466,7 @@ cat >"${OUT_DIR}/manifest.json" <<JSON
     "swift/help.png", "flutter-macos/help.png",
     "swift/service-status.png", "flutter-macos/service-status.png",
     "swift/vm-inventory.png", "flutter-macos/vm-inventory.png",
+    "swift/vm-inventory-scrolled.png", "flutter-macos/vm-inventory-scrolled.png",
     "swift/chat-vm-targets.png", "flutter-macos/chat-vm-targets.png",
     "swift/chat-vm-targets-scrolled.png", "flutter-macos/chat-vm-targets-scrolled.png"
   ]
