@@ -8,14 +8,54 @@ using System;
 using System.Runtime.InteropServices;
 public static class AuthCaptureNative {
   [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] public struct DevMode {
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string DeviceName;
+    public short SpecVersion, DriverVersion, Size, DriverExtra;
+    public int Fields, PositionX, PositionY, DisplayOrientation, DisplayFixedOutput;
+    public short Color, Duplex, YResolution, TTOption, Collate;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string FormName;
+    public short LogPixels;
+    public int BitsPerPixel, PelsWidth, PelsHeight, DisplayFlags, DisplayFrequency;
+    public int ICMMethod, ICMIntent, MediaType, DitherType, Reserved1, Reserved2;
+    public int PanningWidth, PanningHeight;
+  }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
   [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
   [DllImport("user32.dll", SetLastError=true)] public static extern bool MoveWindow(IntPtr hwnd, int x, int y, int w, int h, bool repaint);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern bool EnumDisplaySettings(string deviceName, int modeNumber, ref DevMode mode);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int ChangeDisplaySettings(ref DevMode mode, int flags);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
   [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
   public static void Tap(byte key) { keybd_event(key, 0, 0, UIntPtr.Zero); keybd_event(key, 0, 2, UIntPtr.Zero); }
 }
 '@
+
+function Set-CaptureDisplay {
+  $current = [AuthCaptureNative+DevMode]::new()
+  $current.Size = [Runtime.InteropServices.Marshal]::SizeOf([type][AuthCaptureNative+DevMode])
+  if (![AuthCaptureNative]::EnumDisplaySettings($null, -1, [ref]$current)) { throw 'Could not read the current Windows display mode' }
+  $original = $current
+  $best = $null
+  for ($index = 0; $index -lt 256; $index++) {
+    $mode = [AuthCaptureNative+DevMode]::new()
+    $mode.Size = [Runtime.InteropServices.Marshal]::SizeOf([type][AuthCaptureNative+DevMode])
+    if (![AuthCaptureNative]::EnumDisplaySettings($null, $index, [ref]$mode)) { break }
+    if ($mode.PelsWidth -lt 1280 -or $mode.PelsHeight -lt 1024) { continue }
+    if ($null -eq $best -or ($mode.PelsWidth * $mode.PelsHeight) -lt ($best.PelsWidth * $best.PelsHeight)) { $best = $mode }
+  }
+  if ($null -eq $best) { throw "No supported Windows mode can fit 860x800 at y=40 (current $($current.PelsWidth)x$($current.PelsHeight))" }
+  if ([AuthCaptureNative]::ChangeDisplaySettings([ref]$best, 4) -ne 0) {
+    throw "Could not switch Windows display to $($best.PelsWidth)x$($best.PelsHeight)"
+  }
+  Start-Sleep -Milliseconds 500
+  Write-Host ("DISPLAY_GEOMETRY capture={0}x{1} original={2}x{3}" -f `
+    $best.PelsWidth, $best.PelsHeight, $original.PelsWidth, $original.PelsHeight)
+  return $original
+}
+
+function Restore-CaptureDisplay([AuthCaptureNative+DevMode]$Mode) {
+  if ([AuthCaptureNative]::ChangeDisplaySettings([ref]$Mode, 4) -ne 0) { throw 'Could not restore the original Windows display mode' }
+}
 
 function Start-Hanasand {
   $p = Start-Process -FilePath $appPath -WorkingDirectory (Split-Path $appPath) -PassThru
@@ -68,33 +108,38 @@ function Stop-Hanasand([System.Diagnostics.Process]$Process) {
   $Process.Dispose()
 }
 
-$process = Start-Hanasand
+$originalDisplay = Set-CaptureDisplay
 try {
-  Save-Window $process 'sign-in'
-  # Username is initially focused; two tabs reach Sign in. Empty-form validation
-  # is local and does not submit an authentication request.
-  [AuthCaptureNative]::Tap(0x09)
-  [AuthCaptureNative]::Tap(0x09)
-  [AuthCaptureNative]::Tap(0x0D)
-  Start-Sleep -Milliseconds 500
-  Save-Window $process 'sign-in-empty-error'
-} finally { Stop-Hanasand $process }
+  $process = Start-Hanasand
+  try {
+    Save-Window $process 'sign-in'
+    # Username is initially focused; two tabs reach Sign in. Empty-form validation
+    # is local and does not submit an authentication request.
+    [AuthCaptureNative]::Tap(0x09)
+    [AuthCaptureNative]::Tap(0x09)
+    [AuthCaptureNative]::Tap(0x0D)
+    Start-Sleep -Milliseconds 500
+    Save-Window $process 'sign-in-empty-error'
+  } finally { Stop-Hanasand $process }
 
-$process = Start-Hanasand
-try {
-  foreach ($key in 1..5) { [AuthCaptureNative]::Tap(0x09); Start-Sleep -Milliseconds 100 }
-  [AuthCaptureNative]::Tap(0x0D)
-  Start-Sleep -Seconds 1
-  Save-Window $process 'sign-up'
-} finally { Stop-Hanasand $process }
+  $process = Start-Hanasand
+  try {
+    foreach ($key in 1..5) { [AuthCaptureNative]::Tap(0x09); Start-Sleep -Milliseconds 100 }
+    [AuthCaptureNative]::Tap(0x0D)
+    Start-Sleep -Seconds 1
+    Save-Window $process 'sign-up'
+  } finally { Stop-Hanasand $process }
 
-$process = Start-Hanasand
-try {
-  foreach ($key in 1..6) { [AuthCaptureNative]::Tap(0x09); Start-Sleep -Milliseconds 100 }
-  [AuthCaptureNative]::Tap(0x0D)
-  Start-Sleep -Seconds 1
-  Save-Window $process 'recovery-code'
-} finally { Stop-Hanasand $process }
+  $process = Start-Hanasand
+  try {
+    foreach ($key in 1..6) { [AuthCaptureNative]::Tap(0x09); Start-Sleep -Milliseconds 100 }
+    [AuthCaptureNative]::Tap(0x0D)
+    Start-Sleep -Seconds 1
+    Save-Window $process 'recovery-code'
+  } finally { Stop-Hanasand $process }
+} finally {
+  Restore-CaptureDisplay $originalDisplay
+}
 
 @{capture_surface='native application window';logical_window_size=@{width=860;height=800};states=@('sign-in','sign-in-empty-error','sign-up','recovery-code')} |
   ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $OutputDirectory 'manifest.json')
