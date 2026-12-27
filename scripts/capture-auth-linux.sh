@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP="${HANASAND_FLUTTER_BIN:-$PWD/build/linux/x64/release/bundle/hanasand_desktop}"
+OUT="${1:?output directory required}"
+mkdir -p "${OUT}"
+export XDG_CONFIG_HOME="$(mktemp -d)"
+export XDG_DATA_HOME="$(mktemp -d)"
+openbox >/dev/null 2>&1 &
+WM_PID="$!"
+cleanup() {
+  if [[ -n "${APP_PID:-}" ]]; then kill "${APP_PID}" >/dev/null 2>&1 || true; fi
+  kill "${WM_PID}" >/dev/null 2>&1 || true
+  rm -rf "${XDG_CONFIG_HOME}" "${XDG_DATA_HOME}"
+}
+trap cleanup EXIT
+
+start_app() {
+  "${APP}" >/dev/null 2>&1 &
+  APP_PID="$!"
+  for _ in $(seq 1 100); do
+    WINDOW_ID="$(wmctrl -lp | awk 'tolower($0) ~ /hanasand/ {print $1; exit}')"
+    if [[ -n "${WINDOW_ID}" ]]; then
+      wmctrl -ir "${WINDOW_ID}" -b remove,maximized_vert,maximized_horz || true
+      wmctrl -ir "${WINDOW_ID}" -e 0,40,40,860,800
+      xdotool windowactivate --sync "${WINDOW_ID}"
+      sleep 1
+      return 0
+    fi
+    sleep 0.2
+  done
+  echo "Hanasand window did not appear" >&2
+  return 1
+}
+capture() {
+  local name="$1"
+  import -window "${WINDOW_ID}" "${OUT}/${name}.png"
+  test -s "${OUT}/${name}.png"
+}
+stop_app() {
+  kill "${APP_PID}" >/dev/null 2>&1 || true
+  wait "${APP_PID}" >/dev/null 2>&1 || true
+  APP_PID=""
+  WINDOW_ID=""
+}
+
+start_app
+capture sign-in
+xdotool key --clearmodifiers Tab Tab Tab Tab Tab Return
+sleep 1
+capture sign-up
+stop_app
+
+start_app
+xdotool key --clearmodifiers Tab Tab Tab Tab Tab Tab Return
+sleep 1
+capture recovery-code
+stop_app
+
+cat >"${OUT}/manifest.json" <<JSON
+{"capture_surface":"native application window","logical_window_size":{"width":860,"height":800},"states":["sign-in","sign-up","recovery-code"]}
+JSON

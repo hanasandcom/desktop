@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+OUT_DIR="${1:?output directory required}"
+SWIFT_BIN="${HANASAND_SWIFT_BIN:-${ROOT_DIR}/.build/release/Hanasand}"
+FLUTTER_APP="${HANASAND_FLUTTER_APP:-${ROOT_DIR}/flutter_desktop/build/macos/Build/Products/Release/hanasand_desktop.app}"
+mkdir -p "${OUT_DIR}/swift" "${OUT_DIR}/flutter-macos"
+
+window_id() {
+  local pid="${1:-}"
+  HANASAND_WINDOW_PID="${pid}" swift -e '
+import CoreGraphics
+import Foundation
+let pid = Int(ProcessInfo.processInfo.environment["HANASAND_WINDOW_PID"] ?? "")
+let opts: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+let windows = CGWindowListCopyWindowInfo(opts, kCGNullWindowID) as? [[String: Any]] ?? []
+let matches = windows.compactMap { w -> (Int, Int)? in
+  guard let id = w[kCGWindowNumber as String] as? Int,
+        let process = w[kCGWindowOwnerPID as String] as? Int,
+        let bounds = w[kCGWindowBounds as String] as? [String: Any],
+        let width = bounds["Width"] as? Int, let height = bounds["Height"] as? Int,
+        width > 300, height > 250 else { return nil }
+  if let pid, process != pid { return nil }
+  return (id, width * height)
+}.sorted { $0.1 > $1.1 }
+if let match = matches.first { print(match.0) }
+' 2>/dev/null
+}
+
+activate_and_size() {
+  local pid="$1"
+  osascript - "$pid" <<'OSA'
+on run argv
+  set targetPID to (item 1 of argv) as integer
+  tell application "System Events"
+    set targetProcess to first application process whose unix id is targetPID
+    tell targetProcess
+      set frontmost to true
+      repeat 30 times
+        if exists window 1 then exit repeat
+        delay 0.2
+      end repeat
+      if exists window 1 then
+        set position of window 1 to {40, 40}
+        set size of window 1 to {860, 800}
+      end if
+    end tell
+  end tell
+end run
+OSA
+}
+
+key_tab() {
+  local pid="$1"
+  osascript - "$pid" <<'OSA'
+on run argv
+  set targetPID to (item 1 of argv) as integer
+  tell application "System Events"
+    set targetProcess to first application process whose unix id is targetPID
+    set frontmost of targetProcess to true
+    key code 48
+  end tell
+end run
+OSA
+}
+
+key_return() {
+  local pid="$1"
+  osascript - "$pid" <<'OSA'
+on run argv
+  set targetPID to (item 1 of argv) as integer
+  tell application "System Events"
+    set targetProcess to first application process whose unix id is targetPID
+    set frontmost of targetProcess to true
+    key code 36
+  end tell
+end run
+OSA
+}
+
+capture_state() {
+  local owner="$1" pid="$2" path="$3"
+  local id=""
+  for _ in $(seq 1 40); do
+    id="$(window_id "$pid" || true)"
+    [[ -n "${id}" ]] && break
+    sleep 0.25
+  done
+  [[ -n "${id}" ]] || { echo "No visible window for ${owner}" >&2; return 1; }
+  activate_and_size "${pid}"
+  sleep 0.5
+  screencapture -x -o -l"${id}" "${path}"
+  test -s "${path}"
+}
+
+capture_three_states() {
+  local app_bin="$1" owner="$2" out="$3"
+  local pid=""
+  "${app_bin}" >/dev/null 2>&1 &
+  pid="$!"
+  capture_state "${owner}" "${pid}" "${out}/sign-in.png"
+  # Initial username focus; password, primary action, Google, SSO, then Create account.
+  for _ in 1 2 3 4 5; do key_tab "${pid}"; done
+  key_return "${pid}"
+  sleep 0.8
+  capture_state "${owner}" "${pid}" "${out}/sign-up.png"
+  kill "${pid}" >/dev/null 2>&1 || true
+  wait "${pid}" >/dev/null 2>&1 || true
+
+  "${app_bin}" >/dev/null 2>&1 &
+  pid="$!"
+  # Initial username focus; the sixth tab reaches Forgot password?.
+  for _ in 1 2 3 4 5 6; do key_tab "${pid}"; done
+  key_return "${pid}"
+  sleep 0.8
+  capture_state "${owner}" "${pid}" "${out}/recovery-code.png"
+  kill "${pid}" >/dev/null 2>&1 || true
+  wait "${pid}" >/dev/null 2>&1 || true
+}
+
+if [[ ! -x "${SWIFT_BIN}" ]]; then
+  SWIFT_BIN="$(find "${ROOT_DIR}/.build" -path '*/release/Hanasand' -type f -perm -111 -print -quit)"
+fi
+test -x "${SWIFT_BIN}"
+test -d "${FLUTTER_APP}"
+capture_three_states "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift"
+capture_three_states "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos"
+
+cat >"${OUT_DIR}/manifest.json" <<JSON
+{
+  "capture_surface": "native application window",
+  "logical_window_size": {"width": 860, "height": 800},
+  "states": ["sign-in", "sign-up", "recovery-code"],
+  "images": [
+    "swift/sign-in.png", "flutter-macos/sign-in.png",
+    "swift/sign-up.png", "flutter-macos/sign-up.png",
+    "swift/recovery-code.png", "flutter-macos/recovery-code.png"
+  ]
+}
+JSON
