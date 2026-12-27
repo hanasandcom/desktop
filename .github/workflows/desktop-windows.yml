@@ -153,12 +153,20 @@ jobs:
                     if ([DateTime]::UtcNow -ge $deadline) { throw 'Global capture did not open the overlay' }
                   } until ([Frame]::GetForegroundWindow() -eq $window -and [Frame]::GetWindowLongW($window, -16) -lt 0)
                   $fixture.CloseMainWindow() | Out-Null
+                  # The native WS_POPUP style is set before Dart finishes
+                  # pushing CaptureEditor and focusing its Escape shortcut.
+                  Start-Sleep -Milliseconds 1200
                   [Frame]::Escape()
                   $deadline = [DateTime]::UtcNow.AddSeconds(15)
                   do {
                     Start-Sleep -Milliseconds 100
-                    if ([DateTime]::UtcNow -ge $deadline) { throw 'Capture overlay did not restore the app window' }
                     [Frame]::GetWindowRect($window, [ref]$rect) | Out-Null
+                    if ([DateTime]::UtcNow -ge $deadline) {
+                      $style = [Frame]::GetWindowLongW($window, -16)
+                      $size = "$($rect.right - $rect.left)x$($rect.bottom - $rect.top)"
+                      $foreground = [Frame]::GetForegroundWindow()
+                      throw "Capture overlay did not restore the app window (style=$style, size=$size, foreground=$foreground)"
+                    }
                   } until ([Frame]::GetWindowLongW($window, -16) -ge 0 -and
                       ($rect.right - $rect.left) -eq 860 -and ($rect.bottom - $rect.top) -eq 600)
                 } finally {
