@@ -46,7 +46,39 @@ start_app() {
 }
 capture() {
   local name="$1"
-  import -window "${WINDOW_ID}" "${OUT}/${name}.png"
+  local extents geometry left right top bottom window_x window_y width height
+  extents="$(xprop -id "${WINDOW_ID}" _NET_FRAME_EXTENTS)"
+  read -r left right top bottom <<<"$(sed -nE \
+    's/.*= ([0-9]+), ([0-9]+), ([0-9]+), ([0-9]+).*/\1 \2 \3 \4/p' \
+    <<<"${extents}")"
+  if [[ -z "${left:-}" || -z "${right:-}" || -z "${top:-}" || -z "${bottom:-}" ]]; then
+    echo "The window manager did not report native frame extents for ${WINDOW_ID}: ${extents}" >&2
+    return 1
+  fi
+  geometry="$(xdotool getwindowgeometry --shell "${WINDOW_ID}")"
+  read -r window_x window_y width height <<<"$(awk -F= '
+    /^X=/ { x = $2 }
+    /^Y=/ { y = $2 }
+    /^WIDTH=/ { w = $2 }
+    /^HEIGHT=/ { h = $2 }
+    END { print x, y, w, h }
+  ' <<<"${geometry}")"
+  local frame_x=$((window_x - left))
+  local frame_y=$((window_y - top))
+  local frame_width=$((width + left + right))
+  local frame_height=$((height + top + bottom))
+  printf 'CAPTURE_GEOMETRY state=%s client=%sx%s+%s+%s frame=%sx%s+%s+%s extents=%s,%s,%s,%s\n' \
+    "${name}" "${width}" "${height}" "${window_x}" "${window_y}" \
+    "${frame_width}" "${frame_height}" "${frame_x}" "${frame_y}" \
+    "${left}" "${right}" "${top}" "${bottom}"
+  import -window root -crop "${frame_width}x${frame_height}+${frame_x}+${frame_y}" \
+    +repage "${OUT}/${name}.png"
+  local captured
+  captured="$(identify -format '%wx%h' "${OUT}/${name}.png")"
+  [[ "${captured}" == "${frame_width}x${frame_height}" ]] || {
+    echo "Unexpected native-window capture size: ${captured}" >&2
+    return 1
+  }
   test -s "${OUT}/${name}.png"
 }
 stop_app() {
