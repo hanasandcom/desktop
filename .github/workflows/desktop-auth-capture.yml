@@ -65,10 +65,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/auth-captures/linux"
           XDG_CONFIG_HOME="$(mktemp -d)" LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- bash ../scripts/capture-auth-linux.sh "$RUNNER_TEMP/auth-captures/linux"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: auth-captures-linux-${{ github.sha }}
           path: ${{ runner.temp }}/auth-captures/linux
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
   windows:
     runs-on: windows-latest
@@ -95,8 +96,9 @@ jobs:
         shell: pwsh
         run: ../scripts/capture-auth-windows.ps1 -OutputDirectory "$env:RUNNER_TEMP\auth-captures\windows"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: auth-captures-windows-${{ github.sha }}
           path: ${{ runner.temp }}\auth-captures\windows
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
