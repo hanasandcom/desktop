@@ -31,10 +31,11 @@ jobs:
       - name: Capture signed-out auth states
         run: bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: auth-captures-macos-${{ github.sha }}
           path: ${{ runner.temp }}/auth-captures
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
   linux:
     runs-on: ubuntu-24.04

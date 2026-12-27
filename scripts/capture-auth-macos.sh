@@ -94,27 +94,45 @@ capture_state() {
   test -s "${path}"
 }
 
+capture_checked() {
+  local owner="$1" pid="$2" path="$3" log="$4"
+  if capture_state "${owner}" "${pid}" "${path}"; then
+    return 0
+  fi
+  echo "Capture diagnostics for ${owner} (pid ${pid}):" >&2
+  ps -p "${pid}" -o pid=,stat=,command= >&2 || true
+  if [[ -s "${log}" ]]; then
+    cat "${log}" >&2
+  else
+    echo "Application log is empty." >&2
+  fi
+  return 1
+}
+
 capture_three_states() {
   local app_bin="$1" owner="$2" out="$3"
   local pid=""
-  "${app_bin}" >/dev/null 2>&1 &
+  local log="${out}/application.log"
+  : >"${log}"
+  "${app_bin}" >"${log}" 2>&1 &
   pid="$!"
-  capture_state "${owner}" "${pid}" "${out}/sign-in.png"
+  capture_checked "${owner}" "${pid}" "${out}/sign-in.png" "${log}"
   # Initial username focus; password, primary action, Google, SSO, then Create account.
   for _ in 1 2 3 4 5; do key_tab "${pid}"; done
   key_return "${pid}"
   sleep 0.8
-  capture_state "${owner}" "${pid}" "${out}/sign-up.png"
+  capture_checked "${owner}" "${pid}" "${out}/sign-up.png" "${log}"
   kill "${pid}" >/dev/null 2>&1 || true
   wait "${pid}" >/dev/null 2>&1 || true
 
-  "${app_bin}" >/dev/null 2>&1 &
+  : >"${log}"
+  "${app_bin}" >"${log}" 2>&1 &
   pid="$!"
   # Initial username focus; the sixth tab reaches Forgot password?.
   for _ in 1 2 3 4 5 6; do key_tab "${pid}"; done
   key_return "${pid}"
   sleep 0.8
-  capture_state "${owner}" "${pid}" "${out}/recovery-code.png"
+  capture_checked "${owner}" "${pid}" "${out}/recovery-code.png" "${log}"
   kill "${pid}" >/dev/null 2>&1 || true
   wait "${pid}" >/dev/null 2>&1 || true
 }
