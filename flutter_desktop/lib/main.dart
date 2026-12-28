@@ -982,7 +982,9 @@ class _DesktopShellState extends State<DesktopShell> {
                                             : SupportPane(
                                                 key: ValueKey(scope),
                                                 session: s,
-                                                live: s.openSupportSocket),
+                                                live: s.isVisualReview
+                                                    ? null
+                                                    : s.openSupportSocket),
                                         Destination.notes => NotesPane(
                                             key: ValueKey(scope), session: s!),
                                         Destination.sharedAlbum => LinkedFiles(

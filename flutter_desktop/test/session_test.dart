@@ -27,6 +27,24 @@ void main() {
     expect((machines.first as Map)['name'], 'aaSylh');
     expect((machines[8] as Map)['status'], 'running');
     expect(await session.getJson('vm/metrics'), isEmpty);
+    final mail = await session.getJson('mail/overview') as Map;
+    expect(mail['mailboxes'], isNotEmpty);
+    expect(mail['messages'], hasLength(2));
+    expect(mail['actor']['id'], session.userId);
+    expect(await session.getJson('notes'), isEmpty);
+    expect(await session.getCdnJson('albums'), isEmpty);
+    expect(await session.getCdnJson('files/user/${session.userId}'), isEmpty);
+    expect(await session.getJson('logs/search'),
+        {'rows': [], 'next_cursor': null});
+    expect(await session.getJson('cases/monitoring'), {'items': []});
+    expect(await session.memberships(), isEmpty);
+    final org = session.forOrganization('visual-review-org');
+    final members =
+        await org.getJson('organizations/visual-review-org/members') as Map;
+    expect(members['members'], hasLength(1));
+    final settings =
+        await org.getJson('organizations/visual-review-org/settings') as Map;
+    expect((settings['organization'] as Map)['id'], org.organization);
     final workspace = await session.getJson('ai/workspace') as Map;
     final conversations = workspace['conversations'] as List;
     final messages = (conversations.single as Map)['messages'] as List;

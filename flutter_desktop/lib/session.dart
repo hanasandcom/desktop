@@ -456,7 +456,7 @@ class DesktopSession {
   }
 
   Future<List> _organizations() async {
-    if (_visualReview) throw const SessionFailure(403);
+    if (_visualReview) return const [];
     final uri = Uri.https('identity.hanasand.com', '/api/organizations');
     final response = await _send(
         uri, {..._device.headers(uri, 'GET', _token), 'id': userId}, null,
@@ -598,6 +598,100 @@ class DesktopSession {
   Object? _visualReviewResponse(String path, Map<String, String> query) {
     if (path == 'user/$userId') {
       return {'id': userId, 'name': 'Visual Review'};
+    }
+    if (path == 'mail/overview' || path == 'mail/search') {
+      final mailbox = query['mailboxId'] ?? 'inbox';
+      final messages = [
+        {
+          'id': 'review-message-1',
+          'subject': 'Welcome to Hanasand',
+          'preview': 'A local visual review message.',
+          'from': [
+            {'email': 'review@example.invalid', 'name': 'Visual Review'}
+          ],
+          'to': [
+            {'email': 'visual-review@example.invalid', 'name': 'You'}
+          ],
+          'isRead': false,
+          'receivedAt': '2026-12-28T09:15:00Z',
+        },
+        {
+          'id': 'review-message-2',
+          'subject': 'Desktop review notes',
+          'preview': 'These messages are synthetic and stay on this device.',
+          'from': [
+            {'email': 'team@example.invalid', 'name': 'Hanasand Team'}
+          ],
+          'to': [
+            {'email': 'visual-review@example.invalid', 'name': 'You'}
+          ],
+          'isRead': true,
+          'receivedAt': '2026-12-27T15:40:00Z',
+        },
+      ];
+      return {
+        'actor': {'id': userId, 'canSend': true},
+        'mailboxAddress': 'visual-review@example.invalid',
+        'mailboxUser': query['mailboxUser'] ?? userId,
+        'selectedMailboxId': mailbox,
+        'mailboxes': [
+          {'id': 'inbox', 'name': 'Inbox', 'role': 'inbox'},
+          {'id': 'sent', 'name': 'Sent', 'role': 'sent'},
+        ],
+        'accessibleAccounts': const [],
+        'messages': mailbox == 'sent' ? const [] : messages,
+        'nextCursor': '',
+        'filters': const [],
+      };
+    }
+    if (path == 'mail/reminders') return const {'reminders': []};
+    if (path == 'support/tickets' || path == 'support/my-tickets') {
+      return const {'isSupport': false, 'tickets': []};
+    }
+    if (path == 'logs/search') return const {'rows': [], 'next_cursor': null};
+    if (path == 'logs/errors') return const {'errors': []};
+    if (path == 'cases/monitoring') return const {'items': []};
+    if (path == 'notes') return const [];
+    if (path == 'albums' || path.startsWith('files/user/')) return const [];
+    if (path.startsWith('projects/user/')) return const [];
+    if (path == 'organizations/visual-review-org/members') {
+      return {
+        'organization': {
+          'id': organization,
+          'lifecycleStatus': 'active',
+          'role': 'owner',
+        },
+        'members': [
+          {
+            'organizationId': organization,
+            'userId': userId,
+            'name': 'Visual Review',
+            'role': 'owner',
+            'status': 'active',
+          }
+        ],
+      };
+    }
+    if (path == 'organizations/visual-review-org/invites') {
+      return const {'invites': []};
+    }
+    if (path == 'organizations/visual-review-org/settings') {
+      return {
+        'organization': {
+          'id': organization,
+          'name': 'Visual Review',
+          'slug': 'visual-review',
+          'lifecycleStatus': 'active',
+          'role': 'owner',
+        },
+        'settings': {
+          'lifecycleStatus': 'active',
+          'retentionDays': 90,
+          'defaultWebhookPolicy': 'active_destinations',
+          'alertVisibilityPolicy': 'members',
+        },
+        'permissions': const {'canEdit': false, 'editableFields': []},
+      };
     }
     if (path == 'vms') {
       return [

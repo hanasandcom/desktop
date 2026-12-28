@@ -81,7 +81,9 @@ void main() {
     for (final entry in routes) {
       await tester.pumpWidget(DesktopApp(preferences,
           key: ValueKey(entry.key), visualReviewRoute: entry.key));
-      await tester.pumpAndSettle();
+      // Notes focuses its editor in the healthy empty state, which has a
+      // native caret blink and intentionally never settles completely.
+      await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(DesktopSidebar), findsOneWidget,
           reason: '${entry.key} must open inside the desktop shell');
     }
