@@ -65,6 +65,8 @@ struct Hanasand: App {
             "chat-tools-compact": .command,
             "top-mail": .mail,
             "mail-sent": .mail,
+            "mail-unread": .mail,
+            "mail-starred": .mail,
             "top-gallery": .images,
             "gallery-recent": .images,
             "gallery-favorites": .images,

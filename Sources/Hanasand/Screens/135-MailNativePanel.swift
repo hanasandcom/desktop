@@ -26,7 +26,15 @@ struct MailNativePanel: View {
     @State var confirmDiscard = false
     @State var sendError = ""
     @State var showAccountSetup = false
+    #if DEBUG
+    @State var quickFilter: MailQuickFilter = {
+        if CommandLine.arguments.contains("--hanasand-review-route=mail-unread") { return .unread }
+        if CommandLine.arguments.contains("--hanasand-review-route=mail-starred") { return .starred }
+        return .all
+    }()
+    #else
     @State var quickFilter = MailQuickFilter.all
+    #endif
     @FocusState var searchFocused: Bool
     @FocusState var listFocused: Bool
     @State var keyboardMessageID: String?

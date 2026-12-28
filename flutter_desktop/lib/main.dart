@@ -1303,6 +1303,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                             key: ValueKey(scope),
                                             child: MailPane(
                                                 session: s!,
+                                                reviewRoute:
+                                                    widget.visualReviewRoute,
                                                 target: mailTarget)),
                                         Destination.logs => LogPane(
                                             key: ValueKey((scope, feedRequest)),

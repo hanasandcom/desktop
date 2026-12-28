@@ -82,7 +82,7 @@ void main() {
     expect(routes.length, Destination.values.length);
     routes.addAll(Destination.visualReviewRoutes.entries.where((entry) =>
         entry.key.startsWith('gallery-') ||
-        entry.key == 'mail-sent' ||
+        entry.key.startsWith('mail-') ||
         entry.key.startsWith('contact') ||
         entry.key.startsWith('faq-') ||
         entry.key.startsWith('policy-')));
@@ -111,6 +111,8 @@ void main() {
         'policy-security' => 'Report a security issue',
         'top-mail' => 'Welcome to Hanasand',
         'mail-sent' => 'No messages',
+        'mail-unread' => 'Welcome to Hanasand',
+        'mail-starred' => 'No matching mail',
         'top-gallery' || 'gallery-recent' => 'No photos yet',
         'gallery-favorites' => 'No favorites yet',
         'gallery-images' => 'No images yet',

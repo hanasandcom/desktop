@@ -75,17 +75,24 @@ String _body(_Json message) {
 }
 
 class MailPane extends StatelessWidget {
-  const MailPane({super.key, required this.session, this.target});
+  const MailPane(
+      {super.key, required this.session, this.target, this.reviewRoute});
+  final String? reviewRoute;
   final _Json? target;
   final DesktopSession session;
 
   @override
-  Widget build(BuildContext context) =>
-      _Mailbox(key: ObjectKey(session), session: session, target: target);
+  Widget build(BuildContext context) => _Mailbox(
+      key: ObjectKey(session),
+      session: session,
+      target: target,
+      reviewRoute: reviewRoute);
 }
 
 class _Mailbox extends StatefulWidget {
-  const _Mailbox({super.key, required this.session, this.target});
+  const _Mailbox(
+      {super.key, required this.session, this.target, this.reviewRoute});
+  final String? reviewRoute;
   final _Json? target;
   final DesktopSession session;
 
@@ -162,6 +169,11 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _filter = switch (widget.reviewRoute) {
+      'mail-unread' => _Filter.unread,
+      'mail-starred' => _Filter.starred,
+      _ => _Filter.all,
+    };
     WidgetsBinding.instance.addObserver(this);
     if (widget.target == null) {
       _load();
@@ -772,12 +784,14 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
           visualDensity: VisualDensity.compact);
 
   String _stamp(_Json row) {
-    final time = DateTime.tryParse(_field(row, 'receivedAt'))?.toLocal();
-    if (time == null) return '';
+    final time = (DateTime.tryParse(_field(row, 'receivedAt')) ??
+            DateTime.tryParse(_field(row, 'sentAt')))
+        ?.toLocal();
+    if (time == null)
+      return tr('No timestamp', 'Ingen tidsangivelse', 'Sin fecha');
     final locale = MaterialLocalizations.of(context);
-    return DateUtils.isSameDay(time, DateTime.now())
-        ? locale.formatTimeOfDay(TimeOfDay.fromDateTime(time))
-        : locale.formatShortDate(time);
+    final clock = locale.formatTimeOfDay(TimeOfDay.fromDateTime(time));
+    return '${locale.formatShortDate(time)} $clock';
   }
 
   Widget _error(VoidCallback retry) => Center(
@@ -910,37 +924,103 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
             _writing ? null : () => _act('trash', _selected)),
       ]);
     }
+    void applyFilter(_Filter value) {
+      if (_filter == value) return;
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+      setState(() {
+        _filter = value;
+        _retainVisible();
+      });
+    }
+
     return Row(children: [
       _folderMenu(),
-      Expanded(
-          child: Tooltip(
-              message: _account,
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium))),
-      PopupMenuButton<_Filter>(
-        tooltip: tr('Filter', 'Filtrer', 'Filtrar'),
-        icon: DesktopIcon(_filter == _Filter.all
-            ? Icons.filter_list
-            : _filter == _Filter.unread
-                ? Icons.mark_email_unread_outlined
-                : Icons.star),
-        onSelected: (value) {
-          if (_scroll.hasClients) _scroll.jumpTo(0);
-          setState(() {
-            _filter = value;
-            _retainVisible();
-          });
-        },
-        itemBuilder: (context) => [
-          for (final value in _Filter.values)
-            CheckedPopupMenuItem(
-                value: value,
-                checked: _filter == value,
-                child: Text(filters[value.index]))
-        ],
-      ),
+      Expanded(child: LayoutBuilder(builder: (context, constraints) {
+        final theme = DesktopTheme.of(context);
+        final caption =
+            TextStyle(fontSize: 11, color: theme.text, letterSpacing: 0);
+        final heading =
+            caption.copyWith(fontSize: 13, fontWeight: FontWeight.w600);
+        double measure(String text, TextStyle style) {
+          final painter = TextPainter(
+              text: TextSpan(text: text, style: style),
+              textScaler: MediaQuery.textScalerOf(context),
+              textDirection: Directionality.of(context))
+            ..layout();
+          final width = painter.width.ceilToDouble();
+          painter.dispose();
+          return width;
+        }
+
+        final segment =
+            filters.map((text) => measure(text, caption)).reduce(max) + 12;
+        final width = segment * filters.length;
+        if (width > constraints.maxWidth) {
+          return Row(children: [
+            Expanded(
+                child: Tooltip(
+                    message: _account,
+                    child: Text(label,
+                        style: heading,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis))),
+            PopupMenuButton<_Filter>(
+              tooltip: tr('Filter', 'Filtrer', 'Filtrar'),
+              icon: DesktopIcon(_filter == _Filter.all
+                  ? Icons.filter_list
+                  : _filter == _Filter.unread
+                      ? Icons.mark_email_unread_outlined
+                      : Icons.star),
+              onSelected: applyFilter,
+              itemBuilder: (context) => [
+                for (final value in _Filter.values)
+                  CheckedPopupMenuItem(
+                      value: value,
+                      checked: _filter == value,
+                      child: Text(filters[value.index]))
+              ],
+            )
+          ]);
+        }
+        return Row(children: [
+          if (measure(label, heading) + 12 + width <= constraints.maxWidth)
+            Flexible(
+                child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Tooltip(
+                        message: _account,
+                        child: Text(label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: heading)))),
+          DecoratedBox(
+              decoration: BoxDecoration(
+                  color: theme.surfaceStrong,
+                  borderRadius: BorderRadius.circular(5)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (final value in _Filter.values)
+                  Semantics(
+                      selected: value == _filter,
+                      child: SizedBox(
+                          width: segment,
+                          child: TextButton(
+                              style: TextButton.styleFrom(
+                                  minimumSize: const Size(0, 18),
+                                  padding: EdgeInsets.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  foregroundColor: theme.text,
+                                  backgroundColor: value == _filter
+                                      ? theme.text.withValues(alpha: 0.24)
+                                      : Colors.transparent,
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(5))),
+                              onPressed: () => applyFilter(value),
+                              child: Text(filters[value.index],
+                                  style: caption, maxLines: 1))))
+              ]))
+        ]);
+      })),
       _icon(
           Icons.notifications_none,
           tr('Reminders', 'Påminnelser', 'Recordatorios'),
@@ -971,22 +1051,40 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     final id = row['id'] as String;
     final unread = row['isRead'] != true;
     final starred = row['isFlagged'] == true;
-    final sender = _address(row, 'from', name: true);
+    final from = _rows(row['from']).firstOrNull;
+    final name = from == null ? '' : _field(from, 'name').trim();
+    final email = from == null ? '' : _field(from, 'email');
+    final sender = name.isEmpty
+        ? email
+        : email.isEmpty
+            ? name
+            : '$name <$email>';
     final colors = Theme.of(context).colorScheme;
     final content =
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(
-            child: Text(sender.isEmpty ? '—' : sender,
+            child: Text(
+                sender.isEmpty
+                    ? tr('Unknown sender', 'Ukjent avsender',
+                        'Remitente desconocido')
+                    : sender,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontWeight: unread ? FontWeight.bold : FontWeight.w500))),
-        if (row['hasAttachment'] == true)
+        if (row['hasAttachment'] == true ||
+            _rows(row['attachments']).isNotEmpty)
           const Padding(
               padding: EdgeInsets.only(right: 6),
               child: DesktopIcon(Icons.attach_file, size: 14)),
-        Text(_stamp(row), style: Theme.of(context).textTheme.bodySmall),
+        ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 165),
+            child: Text(_stamp(row),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 11, color: DesktopTheme.of(context).textMuted))),
       ]),
       Text(_subject(row),
           maxLines: 1,

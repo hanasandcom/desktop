@@ -178,7 +178,10 @@ def main() -> int:
             ):
                 if scrolled in current and current[scrolled] == current.get(start):
                     raise ValueError(f"{name} did not scroll {start} in {root}")
+            if "mail-sent" in current and current["mail-sent"] == current.get("top-mail"):
+                raise ValueError(f"{name} did not leave Inbox for Sent in {root}")
             for family in (
+                ("top-mail", "mail-sent", "mail-unread", "mail-starred"),
                 ("top-chat", "chat-tools-expanded", "chat-tools-compact"),
                 ("contact", "contact-ready", "contact-sending", "contact-error", "contact-received"),
                 ("top-help", "faq-alerts", "faq-empty"),
@@ -192,8 +195,6 @@ def main() -> int:
                     if digest in seen:
                         raise ValueError(f"{name} repeated {seen[digest]} for {state} in {root}")
                     seen[digest] = state
-            if "mail-sent" in current and current["mail-sent"] == current.get("top-mail"):
-                raise ValueError(f"{name} did not leave Inbox for Sent in {root}")
             if "top-gallery" in current:
                 for state in current:
                     if state.startswith("gallery-") and current[state] == current["top-gallery"]:

@@ -138,6 +138,8 @@ enum Destination {
     'chat-tools-compact': chat,
     'top-mail': mail,
     'mail-sent': mail,
+    'mail-unread': mail,
+    'mail-starred': mail,
     'top-shared-album': sharedAlbum,
     'top-file-preview': cdnFile,
     'top-gallery': gallery,

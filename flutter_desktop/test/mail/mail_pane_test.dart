@@ -461,6 +461,32 @@ void main() {
     expect(find.text('First demo'), findsNothing);
   });
 
+  for (final width in [320.0, 760.0]) {
+    testWidgets('Mail filters at $width switch without refetching',
+        (tester) async {
+      final session = MailFixture();
+      await tester.pumpWidget(inbox(session, width: width));
+      await tester.pumpAndSettle();
+      expect(find.text('Alex <alex@example.invalid>'), findsWidgets);
+      final before = session.calls.length;
+      for (final label in ['Starred', 'Unread', 'All']) {
+        if (width == 320) {
+          await tester.tap(find.byTooltip('Filter'));
+          await tester.pumpAndSettle();
+        } else {
+          expect(find.byTooltip('Filter'), findsNothing);
+        }
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(find.text('First demo'),
+            label == 'Starred' ? findsNothing : findsOneWidget);
+        expect(find.text('No matching mail'),
+            label == 'Starred' ? findsOneWidget : findsNothing);
+        expect(session.calls.length, before);
+      }
+    });
+  }
+
   for (final language in ['nb', 'es']) {
     testWidgets('localized narrow inbox $language', (tester) async {
       final session = MailFixture();
