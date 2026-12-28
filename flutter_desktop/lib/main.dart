@@ -1047,6 +1047,12 @@ class _DesktopShellState extends State<DesktopShell> {
                                 return SidebarTooltips(
                                     child: ListView.builder(
                                   padding: EdgeInsets.zero,
+                                  // Keep the offscreen build-ahead small. The
+                                  // sidebar is short, and eagerly laying out
+                                  // several rows ahead adds work during wheel
+                                  // and trackpad scrolling without helping
+                                  // navigation reach its next item.
+                                  cacheExtent: 96,
                                   itemCount: rows.length,
                                   itemBuilder: (context, index) =>
                                       rows[index](context),

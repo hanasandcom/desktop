@@ -151,6 +151,7 @@ class _ChatTargetsState extends State<ChatTargets> {
               padding: const EdgeInsets.only(right: 12),
               controller: _scroll,
               primary: false,
+              cacheExtent: rowExtent,
               itemExtent: rowExtent,
               itemCount: rows.length,
               itemBuilder: (_, index) => _row(context, rows[index]),
