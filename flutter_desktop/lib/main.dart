@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'capture/launch_capture.dart';
 import 'auth/native_oauth.dart';
 import 'gallery/linked_files.dart';
@@ -22,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:app_links/app_links.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:url_launcher/url_launcher.dart';
 import 'documents/documents_pane.dart';
 import 'gallery/gallery_pane.dart';
@@ -112,8 +114,14 @@ class _DesktopAppState extends State<DesktopApp> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Hanasand',
-      builder: (context, child) =>
-          WindowsWindowChrome(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) {
+        final chrome = WindowsWindowChrome(
+          child: child ?? const SizedBox.shrink(),
+        );
+        return _visualReviewBuild
+            ? _VisualReviewScrollProbe(child: chrome)
+            : chrome;
+      },
       locale: Locale(language),
       supportedLocales: languages.keys.map((code) => Locale(code)),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -123,6 +131,93 @@ class _DesktopAppState extends State<DesktopApp> {
           visualReviewRoute: widget.visualReviewRoute),
     );
   }
+}
+
+/// Reports build and raster frame costs around native wheel input in review
+/// builds. This stays out of normal app builds and does not alter scrolling.
+class _VisualReviewScrollProbe extends StatefulWidget {
+  const _VisualReviewScrollProbe({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_VisualReviewScrollProbe> createState() =>
+      _VisualReviewScrollProbeState();
+}
+
+class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
+  final _buildUs = <int>[];
+  final _rasterUs = <int>[];
+  final _frameUs = <int>[];
+  Timer? _idle;
+  bool _recording = false;
+  double? _pointerX;
+
+  @override
+  void initState() {
+    super.initState();
+    SchedulerBinding.instance.addTimingsCallback(_onTimings);
+  }
+
+  @override
+  void dispose() {
+    _idle?.cancel();
+    SchedulerBinding.instance.removeTimingsCallback(_onTimings);
+    super.dispose();
+  }
+
+  void _onPointerSignal(ui.PointerSignalEvent event) {
+    if (event is! ui.PointerScrollEvent ||
+        (event.scrollDelta.dx == 0 && event.scrollDelta.dy == 0)) {
+      return;
+    }
+    if (!_recording) {
+      _recording = true;
+      _pointerX = event.position.dx;
+      _buildUs.clear();
+      _rasterUs.clear();
+      _frameUs.clear();
+    }
+    _idle?.cancel();
+    _idle = Timer(const Duration(milliseconds: 250), _finish);
+  }
+
+  void _onTimings(List<ui.FrameTiming> timings) {
+    if (!_recording) return;
+    for (final timing in timings) {
+      _buildUs.add(timing.buildDuration.inMicroseconds);
+      _rasterUs.add(timing.rasterDuration.inMicroseconds);
+      _frameUs.add(timing.totalSpan.inMicroseconds);
+    }
+  }
+
+  int _percentile(List<int> values, double percentile) {
+    if (values.isEmpty) return 0;
+    final sorted = List<int>.of(values)..sort();
+    return sorted[((sorted.length - 1) * percentile).round()];
+  }
+
+  void _finish() {
+    if (!_recording) return;
+    _recording = false;
+    final frameMax = _frameUs.isEmpty
+        ? 0
+        : _frameUs.reduce((a, b) => a > b ? a : b);
+    debugPrint(
+      'VISUAL_SCROLL_FRAME_TIMINGS frames=${_frameUs.length} '
+      'pointer_x=${_pointerX?.toStringAsFixed(0) ?? 'unknown'} '
+      'build_us_p50=${_percentile(_buildUs, .50)} '
+      'build_us_p95=${_percentile(_buildUs, .95)} '
+      'raster_us_p50=${_percentile(_rasterUs, .50)} '
+      'raster_us_p95=${_percentile(_rasterUs, .95)} '
+      'frame_us_p95=${_percentile(_frameUs, .95)} '
+      'frame_us_max=$frameMax',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Listener(onPointerSignal: _onPointerSignal, child: widget.child);
 }
 
 class DesktopShell extends StatefulWidget {
