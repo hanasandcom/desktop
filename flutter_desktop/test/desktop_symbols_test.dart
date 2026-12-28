@@ -8,6 +8,24 @@ import 'package:hanasand_desktop/destinations.dart';
 import 'package:pdf/pdf.dart' show TtfParser;
 
 void main() {
+  test(
+      'native symbol calls stay within the AppKit limit without losing variants',
+      () {
+    final runner =
+        File('macos/Runner/MainFlutterWindow.swift').readAsStringSync();
+    final limit = int.parse(
+        RegExp(r'names.count <= (\d+)').firstMatch(runner)!.group(1)!);
+    for (final names in [
+      DesktopIcon.requests,
+      {for (var i = 0; i < 513; i++) 'item-$i'}
+    ]) {
+      final batches = DesktopIcon.renderBatches(names);
+      expect(batches.expand((batch) => batch), orderedEquals(names));
+      expect(
+          batches.every((batch) => batch.isNotEmpty && batch.length <= limit),
+          isTrue);
+    }
+  });
   test('Swift destinations and native variants use the shared symbol registry',
       () {
     final swift = File('../Sources/Hanasand/Models/005-DesktopSection.swift')
@@ -31,7 +49,6 @@ void main() {
         expect(DesktopIcon.requests, contains('$key:$symbol'));
       }
     }
-    expect(DesktopIcon.requests.length, lessThanOrEqualTo(280));
     expect(DesktopIcon.requests, contains('13s:desktopcomputer'));
     expect(DesktopIcon.requests, contains('13s:server.rack'));
     for (final symbol in ['terminal', 'server.rack', 'play', 'stop']) {

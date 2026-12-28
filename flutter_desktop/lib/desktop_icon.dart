@@ -276,6 +276,14 @@ class DesktopIcon extends StatelessWidget {
           '12s:$symbol'
       };
   static final _images = <String, Uint8List>{};
+  // MainFlutterWindow rejects an entire render request above 256 names.
+  static Iterable<List<String>> renderBatches(Set<String> names) sync* {
+    final ordered = names.toList(growable: false);
+    for (var start = 0; start < ordered.length; start += 256) {
+      yield ordered.sublist(start, (start + 256).clamp(0, ordered.length));
+    }
+  }
+
   static Future<void> prepare() async {
     if (!Platform.isMacOS) {
       debugPrint(
@@ -283,9 +291,12 @@ class DesktopIcon extends StatelessWidget {
       return;
     }
     try {
-      final data = await const MethodChannel('com.hanasand.desktop/symbols')
-          .invokeMapMethod<String, Uint8List>('render', requests.toList());
-      if (data != null) _images.addAll(data);
+      const channel = MethodChannel('com.hanasand.desktop/symbols');
+      for (final batch in renderBatches(requests)) {
+        final data =
+            await channel.invokeMapMethod<String, Uint8List>('render', batch);
+        if (data != null) _images.addAll(data);
+      }
       final missing = requests.difference(_images.keys.toSet());
       if (missing.isNotEmpty)
         debugPrint(
