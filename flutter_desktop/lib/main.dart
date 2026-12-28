@@ -47,6 +47,7 @@ import 'destinations.dart';
 export 'destinations.dart' show Destination;
 
 part 'navigation.dart';
+part 'locale_flag.dart';
 part 'settings_view.dart';
 part 'sign_in_view.dart';
 part 'recovery_view.dart';
@@ -119,6 +120,26 @@ class DesktopApp extends StatefulWidget {
 class _DesktopAppState extends State<DesktopApp> {
   late String language = widget.preferences.getString('language') ?? 'en';
   late String palette = widget.preferences.getString('theme') ?? 'Obsidian';
+  @override
+  void initState() {
+    super.initState();
+    _syncWindowTheme();
+  }
+
+  Future<void> _syncWindowTheme() async {
+    if (!Platform.isMacOS) return;
+    final theme = palettes[palette] ?? palettes.values.first;
+    try {
+      await const MethodChannel('com.hanasand.desktop/appearance')
+          .invokeMethod<void>('setWindowTheme', {
+        'background': theme.background.toARGB32() & 0xffffff,
+        'light': theme.isLight,
+      });
+    } on MissingPluginException {
+      debugPrint('Native window appearance channel unavailable.');
+    }
+  }
+
   void change(String key, String value) {
     setState(() {
       if (key == 'theme') {
@@ -127,6 +148,7 @@ class _DesktopAppState extends State<DesktopApp> {
         language = value;
       }
     });
+    if (key == 'theme') _syncWindowTheme();
     widget.preferences.setString(key, value);
   }
 

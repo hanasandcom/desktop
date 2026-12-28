@@ -257,33 +257,36 @@ on run argv
   set targetPID to (item 1 of argv) as integer
   set expectedText to item 2 of argv
   tell application "System Events"
-    set targetProcess to first application process whose unix id is targetPID
     repeat 35 times
-      if exists window 1 of targetProcess then
-        try
-          set candidates to entire contents of window 1 of targetProcess
-          repeat with candidate in candidates
-            set candidateText to ""
-            try
-              set candidateText to (name of candidate) as text
-            end try
-            try
-              set candidateText to candidateText & " " & ((description of candidate) as text)
-            end try
-            try
-              set candidateText to candidateText & " " & ((value of candidate) as text)
-            end try
-            try
-              set candidateText to candidateText & " " & ((help of candidate) as text)
-            end try
-            try
-              set candidateText to candidateText & " " & ((title of candidate) as text)
-            end try
-            ignoring case
-              if candidateText contains expectedText then return "matched"
-            end ignoring
-          end repeat
-        end try
+      set matchesForPID to every application process whose unix id is targetPID
+      if (count of matchesForPID) > 0 then
+        set targetProcess to item 1 of matchesForPID
+        if exists window 1 of targetProcess then
+          try
+            set candidates to entire contents of window 1 of targetProcess
+            repeat with candidate in candidates
+              set candidateText to ""
+              try
+                set candidateText to (name of candidate) as text
+              end try
+              try
+                set candidateText to candidateText & " " & ((description of candidate) as text)
+              end try
+              try
+                set candidateText to candidateText & " " & ((value of candidate) as text)
+              end try
+              try
+                set candidateText to candidateText & " " & ((help of candidate) as text)
+              end try
+              try
+                set candidateText to candidateText & " " & ((title of candidate) as text)
+              end try
+              ignoring case
+                if candidateText contains expectedText then return "matched"
+              end ignoring
+            end repeat
+          end try
+        end if
       end if
       delay 0.2
     end repeat
@@ -573,7 +576,21 @@ capture_public_route() {
   shift 5
   : >"${log}"
   launch_app "${app_bin}" "${log}" "$@" || return 1
-  local pid="${CAPTURE_PID}"
+  local pid="${CAPTURE_PID}" id=""
+  # Direct Swift launches return a PID before WindowServer and System Events
+  # know about the process. Wait for this exact process's first app window.
+  for _ in {1..80}; do
+    kill -0 "$pid" 2>/dev/null || break
+    id="$(window_id "$pid" || true)"
+    [[ -n "$id" ]] && break
+    sleep 0.15
+  done
+  if [[ -z "$id" ]]; then
+    echo "$owner did not open a window for $state (pid $pid)" >&2
+    cat "$log" >&2
+    return 1
+  fi
+  activate_and_size "$pid"
   wait_for_visible_text "${pid}" "${expected}"
   capture_checked "${owner}" "${pid}" "${out}/${state}.png" "${log}"
   if cmp -s "${out}/sign-in.png" "${out}/${state}.png"; then

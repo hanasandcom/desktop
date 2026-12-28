@@ -22,6 +22,26 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    // Match the native title bar to the active Flutter palette without
+    // extending the toolbar under the window controls.
+    let chrome = FlutterMethodChannel(name: "com.hanasand.desktop/appearance",
+                                      binaryMessenger: flutterViewController.engine.binaryMessenger)
+    chrome.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "setWindowTheme",
+            let arguments = call.arguments as? [String: Any],
+            let light = arguments["light"] as? Bool,
+            let rgb = arguments["background"] as? Int else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      self?.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
+      self?.backgroundColor = NSColor(
+        srgbRed: CGFloat((rgb >> 16) & 255) / 255,
+        green: CGFloat((rgb >> 8) & 255) / 255,
+        blue: CGFloat(rgb & 255) / 255, alpha: 1)
+      result(nil)
+    }
+
     let symbols = FlutterMethodChannel(name: "com.hanasand.desktop/symbols",
                                        binaryMessenger: flutterViewController.engine.binaryMessenger)
     symbols.setMethodCallHandler { call, result in

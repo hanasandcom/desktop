@@ -130,21 +130,7 @@ class _SignedInSettings extends StatelessWidget {
                           context.tr('Language', 'Språk', 'Idioma'),
                           Wrap(spacing: 8, runSpacing: 6, children: [
                             for (final l in languages.entries)
-                              choice(
-                                  l.value,
-                                  Text(
-                                      const {
-                                        'en': '🇬🇧',
-                                        'es': '🇪🇸',
-                                        'nb': '🇳🇴'
-                                      }[l.key]!,
-                                      style: font(15, FontWeight.normal)
-                                          .copyWith(fontFamilyFallback: const [
-                                        "Apple Color Emoji",
-                                        "Segoe UI Emoji",
-                                        "Noto Color Emoji"
-                                      ])),
-                                  lang == l.key,
+                              choice(l.value, _LocaleFlag(l.key), lang == l.key,
                                   () => change('language', l.key),
                                   language: true)
                           ])),

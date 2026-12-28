@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:hanasand_desktop/documents/documents_pane.dart';
 import 'dart:async';
+import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:hanasand_desktop/desktop_sidebar.dart';
 import 'package:hanasand_desktop/desktop_theme.dart';
@@ -698,6 +699,40 @@ void main() {
         tester.widget<EditableText>(usernameEditor).focusNode.hasFocus, isTrue);
   });
 
+  testWidgets('Settings uses flag artwork on Windows and native flags on macOS',
+      (tester) async {
+    for (final platform in [
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+      TargetPlatform.linux
+    ]) {
+      await tester.pumpWidget(MaterialApp(
+          theme: ThemeData(platform: platform),
+          home: Scaffold(
+              body:
+                  Preferences('Light', (_, __) {}, LogoutFixture(), (_) {}))));
+      await tester.pumpAndSettle();
+      for (final entry
+          in const {'en': '🇬🇧', 'es': '🇪🇸', 'nb': '🇳🇴'}.entries) {
+        final flag = find.byKey(ValueKey('locale-flag-${entry.key}'));
+        expect(flag, findsOneWidget);
+        if (platform == TargetPlatform.windows) {
+          expect(find.descendant(of: flag, matching: find.byType(CustomPaint)),
+              findsOneWidget);
+          expect(tester.getSize(flag), const Size(18, 12));
+        } else {
+          expect(
+              tester
+                  .widget<Text>(find.descendant(
+                      of: flag, matching: find.text(entry.value)))
+                  .style
+                  ?.fontSize,
+              15);
+        }
+      }
+    }
+  });
+
   testWidgets('Sign out clears local state before remote confirmation',
       (tester) async {
     final fixture = LogoutFixture();
@@ -716,6 +751,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Signed out locally'), findsOneWidget);
   });
+
+  if (Platform.isMacOS) {
+    testWidgets('Mac title bar receives the initial and switched palette',
+        (tester) async {
+      const channel = MethodChannel('com.hanasand.desktop/appearance');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      SharedPreferences.setMockInitialValues({'theme': 'Graphite'});
+      await tester
+          .pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
+      await tester.pumpAndSettle();
+      expect(calls.single.method, 'setWindowTheme');
+      expect(calls.single.arguments, {'background': 0x101112, 'light': false});
+      final toggle = find.byTooltip('Theme: Graphite');
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(calls.last.arguments, {'background': 0xe3e5e7, 'light': true});
+    });
+  }
 
   testWidgets('Language and theme update the shell without signing in',
       (tester) async {
