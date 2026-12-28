@@ -133,7 +133,6 @@ class _GalleryImageState extends State<GalleryImage> {
         image: _originalImage,
         fit: BoxFit.contain,
         filterQuality: FilterQuality.medium,
-        gaplessPlayback: true,
       );
     }
     if (_bytes == null) {
