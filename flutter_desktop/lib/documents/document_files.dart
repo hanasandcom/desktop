@@ -20,7 +20,7 @@ const _types = XTypeGroup(
 /// Source documents stay alive until their final page leaves the draft.
 class DocumentPage {
   DocumentPage(this.name, this.source, this.index,
-      {this.sourceFolder, @visibleForTesting this.thumbnailRenderer});
+      {this.sourceFolder, this.thumbnailRenderer});
   final Uri? sourceFolder;
   @visibleForTesting
   final Future<Uint8List?> Function()? thumbnailRenderer;
@@ -66,8 +66,7 @@ class DocumentPage {
   }
 }
 
-/// Keep small rendered previews across lazy-grid remounts without allowing a
-/// long document to retain an unbounded number of decoded PDF page images.
+/// Keep rendered preview bytes across lazy-grid remounts with a fixed budget.
 class _DocumentThumbnailCache {
   static const _maxBytes = 16 * 1024 * 1024;
   static final _items = LinkedHashMap<DocumentPage, Uint8List>();
