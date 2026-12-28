@@ -465,6 +465,10 @@ launch_app() {
   # its real PID through System Events; keep the Swift reference on direct exec.
   if [[ "${app_bin}" == *.app/Contents/MacOS/* ]]; then
     local bundle="${app_bin%%.app/Contents/MacOS/*}.app" bundle_id="" app_pid=""
+    local -a scroll_log_args=()
+    if [[ "${review_route}" == "sidebar-wheel" || "${review_route}" == "top-help" ]]; then
+      scroll_log_args+=("--hanasand-review-scroll-log=${out}/${review_route}-scroll-timings.log")
+    fi
     if ! bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
       "${bundle}/Contents/Info.plist" 2>>"${log}")"; then
       echo "Could not read CFBundleIdentifier from ${bundle}" >&2
@@ -477,7 +481,7 @@ launch_app() {
     # reference, so disable that launch behavior in this capture-only process.
     shift 2
     if ! HANASAND_REVIEW_ROUTE="${review_route}" /usr/bin/open -na "${bundle}" --args --windowed \
-      "--hanasand-review-window-size=${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" "$@" >>"${log}" 2>&1; then
+      "--hanasand-review-window-size=${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" "$@" "${scroll_log_args[@]}" >>"${log}" 2>&1; then
       echo "LaunchServices could not open ${bundle}" >&2
       cat "${log}" >&2
       return 1
@@ -636,6 +640,15 @@ capture_native_wheel_state() {
   }
   printf 'NATIVE_WHEEL_SCROLL_PASS surface=%s platform=%s changed_pixels=%s\n' \
     "${state}" "${owner}" "${changed}"
+  if [[ "${owner}" == "Flutter macOS" ]]; then
+    local timing="" timing_log="${out}/${state}-scroll-timings.log"
+    timing="$(grep 'VISUAL_SCROLL_FRAME_TIMINGS ' "${timing_log}" | tail -n 1 || true)"
+    [[ -n "${timing}" ]] || {
+      echo "Scroll timing probe did not record frames for ${state} (${timing_log})" >&2
+      return 1
+    }
+    printf 'NATIVE_%s %s\n' "${state^^}" "${timing}"
+  fi
   kill "${pid}" >/dev/null 2>&1 || true
   wait "${pid}" >/dev/null 2>&1 || true
 }

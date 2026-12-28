@@ -48,7 +48,12 @@ start_app() {
     fi
   done
   local app_log="${OUT}/${review_route:-signed-out}-application.log"
-  HANASAND_REVIEW_ROUTE="${review_route}" "${APP}" "$@" >"${app_log}" 2>&1 &
+  local scroll_log="${OUT}/${review_route}-scroll-timings.log"
+  local -a app_args=("$@")
+  if [[ "${review_route}" == "sidebar-wheel" || "${review_route}" == "top-help" ]]; then
+    app_args+=("--hanasand-review-scroll-log=${scroll_log}")
+  fi
+  HANASAND_REVIEW_ROUTE="${review_route}" "${APP}" "${app_args[@]}" >"${app_log}" 2>&1 &
   APP_PID="$!"
   for _ in $(seq 1 100); do
     WINDOW_ID="$(wmctrl -lp | awk 'tolower($0) ~ /hanasand/ {print $1; exit}')"
@@ -64,6 +69,19 @@ start_app() {
   done
   echo "Hanasand window did not appear" >&2
   return 1
+}
+
+report_scroll_timings() {
+  local route="$1"
+  local log="${OUT}/${route}-scroll-timings.log"
+  local timing="" label="${route^^}"
+  label="${label//-/_}"
+  timing="$(grep 'VISUAL_SCROLL_FRAME_TIMINGS ' "${log}" | tail -n 1 || true)"
+  if [[ -z "${timing}" ]]; then
+    echo "Scroll timing probe did not record frames for ${route} (${log})" >&2
+    return 1
+  fi
+  printf 'NATIVE_%s %s\n' "${label}" "${timing}"
 }
 capture() {
   local name="$1"
@@ -211,6 +229,7 @@ awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 500) }' || {
   exit 1
 }
 printf 'NATIVE_WHEEL_SCROLL_PASS surface=sidebar platform=linux changed_pixels=%s\n' "${changed}"
+report_scroll_timings sidebar-wheel
 stop_app
 
 start_app "--hanasand-review-route=top-help"
@@ -229,6 +248,7 @@ awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 500) }' || {
   exit 1
 }
 printf 'NATIVE_WHEEL_SCROLL_PASS surface=content platform=linux changed_pixels=%s\n' "${changed}"
+report_scroll_timings top-help
 stop_app
 
 start_app "--hanasand-review-route=vm-inventory"

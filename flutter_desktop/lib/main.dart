@@ -75,6 +75,14 @@ String? resolveVisualReviewRoute({
   return null;
 }
 
+String? resolveVisualReviewScrollLog(List<String> executableArguments) {
+  const prefix = '--hanasand-review-scroll-log=';
+  for (final argument in executableArguments) {
+    if (argument.startsWith(prefix)) return argument.substring(prefix.length);
+  }
+  return null;
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await DesktopIcon.prepare();
@@ -83,14 +91,21 @@ Future<void> main() async {
     environment: Platform.environment,
     executableArguments: Platform.executableArguments,
   );
+  final visualReviewScrollLog = _visualReviewBuild
+      ? (Platform.environment['HANASAND_REVIEW_SCROLL_LOG'] ??
+          resolveVisualReviewScrollLog(Platform.executableArguments))
+      : null;
   runApp(DesktopApp(await SharedPreferences.getInstance(),
-      visualReviewRoute: visualReviewRoute));
+      visualReviewRoute: visualReviewRoute,
+      visualReviewScrollLog: visualReviewScrollLog));
 }
 
 class DesktopApp extends StatefulWidget {
-  const DesktopApp(this.preferences, {super.key, this.visualReviewRoute});
+  const DesktopApp(this.preferences,
+      {super.key, this.visualReviewRoute, this.visualReviewScrollLog});
   final SharedPreferences preferences;
   final String? visualReviewRoute;
+  final String? visualReviewScrollLog;
   @override
   State<DesktopApp> createState() => _DesktopAppState();
 }
@@ -119,7 +134,8 @@ class _DesktopAppState extends State<DesktopApp> {
           child: child ?? const SizedBox.shrink(),
         );
         return _visualReviewBuild
-            ? _VisualReviewScrollProbe(child: chrome)
+            ? _VisualReviewScrollProbe(
+                child: chrome, logPath: widget.visualReviewScrollLog)
             : chrome;
       },
       locale: Locale(language),
@@ -136,9 +152,10 @@ class _DesktopAppState extends State<DesktopApp> {
 /// Reports build and raster frame costs around native wheel input in review
 /// builds. This stays out of normal app builds and does not alter scrolling.
 class _VisualReviewScrollProbe extends StatefulWidget {
-  const _VisualReviewScrollProbe({required this.child});
+  const _VisualReviewScrollProbe({required this.child, this.logPath});
 
   final Widget child;
+  final String? logPath;
 
   @override
   State<_VisualReviewScrollProbe> createState() =>
@@ -209,7 +226,7 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
     final frameMax = _frameUs.isEmpty
         ? 0
         : _frameUs.reduce((a, b) => a > b ? a : b);
-    print(
+    final summary =
       'VISUAL_SCROLL_FRAME_TIMINGS frames=${_frameUs.length} '
       'viewport_x=${_viewportX?.toStringAsFixed(0) ?? 'unknown'} '
       'build_us_p50=${_percentile(_buildUs, .50)} '
@@ -217,8 +234,17 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
       'raster_us_p50=${_percentile(_rasterUs, .50)} '
       'raster_us_p95=${_percentile(_rasterUs, .95)} '
       'frame_us_p95=${_percentile(_frameUs, .95)} '
-      'frame_us_max=$frameMax',
-    );
+      'frame_us_max=$frameMax';
+    print(summary);
+    final logPath = widget.logPath;
+    if (logPath != null && logPath.isNotEmpty) {
+      try {
+        File(logPath).writeAsStringSync('$summary\n',
+            mode: FileMode.append, flush: true);
+      } on FileSystemException catch (error) {
+        stderr.writeln('Could not write review scroll timings: $error');
+      }
+    }
   }
 
   @override

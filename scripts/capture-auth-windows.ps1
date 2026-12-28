@@ -94,7 +94,24 @@ function Start-Hanasand([string[]]$Arguments = @(), [string]$ReviewRoute = '') {
   $previousRoute = [Environment]::GetEnvironmentVariable('HANASAND_REVIEW_ROUTE', 'Process')
   [Environment]::SetEnvironmentVariable('HANASAND_REVIEW_ROUTE', $ReviewRoute, 'Process')
   try {
-    $p = Start-Process -FilePath $appPath -WorkingDirectory (Split-Path $appPath) -ArgumentList $Arguments -PassThru
+    $startParameters = @{
+      FilePath = $appPath
+      WorkingDirectory = (Split-Path $appPath)
+      ArgumentList = $Arguments
+      PassThru = $true
+    }
+    if ($ReviewRoute -in @('sidebar-wheel', 'top-help')) {
+      $stdout = Join-Path $OutputDirectory "$ReviewRoute-application.log"
+      $stderr = Join-Path $OutputDirectory "$ReviewRoute-application-error.log"
+      $timings = Join-Path $OutputDirectory "$ReviewRoute-scroll-timings.log"
+      Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
+      Remove-Item -LiteralPath $timings -Force -ErrorAction SilentlyContinue
+      $Arguments += "--hanasand-review-scroll-log=`"$timings`""
+      $startParameters.ArgumentList = $Arguments
+      $startParameters.RedirectStandardOutput = $stdout
+      $startParameters.RedirectStandardError = $stderr
+    }
+    $p = Start-Process @startParameters
   } finally {
     [Environment]::SetEnvironmentVariable('HANASAND_REVIEW_ROUTE', $previousRoute, 'Process')
   }
@@ -234,6 +251,13 @@ function Test-RegionChanged([string]$Baseline, [string]$Candidate, [string]$Stat
   } finally { $before.Dispose(); $after.Dispose() }
 }
 
+function Write-ScrollTimings([string]$Route, [string]$State) {
+  $log = Join-Path $OutputDirectory "$Route-scroll-timings.log"
+  $timing = Get-Content -LiteralPath $log | Where-Object { $_ -like '*VISUAL_SCROLL_FRAME_TIMINGS *' } | Select-Object -Last 1
+  if (!$timing) { throw "Scroll timing probe did not record frames for $State ($log)" }
+  Write-Host "NATIVE_$($State.ToUpperInvariant().Replace('-', '_')) $timing"
+}
+
 $originalDisplay = Set-CaptureDisplay
 try {
   $process = Start-Hanasand
@@ -306,6 +330,7 @@ try {
     Send-Wheel $process 150 420
     Save-Window $process 'sidebar-wheel'
     Test-RegionChanged (Join-Path $OutputDirectory 'sidebar-wheel-before.png') (Join-Path $OutputDirectory 'sidebar-wheel.png') 'sidebar-wheel' 0 90 ([Math]::Min(360, $Width)) ([Math]::Max(1, $Height - 180))
+    Write-ScrollTimings 'sidebar-wheel' 'sidebar-wheel'
   } finally { Stop-Hanasand $process }
 
   $process = Start-Hanasand -Arguments @('--hanasand-review-route=top-help') -ReviewRoute 'top-help'
@@ -314,6 +339,7 @@ try {
     Send-Wheel $process ([int]($Width * 2 / 3)) ([int]($Height / 2))
     Save-Window $process 'content-wheel'
     Test-RegionChanged (Join-Path $OutputDirectory 'content-wheel-before.png') (Join-Path $OutputDirectory 'content-wheel.png') 'content-wheel' 360 90 ([Math]::Max(1, $Width - 360)) ([Math]::Max(1, $Height - 180))
+    Write-ScrollTimings 'top-help' 'content-wheel'
   } finally { Stop-Hanasand $process }
 
   Test-DistinctState (Join-Path $OutputDirectory 'vm-inventory.png') (Join-Path $OutputDirectory 'vm-inventory-scrolled.png') 'vm-inventory-scrolled-from-first-page'
