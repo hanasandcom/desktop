@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:hanasand_desktop/desktop_sidebar.dart';
 import 'package:hanasand_desktop/desktop_theme.dart';
+import 'package:hanasand_desktop/windows_window_chrome.dart';
 import 'package:hanasand_desktop/session.dart';
 import 'package:hanasand_desktop/public/help_pane.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -265,6 +266,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Service status'), findsOneWidget);
     expect(sidebarText('Service status'), findsOneWidget);
+  });
+
+  testWidgets('Windows header actions stay clear of native caption buttons',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1080, 752);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+
+    final preferences = await SharedPreferences.getInstance();
+    await tester.pumpWidget(MaterialApp(
+      theme: DesktopTheme.palettes['Obsidian']!.data
+          .copyWith(platform: TargetPlatform.windows),
+      home: WindowsWindowChrome(
+        child: DesktopShell(
+          'Obsidian',
+          (key, value) {},
+          preferences: preferences,
+          visualReviewRoute: 'top-infra',
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final minimize =
+        tester.getRect(find.byKey(const ValueKey('windows.window.minimize')));
+    final header =
+        tester.getRect(find.byKey(const ValueKey('desktop-page-header')));
+    final more = tester.getRect(find.byTooltip('More options'));
+    expect(header.right, 1080);
+    expect(minimize.left, 1080 - 138);
+    expect(more.right, lessThanOrEqualTo(minimize.left));
   });
 
   testWidgets('public deep-link review routes share the same sidebar shell',

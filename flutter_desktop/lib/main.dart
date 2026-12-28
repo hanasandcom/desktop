@@ -824,7 +824,13 @@ class _DesktopShellState extends State<DesktopShell> {
                         key: const ValueKey('desktop-page-header'),
                         height: 48,
                         color: style.commandBar,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        padding: EdgeInsets.only(
+                          left: 16,
+                          right: Theme.of(context).platform ==
+                                  TargetPlatform.windows
+                              ? 138
+                              : 16,
+                        ),
                         child: Row(
                           children: [
                             Text(
