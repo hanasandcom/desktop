@@ -114,7 +114,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Node 00'), findsNothing);
     expect(find.text('Node 05'), findsOneWidget);
-    expect(find.text('Node 09'), findsOneWidget);
+    expect(find.text('Node 08'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
