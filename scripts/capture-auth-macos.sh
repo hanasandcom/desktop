@@ -697,10 +697,21 @@ for item in \
   route="${item#*|}"
   route="${route%%|*}"
   expected="${item##*|}"
-  capture_native_wheel_state "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" \
-    "${state}" "${route}" "${expected}"
+  flutter_route="${route}"
+  if [[ "${state}" == "sidebar-wheel" ]]; then
+    flutter_route="sidebar-wheel"
+    if (( CAPTURE_HEIGHT > 800 )); then
+      echo "Swift sidebar-wheel is not applicable at ${CAPTURE_HEIGHT}px: the collapsed Swift sidebar fits this viewport."
+    else
+      capture_native_wheel_state "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" \
+        "${state}" "${route}" "${expected}"
+    fi
+  else
+    capture_native_wheel_state "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" \
+      "${state}" "${route}" "${expected}"
+  fi
   capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" \
-    "${OUT_DIR}/flutter-macos" "${state}" "${route}" "${expected}"
+    "${OUT_DIR}/flutter-macos" "${state}" "${flutter_route}" "${expected}"
 done
 
 for owner in swift flutter-macos; do
@@ -722,13 +733,18 @@ for owner in swift flutter-macos; do
   printf 'VM_TARGET_SCROLL_CHANGED_PIXELS platform=%s pixels=%s\n' "${owner}" "${changed}"
 done
 
+SWIFT_SIDEBAR_NOT_APPLICABLE=""
+if (( CAPTURE_HEIGHT > 800 )); then
+  SWIFT_SIDEBAR_NOT_APPLICABLE=', "sidebar-wheel": "The collapsed Swift sidebar fits this viewport and has no vertical scroll range."'
+fi
+
 cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": ${CAPTURE_WIDTH}, "height": ${CAPTURE_HEIGHT}},
   "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "gallery-scrolled", "top-infra", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-settings", "shared-album", "file-preview", "help", "service-status", "sidebar-wheel", "content-wheel", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
-  "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen.", "gallery-scrolled": "The safe Swift review fixture has no synthetic photo feed; capturing it would require reading private user Gallery data."}},
-  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "sidebar-wheel": "Native wheel events over the expanded sidebar; pixel changes are checked in the sidebar region.", "content-wheel": "Native wheel events over the long Help page; pixel changes are checked in page content.", "gallery-scrolled": "Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
+  "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen.", "gallery-scrolled": "The safe Swift review fixture has no synthetic photo feed; capturing it would require reading private user Gallery data."${SWIFT_SIDEBAR_NOT_APPLICABLE}}},
+  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "sidebar-wheel": "The Flutter visual fixture expands every sidebar category to force overflow before wheel input; Swift uses the real collapsed sidebar and is marked not applicable if its content fits.", "content-wheel": "Native wheel events over the long Help page; pixel changes are checked in page content.", "gallery-scrolled": "Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
   "images": [
     "swift/sign-in.png", "flutter-macos/sign-in.png",
     "flutter-macos/language-menu.png",

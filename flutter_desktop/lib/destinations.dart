@@ -139,6 +139,7 @@ enum Destination {
     'top-gallery': gallery,
     'gallery-scrolled': gallery,
     'top-infra': infra,
+    'sidebar-wheel': infra,
     'top-workspace': workspace,
     'top-updates': updates,
     'top-control': control,

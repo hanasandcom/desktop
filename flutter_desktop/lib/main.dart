@@ -236,6 +236,12 @@ class _DesktopShellState extends State<DesktopShell> {
     for (final group in _groups.entries) {
       if (group.value.contains(current)) collapsed.remove(group.key);
     }
+    if (_visualReviewBuild && widget.visualReviewRoute == 'sidebar-wheel') {
+      // The native wheel check must scroll real sidebar content at every
+      // viewport size. Expanding the review fixture makes the list overflow;
+      // ordinary launches retain the user's normal disclosure state.
+      collapsed.clear();
+    }
     stopListeningForCapture = listenForGlobalCapture(context, () => session);
   }
 
