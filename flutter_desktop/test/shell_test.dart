@@ -228,6 +228,7 @@ void main() {
           reason: 'Swift keeps $label in the primary sidebar while signed out');
     }
     await revealSidebarLabel('Tools');
+    await revealSidebarLabel('IDE');
     final toolsGroup = find.byKey(const ValueKey('sidebar-group-tools'));
     expect(toolsGroup, findsOneWidget);
     expect(
@@ -240,6 +241,7 @@ void main() {
       expect(sidebarText(group), findsOneWidget,
           reason: '$group should remain in the shared Swift sidebar');
     }
+    await revealSidebarLabel('Files');
     expect(
       tester.getSize(find.byKey(const ValueKey('sidebar-group-files'))).height,
       25,
@@ -250,7 +252,6 @@ void main() {
       26,
       reason: 'Swift navigation has 16pt scroll inset plus 10pt row inset',
     );
-    await revealSidebarLabel('Files');
     final fileGroup = find.byKey(const ValueKey('sidebar-group-files'));
     expect(
       tester
