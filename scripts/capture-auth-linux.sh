@@ -112,7 +112,7 @@ sleep 0.35
 capture language-menu
 menu_delta="$(compare -metric AE -crop "220x140+$((WIDTH / 2 - 110))+$(layout_y 550)" \
   "${OUT}/sign-in.png" "${OUT}/language-menu.png" null: 2>&1 || true)"
-[[ "${menu_delta}" =~ ^[0-9]+$ ]] && (( menu_delta > 500 )) || {
+awk -v value="${menu_delta}" 'BEGIN { exit !((value + 0) > 500) }' || {
   echo "Language popup did not visibly open (changed pixels: ${menu_delta})" >&2
   exit 1
 }
@@ -140,7 +140,7 @@ stop_app
 
 for state in sign-up recovery-code; do
   changed="$(compare -metric AE "${OUT}/sign-in.png" "${OUT}/${state}.png" null: 2>&1 || true)"
-  [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+  awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 1000) }' || {
     echo "${state} capture did not visibly differ from sign-in (changed pixels: ${changed})" >&2
     exit 1
   }
@@ -157,7 +157,7 @@ for state in \
   sleep 0.35
   capture "${state}"
   changed="$(compare -metric AE "${OUT}/sign-in.png" "${OUT}/${state}.png" null: 2>&1 || true)"
-  [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+  awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 1000) }' || {
     echo "Top-level destination did not visibly open: ${state} (changed pixels: ${changed})" >&2
     exit 1
   }
@@ -170,7 +170,7 @@ for state in shared-album file-preview help service-status; do
   sleep 0.7
   capture "${state}"
   changed="$(compare -metric AE "${OUT}/sign-in.png" "${OUT}/${state}.png" null: 2>&1 || true)"
-  [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+  awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 1000) }' || {
     echo "${state} review route did not visibly open (changed pixels: ${changed})" >&2
     exit 1
   }
@@ -182,7 +182,7 @@ start_app "--hanasand-review-route=vm-inventory"
 sleep 0.7
 capture vm-inventory
 changed="$(compare -metric AE "${OUT}/service-status.png" "${OUT}/vm-inventory.png" null: 2>&1 || true)"
-[[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 1000) }' || {
   echo "VM inventory review route did not visibly open (changed pixels: ${changed})" >&2
   exit 1
 }
@@ -193,7 +193,7 @@ start_app "--hanasand-review-route=vm-inventory-scrolled"
 sleep 0.7
 capture vm-inventory-scrolled
 changed="$(compare -metric AE "${OUT}/vm-inventory.png" "${OUT}/vm-inventory-scrolled.png" null: 2>&1 || true)"
-[[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 1000) }' || {
   echo "Scrolled VM inventory review state did not visibly change (changed pixels: ${changed})" >&2
   exit 1
 }
@@ -204,7 +204,7 @@ start_app "--hanasand-review-route=chat-vm-targets"
 sleep 0.7
 capture chat-vm-targets
 changed="$(compare -metric AE "${OUT}/vm-inventory.png" "${OUT}/chat-vm-targets.png" null: 2>&1 || true)"
-[[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 1000) }' || {
   echo "VM target list review route did not visibly open (changed pixels: ${changed})" >&2
   exit 1
 }
@@ -215,7 +215,7 @@ start_app "--hanasand-review-route=chat-vm-targets-scrolled"
 sleep 0.7
 capture chat-vm-targets-scrolled
 changed="$(compare -metric AE "${OUT}/chat-vm-targets.png" "${OUT}/chat-vm-targets-scrolled.png" null: 2>&1 || true)"
-[[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 1000) }' || {
   echo "Scrolled VM target review state did not visibly change (changed pixels: ${changed})" >&2
   exit 1
 }
