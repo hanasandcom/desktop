@@ -54,6 +54,25 @@ Widget _app(_Session session, {String lang = 'en'}) => MaterialApp(
     );
 
 void main() {
+  test('Recent groups mixed media by upload date and counts filtered files',
+      () async {
+    final session = _Session((_) async => [
+          {
+            ..._photo(1),
+            'uploaded_at': '2026-04-10',
+            'photo_taken_at': '2024-01-01'
+          },
+          {..._photo(2), 'type': 'video/mp4'},
+          {..._photo(3), 'type': 'application/pdf'},
+        ]);
+    final page = await GalleryLibrary(session).page(0, '', recent: true);
+    expect(session.pages.single['sort'], 'uploaded');
+    expect(session.pages.single.containsKey('media'), isFalse);
+    expect(page.photos.first.date?.year, 2026);
+    expect(page.photos.last.image, isFalse);
+    expect(page.photos.length, 2);
+    expect(page.consumed, 3);
+  });
   test(
       'video filter is explicit and only accepts video rows for the current account',
       () async {

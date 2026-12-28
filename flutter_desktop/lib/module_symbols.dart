@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 // Separate semantic keys for 170-DocumentWorkspace and the IDE task picker.
 final moduleSymbols = <IconData, String>{
+  Icons.grid_view_outlined: 'square.grid.2x2',
   Icons.remove: 'minus',
   Icons.crop_free: 'viewfinder',
   Icons.edit: 'pencil',

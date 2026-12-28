@@ -108,8 +108,14 @@ void main() {
       await t.pumpWidget(
           MaterialApp(home: Scaffold(body: GalleryPane(session: cdn))));
       await t.pumpAndSettle();
-      await t.tap(find.byTooltip('Photo actions'));
-      await t.pumpAndSettle();
+      if (width < 680) {
+        await t.tap(find.byTooltip('Photo actions'));
+        await t.pumpAndSettle();
+      } else {
+        expect(find.text('All photos'), findsOneWidget);
+        expect(find.text('Recent'), findsOneWidget);
+        expect(find.text('Images'), findsOneWidget);
+      }
       await t.tap(find.text('New album'));
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextFormField), 'Coast');

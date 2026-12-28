@@ -61,7 +61,10 @@ class GalleryPhoto {
 
   static GalleryPhoto decode(Object? raw, String owner) => _decode(raw, owner);
   static GalleryPhoto _decode(Object? raw, String owner,
-      {bool shared = false, bool trash = false, bool videos = false}) {
+      {bool shared = false,
+      bool trash = false,
+      bool recent = false,
+      bool videos = false}) {
     if (raw is! Map ||
         raw['type'] is! String ||
         (!trash &&
@@ -84,9 +87,11 @@ class GalleryPhoto {
       name is String ? name.trim() : '',
       trash
           ? date('deleted_at', 'deletedAt')
-          : date('photo_taken_at', 'photoTakenAt') ??
-              date('source_modified_at', 'sourceModifiedAt') ??
-              date('uploaded_at', 'uploadedAt'),
+          : recent
+              ? date('uploaded_at', 'uploadedAt')
+              : date('photo_taken_at', 'photoTakenAt') ??
+                  date('source_modified_at', 'sourceModifiedAt') ??
+                  date('uploaded_at', 'uploadedAt'),
       raw['owner'] == owner && raw['is_favorite'] == true,
       !trash && raw['owner'] == owner,
       trash,
@@ -113,15 +118,24 @@ class GalleryLibrary {
     return [for (final row in result) GalleryAlbum.decode(row, session.userId)];
   }
 
-  Future<({List<GalleryPhoto> photos, List<String> months, bool more})> page(
-      int offset, String search,
-      {bool favorites = false,
-      bool videos = false,
-      bool trash = false,
-      GalleryAlbum? album,
-      String month = ''}) async {
+  Future<
+          ({
+            List<GalleryPhoto> photos,
+            List<String> months,
+            bool more,
+            int consumed
+          })>
+      page(int offset, String search,
+          {bool favorites = false,
+          bool videos = false,
+          bool mixed = false,
+          bool recent = false,
+          bool trash = false,
+          GalleryAlbum? album,
+          String month = ''}) async {
     final owner = session.userId;
-    if (videos && (trash || favorites) ||
+    if (videos && (trash || favorites || mixed || recent) ||
+        (recent && (trash || favorites || album != null)) ||
         offset < 0 ||
         offset > 1000000 ||
         owner.isEmpty ||
@@ -142,7 +156,8 @@ class GalleryLibrary {
       'limit': '$pageSize',
       'offset': '$offset',
       'search': search.trim(),
-      if (!trash) 'media': videos ? 'videos' : 'images',
+      if (recent) 'sort': 'uploaded',
+      if (!trash && !mixed && !recent) 'media': videos ? 'videos' : 'images',
       if (favorites) 'favorites': 'true',
       if (month.isNotEmpty) 'month': month,
     });
@@ -171,12 +186,27 @@ class GalleryLibrary {
     }
     if (items is! List || items.length > pageSize)
       throw const FormatException();
+    final allMedia = mixed || recent;
+    bool video(Object? row) =>
+        row is Map &&
+        row['type'] is String &&
+        (row['type'] as String).startsWith('video/') &&
+        CdnPreview.media.contains(row['type']);
     final photos = [
       for (final row in items)
-        GalleryPhoto._decode(row, owner,
-            shared: album != null, trash: trash, videos: videos)
+        if (!allMedia ||
+            row is! Map ||
+            row['type'] is! String ||
+            GalleryPhoto._types.contains(row['type']) ||
+            video(row))
+          GalleryPhoto._decode(row, owner,
+              shared: album != null,
+              trash: trash,
+              recent: recent,
+              videos: videos || (allMedia && video(row)))
     ];
     return (
+      consumed: items.length,
       photos: photos,
       months: months.toList(),
       more: total == null
@@ -226,8 +256,8 @@ class GalleryLibrary {
       final oldest = _thumbnails.keys.first;
       final removed = _thumbnails.remove(oldest)!;
       _thumbnailBytes -= removed.length;
-      unawaited(ResizeImage.resizeIfNeeded(420, null, MemoryImage(removed))
-          .evict());
+      unawaited(
+          ResizeImage.resizeIfNeeded(420, null, MemoryImage(removed)).evict());
     }
   }
 

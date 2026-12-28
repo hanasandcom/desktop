@@ -55,7 +55,7 @@ class _LibraryViewState extends State<_LibraryView> {
   bool _hasMore = true;
   bool _fetching = false;
   bool _failed = false;
-  bool _favorites = false, _videos = false;
+  bool _favorites = false, _videos = false, _images = false, _recent = false;
   bool _trash = false, _writing = false, _albumError = false;
   GalleryPhoto? _confirm;
   GalleryAlbum? _album;
@@ -156,11 +156,15 @@ class _LibraryViewState extends State<_LibraryView> {
       {GalleryAlbum? album,
       bool favorites = false,
       bool trash = false,
+      bool images = false,
+      bool recent = false,
       bool videos = false}) {
     _input.clear();
     _album = album;
     _favorites = favorites;
     _videos = videos;
+    _recent = recent;
+    _images = images;
     _trash = trash;
     _months = [];
     _month = '';
@@ -203,6 +207,8 @@ class _LibraryViewState extends State<_LibraryView> {
       final result = await _library.page(start, _search,
           favorites: _favorites,
           videos: _videos,
+          recent: _recent,
+          mixed: !_videos && !_images && !_trash && _album == null,
           trash: _trash,
           album: _album,
           month: _month);
@@ -222,13 +228,19 @@ class _LibraryViewState extends State<_LibraryView> {
           if (_seen.add(photo.id)) _photos.add(photo);
         }
         // Offsets refer to the raw CDN page, including overlap on a moving feed.
-        _offset = start + page.length;
-        _hasMore =
-            result.more && _photos.length > oldLength && _offset <= 1000000;
+        _offset = start + result.consumed;
+        _hasMore = result.more &&
+            (page.isEmpty || _photos.length > oldLength) &&
+            _offset <= 1000000;
         _fetching = false;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        if (version != _version) return;
+        if (page.isEmpty && result.more) {
+          _load();
+          return;
+        }
         if (widget.reviewScrollToOlder &&
             !_visualReviewInitialScrollApplied &&
             _scroll.hasClients) {
@@ -296,56 +308,115 @@ class _LibraryViewState extends State<_LibraryView> {
               ? _tr('Favorites', 'Favoritter', 'Favoritos')
               : _videos
                   ? _tr('Videos', 'Videoer', 'Vídeos')
-                  : _tr('Photos', 'Bilder', 'Fotos'));
+                  : _recent
+                      ? _tr('Recent', 'Nylig', 'Recientes')
+                      : _images
+                          ? _tr('Images', 'Bilder', 'Imágenes')
+                          : _tr('Library', 'Bibliotek', 'Biblioteca'));
 
   Widget _sidebar() {
-    Widget entry(
-            String label, IconData icon, bool selected, VoidCallback open) =>
-        ListTile(
-            dense: true,
-            selected: selected,
-            leading: DesktopIcon(icon, size: 16),
-            minLeadingWidth: 20,
-            horizontalTitleGap: 8,
-            title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            onTap: open);
+    final theme = DesktopTheme.of(context);
+    Widget section(String label) => Padding(
+        padding: const EdgeInsets.only(top: 14, bottom: 9),
+        child: Text(label.toUpperCase(),
+            style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.8,
+                color: theme.textTertiary)));
+    Widget entry(String label, IconData icon, bool selected, VoidCallback open,
+        {bool create = false}) {
+      final color = selected ? theme.accent : theme.textSecondary;
+      return Padding(
+          padding: EdgeInsets.only(bottom: 6, top: create ? 4 : 0),
+          child: Semantics(
+              selected: selected,
+              button: true,
+              child: Material(
+                  color: selected ? theme.accentSoft : theme.cardRaised,
+                  shape: ContinuousRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  child: InkWell(
+                      onTap: open,
+                      child: Container(
+                          constraints:
+                              BoxConstraints(minHeight: create ? 34 : 29),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 7),
+                          child: Row(
+                              mainAxisAlignment: create
+                                  ? MainAxisAlignment.center
+                                  : MainAxisAlignment.start,
+                              children: [
+                                DesktopIcon(icon, size: 12, color: color),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                    child: Text(label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: selected || create
+                                                ? FontWeight.w500
+                                                : FontWeight.w400,
+                                            color: color)))
+                              ]))))));
+    }
+
     return ListView.builder(
-        primary: false,
-        padding: EdgeInsets.zero,
-        itemCount: 5 + _albums.length + (_albumError ? 1 : 0),
+        padding: const EdgeInsets.all(14),
+        itemCount: 10 + _albums.length + (_albumError ? 1 : 0),
         itemBuilder: (_, i) {
-          if (i == 0)
+          switch (i) {
+            case 0:
+              return section(_tr('Library', 'Bibliotek', 'Biblioteca'));
+            case 1:
+              return entry(
+                  _tr('All photos', 'Alle bilder', 'Todas las fotos'),
+                  Icons.grid_view_outlined,
+                  !_trash &&
+                      !_videos &&
+                      !_favorites &&
+                      !_recent &&
+                      !_images &&
+                      _album == null,
+                  () => _open());
+            case 2:
+              return entry(_tr('Recent', 'Nylig', 'Recientes'), Icons.schedule,
+                  _recent, () => _open(recent: true));
+            case 3:
+              return section(_tr('Collections', 'Samlinger', 'Colecciones'));
+            case 4:
+              return entry(
+                  _tr('Favorites', 'Favoritter', 'Favoritos'),
+                  Icons.favorite_border,
+                  _favorites,
+                  () => _open(favorites: true));
+            case 5:
+              return entry(_tr('Images', 'Bilder', 'Imágenes'),
+                  Icons.image_outlined, _images, () => _open(images: true));
+            case 6:
+              return entry(_tr('Videos', 'Videoer', 'Vídeos'),
+                  Icons.videocam_outlined, _videos, () => _open(videos: true));
+            case 7:
+              return entry(_tr('Trash', 'Papirkurv', 'Papelera'),
+                  Icons.delete_outline, _trash, () => _open(trash: true));
+            case 8:
+              return section(_tr('Albums', 'Album', 'Álbumes'));
+          }
+          if (i == 9 + _albums.length)
             return entry(
-                _tr('Photos', 'Bilder', 'Fotos'),
-                Icons.photo_library_outlined,
-                !_trash && !_videos && !_favorites && _album == null,
-                () => _open());
-          if (i == 1)
-            return entry(_tr('Videos', 'Videoer', 'Vídeos'),
-                Icons.videocam_outlined, _videos, () => _open(videos: true));
-          if (i == 2)
-            return entry(
-                _tr('Favorites', 'Favoritter', 'Favoritos'),
-                Icons.favorite_border,
-                _favorites,
-                () => _open(favorites: true));
-          if (i == 3)
-            return entry(_tr('Trash', 'Papirkurv', 'Papelera'),
-                Icons.delete_outline, _trash, () => _open(trash: true));
-          if (i == 4)
-            return _albums.isEmpty && !_albumError
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
-                    child: Text(_tr('Albums', 'Album', 'Álbumes'),
-                        style: Theme.of(context).textTheme.labelSmall));
-          if (i - 5 >= _albums.length)
+                _tr('New album', 'Nytt album', 'Nuevo álbum'), Icons.add, false,
+                () {
+              if (!_writing) _run('new', _album);
+            }, create: true);
+          if (i > 9 + _albums.length)
             return entry(
                 _tr('Retry albums', 'Last album på nytt', 'Reintentar álbumes'),
                 Icons.refresh,
                 false,
                 _loadAlbums);
-          final album = _albums[i - 5];
+          final album = _albums[i - 9];
           return entry(
               album.name,
               album.pinned
@@ -370,11 +441,21 @@ class _LibraryViewState extends State<_LibraryView> {
             if (_albums.contains(i)) _open(album: i);
             return;
           }
-          _open(favorites: i == -2, trash: i == -3, videos: i == -5);
+          _open(
+              favorites: i == -2,
+              trash: i == -3,
+              recent: i == -6,
+              images: i == -7,
+              videos: i == -5);
         },
         itemBuilder: (_) => [
           PopupMenuItem(
-              value: -1, child: Text(_tr('Photos', 'Bilder', 'Fotos'))),
+              value: -1,
+              child: Text(_tr('All photos', 'Alle bilder', 'Todas las fotos'))),
+          PopupMenuItem(
+              value: -6, child: Text(_tr('Recent', 'Nylig', 'Recientes'))),
+          PopupMenuItem(
+              value: -7, child: Text(_tr('Images', 'Bilder', 'Imágenes'))),
           PopupMenuItem(
               value: -5, child: Text(_tr('Videos', 'Videoer', 'Vídeos'))),
           PopupMenuItem(
@@ -397,6 +478,15 @@ class _LibraryViewState extends State<_LibraryView> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(children: [
           if (!wide) _collectionMenu(),
+          if (wide) ...[
+            Flexible(
+                child: Text(_collection,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 20, fontWeight: FontWeight.w600))),
+            const SizedBox(width: 10)
+          ],
           Expanded(
               child: TextField(
             controller: _input,
