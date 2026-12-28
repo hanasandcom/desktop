@@ -415,6 +415,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Browse public tools'));
     await tester.pumpAndSettle();
+    final sidebar = find.byType(DesktopSidebar);
+    Finder sidebarText(String label) =>
+        find.descendant(of: sidebar, matching: find.text(label));
 
     expect(find.byTooltip('Language'), findsOneWidget);
     await tester.tap(find.byTooltip('Language'));
@@ -424,12 +427,12 @@ void main() {
     }
     await tester.tap(find.text('Norsk'));
     await tester.pumpAndSettle();
-    expect(find.text('Filer'), findsOneWidget);
-    expect(find.text('Delt album'), findsNothing,
+    expect(sidebarText('Filer'), findsOneWidget);
+    expect(sidebarText('Delt album'), findsNothing,
         reason: 'public routes stay in the collapsed Files category');
-    await tester.tap(find.text('Filer'));
+    await tester.tap(sidebarText('Filer'));
     await tester.pumpAndSettle();
-    expect(find.text('Delt album'), findsOneWidget);
+    expect(sidebarText('Delt album'), findsOneWidget);
     expect(find.byType(DesktopSidebar), findsOneWidget,
         reason: 'changing language must keep the shared public sidebar');
   });
@@ -722,11 +725,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Ver herramientas públicas'));
     await tester.pumpAndSettle();
-    expect(find.text('Archivos'), findsOneWidget);
-    expect(find.text('Servidores'), findsOneWidget);
-    await tester.tap(find.text('Archivos'));
+    final sidebar = find.byType(DesktopSidebar);
+    Finder sidebarText(String label) =>
+        find.descendant(of: sidebar, matching: find.text(label));
+    expect(sidebarText('Archivos'), findsOneWidget);
+    expect(sidebarText('Servidores'), findsOneWidget);
+    await tester.tap(sidebarText('Archivos'));
     await tester.pumpAndSettle();
-    expect(find.text('Álbum compartido'), findsOneWidget,
+    expect(sidebarText('Álbum compartido'), findsOneWidget,
         reason: 'localized public routes remain inside their Swift category');
     expect(find.text('Buscar herramienta'), findsOneWidget);
     expect(prefs.getString('language'), 'es');
