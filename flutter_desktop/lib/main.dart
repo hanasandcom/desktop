@@ -221,8 +221,7 @@ class _DesktopShellState extends State<DesktopShell> {
       if (browsingPublicPages) {
         session = null;
       } else {
-        final reviewSession = DesktopSession.visualReview(
-            galleryScrolled: widget.visualReviewRoute == 'gallery-scrolled');
+        final reviewSession = DesktopSession.visualReview();
         session = switch (reviewPage) {
           Destination.logs => reviewSession.forOrganization(logsOrganization),
           Destination.team ||
@@ -1050,7 +1049,11 @@ class _DesktopShellState extends State<DesktopShell> {
                                                 previousDestination ??
                                                     Destination.explore)),
                                         Destination.gallery => GalleryPane(
-                                            key: ValueKey(scope), session: s!),
+                                            key: ValueKey(scope),
+                                            session: s!,
+                                            reviewScrollToOlder:
+                                                widget.visualReviewRoute ==
+                                                    'gallery-scrolled'),
                                         Destination.workspace => Workspaces(
                                             key: ValueKey(scope),
                                             session: s!,

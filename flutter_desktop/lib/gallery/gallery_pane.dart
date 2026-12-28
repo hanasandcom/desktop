@@ -21,17 +21,24 @@ import 'gallery_library.dart';
 part 'gallery_toolbar.dart';
 
 class GalleryPane extends StatelessWidget {
-  const GalleryPane({super.key, required this.session});
+  const GalleryPane(
+      {super.key, required this.session, this.reviewScrollToOlder = false});
   final DesktopSession session;
+  final bool reviewScrollToOlder;
 
   @override
   Widget build(BuildContext context) =>
-      _LibraryView(key: ObjectKey(session), session: session);
+      _LibraryView(
+          key: ObjectKey(session),
+          session: session,
+          reviewScrollToOlder: reviewScrollToOlder);
 }
 
 class _LibraryView extends StatefulWidget {
-  const _LibraryView({super.key, required this.session});
+  const _LibraryView(
+      {super.key, required this.session, required this.reviewScrollToOlder});
   final DesktopSession session;
+  final bool reviewScrollToOlder;
 
   @override
   State<_LibraryView> createState() => _LibraryViewState();
@@ -220,7 +227,7 @@ class _LibraryViewState extends State<_LibraryView> {
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (widget.session.visualReviewGalleryScrolled &&
+        if (widget.reviewScrollToOlder &&
             !_visualReviewInitialScrollApplied &&
             _scroll.hasClients) {
           _visualReviewInitialScrollApplied = true;
