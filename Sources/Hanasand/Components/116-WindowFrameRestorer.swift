@@ -107,6 +107,23 @@ struct WindowFrameRestorer: NSViewRepresentable {
             observers = []
             self.window = window
 
+            // The native comparison runs both apps at two exact window sizes.
+            // Keep the previous viewport and personal frame out of each run.
+            if !enterFullScreen,
+               let argument = CommandLine.arguments.first(where: { $0.hasPrefix("--review-window=") }),
+               let screen = window.screen ?? NSScreen.main {
+                let size = argument.dropFirst("--review-window=".count).split(separator: "x")
+                if size.count == 2, let width = Int(size[0]), let height = Int(size[1]),
+                   width >= 1080, height >= 720, CGFloat(width) <= screen.frame.width,
+                   CGFloat(height) <= screen.frame.height {
+                    let frame = NSRect(x: screen.visibleFrame.minX, y: screen.visibleFrame.maxY - CGFloat(height),
+                                       width: CGFloat(width), height: CGFloat(height))
+                    window.setFrame(frame, display: true)
+                    DispatchQueue.main.async { [weak window] in window?.setFrame(frame, display: true) }
+                    return
+                }
+            }
+
             if let saved = UserDefaults.standard.string(forKey: storageKey) {
                 let frame = NSRectFromString(saved)
                 let screenFrames = NSScreen.screens.map(\.visibleFrame)

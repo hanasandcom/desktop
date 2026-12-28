@@ -38,15 +38,19 @@ jobs:
           echo 'CODE_SIGNING_ALLOWED = NO' > "$RUNNER_TEMP/compile-only.xcconfig"
           XCODE_XCCONFIG_FILE="$RUNNER_TEMP/compile-only.xcconfig" \
             flutter build macos --release --no-pub --dart-define=HANASAND_VISUAL_REVIEW=true
+      - name: Ensure pixel comparison tool is available
+        run: command -v compare || brew install imagemagick
       - name: Capture native desktop review states
         run: |
-          bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/1080x752" 1080 752
-          bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/1512x948" 1512 948
+          bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/1080x752/macos" 1080 752
+          bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/1512x948/macos" 1512 948
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: desktop-captures-macos-${{ github.sha }}
-          path: ${{ runner.temp }}/auth-captures
+          path: |
+            ${{ runner.temp }}/auth-captures
+            !${{ runner.temp }}/auth-captures/**/clang-module-cache/**
           if-no-files-found: warn
           retention-days: 30
   linux:
@@ -136,7 +140,7 @@ jobs:
       - name: Install PDF assembly dependency
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends python3-pil
+          sudo apt-get install -y --no-install-recommends python3-pil python3-reportlab
       - uses: actions/download-artifact@v4
         with:
           name: desktop-captures-macos-${{ github.sha }}
@@ -151,7 +155,7 @@ jobs:
           path: ${{ runner.temp }}/comparison
       - name: Assemble partial desktop comparison
         run: |
-          python3 scripts/assemble-auth-matrix.py \
+          /usr/bin/python3 scripts/assemble-auth-matrix.py \
             "$RUNNER_TEMP/comparison/1080x752" \
             "$RUNNER_TEMP/comparison/1512x948" \
             "$RUNNER_TEMP/desktop-screenshot-matrix-partial.pdf"

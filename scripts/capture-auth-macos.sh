@@ -43,7 +43,8 @@ if command == "set" {
     let originX = arguments.count > 3 ? (Int(arguments[3]) ?? 40) : 40
     let originY = arguments.count > 4 ? (Int(arguments[4]) ?? 40) : 40
     let minimumWidth = requestedWidth + originX
-    let minimumHeight = requestedHeight + originY
+    // Leave space for the menu bar and Dock outside the requested frame.
+    let minimumHeight = requestedHeight + originY + 140
     guard let original = CGDisplayCopyDisplayMode(display) else {
         fputs("Could not read the original Mac display mode\n", stderr)
         exit(1)
@@ -389,7 +390,8 @@ capture_state() {
         rm -f "${capture_error}"
         local dimensions=""
         dimensions="$(sips -g pixelWidth -g pixelHeight "${path}" | awk '/pixelWidth/ {w=$2} /pixelHeight/ {h=$2} END {print w, h}')"
-        if [[ "${dimensions}" != "${CAPTURE_WIDTH} ${CAPTURE_HEIGHT}" ]]; then
+        if [[ "${dimensions}" != "${CAPTURE_WIDTH} ${CAPTURE_HEIGHT}" &&
+              "${dimensions}" != "$((CAPTURE_WIDTH * 2)) $((CAPTURE_HEIGHT * 2))" ]]; then
           echo "${owner} capture size was ${dimensions:-unknown}; expected ${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" >&2
           return 1
         fi
@@ -442,7 +444,7 @@ launch_app() {
     # compare a resizable app window at the same logical size as the Swift
     # reference, so disable that launch behavior in this capture-only process.
     shift 2
-    if ! HANASAND_REVIEW_ROUTE="${review_route}" /usr/bin/open -na "${bundle}" --args --windowed "$@" >>"${log}" 2>&1; then
+    if ! HANASAND_REVIEW_ROUTE="${review_route}" /usr/bin/open -na "${bundle}" --args --windowed "--review-window=${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" "$@" >>"${log}" 2>&1; then
       echo "LaunchServices could not open ${bundle}" >&2
       cat "${log}" >&2
       return 1
@@ -464,7 +466,7 @@ launch_app() {
     return 1
   fi
   shift 2
-  HANASAND_REVIEW_ROUTE="${review_route}" "${app_bin}" "$@" --windowed >"${log}" 2>&1 &
+  HANASAND_REVIEW_ROUTE="${review_route}" "${app_bin}" "$@" --windowed "--review-window=${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" >"${log}" 2>&1 &
   CAPTURE_PID="$!"
 }
 
@@ -472,15 +474,16 @@ capture_three_states() {
   local app_bin="$1" owner="$2" out="$3"
   local pid=""
   local log="${out}/application.log"
-  local review_args=()
+  # Bash 3.2 treats an empty array as unbound with nounset enabled.
+  set --
   if [[ "${owner}" == "Swift Hanasand" ]]; then
     # Avoid opening a real account session on the release station or reading
     # Keychain state. The DEBUG capture build exposes a local signed-out
     # fixture for deterministic review.
-    review_args=(--signed-out-review)
+    set -- --signed-out-review
   fi
   : >"${log}"
-  launch_app "${app_bin}" "${log}" "${review_args[@]}" || return 1
+  launch_app "${app_bin}" "${log}" "$@" || return 1
   pid="${CAPTURE_PID}"
   capture_checked "${owner}" "${pid}" "${out}/sign-in.png" "${log}"
   local menu_text=""
@@ -503,7 +506,7 @@ capture_three_states() {
     kill "${pid}" >/dev/null 2>&1 || true
     wait "${pid}" >/dev/null 2>&1 || true
     : >"${log}"
-    launch_app "${app_bin}" "${log}" "${review_args[@]}" || return 1
+    launch_app "${app_bin}" "${log}" "$@" || return 1
     pid="${CAPTURE_PID}"
   else
     echo "Swift signed-out flow has no language popup; PDF matrix will mark this state not applicable."
@@ -516,7 +519,7 @@ capture_three_states() {
   wait "${pid}" >/dev/null 2>&1 || true
 
   : >"${log}"
-  launch_app "${app_bin}" "${log}" "${review_args[@]}" || return 1
+  launch_app "${app_bin}" "${log}" "$@" || return 1
   pid="${CAPTURE_PID}"
   activate_auth_button "${pid}" "${owner}" "Create an account"
   sleep 0.8
@@ -525,7 +528,7 @@ capture_three_states() {
   wait "${pid}" >/dev/null 2>&1 || true
 
   : >"${log}"
-  launch_app "${app_bin}" "${log}" "${review_args[@]}" || return 1
+  launch_app "${app_bin}" "${log}" "$@" || return 1
   pid="${CAPTURE_PID}"
   activate_auth_button "${pid}" "${owner}" "Forgot password?"
   sleep 0.8

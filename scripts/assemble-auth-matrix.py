@@ -7,20 +7,23 @@ does not infer or claim that the manifests cover every screen in the app.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageCms
+from reportlab.lib.utils import ImageReader, simpleSplit
+from reportlab.pdfgen.canvas import Canvas
 
 
 PADDING = 24
-HEADER_HEIGHT = 58
-BACKGROUND = (16, 17, 16)
-PANEL_BACKGROUND = (24, 25, 24)
-TEXT = (239, 241, 237)
-MUTED = (157, 160, 155)
+HEADER_HEIGHT = 148
+BACKGROUND = "#101110"
+PANEL_BACKGROUND = "#181918"
+TEXT = "#eff1ed"
+MUTED = "#adb5ae"
 
 
 def read_manifest(path: Path) -> dict:
@@ -31,28 +34,16 @@ def read_manifest(path: Path) -> dict:
     return value
 
 
-def load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    candidates = (
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/System/Library/Fonts/Supplemental/Arial.ttf",
-        "C:/Windows/Fonts/arial.ttf",
-    )
-    for candidate in candidates:
-        if Path(candidate).is_file():
-            return ImageFont.truetype(candidate, size=size)
-    return ImageFont.load_default()
-
-
-def contain(path: Path, logical_size: tuple[int, int]) -> Image.Image:
+def native_image(path: Path, logical_size: tuple[int, int]) -> Image.Image:
     if not path.is_file() or path.stat().st_size == 0:
         raise FileNotFoundError(f"Missing native capture: {path}")
     with Image.open(path) as source:
         width, height = source.size
         scale_x = width / logical_size[0]
         scale_y = height / logical_size[1]
-        if abs(scale_x - scale_y) > 0.02:
+        if scale_x != scale_y or scale_x not in (1, 2):
             raise ValueError(
-                f"Screenshot aspect ratio does not match its logical viewport: {path} "
+                f"Screenshot scale does not match its logical viewport: {path} "
                 f"pixels={source.size} logical={logical_size}"
             )
         profile = source.info.get("icc_profile")
@@ -71,7 +62,7 @@ def contain(path: Path, logical_size: tuple[int, int]) -> Image.Image:
         else:
             # Flutter's Linux and Windows capture APIs emit untagged sRGB PNGs.
             image = source.convert("RGB")
-    return ImageOps.contain(image, logical_size, method=Image.Resampling.LANCZOS)
+    return image
 
 
 def manifest_size(manifest: dict, path: Path) -> tuple[int, int]:
@@ -91,9 +82,10 @@ def main() -> int:
         )
     roots = [Path(value) for value in sys.argv[1:-1]]
     output = Path(sys.argv[-1])
-    font = load_font(28)
-    small = load_font(20)
-    pages: list[Image.Image] = []
+    output.parent.mkdir(parents=True, exist_ok=True)
+    document = Canvas(str(output), pageCompression=1)
+    document.setTitle("Hanasand Desktop | Partial native comparison")
+    page_count = 0
     expected_states: list[str] | None = None
     for root in roots:
         mac_manifest = read_manifest(root / "macos" / "manifest.json")
@@ -102,7 +94,8 @@ def main() -> int:
         states = mac_manifest["states"]
         if states != linux_manifest["states"] or states != windows_manifest["states"]:
             raise ValueError(f"Native capture state lists differ in {root}")
-        if not states or any(not isinstance(state, str) or not state for state in states):
+        if (not states or any(not isinstance(state, str) or not state for state in states)
+                or len(set(states)) != len(states)):
             raise ValueError(f"Capture manifest has no valid states in {root}: {states!r}")
         if expected_states is None:
             expected_states = states
@@ -122,69 +115,70 @@ def main() -> int:
             ("Linux", root / "linux"),
             ("Windows", root / "windows"),
         )
+        fingerprints: dict[str, dict[str, bytes]] = {name: {} for name, _ in platform_roots}
         for state in states:
-            images: list[tuple[Image.Image | None, str | None]] = []
-            not_applicable = mac_manifest.get("not_applicable", {})
-            for platform, folder in platform_roots:
-                reason = None
-                if isinstance(not_applicable, dict):
-                    platform_states = not_applicable.get(platform.lower())
-                    if isinstance(platform_states, dict):
-                        value = platform_states.get(state)
-                        if isinstance(value, str) and value:
-                            reason = value
-                images.append((
-                    None if reason else contain(folder / f"{state}.png", panel_size),
-                    reason,
-                ))
-            page_width = PADDING * 5 + panel_size[0] * 4
-            page_height = PADDING * 2 + HEADER_HEIGHT + panel_size[1]
-            page = Image.new("RGB", (page_width, page_height), BACKGROUND)
-            draw = ImageDraw.Draw(page)
-            draw.text(
-                (PADDING, 10),
-                f"Desktop comparison · captured state · {state} · {panel_size[0]}×{panel_size[1]}",
-                font=font,
-                fill=TEXT,
-            )
+            # Keep native image pixels and searchable headings. The previous
+            # raster-page list retained every uncompressed page until save.
+            page_count += 1
+            width, height = panel_size
+            page_width = PADDING * 5 + width * 4
+            page_height = PADDING + HEADER_HEIGHT + height
+            document.setPageSize((page_width, page_height))
+            document.setFillColor(BACKGROUND)
+            document.rect(0, 0, page_width, page_height, fill=1, stroke=0)
+            title = state.removeprefix("top-").replace("-", " ").capitalize()
+            viewport = f"{width} × {height}"
+            key = f"screen-{page_count}"
+            document.bookmarkPage(key)
+            document.addOutlineEntry(f"{title} | {viewport}", key)
+            document.setFillColor(TEXT)
+            document.setFont("Helvetica-Bold", 36)
+            document.drawString(PADDING, page_height - 48, title)
+            document.setFont("Helvetica", 22)
+            document.setFillColor(MUTED)
+            document.drawRightString(page_width - PADDING, page_height - 46,
+                                     f"Partial comparison   /   {viewport}   /   {page_count:03}")
             note = mac_manifest.get("state_notes", {}).get(state)
-            if isinstance(note, str) and note:
-                draw.text((PADDING, 42), note, font=small, fill=MUTED)
-            y = PADDING + HEADER_HEIGHT
-            for index, (name, _) in enumerate(platform_roots):
-                x = PADDING + index * (panel_size[0] + PADDING)
-                draw.text((x + 4, PADDING), name, font=small, fill=MUTED)
-                image, reason = images[index]
-                panel = Image.new("RGB", panel_size, PANEL_BACKGROUND)
-                if image is None:
-                    assert reason is not None
-                    message = "Not present in this Swift state\n\n" + reason
-                    panel_draw = ImageDraw.Draw(panel)
-                    bounds = panel_draw.multiline_textbbox(
-                        (0, 0), message, font=small, spacing=8, align="center"
-                    )
-                    text_width = bounds[2] - bounds[0]
-                    text_height = bounds[3] - bounds[1]
-                    panel_draw.multiline_text(
-                        ((panel_size[0] - text_width) / 2,
-                         (panel_size[1] - text_height) / 2),
-                        message,
-                        font=small,
-                        fill=MUTED,
-                        spacing=8,
-                        align="center",
-                    )
-                else:
-                    panel.paste(image, (0, 0))
-                page.paste(panel, (x, y))
-            pages.append(page)
-
-    output.parent.mkdir(parents=True, exist_ok=True)
-    pages[0].save(output, "PDF", resolution=120, save_all=True,
-                  append_images=pages[1:])
+            if note:
+                document.setFont("Helvetica", 20)
+                document.drawString(PADDING, page_height - 82, note)
+            exceptions = mac_manifest.get("not_applicable", {})
+            for index, (name, folder) in enumerate(platform_roots):
+                x = PADDING + index * (width + PADDING)
+                document.setFont("Helvetica-Bold", 26)
+                document.setFillColor(TEXT)
+                document.drawString(x, height + PADDING + 16, name)
+                reason = exceptions.get(name.lower(), {}).get(state)
+                if reason:
+                    document.setFillColor(PANEL_BACKGROUND)
+                    document.rect(x, PADDING, width, height, fill=1, stroke=0)
+                    document.setFillColor(MUTED)
+                    document.setFont("Helvetica", 24)
+                    lines = simpleSplit(reason, "Helvetica", 24, width - 80)
+                    for line_index, line in enumerate(lines):
+                        y = PADDING + height / 2 + (len(lines) - 1) * 16 - line_index * 32
+                        document.drawCentredString(x + width / 2, y, line)
+                    continue
+                with native_image(folder / f"{state}.png", panel_size) as image:
+                    fingerprints[name][state] = hashlib.sha256(image.tobytes()).digest()
+                    document.drawImage(ImageReader(image), x, PADDING, width, height)
+            document.showPage()
+        # Identical individual screens are possible. A whole duplicated
+        # platform set needs provenance review before it can be used.
+        for index, (name, _) in enumerate(platform_roots):
+            current = fingerprints[name]
+            for other, _ in platform_roots[:index]:
+                common = current.keys() & fingerprints[other].keys()
+                if len(common) >= 3 and all(current[k] == fingerprints[other][k] for k in common):
+                    raise ValueError(f"Identical capture sets for {name} and {other} in {root}")
+            if "top-gallery" in current:
+                for state in current:
+                    if state.startswith("gallery-") and current[state] == current["top-gallery"]:
+                        raise ValueError(f"{name} did not leave All photos for {state} in {root}")
+    document.save()
     print(
         f"DESKTOP_MATRIX_PDF_OK captured_states={len(expected_states or [])} "
-        f"viewports={len(roots)} pages={len(pages)} output={output}"
+        f"viewports={len(roots)} pages={page_count} output={output}"
     )
     return 0
 
