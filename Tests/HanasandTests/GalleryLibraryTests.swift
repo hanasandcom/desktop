@@ -17,12 +17,20 @@ final class GalleryLibraryTests: XCTestCase {
             contentHeight: 420, viewportHeight: 700
         ))
         XCTAssertFalse(GalleryLibraryPaginationPolicy.shouldLoadMore(
+            hasMore: true, isLoading: false, isLoadingMore: true, hasError: false,
+            contentHeight: 420, viewportHeight: 700
+        ))
+        XCTAssertFalse(GalleryLibraryPaginationPolicy.shouldLoadMore(
             hasMore: true, isLoading: false, isLoadingMore: false, hasError: true,
             contentHeight: 420, viewportHeight: 700
         ))
         XCTAssertFalse(GalleryLibraryPaginationPolicy.shouldLoadMore(
             hasMore: false, isLoading: false, isLoadingMore: false, hasError: false,
             contentHeight: 420, viewportHeight: 700
+        ))
+        XCTAssertFalse(GalleryLibraryPaginationPolicy.shouldLoadMore(
+            hasMore: true, isLoading: false, isLoadingMore: false, hasError: false,
+            contentHeight: 420, viewportHeight: 0
         ))
     }
 
