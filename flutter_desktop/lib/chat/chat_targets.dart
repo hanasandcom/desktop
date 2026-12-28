@@ -171,11 +171,6 @@ class _ChatTargetsState extends State<ChatTargets> {
         !host && row['canManage'] == true && widget.manage != null;
     final palette = DesktopTheme.of(context);
     final stateColor = isRunning ? palette.success : palette.danger;
-    final cpu = row['cpu'] as String?;
-    final memory = row['memory'] as String?;
-    final organization = row['organization'] as String?;
-    final owner = row['owner'] as String?;
-    final hasOwnerLine = organization != null || owner != null;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Container(
@@ -199,100 +194,33 @@ class _ChatTargetsState extends State<ChatTargets> {
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(name,
-                          style:
-                              Theme.of(context).textTheme.labelLarge?.copyWith(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 0,
-                                    height: 1.2,
-                                    color: palette.text,
-                                  ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
-                    ),
-                    if (cpu != null) ...[
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: _resourceBadge(
-                            context,
-                            icon: Icons.memory,
-                            value: '$cpu CPU',
-                            color: palette.success,
-                          ),
-                        ),
+                Text(
+                  name,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0,
+                        height: 1.2,
+                        color: palette.text,
                       ),
-                    ],
-                    if (memory != null) ...[
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: _resourceBadge(
-                            context,
-                            icon: Icons.sd_storage,
-                            value: memory,
-                            color: palette.success,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
-                if (hasOwnerLine)
-                  Row(
-                    children: [
-                      if (owner != null) ...[
-                        Tooltip(
-                          message: context.tr('Owner', 'Eier', 'Propietario'),
-                          child: DesktopIcon(Icons.person_outline,
-                              size: 13, color: palette.textSoft),
-                        ),
-                        const SizedBox(width: 5),
-                      ],
-                      Expanded(
-                        child: Text(
-                          [
-                            if (organization != null) organization,
-                            if (organization != null && owner != null) ' · ',
-                            if (owner != null) owner,
-                          ].join(),
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                    letterSpacing: 0,
-                                    height: 1.2,
-                                    color: palette.textSoft,
-                                  ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                Text(
+                  rawState == null
+                      ? (row['type'] as String).toUpperCase()
+                      : '${(row['type'] as String).toUpperCase()} · $rawState',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0,
+                        height: 1.2,
+                        color: palette.textSoft,
                       ),
-                    ],
-                  )
-                else
-                  Text(
-                      rawState == null
-                          ? (row['type'] as String).toUpperCase()
-                          : '${(row['type'] as String).toUpperCase()} · $rawState',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            letterSpacing: 0,
-                            height: 1.2,
-                            color: palette.textSoft,
-                          ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ),
           ),
@@ -301,7 +229,7 @@ class _ChatTargetsState extends State<ChatTargets> {
               context,
               tooltip: context.tr('Open $name', 'Åpne $name', 'Abrir $name'),
               icon: host ? Icons.dns_outlined : Icons.terminal,
-              color: palette.textMuted,
+              color: palette.textSecondary,
               onPressed: widget.openTarget != null
                   ? () => widget.openTarget!(row['id'])
                   : widget.open,
@@ -323,36 +251,6 @@ class _ChatTargetsState extends State<ChatTargets> {
       ),
     );
   }
-
-  Widget _resourceBadge(BuildContext context,
-          {required IconData icon,
-          required String value,
-          required Color color}) =>
-      Tooltip(
-        message: value,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: .10),
-            border: Border.all(color: color.withValues(alpha: .42)),
-            borderRadius: BorderRadius.circular(7),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DesktopIcon(icon, size: 12, color: color),
-              const SizedBox(width: 4),
-              Text(value,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    height: 1,
-                  )),
-            ],
-          ),
-        ),
-      );
 
   Widget _targetControl(BuildContext context,
           {required String tooltip,

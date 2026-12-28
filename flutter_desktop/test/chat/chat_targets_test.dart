@@ -246,7 +246,7 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('VM results show resource and owner details in five-row cards',
+  testWidgets('VM result cards match Swift identity and status content',
       (t) async {
     await t.pumpWidget(MaterialApp(
         home: Scaffold(
@@ -271,18 +271,23 @@ void main() {
                   },
                 ], openTarget: (_) {}, manage: (_) {})))));
     await t.pumpAndSettle();
-    expect(find.text('1 CPU'), findsOneWidget);
-    expect(find.text('1 GiB'), findsOneWidget);
-    expect(find.text('2 CPU'), findsOneWidget);
-    expect(find.text('8 GiB'), findsOneWidget);
-    expect(find.text('Hanasand · eirikhanasand'), findsOneWidget);
-    expect(find.text('Hanasand · another-user'), findsOneWidget);
+    // Swift's AIResultTargetCard in 227-AIMessageBubble.swift shows the
+    // resource and ownership details in the VM workspace, not in chat results.
+    expect(find.text('Build VM'), findsOneWidget);
+    expect(find.text('VM · running'), findsNWidgets(2));
+    expect(find.text('1 CPU'), findsNothing);
+    expect(find.text('1 GiB'), findsNothing);
+    expect(find.text('2 CPU'), findsNothing);
+    expect(find.text('8 GiB'), findsNothing);
+    expect(find.text('Hanasand · eirikhanasand'), findsNothing);
+    expect(find.text('Hanasand · another-user'), findsNothing);
     expect(find.byTooltip('Open Build VM'), findsOneWidget);
     expect(find.byTooltip('Power options for Build VM'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('resource badges fit narrow cards with long VM names', (t) async {
+  testWidgets('long VM names stay contained in narrow chat result cards',
+      (t) async {
     await t.pumpWidget(MaterialApp(
         home: Scaffold(
             body: SizedBox(
@@ -298,8 +303,9 @@ void main() {
                   }
                 ], openTarget: (_) {}, manage: (_) {})))));
     await t.pumpAndSettle();
-    expect(find.text('2 CPU'), findsOneWidget);
-    expect(find.text('8 GiB'), findsOneWidget);
+    expect(find.text('2 CPU'), findsNothing);
+    expect(find.text('8 GiB'), findsNothing);
+    expect(find.text('VM · running'), findsOneWidget);
     expect(find.byTooltip('Open very-long-machine-name-with-resources'),
         findsOneWidget);
     expect(t.takeException(), isNull);
