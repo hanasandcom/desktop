@@ -209,6 +209,13 @@ void main() {
     final sidebar = find.byType(DesktopSidebar);
     Finder sidebarText(String label) =>
         find.descendant(of: sidebar, matching: find.text(label));
+    final sidebarList =
+        find.descendant(of: sidebar, matching: find.byType(ListView));
+    Future<void> revealSidebarLabel(String label) async {
+      await tester.scrollUntilVisible(sidebarText(label), 90,
+          scrollable: sidebarList);
+      await tester.pumpAndSettle();
+    }
     for (final label in [
       'Chat',
       'Mail',
@@ -220,6 +227,7 @@ void main() {
       expect(sidebarText(label), findsOneWidget,
           reason: 'Swift keeps $label in the primary sidebar while signed out');
     }
+    await revealSidebarLabel('Tools');
     final toolsGroup = find.byKey(const ValueKey('sidebar-group-tools'));
     expect(toolsGroup, findsOneWidget);
     expect(
@@ -228,6 +236,7 @@ void main() {
       reason: 'Swift places IDE inside the Tools disclosure group',
     );
     for (final group in ['Tools', 'Files', 'Servers', 'Shortcuts']) {
+      await revealSidebarLabel(group);
       expect(sidebarText(group), findsOneWidget,
           reason: '$group should remain in the shared Swift sidebar');
     }
@@ -241,6 +250,7 @@ void main() {
       26,
       reason: 'Swift navigation has 16pt scroll inset plus 10pt row inset',
     );
+    await revealSidebarLabel('Files');
     final fileGroup = find.byKey(const ValueKey('sidebar-group-files'));
     expect(
       tester
@@ -273,7 +283,7 @@ void main() {
     // shared sidebar and page header mounted while switching destinations.
     Future<void> openGroup(String group) async {
       final label = find.descendant(of: sidebar, matching: find.text(group));
-      await tester.ensureVisible(label);
+      await tester.scrollUntilVisible(label, 90, scrollable: sidebarList);
       await tester.pumpAndSettle();
       await tester.tap(label);
       await tester.pumpAndSettle();
@@ -281,6 +291,7 @@ void main() {
 
     await openGroup('Files');
     for (final page in ['Shared album', 'File preview']) {
+      await revealSidebarLabel(page);
       await tester.tap(find.byTooltip(page));
       await tester.pumpAndSettle();
       if (page == 'Shared album') {
@@ -314,6 +325,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Service status'), findsOneWidget);
     expect(sidebarText('Service status'), findsOneWidget);
+    await revealSidebarLabel('Chat');
     await tester.tap(find.byTooltip('Chat'));
     await tester.pumpAndSettle();
     expect(find.byType(DesktopShell), findsNothing,
@@ -422,10 +434,18 @@ void main() {
     }
     await tester.tap(find.text('Norsk'));
     await tester.pumpAndSettle();
+    final sidebarList = find.descendant(
+        of: find.byType(DesktopSidebar), matching: find.byType(ListView));
+    await tester.scrollUntilVisible(find.text('Filer'), 90,
+        scrollable: sidebarList);
+    await tester.pumpAndSettle();
     expect(find.text('Filer'), findsOneWidget);
     expect(find.text('Delt album'), findsNothing,
         reason: 'public routes stay in the collapsed Files category');
     await tester.tap(find.text('Filer'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Delt album'), 90,
+        scrollable: sidebarList);
     await tester.pumpAndSettle();
     expect(find.text('Delt album'), findsOneWidget);
     expect(find.byType(DesktopSidebar), findsOneWidget,
@@ -716,9 +736,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Ver herramientas públicas'));
     await tester.pumpAndSettle();
+    final sidebarList = find.descendant(
+        of: find.byType(DesktopSidebar), matching: find.byType(ListView));
+    await tester.scrollUntilVisible(find.text('Archivos'), 90,
+        scrollable: sidebarList);
+    await tester.pumpAndSettle();
     expect(find.text('Archivos'), findsOneWidget);
     expect(find.text('Servidores'), findsOneWidget);
     await tester.tap(find.text('Archivos'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Álbum compartido'), 90,
+        scrollable: sidebarList);
     await tester.pumpAndSettle();
     expect(find.text('Álbum compartido'), findsOneWidget,
         reason: 'localized public routes remain inside their Swift category');
