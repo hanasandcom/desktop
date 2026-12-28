@@ -5,7 +5,16 @@ APP="${HANASAND_FLUTTER_BIN:-$PWD/build/linux/x64/release/bundle/hanasand_deskto
 OUT="${1:?output directory required}"
 WIDTH="${2:-1080}"
 HEIGHT="${3:-752}"
-scale_y() { awk -v value="$1" -v height="${HEIGHT}" 'BEGIN { printf "%d", value * height / 752 }'; }
+# The auth surface is vertically centered and adds a capped top inset; its
+# controls do not scale linearly with window height. Preserve the measured
+# 752-point coordinates and translate them by the actual centering delta.
+layout_y() {
+  awk -v value="$1" -v height="${HEIGHT}" 'BEGIN {
+    baseInset = (752 - 600); if (baseInset > 152) baseInset = 152; baseInset *= .87;
+    inset = (height - 600); if (inset < 0) inset = 0; if (inset > 152) inset = 152; inset *= .87;
+    printf "%d", value + (height - 752 + inset - baseInset) / 2;
+  }'
+}
 mkdir -p "${OUT}"
 export XDG_CONFIG_HOME="$(mktemp -d)"
 export XDG_DATA_HOME="$(mktemp -d)"
@@ -98,10 +107,10 @@ start_app
 capture sign-in
 # The globe is centered in the signed-out footer. Capture the actual popup,
 # not a widget fixture, at each requested logical viewport.
-click_window_point "$((WIDTH / 2))" "$(scale_y 692)"
+click_window_point "$((WIDTH / 2))" "$(layout_y 692)"
 sleep 0.35
 capture language-menu
-menu_delta="$(compare -metric AE -crop "220x140+$((WIDTH / 2 - 110))+$(scale_y 550)" \
+menu_delta="$(compare -metric AE -crop "220x140+$((WIDTH / 2 - 110))+$(layout_y 550)" \
   "${OUT}/sign-in.png" "${OUT}/language-menu.png" null: 2>&1 || true)"
 [[ "${menu_delta}" =~ ^[0-9]+$ ]] && (( menu_delta > 500 )) || {
   echo "Language popup did not visibly open (changed pixels: ${menu_delta})" >&2
@@ -109,7 +118,7 @@ menu_delta="$(compare -metric AE -crop "220x140+$((WIDTH / 2 - 110))+$(scale_y 5
 }
 xdotool key Escape
 sleep 0.15
-click_window_point "$((WIDTH / 2))" "$(scale_y 323)"
+click_window_point "$((WIDTH / 2))" "$(layout_y 323)"
 xdotool key --clearmodifiers Tab Tab Return
 sleep 0.5
 capture sign-in-empty-error
@@ -118,13 +127,13 @@ stop_app
 start_app
 # Use the account icon instead of tab-order assumptions; platform focus order
 # differs and the old sequence opened SSO on Linux while claiming signup.
-click_window_point "$((WIDTH / 2 - 184))" "$(scale_y 614)"
+click_window_point "$((WIDTH / 2 - 184))" "$(layout_y 614)"
 sleep 0.5
 capture sign-up
 stop_app
 
 start_app
-click_window_point "$((WIDTH / 2 + 184))" "$(scale_y 614)"
+click_window_point "$((WIDTH / 2 + 184))" "$(layout_y 614)"
 sleep 0.5
 capture recovery-code
 stop_app

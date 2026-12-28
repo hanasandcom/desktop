@@ -7,7 +7,11 @@ $ErrorActionPreference = 'Stop'
 $appPath = (Resolve-Path 'build/windows/x64/runner/Release/hanasand_desktop.exe').Path
 $script:CaptureWidth = $Width
 $script:CaptureHeight = $Height
-function Scale-Y([int]$Value) { return [int][Math]::Round($Value * $script:CaptureHeight / 752.0) }
+function Layout-Y([int]$Value) {
+  $baseInset = [Math]::Min(152, [Math]::Max(0, 752 - 600)) * 0.87
+  $inset = [Math]::Min(152, [Math]::Max(0, $script:CaptureHeight - 600)) * 0.87
+  return [int][Math]::Round($Value + ($script:CaptureHeight - 752 + $inset - $baseInset) / 2.0)
+}
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
@@ -138,8 +142,8 @@ function Test-LanguagePopup([string]$Baseline, [string]$Popup) {
   try {
     $changed = 0
     $left = [int]($script:CaptureWidth / 2 - 110)
-    $top = Scale-Y 550
-    $bottom = Scale-Y 690
+    $top = Layout-Y 550
+    $bottom = Layout-Y 690
     for ($y = $top; $y -lt $bottom; $y++) {
       for ($x = $left; $x -lt ($left + 220); $x++) {
         $a = $before.GetPixel($x, $y); $b = $after.GetPixel($x, $y)
@@ -175,13 +179,13 @@ try {
     Save-Window $process 'sign-in'
     $rect = [AuthCaptureNative+Rect]::new()
     if (![AuthCaptureNative]::GetWindowRect($process.MainWindowHandle, [ref]$rect)) { throw 'Could not read window origin for language menu' }
-    [AuthCaptureNative]::Click($rect.Left + [int]($Width / 2), $rect.Top + (Scale-Y 692))
+    [AuthCaptureNative]::Click($rect.Left + [int]($Width / 2), $rect.Top + (Layout-Y 692))
     Start-Sleep -Milliseconds 350
     Save-Window $process 'language-menu'
     Test-LanguagePopup (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory 'language-menu.png')
     [AuthCaptureNative]::Tap(0x1B)
     Start-Sleep -Milliseconds 150
-    [AuthCaptureNative]::Click($rect.Left + [int]($Width / 2), $rect.Top + (Scale-Y 323))
+    [AuthCaptureNative]::Click($rect.Left + [int]($Width / 2), $rect.Top + (Layout-Y 323))
     # Username is initially focused; two tabs reach Sign in. Empty-form validation
     # is local and does not submit an authentication request.
     [AuthCaptureNative]::Tap(0x09)
@@ -195,7 +199,7 @@ try {
   try {
     $rect = [AuthCaptureNative+Rect]::new()
     if (![AuthCaptureNative]::GetWindowRect($process.MainWindowHandle, [ref]$rect)) { throw 'Could not read window origin for signup' }
-    [AuthCaptureNative]::Click($rect.Left + [int]($Width / 2 - 184), $rect.Top + (Scale-Y 614))
+    [AuthCaptureNative]::Click($rect.Left + [int]($Width / 2 - 184), $rect.Top + (Layout-Y 614))
     Start-Sleep -Milliseconds 800
     Save-Window $process 'sign-up'
   } finally { Stop-Hanasand $process }
@@ -204,7 +208,7 @@ try {
   try {
     $rect = [AuthCaptureNative+Rect]::new()
     if (![AuthCaptureNative]::GetWindowRect($process.MainWindowHandle, [ref]$rect)) { throw 'Could not read window origin for recovery' }
-    [AuthCaptureNative]::Click($rect.Left + [int]($Width / 2 + 184), $rect.Top + (Scale-Y 614))
+    [AuthCaptureNative]::Click($rect.Left + [int]($Width / 2 + 184), $rect.Top + (Layout-Y 614))
     Start-Sleep -Milliseconds 800
     Save-Window $process 'recovery-code'
   } finally { Stop-Hanasand $process }

@@ -5,6 +5,13 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="${1:?output directory required}"
 CAPTURE_WIDTH="${2:-1080}"
 CAPTURE_HEIGHT="${3:-752}"
+auth_layout_y() {
+  awk -v value="$1" -v height="${CAPTURE_HEIGHT}" 'BEGIN {
+    baseInset = (752 - 600); if (baseInset > 152) baseInset = 152; baseInset *= .87;
+    inset = (height - 600); if (inset < 0) inset = 0; if (inset > 152) inset = 152; inset *= .87;
+    printf "%d", value + (height - 752 + inset - baseInset) / 2;
+  }'
+}
 CAPTURE_ORIGIN_X=40
 CAPTURE_ORIGIN_Y=40
 if (( CAPTURE_WIDTH >= 1500 )); then
@@ -308,7 +315,7 @@ activate_auth_button() {
     # Match the current viewport while clicking the center of Swift's primary button.
     local click_x=$((CAPTURE_WIDTH / 2))
     local click_y
-    click_y="$(awk -v value=402 -v height="${CAPTURE_HEIGHT}" 'BEGIN { printf "%d", value * height / 752 }')"
+    click_y="$(auth_layout_y 402)"
     "${CLICK_POINT_HELPER}" "$((origin_x + click_x))" "$((origin_y + click_y))"
     wait_for_visible_text "${pid}" "Enter username and password."
     return 0
@@ -321,7 +328,7 @@ activate_auth_button() {
     "Flutter macOS:Forgot password?") x=$((CAPTURE_WIDTH / 2 + 184)); y=614; expected="We will send a one-time code" ;;
     *) echo "No measured control fallback for auth action: ${name}" >&2; return 1 ;;
   esac
-  y="$(awk -v value="${y}" -v height="${CAPTURE_HEIGHT}" 'BEGIN { printf "%d", value * height / 752 }')"
+  y="$(auth_layout_y "${y}")"
   origin="$(window_origin "${pid}")"
   read -r origin_x origin_y <<<"${origin}"
   [[ -n "${origin_x}" && -n "${origin_y}" ]] || {
