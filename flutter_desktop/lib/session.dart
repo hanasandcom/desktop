@@ -655,6 +655,10 @@ class DesktopSession {
                             'name': _visualReviewVmNames[i],
                             'state': i == 8 ? 'running' : 'stopped',
                             'canManage': true,
+                            'organization': 'Hanasand',
+                            'owner': 'eirikhanasand',
+                            'cpu': i == 8 ? '2' : '1',
+                            'memory': i == 3 ? '8 GiB' : '1 GiB',
                           }
                       ],
                     }

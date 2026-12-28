@@ -70,6 +70,40 @@ void main() {
     expect(safeTargets({'targets': false}), isEmpty);
   });
 
+  test('VM result keeps only compact safe resource and ownership labels', () {
+    expect(
+      safeTargets({
+        'toolTargets': [
+          {
+            ...vm,
+            'cpu': '1',
+            'memory': '1 GiB',
+            'organization': 'Hanasand',
+            'owner': 'eirikhanasand',
+            'detail': 'private data',
+          },
+          {
+            ...host,
+            'cpu': 'Bearer secret',
+            'memory': '2 GiB\nsecret',
+            'organization': 'secret token',
+            'owner': 'bad/name',
+          },
+        ],
+      }),
+      [
+        {
+          ...vm,
+          'cpu': '1',
+          'memory': '1 GiB',
+          'organization': 'Hanasand',
+          'owner': 'eirikhanasand',
+        },
+        host,
+      ],
+    );
+  });
+
   test(
       'newer state supersedes older entries, never grants a missing capability',
       () {
@@ -150,10 +184,7 @@ void main() {
     final rows =
         List.generate(12, (i) => {...vm, 'id': 'node-$i', 'name': 'Node $i'});
     await t.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body: SizedBox(
-                width: 290,
-                child: ChatTargets(rows)))));
+        home: Scaffold(body: SizedBox(width: 290, child: ChatTargets(rows)))));
     await t.pumpAndSettle();
     expect(find.text('Node 0'), findsOneWidget);
     expect(find.text('Node 4'), findsOneWidget);
@@ -212,8 +243,8 @@ void main() {
         of: find.byTooltip(label),
         matching: find.byType(DesktopIcon),
       );
-      expect(t.widget<DesktopIcon>(icon).style,
-          SymbolStyle.resultTargetControl);
+      expect(
+          t.widget<DesktopIcon>(icon).style, SymbolStyle.resultTargetControl);
       expect(t.widget<DesktopIcon>(icon).size, 16);
       expect(
         IconTheme.of(t.element(icon)).color,
@@ -231,6 +262,32 @@ void main() {
     await t.tap(find.byTooltip('Open Host 1'));
     expect(opened, 1);
     expect(find.text('VM · Running'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('VM result shows resources and owner in the compact row',
+      (t) async {
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SizedBox(
+                width: 520,
+                child: ChatTargets([
+                  {
+                    ...vm,
+                    'cpu': '1',
+                    'memory': '1 GiB',
+                    'organization': 'Hanasand',
+                    'owner': 'eirikhanasand',
+                  },
+                ])))));
+    await t.pumpAndSettle();
+    expect(find.text('1 CPU'), findsOneWidget);
+    expect(find.text('1 GiB'), findsOneWidget);
+    expect(find.text('Hanasand'), findsOneWidget);
+    expect(find.text('eirikhanasand'), findsOneWidget);
+    expect(find.text('VM · Running'), findsNothing);
+    expect(DesktopIcon.symbols[Icons.memory], 'cpu');
+    expect(DesktopIcon.symbols[Icons.sd_storage], 'memorychip');
     expect(t.takeException(), isNull);
   });
 }

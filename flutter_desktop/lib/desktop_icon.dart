@@ -110,6 +110,8 @@ class DesktopIcon extends StatelessWidget {
     Icons.clear_all: 'line.3.horizontal.decrease',
     Icons.close: 'xmark',
     Icons.computer_outlined: 'desktopcomputer',
+    Icons.memory: 'cpu',
+    Icons.sd_storage: 'memorychip',
     Icons.copy: 'doc.on.doc',
     Icons.create_new_folder_outlined: 'folder.badge.plus',
     Icons.delete_outline: 'trash',

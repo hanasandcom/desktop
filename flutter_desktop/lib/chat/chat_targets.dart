@@ -13,6 +13,21 @@ final _display = RegExp(r"^[\p{L}\p{M}\p{N} _.@()+’'-]+$", unicode: true);
 final _internal = RegExp(
     r'\b(bearer|stdout|stderr|password|secret|token|arguments|toolDetail|toolLabel)\b',
     caseSensitive: false);
+final _resourceValue = RegExp(r'^[\p{L}\p{N} ._-]{1,24}$', unicode: true);
+
+String? _safeTargetText(Object? value, {int max = 48}) {
+  if (value is! String && value is! num) return null;
+  final text = value.toString().trim();
+  if (text.isEmpty || text.length > max || _internal.hasMatch(text))
+    return null;
+  return _display.hasMatch(text) ? text : null;
+}
+
+String? _safeResource(Object? value) {
+  final text = _safeTargetText(value, max: 24);
+  if (text == null || !_resourceValue.hasMatch(text)) return null;
+  return text;
+}
 
 // Project only visible fields on both sides of message persistence. Never
 // use a replayed canManage value to authorize an infrastructure operation.
@@ -45,6 +60,11 @@ List<Map<String, dynamic>> safeTargets(Object? raw) {
       'name': name.trim(),
       if (_states.containsKey(state)) 'state': state,
       if (row['canManage'] is bool) 'canManage': row['canManage'],
+      if (_safeResource(row['cpu']) case final cpu?) 'cpu': cpu,
+      if (_safeResource(row['memory']) case final memory?) 'memory': memory,
+      if (_safeTargetText(row['organization']) case final organization?)
+        'organization': organization,
+      if (_safeTargetText(row['owner']) case final owner?) 'owner': owner,
     };
   }
   return targets.values.toList(growable: false);
@@ -229,9 +249,9 @@ class _ChatTargetsState extends State<ChatTargets> {
             ? palette.danger
             : palette.textSoft;
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: BoxDecoration(
           color: palette.surface.withValues(alpha: .72),
           border: Border.all(
@@ -250,30 +270,77 @@ class _ChatTargetsState extends State<ChatTargets> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Tooltip(
-                  message: name,
-                  child: Text(name,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: palette.text,
-                          ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
-                ),
-                Text(
-                  [
-                    host ? 'HOST' : 'VM',
-                    if (statusText != null) statusText,
-                  ].join(' · '),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: palette.textSoft,
+                Row(children: [
+                  Expanded(
+                    child: Tooltip(
+                      message: name,
+                      child: Text(name,
+                          style:
+                              Theme.of(context).textTheme.labelLarge?.copyWith(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.text,
+                                  ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                  if (row['cpu'] case final String cpu) ...[
+                    const SizedBox(width: 6),
+                    _targetBadge(context, Icons.memory, '$cpu CPU'),
+                  ],
+                  if (row['memory'] case final String memory) ...[
+                    const SizedBox(width: 6),
+                    _targetBadge(context, Icons.sd_storage_outlined, memory),
+                  ],
+                ]),
+                if (row['organization'] is String || row['owner'] is String)
+                  Row(children: [
+                    if (row['organization'] case final String organization)
+                      Text(organization,
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: palette.textMuted,
+                                  ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                    if (row['organization'] is String && row['owner'] is String)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        child: Text('·',
+                            style: TextStyle(color: palette.textMuted)),
                       ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                    if (row['owner'] is String) ...[
+                      DesktopIcon(Icons.person_outline,
+                          size: 12, color: palette.textMuted),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(row['owner'] as String,
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                      color: palette.textMuted,
+                                    ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
+                      ),
+                    ],
+                  ])
+                else
+                  Text(
+                    [host ? 'HOST' : 'VM', if (statusText != null) statusText]
+                        .join(' · '),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: palette.textSoft,
+                        ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
               ],
             ),
           ),
@@ -302,6 +369,29 @@ class _ChatTargetsState extends State<ChatTargets> {
             ),
         ]),
       ),
+    );
+  }
+
+  Widget _targetBadge(BuildContext context, IconData icon, String label) {
+    final palette = DesktopTheme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: palette.success.withValues(alpha: .09),
+        border: Border.all(color: palette.success.withValues(alpha: .32)),
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        DesktopIcon(icon,
+            size: 12, style: SymbolStyle.resultTarget, color: palette.success),
+        const SizedBox(width: 3),
+        Text(label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: palette.success,
+                )),
+      ]),
     );
   }
 
