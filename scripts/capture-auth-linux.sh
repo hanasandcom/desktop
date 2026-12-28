@@ -99,7 +99,7 @@ menu_delta="$(compare -metric AE -crop 220x140+430+550 \
   echo "Language popup did not visibly open (changed pixels: ${menu_delta})" >&2
   exit 1
 }
-click_window_point 540 692
+xdotool key Escape
 sleep 0.15
 click_window_point 540 323
 xdotool key --clearmodifiers Tab Tab Return

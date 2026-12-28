@@ -358,7 +358,9 @@ capture_three_states() {
       [[ "${menu_text}" == *"${label}"* ]] || { echo "Flutter language popup is missing ${label}: ${menu_text}" >&2; return 1; }
     done
   fi
-  "${CLICK_POINT_HELPER}" "$((origin_x + 540))" "$((origin_y + 692))"
+  # Dismiss the popup without selecting a language. The same coordinates land
+  # on Español on Flutter and would make later state captures incomparable.
+  osascript -e 'tell application "System Events" to key code 53' >/dev/null
   sleep 0.15
   # Click the named primary action; an empty form only shows local validation.
   activate_auth_button "${pid}" "${owner}" "Sign in"
