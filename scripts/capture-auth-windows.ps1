@@ -198,7 +198,14 @@ try {
   Test-DistinctState (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory 'sign-up.png') 'sign-up'
   Test-DistinctState (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory 'recovery-code.png') 'recovery-code'
 
-  foreach ($state in @('shared-album', 'file-preview', 'help', 'service-status', 'vm-inventory', 'vm-inventory-scrolled', 'chat-vm-targets', 'chat-vm-targets-scrolled')) {
+  foreach ($state in @(
+    'top-chat', 'top-mail', 'top-shared-album', 'top-file-preview', 'top-gallery',
+    'top-infra', 'top-workspace', 'top-updates', 'top-control', 'top-explore',
+    'top-team', 'top-org-settings', 'top-repositories', 'top-projects', 'top-support',
+    'top-notes', 'top-documents', 'top-cases', 'top-logs', 'top-articles', 'top-help',
+    'top-activity', 'top-api-reference', 'top-status', 'top-settings',
+    'shared-album', 'file-preview', 'help', 'service-status', 'vm-inventory',
+    'vm-inventory-scrolled', 'chat-vm-targets', 'chat-vm-targets-scrolled')) {
     $process = Start-Hanasand -Arguments @("--hanasand-review-route=$state") -ReviewRoute $state
     try {
       Start-Sleep -Milliseconds 700
@@ -212,5 +219,5 @@ try {
   Restore-CaptureDisplay $originalDisplay
 }
 
-@{capture_surface='native application window';logical_window_size=@{width=1080;height=752};states=@('sign-in','language-menu','sign-in-empty-error','sign-up','recovery-code','shared-album','file-preview','help','service-status','vm-inventory','vm-inventory-scrolled','chat-vm-targets','chat-vm-targets-scrolled');state_notes=@{ 'language-menu'='The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.'; 'shared-album'='Empty public album link entry; no token or private media supplied.'; 'file-preview'='Empty public file link entry; no private file ID supplied.'; 'help'='Actual Help page in the native application, launched with an isolated local visual-review fixture.'; 'service-status'='Public read-only service status view; content may change between captures.'; 'vm-inventory'='Authenticated VM inventory opening view; deterministic local review fixture only.'; 'vm-inventory-scrolled'='Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.'; 'chat-vm-targets'='First five VM targets, with power controls disabled in the local review fixture.'; 'chat-vm-targets-scrolled'='The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted.' }} |
+@{capture_surface='native application window';logical_window_size=@{width=1080;height=752};states=@('sign-in','language-menu','sign-in-empty-error','sign-up','recovery-code','top-chat','top-mail','top-shared-album','top-file-preview','top-gallery','top-infra','top-workspace','top-updates','top-control','top-explore','top-team','top-org-settings','top-repositories','top-projects','top-support','top-notes','top-documents','top-cases','top-logs','top-articles','top-help','top-activity','top-api-reference','top-status','top-settings','shared-album','file-preview','help','service-status','vm-inventory','vm-inventory-scrolled','chat-vm-targets','chat-vm-targets-scrolled');state_notes=@{ 'language-menu'='The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.'; 'shared-album'='Empty public album link entry; no token or private media supplied.'; 'file-preview'='Empty public file link entry; no private file ID supplied.'; 'help'='Actual Help page in the native application, launched with an isolated local visual-review fixture.'; 'service-status'='Public read-only service status view; content may change between captures.'; 'vm-inventory'='Authenticated VM inventory opening view; deterministic local review fixture only.'; 'vm-inventory-scrolled'='Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.'; 'chat-vm-targets'='First five VM targets, with power controls disabled in the local review fixture.'; 'chat-vm-targets-scrolled'='The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted.' }} |
   ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $OutputDirectory 'manifest.json')

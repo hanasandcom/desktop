@@ -206,15 +206,30 @@ class _DesktopShellState extends State<DesktopShell> {
         store.visualReviewTargetScrollOffset = 5 * 58;
       }
     }
-    final reviewPage = switch (widget.visualReviewRoute) {
-      'shared-album' => Destination.sharedAlbum,
-      'file-preview' => Destination.cdnFile,
-      'help' => Destination.help,
-      'service-status' => Destination.status,
-      _ => null,
-    };
+    final reviewPage =
+        Destination.visualReviewDestination(widget.visualReviewRoute);
     if (reviewPage != null) {
-      browsingPublicPages = true;
+      // Route captures use the in-memory visual session only. It cannot read
+      // or write a real account, while session-backed destinations still open
+      // their normal signed-in layout.
+      browsingPublicPages = const {
+        Destination.sharedAlbum,
+        Destination.cdnFile,
+        Destination.help,
+        Destination.status,
+      }.contains(reviewPage);
+      if (browsingPublicPages) {
+        session = null;
+      } else {
+        final reviewSession = DesktopSession.visualReview();
+        session = switch (reviewPage) {
+          Destination.logs => reviewSession.forOrganization(logsOrganization),
+          Destination.team ||
+          Destination.orgSettings =>
+            reviewSession.forOrganization('visual-review-org'),
+          _ => reviewSession,
+        };
+      }
       current = reviewPage;
       visited.add(reviewPage);
     }
@@ -367,14 +382,14 @@ class _DesktopShellState extends State<DesktopShell> {
               signInPage: true,
               reviewLanguageMenu: widget.visualReviewRoute == 'language-menu',
               onBrowse: () {
-                setState(() {
-                  browsingPublicPages = true;
-                });
-                // Like Swift, selecting a route opens its category while other
-                // sidebar groups stay collapsed. Public routes remain available
-                // through their group, Explore, and sidebar search.
-                select(Destination.explore);
-              }),
+            setState(() {
+              browsingPublicPages = true;
+            });
+            // Like Swift, selecting a route opens its category while other
+            // sidebar groups stay collapsed. Public routes remain available
+            // through their group, Explore, and sidebar search.
+            select(Destination.explore);
+          }),
         ),
       );
     }

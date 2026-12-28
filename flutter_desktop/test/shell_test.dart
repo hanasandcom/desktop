@@ -50,6 +50,43 @@ void main() {
     );
   });
 
+  test('native review routes include every desktop destination', () {
+    expect(
+      Destination.visualReviewRoutes.values.toSet(),
+      containsAll(Destination.values),
+      reason: 'the native capture route map must cover every destination',
+    );
+    expect(Destination.visualReviewDestination('shared-album'),
+        Destination.sharedAlbum);
+    expect(Destination.visualReviewDestination('file-preview'),
+        Destination.cdnFile);
+    expect(Destination.visualReviewDestination('help'), Destination.help);
+    expect(Destination.visualReviewDestination('service-status'),
+        Destination.status);
+  });
+
+  testWidgets('every top-level review route renders in the shared shell',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1080, 752);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final routes = Destination.visualReviewRoutes.entries
+        .where((entry) => entry.key.startsWith('top-'))
+        .toList();
+    expect(routes.length, Destination.values.length);
+
+    for (final entry in routes) {
+      await tester.pumpWidget(DesktopApp(preferences,
+          key: ValueKey(entry.key), visualReviewRoute: entry.key));
+      await tester.pumpAndSettle();
+      expect(find.byType(DesktopSidebar), findsOneWidget,
+          reason: '${entry.key} must open inside the desktop shell');
+    }
+  });
+
   testWidgets(
       'Navigate opens only available sections and leaves modal focus intact',
       (tester) async {
@@ -592,8 +629,8 @@ void main() {
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    await tester.pumpWidget(
-        DesktopApp(prefs, visualReviewRoute: 'language-menu'));
+    await tester
+        .pumpWidget(DesktopApp(prefs, visualReviewRoute: 'language-menu'));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('locale-flag-en')), findsOneWidget);

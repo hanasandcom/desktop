@@ -130,6 +130,24 @@ for state in sign-up recovery-code; do
   printf 'AUTH_STATE_CHANGED_PIXELS state=%s pixels=%s\n' "${state}" "${changed}"
 done
 
+for state in \
+  top-chat top-mail top-shared-album top-file-preview top-gallery top-infra \
+  top-workspace top-updates top-control top-explore top-team top-org-settings \
+  top-repositories top-projects top-support top-notes top-documents top-cases \
+  top-logs top-articles top-help top-activity top-api-reference top-status \
+  top-settings; do
+  start_app "--hanasand-review-route=${state}"
+  sleep 0.35
+  capture "${state}"
+  changed="$(compare -metric AE "${OUT}/sign-in.png" "${OUT}/${state}.png" null: 2>&1 || true)"
+  [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+    echo "Top-level destination did not visibly open: ${state} (changed pixels: ${changed})" >&2
+    exit 1
+  }
+  printf 'TOP_LEVEL_DESTINATION_CHANGED_PIXELS state=%s pixels=%s\n' "${state}" "${changed}"
+  stop_app
+done
+
 for state in shared-album file-preview help service-status; do
   start_app "--hanasand-review-route=${state}"
   sleep 0.7
@@ -188,5 +206,5 @@ printf 'SIGNED_IN_REVIEW_STATE_CHANGED_PIXELS state=chat-vm-targets-scrolled pix
 stop_app
 
 cat >"${OUT}/manifest.json" <<JSON
-{"capture_surface":"native application canvas","capture_size":{"width":1080,"height":752},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code","shared-album","file-preview","help","service-status","vm-inventory","vm-inventory-scrolled","chat-vm-targets","chat-vm-targets-scrolled"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.","shared-album":"Empty public album link entry; no token or private media supplied.","file-preview":"Empty public file link entry; no private file ID supplied.","help":"Actual Help page in the native application, launched with an isolated local visual-review fixture.","service-status":"Public read-only service status view; content may change between captures.","vm-inventory":"Authenticated VM inventory opening view; deterministic local review fixture only.","vm-inventory-scrolled":"Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.","chat-vm-targets":"First five VM targets, with a visible scrollbar and power controls disabled in the local review fixture.","chat-vm-targets-scrolled":"The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."}}
+{"capture_surface":"native application canvas","capture_size":{"width":1080,"height":752},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code","top-chat","top-mail","top-shared-album","top-file-preview","top-gallery","top-infra","top-workspace","top-updates","top-control","top-explore","top-team","top-org-settings","top-repositories","top-projects","top-support","top-notes","top-documents","top-cases","top-logs","top-articles","top-help","top-activity","top-api-reference","top-status","top-settings","shared-album","file-preview","help","service-status","vm-inventory","vm-inventory-scrolled","chat-vm-targets","chat-vm-targets-scrolled"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.","shared-album":"Empty public album link entry; no token or private media supplied.","file-preview":"Empty public file link entry; no private file ID supplied.","help":"Actual Help page in the native application, launched with an isolated local visual-review fixture.","service-status":"Public read-only service status view; content may change between captures.","vm-inventory":"Authenticated VM inventory opening view; deterministic local review fixture only.","vm-inventory-scrolled":"Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.","chat-vm-targets":"First five VM targets, with a visible scrollbar and power controls disabled in the local review fixture.","chat-vm-targets-scrolled":"The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."}}
 JSON

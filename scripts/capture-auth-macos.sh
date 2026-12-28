@@ -440,7 +440,23 @@ test -d "${FLUTTER_APP}"
 /usr/bin/codesign --verify --deep --strict "${FLUTTER_APP}"
 capture_three_states "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift"
 capture_three_states "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos"
-for item in 'shared-album|Shared album' 'file-preview|File preview' 'help|Help' 'service-status|Service status' 'vm-inventory|aaSylh' 'vm-inventory-scrolled|codex-mouiy4' 'chat-vm-targets|which vms do I have access to?' 'chat-vm-targets-scrolled|codex-mouiy4'; do
+for item in \
+  'top-chat|Chat' 'top-mail|Mail' 'top-shared-album|Album' \
+  'top-file-preview|File preview' 'top-gallery|Images' \
+  'top-infra|Infrastructure' 'top-workspace|Workspace' \
+  'top-updates|Updates' 'top-control|Control' 'top-explore|Explore' \
+  'top-team|Team' 'top-org-settings|Organization Settings' \
+  'top-repositories|Repositories' 'top-projects|IDE' \
+  'top-support|Support' 'top-notes|Notes' 'top-documents|Documents' \
+  'top-cases|Monitoring cases' 'top-logs|Logs' 'top-articles|Articles' \
+  'top-help|Help' 'top-activity|Activity' \
+  'top-api-reference|API reference' 'top-status|Status' \
+  'top-settings|Settings' \
+  'shared-album|Shared album' 'file-preview|File preview' 'help|Help' \
+  'service-status|Service status' 'vm-inventory|aaSylh' \
+  'vm-inventory-scrolled|codex-mouiy4' \
+  'chat-vm-targets|which vms do I have access to?' \
+  'chat-vm-targets-scrolled|codex-mouiy4'; do
   state="${item%%|*}"
   expected="${item#*|}"
   capture_public_route "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" "${state}" "${expected}" \
@@ -472,7 +488,7 @@ cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": 1080, "height": 752},
-  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "shared-album", "file-preview", "help", "service-status", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
+  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "top-infra", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-settings", "shared-album", "file-preview", "help", "service-status", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
   "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen."}},
   "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
   "images": [
@@ -492,3 +508,17 @@ cat >"${OUT_DIR}/manifest.json" <<JSON
   ]
 }
 JSON
+python3 - "${OUT_DIR}/manifest.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+manifest = json.loads(path.read_text())
+manifest['images'] = ['flutter-macos/language-menu.png'] + [
+    item
+    for state in manifest['states'] if state != 'language-menu'
+    for item in (f'swift/{state}.png', f'flutter-macos/{state}.png')
+]
+path.write_text(json.dumps(manifest, indent=2) + '\n')
+PY

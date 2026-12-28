@@ -56,6 +56,28 @@ struct Hanasand: App {
             ]
             return fixture
         }
+        let reviewSections: [String: DesktopSection] = [
+            "top-chat": .command,
+            "top-mail": .mail,
+            "top-gallery": .images,
+            "top-infra": .server,
+            "top-workspace": .browser,
+            "top-updates": .updates,
+            "top-control": .control,
+            "top-projects": .ide,
+            "top-documents": .documents,
+            "top-settings": .settings,
+        ]
+        if let argument = CommandLine.arguments.first(where: {
+            $0.hasPrefix("--hanasand-review-route=")
+        }), let section = reviewSections[String(argument.dropFirst("--hanasand-review-route=".count))] {
+            let fixture = DesktopAgentModel(visualFixture: ())
+            fixture.appearancePreference = .obsidian
+            fixture.settings.authToken = "visual-review-only"
+            fixture.settings.userID = "visual-review"
+            fixture.selectedSection = section
+            return fixture
+        }
         let reviewRoutes: [String: (path: String, title: String)] = [
             "help": ("/faq", "Help"),
             "shared-album": ("/shared/album", "Shared album"),
@@ -63,6 +85,21 @@ struct Hanasand: App {
             "service-status": ("/status", "Service status"),
             "vm-inventory": ("/vms", "VMs"),
             "vm-inventory-scrolled": ("/vms", "VMs"),
+            "top-shared-album": ("/shared/album", "Shared album"),
+            "top-file-preview": ("/cdn/files", "File preview"),
+            "top-explore": ("/tools", "Explore"),
+            "top-team": ("/organizations/team", "Organization Team"),
+            "top-org-settings": ("/organizations/settings", "Organization Settings"),
+            "top-repositories": ("/repositories", "Repositories"),
+            "top-support": ("/support", "Support Desk"),
+            "top-notes": ("/notes", "Notes"),
+            "top-cases": ("/cases", "Monitoring cases"),
+            "top-logs": ("/logs", "Logs"),
+            "top-articles": ("/content/articles", "Articles"),
+            "top-help": ("/faq", "Help"),
+            "top-activity": ("/activity", "Activity"),
+            "top-api-reference": ("/api", "API reference"),
+            "top-status": ("/status", "Service status"),
         ]
         if let argument = CommandLine.arguments.first(where: {
             $0.hasPrefix("--hanasand-review-route=")

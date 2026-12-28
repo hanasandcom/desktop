@@ -128,6 +128,44 @@ enum Destination {
     return values.where((d) => d.wireId == value).firstOrNull;
   }
 
+  /// Stable route labels used only by the isolated native screenshot harness.
+  /// Every actual desktop destination has a route, so captures cannot silently
+  /// omit a screen when a destination is added to the app.
+  static const visualReviewRoutes = <String, Destination>{
+    'top-chat': chat,
+    'top-mail': mail,
+    'top-shared-album': sharedAlbum,
+    'top-file-preview': cdnFile,
+    'top-gallery': gallery,
+    'top-infra': infra,
+    'top-workspace': workspace,
+    'top-updates': updates,
+    'top-control': control,
+    'top-explore': explore,
+    'top-team': team,
+    'top-org-settings': orgSettings,
+    'top-repositories': repositories,
+    'top-projects': projects,
+    'top-support': support,
+    'top-notes': notes,
+    'top-documents': documents,
+    'top-cases': cases,
+    'top-logs': logs,
+    'top-articles': articles,
+    'top-help': help,
+    'top-activity': activity,
+    'top-api-reference': apiReference,
+    'top-status': status,
+    'top-settings': settings,
+    'shared-album': sharedAlbum,
+    'file-preview': cdnFile,
+    'help': help,
+    'service-status': status,
+  };
+
+  static Destination? visualReviewDestination(String? route) =>
+      visualReviewRoutes[route];
+
   String title(BuildContext context) => context.tr(english, norwegian, spanish);
   Iterable<String> get names => [name, english, norwegian, spanish, ...aliases];
 
