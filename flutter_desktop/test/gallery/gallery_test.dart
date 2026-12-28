@@ -58,6 +58,57 @@ Widget _app(_Session session, {String lang = 'en'}) => MaterialApp(
 
 void main() {
   testWidgets(
+      'Gallery keeps Swift toolbar geometry and keyboard search at desktop widths',
+      (t) async {
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final session = _Session((_) async => []);
+    for (final width in [820.0, 1340.0]) {
+      await t.binding.setSurfaceSize(Size(width, 752));
+      await t.pumpWidget(_app(session));
+      await t.pumpAndSettle();
+      final toolbar = t.getRect(find.byKey(const ValueKey('gallery-toolbar')));
+      final field = find.byType(TextField);
+      final all = t.getCenter(find.text('All photos'));
+      expect(t.getCenter(find.text('Recent')).dy - all.dy, 35);
+      expect(t.getCenter(find.text('Trash')).dy - all.dy, 211);
+      expect(toolbar.height, 58);
+      expect(t.getSize(field).width, lessThanOrEqualTo(380));
+      expect(t.getSize(field).height, 20);
+      expect(t.getSize(find.widgetWithText(TextButton, 'Upload')).height, 34);
+      expect(t.getTopRight(find.widgetWithText(TextButton, 'Refresh')).dx,
+          toolbar.right - 18);
+      expect(t.getCenter(find.byTooltip('Photo actions')).dx,
+          lessThan(toolbar.left));
+      await t.enterText(field, 'mountains');
+      await t.pump(const Duration(milliseconds: 350));
+      await t.pumpAndSettle();
+      expect(find.text('No matching photos'), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.text('No photos yet'), findsOneWidget);
+      await t.tap(find.byTooltip('Photo actions'));
+      await t.pumpAndSettle();
+      expect(find.text('Review local photos'), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    }
+  });
+  testWidgets('Gallery collection rows expand with larger text', (t) async {
+    await t.pumpWidget(MaterialApp(
+        home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+            child: Scaffold(
+                body: GalleryPane(session: _Session((_) async => []))))));
+    await t.pumpAndSettle();
+    expect(
+        t.getCenter(find.text('Recent')).dy -
+            t.getCenter(find.text('All photos')).dy,
+        greaterThan(35));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets(
       'Images divider clamps, cancels and saves independently on release',
       (t) async {
     SharedPreferences.setMockInitialValues({DesktopSidebar.storageKey: 245.0});

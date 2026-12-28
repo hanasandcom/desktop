@@ -372,6 +372,7 @@ class _LibraryViewState extends State<_LibraryView> {
         child: Text(label.toUpperCase(),
             style: TextStyle(
                 fontSize: 10,
+                height: 1.3,
                 fontWeight: FontWeight.w600,
                 color: theme.textTertiary,
                 letterSpacing: 0.8)));
@@ -404,6 +405,7 @@ class _LibraryViewState extends State<_LibraryView> {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                         fontSize: 12,
+                                        height: 1.25,
                                         fontWeight: selected || create
                                             ? FontWeight.w500
                                             : FontWeight.w400,
@@ -412,7 +414,11 @@ class _LibraryViewState extends State<_LibraryView> {
     }
 
     final rows = <Widget>[
-      heading(_tr('Library', 'Bibliotek', 'Biblioteca')),
+      Row(children: [
+        Expanded(child: heading(_tr('Library', 'Bibliotek', 'Biblioteca'))),
+        if (!_selecting)
+          SizedBox.square(dimension: 28, child: _actionsMenu(true)),
+      ]),
       for (final f in filters.take(2)) entry(f.label, f.icon, f.active, f.open),
       heading(_tr('Collections', 'Samlinger', 'Colecciones')),
       for (final f in filters.skip(2)) entry(f.label, f.icon, f.active, f.open),
@@ -512,6 +518,7 @@ class _LibraryViewState extends State<_LibraryView> {
             TextButton(
                 onPressed: onPressed,
                 style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.standard,
                     foregroundColor: theme.text,
                     backgroundColor: theme.cardRaised,
                     shape: const StadiumBorder(),
@@ -531,11 +538,13 @@ class _LibraryViewState extends State<_LibraryView> {
         return Container(
           padding: EdgeInsets.symmetric(
               horizontal: wide ? 18 : 12, vertical: wide ? 12 : 8),
-          decoration: BoxDecoration(
+          key: const ValueKey('gallery-toolbar'),
+          foregroundDecoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: theme.divider))),
           child: Row(children: [
             if (wide) ...[
-              Expanded(
+              ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: bounds.maxWidth * .25),
                   child: Text(title,
                       style: TextStyle(
                           fontSize: 20,
@@ -543,80 +552,77 @@ class _LibraryViewState extends State<_LibraryView> {
                           color: theme.text),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis)),
-              const SizedBox(width: 10),
+              const SizedBox(width: 28),
             ],
             if (!wide) _collectionMenu(),
             Expanded(
-                flex: 2,
+                flex: 3,
                 child: Align(
                     alignment: Alignment.centerRight,
                     child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 380),
-                        child: TextField(
-                          controller: _input,
-                          maxLength: 120,
-                          style: TextStyle(
-                              fontSize: 13,
-                              height: 1.2,
-                              fontWeight: FontWeight.w400,
-                              letterSpacing: 0,
-                              color: theme.text),
-                          textAlignVertical: TextAlignVertical.center,
-                          onTapOutside: (_) => FocusScope.of(context).unfocus(),
-                          decoration: InputDecoration(
-                            hintText: wide
-                                ? _tr('Search photos', 'Søk i bilder',
-                                    'Buscar fotos')
-                                : _collection,
-                            hintStyle: TextStyle(
-                                color: theme.textTertiary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w400,
-                                letterSpacing: 0),
-                            isDense: true,
-                            filled: true,
-                            fillColor: theme.field,
-                            counterText: '',
-                            constraints: BoxConstraints(
-                                minHeight:
-                                    MediaQuery.textScalerOf(context).scale(13) *
-                                            1.2 +
-                                        6),
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 3),
-                            enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(5),
-                                borderSide: BorderSide(color: theme.divider)),
-                            focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(5),
-                                borderSide:
-                                    BorderSide(color: theme.textSecondary)),
-                            suffixIconConstraints:
-                                const BoxConstraints.tightFor(
-                                    width: 22, height: 22),
-                            suffixIcon: _input.text.isEmpty
-                                ? null
-                                : IconButton(
-                                    padding: EdgeInsets.zero,
-                                    tooltip: _tr('Clear search', 'Tøm søk',
-                                        'Borrar búsqueda'),
-                                    icon: const DesktopIcon(Icons.close,
-                                        size: 13),
-                                    onPressed: () {
-                                      _input.clear();
-                                      setState(() {});
-                                      _applyFilters();
-                                    },
-                                  ),
-                          ),
-                          onChanged: (_) {
-                            setState(() {});
-                            _debounce?.cancel();
-                            _debounce = Timer(const Duration(milliseconds: 300),
-                                _applyFilters);
-                          },
-                          onSubmitted: (_) => _applyFilters(),
-                        )))),
+                        child: CallbackShortcuts(
+                            bindings: {
+                              const SingleActivator(LogicalKeyboardKey.escape):
+                                  () {
+                                _input.clear();
+                                _applyFilters();
+                              },
+                            },
+                            child: TextField(
+                              controller: _input,
+                              inputFormatters: [
+                                LengthLimitingTextInputFormatter(120)
+                              ],
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  height: 1.2,
+                                  fontWeight: FontWeight.w400,
+                                  letterSpacing: 0,
+                                  color: theme.text),
+                              textAlignVertical: TextAlignVertical.center,
+                              onTapOutside: (_) =>
+                                  FocusScope.of(context).unfocus(),
+                              decoration: InputDecoration(
+                                hintText: wide
+                                    ? _tr('Search photos', 'Søk i bilder',
+                                        'Buscar fotos')
+                                    : _collection,
+                                hintStyle: TextStyle(
+                                    color: theme.textTertiary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w400,
+                                    letterSpacing: 0),
+                                // Let the border fill the constrained field, not just the text line.
+                                isDense: false,
+                                filled: true,
+                                fillColor: theme.field,
+                                constraints: BoxConstraints.tightFor(
+                                    height: math.max(
+                                        20.0,
+                                        MediaQuery.textScalerOf(context)
+                                                    .scale(13) *
+                                                1.2 +
+                                            4)),
+                                contentPadding:
+                                    const EdgeInsets.symmetric(horizontal: 6),
+                                enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(5),
+                                    borderSide:
+                                        BorderSide(color: theme.divider)),
+                                focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(5),
+                                    borderSide:
+                                        BorderSide(color: theme.textSecondary)),
+                              ),
+                              onChanged: (_) {
+                                _debounce?.cancel();
+                                _debounce = Timer(
+                                    const Duration(milliseconds: 300),
+                                    _applyFilters);
+                              },
+                              onSubmitted: (_) => _applyFilters(),
+                            ))))),
             if (_album != null && (_months.isNotEmpty || _month.isNotEmpty))
               PopupMenuButton<String>(
                 tooltip: _month.isEmpty
@@ -658,7 +664,7 @@ class _LibraryViewState extends State<_LibraryView> {
                   Icons.refresh,
                   reload),
             ],
-            _actionsMenu(wide, full),
+            if (!wide) _actionsMenu(false),
             if (!full)
               IconButton(
                   tooltip: refresh,
