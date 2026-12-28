@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - codex-lock-bootstrap
+      - parity-integration
   workflow_dispatch:
 permissions:
   contents: read
