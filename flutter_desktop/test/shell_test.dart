@@ -317,11 +317,13 @@ void main() {
           reason: 'expanded Swift sidebar rows align to the shared 26pt inset');
     }
     await openGroup('Shortcuts');
+    await revealSidebarLabel('Help');
     await tester.tap(find.byTooltip('Help'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Help'), findsOneWidget);
     expect(sidebarText('Help'), findsOneWidget);
     await openGroup('Servers');
+    await revealSidebarLabel('Service status');
     await tester.tap(find.byTooltip('Service status'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Service status'), findsOneWidget);
