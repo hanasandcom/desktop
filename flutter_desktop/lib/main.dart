@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' as ui;
+import 'dart:ui' show FrameTiming;
 import 'capture/launch_capture.dart';
 import 'auth/native_oauth.dart';
 import 'gallery/linked_files.dart';
@@ -22,6 +22,8 @@ import 'inventory/vm_console.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:app_links/app_links.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/gestures.dart'
+    show PointerScrollEvent, PointerSignalEvent;
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:url_launcher/url_launcher.dart';
@@ -166,8 +168,8 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
     super.dispose();
   }
 
-  void _onPointerSignal(ui.PointerSignalEvent event) {
-    if (event is! ui.PointerScrollEvent ||
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent ||
         (event.scrollDelta.dx == 0 && event.scrollDelta.dy == 0)) {
       return;
     }
@@ -182,7 +184,7 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
     _idle = Timer(const Duration(milliseconds: 250), _finish);
   }
 
-  void _onTimings(List<ui.FrameTiming> timings) {
+  void _onTimings(List<FrameTiming> timings) {
     if (!_recording) return;
     for (final timing in timings) {
       _buildUs.add(timing.buildDuration.inMicroseconds);
