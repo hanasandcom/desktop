@@ -1,8 +1,10 @@
+import '../desktop_style.dart';
 import '../destinations.dart';
 import 'video_preview.dart';
 import 'cdn_preview.dart';
 import '../desktop_icon.dart';
-import '../desktop_style.dart';
+import '../desktop_sidebar.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../desktop_theme.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -22,19 +24,26 @@ import 'gallery_library.dart';
 part 'gallery_toolbar.dart';
 
 class GalleryPane extends StatelessWidget {
-  const GalleryPane({super.key, required this.session, this.reviewRoute});
+  const GalleryPane(
+      {super.key, required this.session, this.reviewRoute, this.preferences});
   final DesktopSession session;
   final String? reviewRoute;
+  final SharedPreferences? preferences;
 
   @override
   Widget build(BuildContext context) => _LibraryView(
-      key: ObjectKey(session), session: session, reviewRoute: reviewRoute);
+      key: ObjectKey(session),
+      session: session,
+      reviewRoute: reviewRoute,
+      preferences: preferences);
 }
 
 class _LibraryView extends StatefulWidget {
-  const _LibraryView({super.key, required this.session, this.reviewRoute});
+  const _LibraryView(
+      {super.key, required this.session, this.reviewRoute, this.preferences});
   final DesktopSession session;
   final String? reviewRoute;
+  final SharedPreferences? preferences;
 
   @override
   State<_LibraryView> createState() => _LibraryViewState();
@@ -283,10 +292,15 @@ class _LibraryViewState extends State<_LibraryView> {
           child: LayoutBuilder(builder: (_, bounds) {
             final wide = bounds.maxWidth >= 680;
             return Row(children: [
-              if (wide) ...[
-                SizedBox(width: 220, child: _sidebar()),
-                const VerticalDivider(width: 1)
-              ],
+              if (wide)
+                ImagesSidebar(
+                  initialWidth:
+                      widget.preferences?.getDouble(ImagesSidebar.storageKey) ??
+                          220,
+                  save: (value) => widget.preferences
+                      ?.setDouble(ImagesSidebar.storageKey, value),
+                  child: _sidebar(),
+                ),
               Expanded(
                   child: Column(children: [
                 if (_selecting) _selectionBar() else _toolbar(wide),
@@ -541,28 +555,60 @@ class _LibraryViewState extends State<_LibraryView> {
                         child: TextField(
                           controller: _input,
                           maxLength: 120,
-                          style: DesktopStyle.label,
-                          decoration: DesktopStyle(context)
-                              .search(!wide || _trash
-                                  ? _collection
-                                  : _tr('Search photos', 'Søk i bilder',
-                                      'Buscar fotos'))
-                              .copyWith(
-                                counterText: '',
-                                suffixIcon: _input.text.isEmpty
-                                    ? null
-                                    : IconButton(
-                                        tooltip: _tr('Clear search', 'Tøm søk',
-                                            'Borrar búsqueda'),
-                                        icon: const DesktopIcon(Icons.close,
-                                            size: 14),
-                                        onPressed: () {
-                                          _input.clear();
-                                          setState(() {});
-                                          _applyFilters();
-                                        },
-                                      ),
-                              ),
+                          style: TextStyle(
+                              fontSize: 13,
+                              height: 1.2,
+                              fontWeight: FontWeight.w400,
+                              letterSpacing: 0,
+                              color: theme.text),
+                          textAlignVertical: TextAlignVertical.center,
+                          onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                          decoration: InputDecoration(
+                            hintText: wide
+                                ? _tr('Search photos', 'Søk i bilder',
+                                    'Buscar fotos')
+                                : _collection,
+                            hintStyle: TextStyle(
+                                color: theme.textTertiary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w400,
+                                letterSpacing: 0),
+                            isDense: true,
+                            filled: true,
+                            fillColor: theme.field,
+                            counterText: '',
+                            constraints: BoxConstraints(
+                                minHeight:
+                                    MediaQuery.textScalerOf(context).scale(13) *
+                                            1.2 +
+                                        6),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 3),
+                            enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(5),
+                                borderSide: BorderSide(color: theme.divider)),
+                            focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(5),
+                                borderSide:
+                                    BorderSide(color: theme.textSecondary)),
+                            suffixIconConstraints:
+                                const BoxConstraints.tightFor(
+                                    width: 22, height: 22),
+                            suffixIcon: _input.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    padding: EdgeInsets.zero,
+                                    tooltip: _tr('Clear search', 'Tøm søk',
+                                        'Borrar búsqueda'),
+                                    icon: const DesktopIcon(Icons.close,
+                                        size: 13),
+                                    onPressed: () {
+                                      _input.clear();
+                                      setState(() {});
+                                      _applyFilters();
+                                    },
+                                  ),
+                          ),
                           onChanged: (_) {
                             setState(() {});
                             _debounce?.cancel();

@@ -5,6 +5,22 @@ import 'desktop_theme.dart';
 import 'destinations.dart';
 
 // 117-SidebarResizeHandle.swift and 118-Sidebar.swift.
+class ImagesSidebar extends DesktopSidebar {
+  const ImagesSidebar(
+      {super.key,
+      required super.child,
+      super.initialWidth = 220,
+      required super.save})
+      : super(expanded: true);
+  static const storageKey = 'hanasand.desktop.imagesSidebarWidth';
+  @override
+  double get minimum => 170;
+  @override
+  double get maximum => 320;
+  @override
+  Color background(DesktopTheme theme) => theme.background;
+}
+
 class DesktopSidebar extends StatefulWidget {
   const DesktopSidebar(
       {super.key,
@@ -12,6 +28,9 @@ class DesktopSidebar extends StatefulWidget {
       required this.child,
       this.initialWidth = 260,
       required this.save});
+  double get minimum => 210;
+  double get maximum => 380;
+  Color background(DesktopTheme theme) => theme.sidebar;
   final bool expanded;
   final Widget child;
   final double initialWidth;
@@ -27,12 +46,22 @@ class _DesktopSidebarState extends State<DesktopSidebar>
   static const handle = 9.0;
   static final spring = SpringDescription.withDampingRatio(
       mass: 1, stiffness: math.pow(2 * math.pi / .24, 2).toDouble(), ratio: .9);
-  late double width = widget.initialWidth.clamp(210.0, 380.0);
+  late double width = widget.initialWidth.clamp(widget.minimum, widget.maximum);
   double get target => widget.expanded ? width + handle : collapsed;
   late final motion = AnimationController.unbounded(vsync: this, value: target);
   bool hover = false;
   double? start;
   double saved = 0;
+
+  void _cancelResize() {
+    if (start == null) return;
+    setState(() {
+      start = null;
+      width = saved;
+      motion.value = target;
+    });
+  }
+
   @override
   void didUpdateWidget(DesktopSidebar old) {
     super.didUpdateWidget(old);
@@ -75,7 +104,7 @@ class _DesktopSidebarState extends State<DesktopSidebar>
                     maxWidth: target,
                     child: child))),
         child: ColoredBox(
-            color: theme.sidebar,
+            color: widget.background(theme),
             child: Row(children: [
               Expanded(child: widget.child),
               if (widget.expanded)
@@ -99,27 +128,27 @@ class _DesktopSidebarState extends State<DesktopSidebar>
                               setState(() {
                                 width =
                                     (saved + event.globalPosition.dx - start!)
-                                        .clamp(210.0, 380.0);
+                                        .clamp(widget.minimum, widget.maximum);
                                 motion.value = target;
                               });
                             },
-                            onHorizontalDragCancel: () {
-                              setState(() {
-                                start = null;
-                                width = saved;
-                                motion.value = target;
-                              });
-                            },
+                            onHorizontalDragCancel: _cancelResize,
                             onHorizontalDragEnd: (_) {
+                              if (start == null) return;
                               setState(() => start = null);
                               widget.save(width);
                             },
-                            child: VerticalDivider(
-                                width: handle,
-                                thickness: 1,
-                                color: hover || start != null
-                                    ? theme.accent
-                                    : theme.divider))))
+                            // An accepted pan can report drag end on pointer cancellation.
+                            // Restore the saved width before that callback commits it.
+                            child: Listener(
+                                behavior: HitTestBehavior.opaque,
+                                onPointerCancel: (_) => _cancelResize(),
+                                child: VerticalDivider(
+                                    width: handle,
+                                    thickness: 1,
+                                    color: hover || start != null
+                                        ? theme.accent
+                                        : theme.divider)))))
             ])));
   }
 }

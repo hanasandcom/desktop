@@ -1040,39 +1040,21 @@ class _DesktopShellState extends State<DesktopShell> {
                                   ),
                                 ),
                               ),
-                              if (s != null && current == Destination.chat)
+                              if (s != null)
                                 Flexible(
-                                    flex: 3,
-                                    child: TextButton(
-                                      key: const ValueKey('chat-workspace'),
-                                      onPressed: () =>
-                                          select(Destination.workspace),
-                                      style: TextButton.styleFrom(
-                                          foregroundColor: style.accent),
-                                      child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            DesktopIcon(
-                                                Icons
-                                                    .keyboard_arrow_down_rounded,
-                                                color: style.accent,
-                                                size: 13),
-                                            const SizedBox(width: 5),
-                                            Flexible(
-                                                child: Text(
-                                                    s.organization.isEmpty ||
-                                                            s.organization ==
-                                                                'personal'
-                                                        ? context.tr(
-                                                            'Personal',
-                                                            'Personlig',
-                                                            'Personal')
-                                                        : s.organization,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis)),
-                                          ]),
-                                    )),
+                                  flex: 3,
+                                  child: _WorkspaceMenu(
+                                    key: ObjectKey(s),
+                                    session: s,
+                                    change: (id) {
+                                      if (session != s) return;
+                                      final page = current;
+                                      authenticate(s.forOrganization(id));
+                                      if (page != Destination.chat &&
+                                          available(page)) select(page);
+                                    },
+                                  ),
+                                ),
                             ])),
                             if (current == Destination.settings && s != null)
                               IconButton(
@@ -1250,6 +1232,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                                 previousDestination ??
                                                     Destination.explore)),
                                         Destination.gallery => GalleryPane(
+                                            preferences: widget.preferences,
                                             key: ValueKey(scope),
                                             session: s!,
                                             reviewRoute:
@@ -1807,6 +1790,83 @@ class _PreferencesState extends State<Preferences> {
                             colors.copyWith(primary: colors.onSurface)),
                     child: form))));
   }
+}
+
+// 120-TopBar.swift. Keep the switcher in the header and use the same
+// membership directory as the Workspace page, scoped to this session.
+class _WorkspaceMenu extends StatefulWidget {
+  const _WorkspaceMenu(
+      {super.key, required this.session, required this.change});
+  final DesktopSession session;
+  final ValueChanged<String> change;
+  @override
+  State<_WorkspaceMenu> createState() => _WorkspaceMenuState();
+}
+
+class _WorkspaceMenuState extends State<_WorkspaceMenu> {
+  late Future<Map<String, String>> directory = widget.session.memberships();
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, String>>(
+      future: directory,
+      builder: (context, snapshot) {
+        final theme = DesktopTheme.of(context);
+        final entries = {
+          'personal': context.tr('Personal', 'Personlig', 'Personal'),
+          ...?snapshot.data,
+        };
+        final selected = widget.session.organization.isEmpty
+            ? 'personal'
+            : widget.session.organization;
+        return PopupMenuButton<String>(
+          key: const ValueKey('header-workspace'),
+          position: PopupMenuPosition.under,
+          tooltip:
+              context.tr('Workspace', 'Arbeidsområde', 'Espacio de trabajo'),
+          onSelected: (id) {
+            if (!mounted) return;
+            if (id.isEmpty) {
+              setState(() => directory = widget.session.memberships());
+            } else if (id != selected && entries.containsKey(id)) {
+              widget.change(id);
+            }
+          },
+          itemBuilder: (_) => [
+            for (final entry in entries.entries)
+              CheckedPopupMenuItem<String>(
+                value: entry.key,
+                checked: entry.key == selected,
+                enabled: entry.key != selected,
+                child: Text(entry.value,
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            if (snapshot.hasError)
+              PopupMenuItem<String>(
+                  value: '',
+                  child: Text(context.tr(
+                      'Retry loading organizations',
+                      'Last organisasjoner på nytt',
+                      'Reintentar cargar organizaciones'))),
+          ],
+          child: Container(
+            height: 30,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              DesktopIcon(Icons.keyboard_arrow_down_rounded,
+                  color: theme.accent, size: 13),
+              const SizedBox(width: 5),
+              Flexible(
+                  child: Text(entries[selected] ?? selected,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: theme.accent,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                          letterSpacing: 0))),
+            ]),
+          ),
+        );
+      });
 }
 
 class Workspaces extends StatefulWidget {

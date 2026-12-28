@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:hanasand_desktop/desktop_sidebar.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +57,46 @@ Widget _app(_Session session, {String lang = 'en'}) => MaterialApp(
     );
 
 void main() {
+  testWidgets(
+      'Images divider clamps, cancels and saves independently on release',
+      (t) async {
+    SharedPreferences.setMockInitialValues({DesktopSidebar.storageKey: 245.0});
+    final prefs = await SharedPreferences.getInstance();
+    Future<void> open() async {
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: GalleryPane(
+                  session: _Session((_) async => []), preferences: prefs))));
+      await t.pumpAndSettle();
+    }
+
+    await open();
+    final bar = find.byType(ImagesSidebar);
+    final divider =
+        find.descendant(of: bar, matching: find.byType(VerticalDivider));
+    double width() => t.getSize(bar).width;
+    expect(width(), 229);
+    expect(t.getSize(divider).width, 9);
+    final drag = await t.startGesture(t.getCenter(divider));
+    await drag.moveBy(const Offset(30, 0));
+    await drag.moveBy(const Offset(110, 0));
+    await t.pump();
+    expect(width(), 329);
+    expect(prefs.getDouble(ImagesSidebar.storageKey), isNull);
+    await drag.cancel();
+    await t.pumpAndSettle();
+    expect(width(), 229);
+    await t.drag(divider, const Offset(-125, 0));
+    await t.pumpAndSettle();
+    expect(width(), 179);
+    expect(prefs.getDouble(ImagesSidebar.storageKey), 170);
+    expect(prefs.getDouble(DesktopSidebar.storageKey), 245);
+    await t.pumpWidget(const SizedBox());
+    await open();
+    expect(width(), 179);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('Library keeps actions visible beside both desktop sidebars',
       (tester) async {
     tester.view.devicePixelRatio = 1;

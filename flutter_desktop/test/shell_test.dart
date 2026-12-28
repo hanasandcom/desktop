@@ -123,7 +123,13 @@ void main() {
         _ => null,
       };
       if (fixtureLabel != null) {
-        expect(find.text(fixtureLabel), findsOneWidget,
+        expect(
+            entry.key == 'top-workspace'
+                ? find.descendant(
+                    of: find.byType(Workspaces),
+                    matching: find.text(fixtureLabel))
+                : find.text(fixtureLabel),
+            findsOneWidget,
             reason: '${entry.key} must render its local review fixture');
       }
     }
@@ -413,12 +419,21 @@ void main() {
         visualReviewRoute: 'top-chat'));
     await tester.pumpAndSettle();
     expect(find.text('Hanasand Desktop'), findsOneWidget);
-    final button = find.byKey(const ValueKey('chat-workspace'));
+    final button = find.byKey(const ValueKey('header-workspace'));
     expect(find.descendant(of: button, matching: find.text('Personal')),
         findsOneWidget);
     await tester.tap(button);
     await tester.pumpAndSettle();
-    expect(find.byType(Workspaces), findsOneWidget);
+    expect(find.byType(Workspaces), findsNothing);
+    final personal = find.byType(CheckedPopupMenuItem<String>);
+    expect(
+        tester.widget<CheckedPopupMenuItem<String>>(personal).checked, isTrue);
+    expect(
+        tester.widget<CheckedPopupMenuItem<String>>(personal).enabled, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(personal, findsNothing);
+    expect(find.text('Hanasand Desktop'), findsOneWidget);
   });
 
   testWidgets('public deep-link review routes share the same sidebar shell',
