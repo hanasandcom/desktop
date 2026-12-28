@@ -294,7 +294,10 @@ class ChatStore extends ChangeNotifier {
         if (!_needed) return;
         if (!session.isVisualReview) _connect();
         _watchObserver();
-        if (pending == null && !session.skipVisualReviewChatReload) reload();
+        // The visual review session is entirely local and its seeded rows are
+        // part of the capture fixture. Reloading the workspace here would
+        // replace those rows with the default chat payload before capture.
+        if (pending == null && !session.isVisualReview) reload();
       });
     }
   }
