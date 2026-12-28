@@ -237,6 +237,7 @@ class _DesktopShellState extends State<DesktopShell> {
         const {'top-chat', 'chat-history-scrolled'}
             .contains(widget.visualReviewRoute)) {
       final reviewStore = ChatStore.of(session!);
+      reviewStore.preserveLocalSeedOnAttach = true;
       for (var index = 0; index < 30; index++) {
         final title = index == 0
             ? 'List my VMs'

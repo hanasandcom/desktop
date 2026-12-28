@@ -23,6 +23,7 @@ class ChatStore extends ChangeNotifier {
   ChatStore._(this.session);
   final DesktopSession session;
   double visualReviewTargetScrollOffset = 0;
+  bool preserveLocalSeedOnAttach = false;
   final historyChanges = ChangeNotifier();
   final paneChanges = ChangeNotifier();
   final _lineChanges = <String, ValueNotifier<int>>{};
@@ -294,10 +295,10 @@ class ChatStore extends ChangeNotifier {
         if (!_needed) return;
         if (!session.isVisualReview) _connect();
         _watchObserver();
-        // The visual review session is entirely local and its seeded rows are
-        // part of the capture fixture. Reloading the workspace here would
-        // replace those rows with the default chat payload before capture.
-        if (pending == null && !session.isVisualReview) reload();
+        // Most visual chat fixtures intentionally load the bundled workspace.
+        // The long-history fixture is already seeded by the capture harness;
+        // preserve those rows instead of replacing them with that workspace.
+        if (pending == null && !preserveLocalSeedOnAttach) reload();
       });
     }
   }
