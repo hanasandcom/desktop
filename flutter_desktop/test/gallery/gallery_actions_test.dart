@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:flutter/services.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -101,6 +101,30 @@ void main() {
       expect(() => photoBody('b', name, Uint8List(2)), throwsFormatException);
     }
   });
+  testWidgets('album naming cancels on Escape and submits only on Return',
+      (t) async {
+    await t.pumpWidget(
+        MaterialApp(home: Scaffold(body: GalleryPane(session: cdn))));
+    await t.pumpAndSettle();
+    for (final cancel in [true, false]) {
+      await t.tap(find.text('New album'));
+      await t.pumpAndSettle();
+      final field = t.widget<EditableText>(find.descendant(
+          of: find.byType(TextFormField), matching: find.byType(EditableText)));
+      expect(field.focusNode.hasFocus, isTrue);
+      expect(field.controller.text, isEmpty);
+      await t.enterText(find.byType(TextFormField), 'Coast');
+      if (cancel) {
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      } else {
+        await t.testTextInput.receiveAction(TextInputAction.done);
+      }
+      await t.pumpAndSettle();
+      expect(find.text('Create album'), findsNothing);
+      expect(cdn.writes, [if (!cancel) 'albums']);
+    }
+  });
+
   for (final width in [390.0, 860.0, 1340.0]) {
     testWidgets('create an album at $width', (t) async {
       await t.binding.setSurfaceSize(Size(width, 640));
@@ -114,9 +138,16 @@ void main() {
       }
       await t.tap(find.text('New album'));
       await t.pumpAndSettle();
+      expect(find.text('Create album'), findsOneWidget);
+      expect(find.text('Album name'), findsOneWidget);
+      expect(
+          t
+              .widget<FilledButton>(find.widgetWithText(FilledButton, 'Create'))
+              .onPressed,
+          isNull);
       await t.enterText(find.byType(TextFormField), 'Coast');
       await t.pumpAndSettle();
-      await t.tap(find.text('Save'));
+      await t.tap(find.text('Create'));
       await t.pumpAndSettle();
       expect(cdn.writes, ['albums']);
       expect(find.text('Coast'), findsWidgets);

@@ -88,43 +88,54 @@ extension _GalleryToolbar on _LibraryViewState {
                     'Add to album', 'Legg til i album', 'Añadir al álbum'))))
       ]);
 
-  Future<String?> _ask(String title, String initial, {String? warning}) {
+  Future<String?> _ask(String title, String initial,
+      {String? warning, bool creating = false}) {
     var name = initial;
     return showDialog<String>(
+        barrierDismissible: false,
         context: context,
-        builder: (ctx) => StatefulBuilder(
-            builder: (ctx, update) => AlertDialog(
-                    backgroundColor:
-                        Theme.of(ctx).colorScheme.surfaceContainerLow,
-                    title: Text(title),
-                    content: warning != null
-                        ? Text(warning)
-                        : TextFormField(
-                            autofocus: true,
-                            initialValue: initial,
-                            maxLength: 120,
-                            decoration: InputDecoration(
-                                labelText: _tr('Album name', 'Albumnavn',
-                                    'Nombre del álbum')),
-                            onChanged: (v) => update(() => name = v),
-                            onFieldSubmitted: (v) {
-                              if (v.trim().isNotEmpty)
-                                Navigator.pop(ctx, v.trim());
-                            }),
-                    actions: [
-                      TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: Text(_tr('Cancel', 'Avbryt', 'Cancelar'))),
-                      FilledButton(
-                          onPressed: name.trim().isEmpty
-                              ? null
-                              : () {
-                                  Navigator.pop(ctx, name.trim());
-                                },
-                          child: Text(warning == null
-                              ? _tr('Save', 'Lagre', 'Guardar')
-                              : title))
-                    ])));
+        builder: (ctx) => CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape): () =>
+                      Navigator.pop(ctx),
+                },
+                child: StatefulBuilder(
+                    builder: (ctx, update) => AlertDialog(
+                            backgroundColor:
+                                Theme.of(ctx).colorScheme.surfaceContainerLow,
+                            title: Text(title),
+                            content: warning != null
+                                ? Text(warning)
+                                : TextFormField(
+                                    autofocus: true,
+                                    initialValue: initial,
+                                    maxLength: 120,
+                                    decoration: InputDecoration(
+                                        counterText: '',
+                                        hintText: _tr('Album name', 'Albumnavn',
+                                            'Nombre del álbum')),
+                                    onChanged: (v) => update(() => name = v),
+                                    onFieldSubmitted: (v) {
+                                      if (v.trim().isNotEmpty)
+                                        Navigator.pop(ctx, v.trim());
+                                    }),
+                            actions: [
+                              TextButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: Text(
+                                      _tr('Cancel', 'Avbryt', 'Cancelar'))),
+                              FilledButton(
+                                  onPressed: name.trim().isEmpty
+                                      ? null
+                                      : () {
+                                          Navigator.pop(ctx, name.trim());
+                                        },
+                                  child: Text(warning == null
+                                      ? creating
+                                          ? _tr('Create', 'Opprett', 'Crear')
+                                          : _tr('Save', 'Lagre', 'Guardar')
+                                      : title))
+                            ]))));
   }
 
   Future<void> _run(String key, GalleryAlbum? album,
@@ -205,8 +216,9 @@ extension _GalleryToolbar on _LibraryViewState {
           final value = await _ask(
               editing
                   ? _tr('Rename album', 'Gi album nytt navn', 'Renombrar álbum')
-                  : _tr('New album', 'Nytt album', 'Nuevo álbum'),
-              editing ? album!.name : '');
+                  : _tr('Create album', 'Opprett album', 'Crear álbum'),
+              editing ? album!.name : '',
+              creating: !editing);
           if (!current() || value == null) return;
           final id = await actions.saveName(value, editing ? album : null);
           if (!current()) return;
