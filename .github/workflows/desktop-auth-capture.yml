@@ -35,7 +35,9 @@ jobs:
         working-directory: flutter_desktop
         run: |
           flutter pub get --enforce-lockfile
-          flutter build macos --release --no-pub --dart-define=HANASAND_VISUAL_REVIEW=true
+          echo 'CODE_SIGNING_ALLOWED = NO' > "$RUNNER_TEMP/compile-only.xcconfig"
+          XCODE_XCCONFIG_FILE="$RUNNER_TEMP/compile-only.xcconfig" \
+            flutter build macos --release --no-pub --dart-define=HANASAND_VISUAL_REVIEW=true
       - name: Capture native desktop review states
         run: bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures"
       - uses: actions/upload-artifact@v4
