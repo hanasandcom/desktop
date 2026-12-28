@@ -41,11 +41,18 @@ public static class AuthCaptureNative {
   [DllImport("user32.dll", SetLastError=true)] public static extern bool GetCursorPos(out Point point);
   [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+  [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point point);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int max);
   [DllImport("user32.dll", SetLastError=true)] private static extern IntPtr SendMessage(IntPtr hwnd, uint message, UIntPtr wParam, IntPtr lParam);
-  public static void Wheel(IntPtr hwnd, int x, int y, short delta) {
+  public static string Wheel(IntPtr fallback, int x, int y, short delta) {
+    var target = WindowFromPoint(new Point { X = x, Y = y });
+    if (target == IntPtr.Zero) target = fallback;
     var wParam = new UIntPtr(((uint)(ushort)delta) << 16);
     var lParam = new IntPtr(unchecked((int)(((uint)(ushort)y << 16) | (ushort)x)));
-    SendMessage(hwnd, 0x020A, wParam, lParam);
+    SendMessage(target, 0x020A, wParam, lParam);
+    var className = new System.Text.StringBuilder(128);
+    GetClassName(target, className, className.Capacity);
+    return target.ToString("X") + ":" + className.ToString();
   }
   public static void Tap(byte key) { keybd_event(key, 0, 0, UIntPtr.Zero); keybd_event(key, 0, 2, UIntPtr.Zero); }
   public static void Click(int x, int y) { SetCursorPos(x, y); mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero); mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); }
@@ -201,10 +208,12 @@ function Send-Wheel([System.Diagnostics.Process]$Process, [int]$X, [int]$Y, [int
     throw "Wheel pointer missed target: expected ${targetX},${targetY}; got $($cursor.X),$($cursor.Y)"
   }
   Write-Host ("NATIVE_WHEEL_TARGET screen={0},{1} window={2}" -f $cursor.X, $cursor.Y, $Process.MainWindowHandle)
+  $wheelTarget = ''
   for ($index = 0; $index -lt $Count; $index++) {
-    [AuthCaptureNative]::Wheel($Process.MainWindowHandle, $cursor.X, $cursor.Y, [int16]$Delta)
+    $wheelTarget = [AuthCaptureNative]::Wheel($Process.MainWindowHandle, $cursor.X, $cursor.Y, [int16]$Delta)
     Start-Sleep -Milliseconds 25
   }
+  Write-Host ("NATIVE_WHEEL_DELIVERY target={0}" -f $wheelTarget)
   Start-Sleep -Milliseconds 350
 }
 
