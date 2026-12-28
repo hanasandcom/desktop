@@ -270,30 +270,77 @@ class _ChatTargetsState extends State<ChatTargets> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Row(children: [
-                  Expanded(
-                    child: Tooltip(
-                      message: name,
-                      child: Text(name,
-                          style:
-                              Theme.of(context).textTheme.labelLarge?.copyWith(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: palette.text,
-                                  ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
+                LayoutBuilder(builder: (context, constraints) {
+                  final nameStyle =
+                      Theme.of(context).textTheme.labelLarge?.copyWith(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: palette.text,
+                              ) ??
+                          TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: palette.text);
+                  final badgeStyle =
+                      Theme.of(context).textTheme.labelSmall?.copyWith(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: palette.success,
+                              ) ??
+                          TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: palette.success);
+                  final direction = Directionality.of(context);
+                  final scaler = MediaQuery.textScalerOf(context);
+                  double badgeWidth(String label) {
+                    final painter = TextPainter(
+                      text: TextSpan(text: label, style: badgeStyle),
+                      textDirection: direction,
+                      textScaler: scaler,
+                      maxLines: 1,
+                    )..layout();
+                    return painter.width + 29;
+                  }
+
+                  final cpu = row['cpu'] as String?;
+                  final memory = row['memory'] as String?;
+                  final resourceWidth = (cpu == null
+                          ? 0.0
+                          : badgeWidth('$cpu CPU')) +
+                      (memory == null ? 0.0 : badgeWidth(memory)) +
+                      ((cpu == null ? 0 : 1) + (memory == null ? 0 : 1)) * 6.0;
+                  final maxNameWidth = (constraints.maxWidth - resourceWidth)
+                      .clamp(0.0, constraints.maxWidth)
+                      .toDouble();
+                  final namePainter = TextPainter(
+                    text: TextSpan(text: name, style: nameStyle),
+                    textDirection: direction,
+                    textScaler: scaler,
+                    maxLines: 1,
+                    ellipsis: '…',
+                  )..layout(maxWidth: maxNameWidth);
+                  return Row(mainAxisSize: MainAxisSize.min, children: [
+                    SizedBox(
+                      width: namePainter.width,
+                      child: Tooltip(
+                        message: name,
+                        child: Text(name,
+                            style: nameStyle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
+                      ),
                     ),
-                  ),
-                  if (row['cpu'] case final String cpu) ...[
-                    const SizedBox(width: 6),
-                    _targetBadge(context, Icons.memory, '$cpu CPU'),
-                  ],
-                  if (row['memory'] case final String memory) ...[
-                    const SizedBox(width: 6),
-                    _targetBadge(context, Icons.sd_storage, memory),
-                  ],
-                ]),
+                    if (cpu != null) ...[
+                      const SizedBox(width: 6),
+                      _targetBadge(context, Icons.memory, '$cpu CPU'),
+                    ],
+                    if (memory != null) ...[
+                      const SizedBox(width: 6),
+                      _targetBadge(context, Icons.sd_storage, memory),
+                    ],
+                  ]);
+                }),
                 if (row['organization'] is String || row['owner'] is String)
                   Row(children: [
                     if (row['organization'] case final String organization)

@@ -279,13 +279,28 @@ void main() {
                     'organization': 'Hanasand',
                     'owner': 'eirikhanasand',
                   },
+                  {
+                    ...vm,
+                    'id': 'very-long-machine-name',
+                    'name': 'very-long-machine-name-with-resources',
+                    'cpu': '2',
+                    'memory': '8 GiB',
+                    'organization': 'Hanasand',
+                    'owner': 'another-user',
+                  },
                 ])))));
     await t.pumpAndSettle();
     expect(find.text('1 CPU'), findsOneWidget);
     expect(find.text('1 GiB'), findsOneWidget);
-    expect(find.text('Hanasand'), findsOneWidget);
+    expect(find.text('Hanasand'), findsNWidgets(2));
     expect(find.text('eirikhanasand'), findsOneWidget);
     expect(find.text('VM · Running'), findsNothing);
+    final nameRect = t.getRect(find.text('Build VM'));
+    final cpuBadge = find
+        .ancestor(of: find.text('1 CPU'), matching: find.byType(Container))
+        .first;
+    final cpuRect = t.getRect(cpuBadge);
+    expect(cpuRect.left - nameRect.right, lessThan(16));
     expect(DesktopIcon.symbols[Icons.memory], 'cpu');
     expect(DesktopIcon.symbols[Icons.sd_storage], 'memorychip');
     expect(t.takeException(), isNull);
