@@ -146,7 +146,7 @@ class _ChatTargetsState extends State<ChatTargets> {
             controller: _scroll,
             thumbVisibility: rows.length > 5,
             child: ListView.builder(
-              padding: const EdgeInsets.only(right: 12),
+              padding: EdgeInsets.zero,
               controller: _scroll,
               primary: false,
               scrollCacheExtent: ScrollCacheExtent.pixels(rowExtent * 3),
@@ -258,7 +258,7 @@ class _ChatTargetsState extends State<ChatTargets> {
           required Color color,
           required VoidCallback? onPressed}) =>
       Padding(
-        padding: const EdgeInsets.only(left: 6),
+        padding: const EdgeInsets.only(left: 10),
         child: IconButton(
           tooltip: tooltip,
           onPressed: onPressed,

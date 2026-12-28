@@ -939,7 +939,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                     initialScrollOffset:
                                         widget.visualReviewRoute ==
                                                 'chat-history-scrolled'
-                                            ? 6 * 64
+                                            ? 6 * 52
                                             : 0))
                             : Builder(builder: (context) {
                                 final rows = navigationRows();

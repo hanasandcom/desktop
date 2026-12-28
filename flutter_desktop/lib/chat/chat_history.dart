@@ -2,8 +2,7 @@ part of 'chat_pane.dart';
 
 class _HistoryRow extends StatefulWidget {
   const _HistoryRow(
-      {super.key,
-      required this.thread,
+      {required this.thread,
       required this.selected,
       required this.enabled,
       required this.edit,
@@ -53,7 +52,7 @@ class _HistoryRowState extends State<_HistoryRow> {
     final preview = recent == null || recent.failed || recent.pending
         ? ''
         : _preview(recent);
-    final colors = Theme.of(context).colorScheme;
+    final palette = DesktopTheme.of(context);
     final label =
         context.copy('Chat actions', 'Samtalevalg', 'Acciones del chat');
     return Focus(
@@ -80,37 +79,68 @@ class _HistoryRowState extends State<_HistoryRow> {
                     ? null
                     : () => menu.currentState?.showButtonMenu(),
                 child: Stack(alignment: Alignment.centerRight, children: [
-                  ListTile(
-                    dense: true,
-                    contentPadding: const EdgeInsets.only(left: 14, right: 4),
-                    horizontalTitleGap: 4,
-                    minLeadingWidth: 14,
-                    selectedColor: colors.onSurface,
-                    selectedTileColor: colors.surfaceContainer,
-                    leading: thread.pinned
-                        ? const DesktopIcon(Icons.push_pin, size: 14)
-                        : null,
-                    title: Text(thread.title,
-                        style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w600),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
-                    subtitle: preview.isEmpty
-                        ? null
-                        : Text(preview,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 12,
-                                color:
-                                    colors.onSurface.withValues(alpha: .65))),
-                    selected: widget.selected,
-                    enabled: widget.enabled,
-                    onTap: widget.open,
-                  ),
+                  Material(
+                      color:
+                          widget.selected ? palette.card : Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                      child: InkWell(
+                        hoverColor: palette.card,
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: widget.enabled ? widget.open : null,
+                        child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                                9, 8, widget.edit == null ? 9 : 38, 8),
+                            child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                    minHeight: widget.edit == null ? 0 : 24),
+                                child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Row(children: [
+                                        if (thread.pinned) ...[
+                                          DesktopIcon(Icons.push_pin,
+                                              size: 10, color: palette.text),
+                                          const SizedBox(width: 4),
+                                        ],
+                                        Expanded(
+                                            child: Text(
+                                                thread.title.isEmpty
+                                                    ? context.copy(
+                                                        'New chat',
+                                                        'Ny samtale',
+                                                        'Nuevo chat')
+                                                    : thread.title,
+                                                style: TextStyle(
+                                                    fontSize: 13,
+                                                    height: 16 / 13,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: widget.enabled
+                                                        ? palette.text
+                                                        : palette.textSoft),
+                                                maxLines: 1,
+                                                overflow:
+                                                    TextOverflow.ellipsis))
+                                      ]),
+                                      if (preview.isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text(preview,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                height: 13 / 11,
+                                                color: palette.textTertiary))
+                                      ]
+                                    ]))),
+                      )),
                   if (widget.edit != null)
                     Positioned(
-                        right: 0,
+                        right: 9,
+                        width: 24,
+                        height: 24,
                         child: ValueListenableBuilder<bool>(
                             valueListenable: _revealMenu,
                             builder: (context, revealed, _) => Opacity(
@@ -121,15 +151,16 @@ class _HistoryRowState extends State<_HistoryRow> {
                                     : 0,
                                 alwaysIncludeSemantics: true,
                                 child: Material(
-                                    color: widget.selected
-                                        ? colors.surfaceContainer
-                                        : colors.surfaceContainerLow,
+                                    color: Colors.transparent,
                                     borderRadius: BorderRadius.circular(12),
                                     child: PopupMenuButton<HistoryAction>(
                                         key: menu,
+                                        padding: EdgeInsets.zero,
+                                        iconSize: 16,
                                         tooltip: label,
                                         icon: const DesktopIcon(
-                                            Icons.more_horiz),
+                                            Icons.more_horiz,
+                                            size: 16),
                                         onSelected: widget.edit,
                                         itemBuilder: (ctx) => [
                                               PopupMenuItem(
@@ -141,13 +172,9 @@ class _HistoryRowState extends State<_HistoryRow> {
                                               PopupMenuItem(
                                                   value: HistoryAction.pin,
                                                   child: Text(thread.pinned
-                                                      ? ctx.copy(
-                                                          'Unpin',
-                                                          'Løsne',
-                                                          'Desfijar')
-                                                      : ctx.copy(
-                                                          'Pin',
-                                                          'Fest',
+                                                      ? ctx.copy('Unpin',
+                                                          'Løsne', 'Desfijar')
+                                                      : ctx.copy('Pin', 'Fest',
                                                           'Fijar'))),
                                               PopupMenuItem(
                                                   value: HistoryAction.archive,
@@ -251,9 +278,17 @@ class _ChatHistoryState extends State<ChatHistory> {
       return Center(
           child: store.loading
               ? const CircularProgressIndicator()
-              : Text(context.copy('No chats', 'Ingen samtaler', 'Sin chats')));
+              : Text(
+                  context.copy(
+                      'Your previous chats will appear here.',
+                      'Tidligere samtaler vises her.',
+                      'Tus chats anteriores aparecerán aquí.'),
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: DesktopTheme.of(context).textTertiary)));
     }
     return ListView.builder(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         // Keep a few previews laid out ahead of the viewport. This avoids
         // building a row on the same frame that a fast desktop scroll reveals
         // it while keeping work bounded for long histories.
@@ -262,18 +297,20 @@ class _ChatHistoryState extends State<ChatHistory> {
         itemCount: items.length,
         itemBuilder: (context, index) {
           final thread = items[index];
-          return _HistoryRow(
+          return Padding(
               key: ValueKey(thread.id),
-              thread: thread,
-              selected: store.selected == thread,
-              enabled: store.pending == null || store.selected == thread,
-              edit: store.canEdit(thread)
-                  ? (action) => _edit(thread, action)
-                  : null,
-              open: () {
-                store.select(thread);
-                widget.onOpen?.call();
-              });
+              padding: const EdgeInsets.only(bottom: 4),
+              child: _HistoryRow(
+                  thread: thread,
+                  selected: store.selected == thread,
+                  enabled: store.pending == null || store.selected == thread,
+                  edit: store.canEdit(thread)
+                      ? (action) => _edit(thread, action)
+                      : null,
+                  open: () {
+                    store.select(thread);
+                    widget.onOpen?.call();
+                  }));
         });
   }
 }

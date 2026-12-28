@@ -1125,6 +1125,29 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('history pins only indent titles and leave previews aligned',
+      (t) async {
+    final session = _Session();
+    final store = ChatStore.of(session);
+    for (var index = 0; index < 2; index++) {
+      final thread =
+          ChatThread('thread-$index', 'Thread $index', pinned: index == 0);
+      thread.lines['reply'] =
+          ChatLine('reply', false, 'Preview $index', '2026-10-23T00:00:00Z');
+      store.threads[thread.id] = thread;
+    }
+    await t.pumpWidget(
+        MaterialApp(home: Scaffold(body: ChatHistory(session: session))));
+    await t.pumpAndSettle();
+    Offset origin(String text) => t.getTopLeft(find.text(text));
+    expect(origin('Preview 0').dx, 21);
+    expect(origin('Preview 1').dx, origin('Preview 0').dx);
+    expect(origin('Thread 0').dx - origin('Thread 1').dx, 14);
+    expect(origin('Thread 1').dy - origin('Thread 0').dy, 52);
+    expect(t.widget<Text>(find.text('Preview 0')).style!.fontSize, 11);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('hovering chat history only rebuilds its action affordance',
       (t) async {
     final session = _Session();
