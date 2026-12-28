@@ -1,11 +1,13 @@
+import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:collection';
 import 'dart:ui' as ui;
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show MemoryImage, ResizeImage;
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
@@ -94,7 +96,9 @@ class _DocumentThumbnailCache {
         _bytes += bytes.lengthInBytes;
         while (_bytes > _maxBytes && _items.isNotEmpty) {
           final oldest = _items.keys.first;
-          _bytes -= _items.remove(oldest)!.lengthInBytes;
+          final removed = _items.remove(oldest)!;
+          _bytes -= removed.lengthInBytes;
+          unawaited(_evict(removed));
         }
       }
       return page._thumbnailReleased ? null : bytes;
@@ -106,8 +110,14 @@ class _DocumentThumbnailCache {
   static void release(DocumentPage page) {
     page._thumbnailReleased = true;
     final bytes = _items.remove(page);
-    if (bytes != null) _bytes -= bytes.lengthInBytes;
+    if (bytes != null) {
+      _bytes -= bytes.lengthInBytes;
+      unawaited(_evict(bytes));
+    }
   }
+
+  static Future<void> _evict(Uint8List bytes) =>
+      ResizeImage.resizeIfNeeded(440, null, MemoryImage(bytes)).evict();
 }
 
 Future<List<XFile>> chooseDocuments() =>
