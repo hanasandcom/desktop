@@ -183,6 +183,60 @@ Future<_Session> signIn(WidgetTester t, double width,
 
 void main() {
   testWidgets(
+      'streaming chat stays on progress state until the native final state',
+      (t) async {
+    final session = await signIn(t, 860);
+    final store = ChatStore.of(session);
+    store.draft.text = 'List my VMs';
+    await store.send();
+    final request = session.sockets.single.sent.single;
+    final conversation = request['conversationId'] as String;
+    final answer = request['assistantMessageId'] as String;
+
+    session.sockets.single.emit({
+      'type': 'prompt_delta',
+      'conversationId': conversation,
+      'assistantMessageId': answer,
+      'delta': '**partial answer**'
+    });
+    await t.pump(const Duration(milliseconds: 40));
+    expect(find.text('**partial answer**'), findsNothing);
+    expect(find.textContaining('Thinking'), findsOneWidget);
+
+    session.sockets.single.emit({
+      'type': 'prompt_tool',
+      'conversationId': conversation,
+      'assistantMessageId': answer,
+      'toolId': 'inventory-1',
+      'toolState': 'completed',
+      'toolProgressLabel': 'Checked VMs',
+      'toolTargets': [
+        {
+          'type': 'vm',
+          'id': 'vm-1',
+          'name': 'Build VM',
+          'state': 'running'
+        }
+      ]
+    });
+    await t.pump(const Duration(milliseconds: 40));
+    expect(find.text('Build VM'), findsNothing);
+
+    session.sockets.single.emit({
+      'type': 'prompt_complete',
+      'conversationId': conversation,
+      'assistantMessageId': answer,
+      'content': '**Completed answer**'
+    });
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 40));
+    expect(find.text('Completed answer'), findsOneWidget);
+    expect(find.text('Build VM'), findsOneWidget);
+    ChatStore.endSession(session);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
       'sidebar rejects another identity and keeps usage while collapsed',
       (t) async {
     final session = await signIn(t, 860, profileId: 'another');

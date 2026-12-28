@@ -36,7 +36,11 @@ class _AgentMessage extends StatelessWidget {
       if (m[2] == 'tool')
         worker.tools.add([text(row['label']), text(row['state'])].join(' · '));
     }
-    var body = line.content;
+    // The native transcript shows progress rather than a partially formatted
+    // answer while a response is live. Keeping the growing text out of the
+    // Markdown parser also prevents long streamed replies from competing with
+    // pointer-wheel scrolling on the UI thread.
+    var body = line.pending ? '' : line.content;
     if (workers.isEmpty)
       return body.isEmpty ? const SizedBox.shrink() : ChatMarkdown(body);
     final matches = header.allMatches(body).toList();

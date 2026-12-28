@@ -244,9 +244,13 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
     return Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (line.images.isNotEmpty) ChatImages(line.images, store.library),
+          if (!line.pending && line.images.isNotEmpty)
+            ChatImages(line.images, store.library),
           _AgentMessage(line),
-          if (targets.isNotEmpty)
+          // Swift hides the answer and its result cards while a turn is
+          // streaming. Besides matching that state, this avoids rebuilding
+          // and reparsing a growing Markdown document for every stream tick.
+          if (!line.pending && targets.isNotEmpty)
             ChatTargets(targets,
                 key: ObjectKey(line),
                 controlsEnabled: !source.session.isVisualReview,
@@ -307,16 +311,19 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                       source == store &&
                       source.canRequestPower(thread.id, line.id, entry.key,
                           entry.value['data']['action'])),
-          for (final mail in line.mail)
+          if (!line.pending)
+            for (final mail in line.mail)
             ChatMail(
                 mail,
                 widget.destinations.contains(Destination.mail)
                     ? widget.openMail
                     : null,
                 key: ObjectKey(mail)),
-          for (final item in line.visuals)
+          if (!line.pending)
+            for (final item in line.visuals)
             ChatVisual(item, key: ObjectKey(item)),
-          for (final (key, frames) in store.previews(line))
+          if (!line.pending)
+            for (final (key, frames) in store.previews(line))
             Padding(
                 key: ObjectKey(frames),
                 padding: const EdgeInsets.symmetric(vertical: 6),
@@ -325,7 +332,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                     store.selected?.writable == true
                         ? (input) => store.sendInput(key, frames, input)
                         : null)),
-          if (pages.isNotEmpty)
+          if (!line.pending && pages.isNotEmpty)
             Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Wrap(spacing: 8, runSpacing: 4, children: [
