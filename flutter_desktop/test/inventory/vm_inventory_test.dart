@@ -98,6 +98,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: VmInventory(
+            key: const ValueKey('restore-initial-scroll'),
             initialScrollOffset: 5 * 80.0,
             load: () async => rows,
             post: (path, body) async => <String, Object?>{},
