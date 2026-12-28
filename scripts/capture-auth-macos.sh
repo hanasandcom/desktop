@@ -27,6 +27,7 @@ if command == "set" {
         exit(1)
     }
     print("\(original.pixelWidth) \(original.pixelHeight) \(Int(original.width)) \(Int(original.height)) \(original.refreshRate)")
+    fputs("Mac capture display current: \(Int(original.width))×\(Int(original.height)) logical, \(original.pixelWidth)×\(original.pixelHeight) backing\n", stderr)
     // The review window is 1080×752 logical points at a 40-point origin.
     // Backing-pixel thresholds are not enough on Retina: a 1280×1024 mode
     // leaves only about 640×512 points and WindowServer clamps the app window.
@@ -38,8 +39,23 @@ if command == "set" {
         fputs("Mac runner has no display mode at least 1200x900 logical points\n", stderr)
         exit(1)
     }
+    fputs("Mac capture display target: \(Int(target.width))×\(Int(target.height)) logical, \(target.pixelWidth)×\(target.pixelHeight) backing\n", stderr)
     guard CGDisplaySetDisplayMode(display, target, nil) == .success else {
         fputs("Could not select a large Mac display mode\n", stderr)
+        exit(1)
+    }
+    var applied = false
+    for _ in 0..<50 {
+        if let current = CGDisplayCopyDisplayMode(display),
+           current.width >= 1200 && current.height >= 900 {
+            fputs("Mac capture display applied: \(Int(current.width))×\(Int(current.height)) logical\n", stderr)
+            applied = true
+            break
+        }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    guard applied else {
+        fputs("Mac capture display did not reach the requested logical size\n", stderr)
         exit(1)
     }
 } else if command == "restore", CommandLine.arguments.count == 7,
