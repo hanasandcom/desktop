@@ -18,24 +18,34 @@ layout_y() {
 mkdir -p "${OUT}"
 export XDG_CONFIG_HOME="$(mktemp -d)"
 export XDG_DATA_HOME="$(mktemp -d)"
-openbox >/dev/null 2>&1 &
-WM_PID="$!"
-for _ in $(seq 1 100); do
-  if wmctrl -m >/dev/null 2>&1 && wmctrl -l >/dev/null 2>&1; then break; fi
-  if ! kill -0 "${WM_PID}" >/dev/null 2>&1; then
-    echo "Openbox exited before it became ready" >&2
-    exit 1
-  fi
-  sleep 0.15
-done
-wmctrl -m >/dev/null 2>&1 && wmctrl -l >/dev/null 2>&1 || {
-  echo "Openbox did not publish its EWMH window-manager state" >&2
-  exit 1
+WM_LOG="$(mktemp)"
+WM_PID=""
+start_window_manager() {
+  local attempt
+  for attempt in 1 2 3; do
+    openbox --sm-disable >"${WM_LOG}" 2>&1 &
+    WM_PID="$!"
+    for _ in $(seq 1 40); do
+      if wmctrl -m >/dev/null 2>&1 && wmctrl -l >/dev/null 2>&1; then
+        return 0
+      fi
+      if ! kill -0 "${WM_PID}" >/dev/null 2>&1; then break; fi
+      sleep 0.15
+    done
+    kill "${WM_PID}" >/dev/null 2>&1 || true
+    wait "${WM_PID}" >/dev/null 2>&1 || true
+    sleep 0.25
+  done
+  echo "Openbox did not publish its EWMH window-manager state after 3 attempts:" >&2
+  cat "${WM_LOG}" >&2
+  return 1
 }
+start_window_manager || exit 1
 cleanup() {
   if [[ -n "${APP_PID:-}" ]]; then kill "${APP_PID}" >/dev/null 2>&1 || true; fi
-  kill "${WM_PID}" >/dev/null 2>&1 || true
+  if [[ -n "${WM_PID}" ]]; then kill "${WM_PID}" >/dev/null 2>&1 || true; fi
   rm -rf "${XDG_CONFIG_HOME}" "${XDG_DATA_HOME}"
+  rm -f "${WM_LOG}"
 }
 trap cleanup EXIT
 
