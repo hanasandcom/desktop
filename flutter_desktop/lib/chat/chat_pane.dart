@@ -293,7 +293,8 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                         }
                       }
                     : null),
-          if (thread != null &&
+          if (!line.pending &&
+              thread != null &&
               thread.writable &&
               widget.destinations.contains(Destination.infra))
             for (final entry in line.power.entries)
@@ -313,25 +314,25 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                           entry.value['data']['action'])),
           if (!line.pending)
             for (final mail in line.mail)
-            ChatMail(
-                mail,
-                widget.destinations.contains(Destination.mail)
-                    ? widget.openMail
-                    : null,
-                key: ObjectKey(mail)),
+              ChatMail(
+                  mail,
+                  widget.destinations.contains(Destination.mail)
+                      ? widget.openMail
+                      : null,
+                  key: ObjectKey(mail)),
           if (!line.pending)
             for (final item in line.visuals)
-            ChatVisual(item, key: ObjectKey(item)),
+              ChatVisual(item, key: ObjectKey(item)),
           if (!line.pending)
             for (final (key, frames) in store.previews(line))
-            Padding(
-                key: ObjectKey(frames),
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: ChatBrowser(
-                    frames,
-                    store.selected?.writable == true
-                        ? (input) => store.sendInput(key, frames, input)
-                        : null)),
+              Padding(
+                  key: ObjectKey(frames),
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: ChatBrowser(
+                      frames,
+                      store.selected?.writable == true
+                          ? (input) => store.sendInput(key, frames, input)
+                          : null)),
           if (!line.pending && pages.isNotEmpty)
             Padding(
                 padding: const EdgeInsets.only(top: 6),
