@@ -177,6 +177,36 @@ function Test-DistinctState([string]$Baseline, [string]$Candidate, [string]$Stat
   } finally { $before.Dispose(); $after.Dispose() }
 }
 
+function Send-Wheel([System.Diagnostics.Process]$Process, [int]$X, [int]$Y, [int]$Delta = -120, [int]$Count = 12) {
+  $rect = [AuthCaptureNative+Rect]::new()
+  if (![AuthCaptureNative]::GetWindowRect($Process.MainWindowHandle, [ref]$rect)) { throw 'Could not read window bounds for wheel input' }
+  [AuthCaptureNative]::SetForegroundWindow($Process.MainWindowHandle) | Out-Null
+  [AuthCaptureNative]::SetCursorPos($rect.Left + $X, $rect.Top + $Y) | Out-Null
+  $wheelData = [BitConverter]::ToUInt32([BitConverter]::GetBytes($Delta), 0)
+  for ($index = 0; $index -lt $Count; $index++) {
+    [AuthCaptureNative]::mouse_event(0x0800, 0, 0, $wheelData, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 25
+  }
+  Start-Sleep -Milliseconds 350
+}
+
+function Test-RegionChanged([string]$Baseline, [string]$Candidate, [string]$State, [int]$Left, [int]$Top, [int]$RegionWidth, [int]$RegionHeight) {
+  $before = [System.Drawing.Bitmap]::new($Baseline)
+  $after = [System.Drawing.Bitmap]::new($Candidate)
+  try {
+    $changedSamples = 0
+    for ($y = $Top; $y -lt ($Top + $RegionHeight); $y += 4) {
+      for ($x = $Left; $x -lt ($Left + $RegionWidth); $x += 4) {
+        $a = $before.GetPixel($x, $y); $b = $after.GetPixel($x, $y)
+        if ([Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B) -gt 24) { $changedSamples++ }
+      }
+    }
+    $estimatedChangedPixels = $changedSamples * 16
+    if ($estimatedChangedPixels -le 500) { throw "$State wheel input did not visibly move the expected region (estimated changed pixels: $estimatedChangedPixels)" }
+    Write-Host ("NATIVE_WHEEL_SCROLL_PASS state={0} estimatedChangedPixels={1}" -f $State, $estimatedChangedPixels)
+  } finally { $before.Dispose(); $after.Dispose() }
+}
+
 $originalDisplay = Set-CaptureDisplay
 try {
   $process = Start-Hanasand
@@ -242,11 +272,28 @@ try {
     Save-Window $process 'gallery-scrolled'
   } finally { Stop-Hanasand $process }
   Test-DistinctState (Join-Path $OutputDirectory 'top-gallery.png') (Join-Path $OutputDirectory 'gallery-scrolled.png') 'gallery-auto-pagination'
+
+  $process = Start-Hanasand -Arguments @('--hanasand-review-route=top-infra') -ReviewRoute 'top-infra'
+  try {
+    Save-Window $process 'sidebar-wheel-before'
+    Send-Wheel $process 150 420
+    Save-Window $process 'sidebar-wheel'
+    Test-RegionChanged (Join-Path $OutputDirectory 'sidebar-wheel-before.png') (Join-Path $OutputDirectory 'sidebar-wheel.png') 'sidebar-wheel' 0 90 ([Math]::Min(360, $Width)) ([Math]::Max(1, $Height - 180))
+  } finally { Stop-Hanasand $process }
+
+  $process = Start-Hanasand -Arguments @('--hanasand-review-route=top-help') -ReviewRoute 'top-help'
+  try {
+    Save-Window $process 'content-wheel-before'
+    Send-Wheel $process ([int]($Width * 2 / 3)) ([int]($Height / 2))
+    Save-Window $process 'content-wheel'
+    Test-RegionChanged (Join-Path $OutputDirectory 'content-wheel-before.png') (Join-Path $OutputDirectory 'content-wheel.png') 'content-wheel' 360 90 ([Math]::Max(1, $Width - 360)) ([Math]::Max(1, $Height - 180))
+  } finally { Stop-Hanasand $process }
+
   Test-DistinctState (Join-Path $OutputDirectory 'vm-inventory.png') (Join-Path $OutputDirectory 'vm-inventory-scrolled.png') 'vm-inventory-scrolled-from-first-page'
   Test-DistinctState (Join-Path $OutputDirectory 'chat-vm-targets.png') (Join-Path $OutputDirectory 'chat-vm-targets-scrolled.png') 'chat-vm-targets-scrolled-from-first-page'
 } finally {
   Restore-CaptureDisplay $originalDisplay
 }
 
-@{capture_surface='native application window';logical_window_size=@{width=$Width;height=$Height};states=@('sign-in','language-menu','sign-in-empty-error','sign-up','recovery-code','top-chat','top-mail','top-shared-album','top-file-preview','top-gallery','gallery-scrolled','top-infra','top-workspace','top-updates','top-control','top-explore','top-team','top-org-settings','top-repositories','top-projects','top-support','top-notes','top-documents','top-cases','top-logs','top-articles','top-help','top-activity','top-api-reference','top-status','top-settings','shared-album','file-preview','help','service-status','vm-inventory','vm-inventory-scrolled','chat-vm-targets','chat-vm-targets-scrolled');state_notes=@{ 'language-menu'='The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.'; 'shared-album'='Empty public album link entry; no token or private media supplied.'; 'file-preview'='Empty public file link entry; no private file ID supplied.'; 'help'='Actual Help page in the native application, launched with an isolated local visual-review fixture.'; 'service-status'='Public read-only service status view; content may change between captures.'; 'gallery-scrolled'='Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.'; 'vm-inventory'='Authenticated VM inventory opening view; deterministic local review fixture only.'; 'vm-inventory-scrolled'='Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.'; 'chat-vm-targets'='First five VM targets, with power controls disabled in the local review fixture.'; 'chat-vm-targets-scrolled'='The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted.' }} |
+@{capture_surface='native application window';logical_window_size=@{width=$Width;height=$Height};states=@('sign-in','language-menu','sign-in-empty-error','sign-up','recovery-code','top-chat','top-mail','top-shared-album','top-file-preview','top-gallery','gallery-scrolled','top-infra','top-workspace','top-updates','top-control','top-explore','top-team','top-org-settings','top-repositories','top-projects','top-support','top-notes','top-documents','top-cases','top-logs','top-articles','top-help','top-activity','top-api-reference','top-status','top-settings','shared-album','file-preview','help','service-status','sidebar-wheel','content-wheel','vm-inventory','vm-inventory-scrolled','chat-vm-targets','chat-vm-targets-scrolled');state_notes=@{ 'language-menu'='The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.'; 'shared-album'='Empty public album link entry; no token or private media supplied.'; 'file-preview'='Empty public file link entry; no private file ID supplied.'; 'help'='Actual Help page in the native application, launched with an isolated local visual-review fixture.'; 'service-status'='Public read-only service status view; content may change between captures.'; 'sidebar-wheel'='After native wheel events over the expanded sidebar; the capture is checked in the sidebar region.'; 'content-wheel'='After native wheel events over the long Help page; the capture is checked in page content.'; 'gallery-scrolled'='Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.'; 'vm-inventory'='Authenticated VM inventory opening view; deterministic local review fixture only.'; 'vm-inventory-scrolled'='Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.'; 'chat-vm-targets'='First five VM targets, with power controls disabled in the local review fixture.'; 'chat-vm-targets-scrolled'='The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted.' }} |
   ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $OutputDirectory 'manifest.json')

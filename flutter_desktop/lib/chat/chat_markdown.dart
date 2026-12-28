@@ -1,3 +1,6 @@
+import 'dart:collection';
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 
 /// Text-only chat formatting. No URL handlers, HTML interpreter, or media loads.
@@ -6,6 +9,19 @@ class ChatMarkdown extends StatelessWidget {
 
   final String content;
 
+  // Chat rows are lazily built, so a long answer can be parsed again whenever
+  // it re-enters the viewport. Keep a small LRU of the immutable rendered
+  // description; this moves markdown scanning/table parsing off repeated
+  // scroll builds while bounding retained transcript memory.
+  static const _maxCachedEntries = 48;
+  static const _maxCachedCodeUnits = 750000;
+  static final _rendered = LinkedHashMap<(String, ColorScheme), Widget>();
+  static int _cachedCodeUnits = 0;
+  @visibleForTesting
+  static int _parseCount = 0;
+  @visibleForTesting
+  static int get debugParseCount => _parseCount;
+
   static final _inline = RegExp(r'`[^`\n]+`|\*\*[^*\n]+\*\*|\b__[^_\n]+__\b');
   static final _bullet = RegExp(r'^([ \t]*)[-*+] +(?=\S)');
   static final _divider = RegExp(r'^:?-{3,}:?$');
@@ -13,12 +29,34 @@ class ChatMarkdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final key = (content, colors);
+    final hit = _rendered.remove(key);
+    if (hit != null) {
+      _rendered[key] = hit;
+      return hit;
+    }
+    _parseCount++;
+    final rendered = _render(content, colors);
+    if (content.length <= 65536 && content.length <= _maxCachedCodeUnits) {
+      _rendered[key] = rendered;
+      _cachedCodeUnits += content.length;
+      while (_rendered.length > _maxCachedEntries ||
+          _cachedCodeUnits > _maxCachedCodeUnits) {
+        final oldest = _rendered.keys.first;
+        _cachedCodeUnits -= oldest.$1.length;
+        _rendered.remove(oldest);
+      }
+    }
+    return rendered;
+  }
+
+  Widget _render(String content, ColorScheme colors) {
     // Bound the number of editable widgets and spans for long streamed answers.
     if (content.length > 65536) return SelectableText(content);
     final lines = content.replaceAll('\r\n', '\n').split('\n');
     if (lines.length > 400) return SelectableText(content);
 
-    final colors = Theme.of(context).colorScheme;
     final blocks = <Widget>[];
     final paragraph = <String>[];
     var cellCount = 0;

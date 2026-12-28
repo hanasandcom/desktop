@@ -113,4 +113,21 @@ After''');
     expect(find.byType(Table), findsNothing);
     expect(_texts(tester).single.data, answer);
   });
+
+  testWidgets('reuses parsed chat markdown when a row returns during scroll',
+      (tester) async {
+    final answer =
+        'scroll-cache-${DateTime.now().microsecondsSinceEpoch}\n' +
+            List.filled(40, '| item | **cached** |\n| --- | --- |')
+                .join('\n');
+    final start = ChatMarkdown.debugParseCount;
+    await _show(tester, answer);
+    expect(ChatMarkdown.debugParseCount, start + 1);
+    await _show(tester, 'different answer to evict nothing');
+    expect(ChatMarkdown.debugParseCount, start + 2);
+    await _show(tester, answer);
+    expect(ChatMarkdown.debugParseCount, start + 2);
+    expect(find.byType(Table), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

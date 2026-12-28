@@ -23,6 +23,7 @@ FLUTTER_APP="${HANASAND_FLUTTER_APP:-${ROOT_DIR}/flutter_desktop/build/macos/Bui
 mkdir -p "${OUT_DIR}/swift" "${OUT_DIR}/flutter-macos"
 WINDOW_ID_HELPER="${OUT_DIR}/find-window"
 CLICK_POINT_HELPER="${OUT_DIR}/click-point"
+WHEEL_POINT_HELPER="${OUT_DIR}/wheel-point"
 OCR_HELPER="${OUT_DIR}/read-screen-text"
 DISPLAY_HELPER="${OUT_DIR}/set-capture-display"
 CAPTURE_PID=""
@@ -161,6 +162,35 @@ up.post(tap: .cghidEventTap)
 SWIFT
 swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
   "${OUT_DIR}/click-point.swift" -o "${CLICK_POINT_HELPER}"
+
+cat >"${OUT_DIR}/wheel-point.swift" <<'SWIFT'
+import CoreGraphics
+import Foundation
+
+guard CommandLine.arguments.count == 5,
+      let x = Double(CommandLine.arguments[1]),
+      let y = Double(CommandLine.arguments[2]),
+      let delta = Int32(CommandLine.arguments[3]),
+      let count = Int(CommandLine.arguments[4]), count > 0, count <= 40,
+      let source = CGEventSource(stateID: .combinedSessionState) else {
+    fputs("usage: wheel-point <screen-x> <screen-y> <delta> <count>\n", stderr)
+    exit(2)
+}
+let point = CGPoint(x: x, y: y)
+for _ in 0..<count {
+    guard let event = CGEvent(scrollWheelEvent2Source: source, units: .line,
+                              wheelCount: 1, wheel1: delta,
+                              wheel2: 0, wheel3: 0) else {
+        fputs("could not create scroll event\n", stderr)
+        exit(1)
+    }
+    event.location = point
+    event.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.025)
+}
+SWIFT
+swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
+  "${OUT_DIR}/wheel-point.swift" -o "${WHEEL_POINT_HELPER}"
 
 cat >"${OUT_DIR}/read-screen-text.swift" <<'SWIFT'
 import Foundation
@@ -567,6 +597,48 @@ capture_public_route() {
   wait "${pid}" >/dev/null 2>&1 || true
 }
 
+capture_native_wheel_state() {
+  local app_bin="$1" owner="$2" out="$3" state="$4" route="$5" expected="$6"
+  local log="${out}/${state}-application.log" pid="" origin="" origin_x="" origin_y=""
+  local x="" y="" before="${out}/${state}-before.png" after="${out}/${state}.png" changed=""
+  : >"${log}"
+  launch_app "${app_bin}" "${log}" "--hanasand-review-route=${route}" || return 1
+  pid="${CAPTURE_PID}"
+  wait_for_visible_text "${pid}" "${expected}"
+  capture_checked "${owner}" "${pid}" "${before}" "${log}"
+  origin="$(window_origin "${pid}")"
+  read -r origin_x origin_y <<<"${origin}"
+  [[ "${origin_x:-}" =~ ^-?[0-9]+$ && "${origin_y:-}" =~ ^-?[0-9]+$ ]] || {
+    echo "Could not read live Mac window origin for wheel state ${state}" >&2
+    return 1
+  }
+  if [[ "${state}" == "sidebar-wheel" ]]; then
+    x=150
+    y=420
+  else
+    x=$((CAPTURE_WIDTH * 2 / 3))
+    y=$((CAPTURE_HEIGHT / 2))
+  fi
+  "${WHEEL_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))" -12 12
+  sleep 0.35
+  capture_checked "${owner}" "${pid}" "${after}" "${log}"
+  local crop_x=0 crop_width="$((CAPTURE_WIDTH < 360 ? CAPTURE_WIDTH : 360))"
+  if [[ "${state}" == "content-wheel" ]]; then
+    crop_x=360
+    crop_width="$((CAPTURE_WIDTH - crop_x))"
+  fi
+  changed="$(compare -metric AE -crop "${crop_width}x$((CAPTURE_HEIGHT - 180))+${crop_x}+90" \
+    "${before}" "${after}" null: 2>&1 || true)"
+  [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 500 )) || {
+    echo "Native wheel input did not visibly move ${state} on ${owner} (changed pixels: ${changed})" >&2
+    return 1
+  }
+  printf 'NATIVE_WHEEL_SCROLL_PASS surface=%s platform=%s changed_pixels=%s\n' \
+    "${state}" "${owner}" "${changed}"
+  kill "${pid}" >/dev/null 2>&1 || true
+  wait "${pid}" >/dev/null 2>&1 || true
+}
+
 if [[ ! -x "${SWIFT_BIN}" ]]; then
   SWIFT_BIN="$(find "${ROOT_DIR}/.build" -path '*/debug/Hanasand' -type f -perm -111 -print -quit)"
 fi
@@ -617,6 +689,19 @@ changed="$(compare -metric AE "${OUT_DIR}/flutter-macos/top-gallery.png" \
 }
 printf 'GALLERY_AUTO_PAGINATION_CHANGED_PIXELS platform=macOS pixels=%s\n' "${changed}"
 
+for item in \
+  'sidebar-wheel|top-infra|Infrastructure' \
+  'content-wheel|top-help|Help'; do
+  state="${item%%|*}"
+  route="${item#*|}"
+  route="${route%%|*}"
+  expected="${item##*|}"
+  capture_native_wheel_state "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" \
+    "${state}" "${route}" "${expected}"
+  capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" \
+    "${OUT_DIR}/flutter-macos" "${state}" "${route}" "${expected}"
+done
+
 for owner in swift flutter-macos; do
   before="${OUT_DIR}/${owner}/vm-inventory.png"
   after="${OUT_DIR}/${owner}/vm-inventory-scrolled.png"
@@ -640,9 +725,9 @@ cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": ${CAPTURE_WIDTH}, "height": ${CAPTURE_HEIGHT}},
-  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "gallery-scrolled", "top-infra", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-settings", "shared-album", "file-preview", "help", "service-status", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
+  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "gallery-scrolled", "top-infra", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-settings", "shared-album", "file-preview", "help", "service-status", "sidebar-wheel", "content-wheel", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
   "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen.", "gallery-scrolled": "The safe Swift review fixture has no synthetic photo feed; capturing it would require reading private user Gallery data."}},
-  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "gallery-scrolled": "Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
+  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "sidebar-wheel": "Native wheel events over the expanded sidebar; pixel changes are checked in the sidebar region.", "content-wheel": "Native wheel events over the long Help page; pixel changes are checked in page content.", "gallery-scrolled": "Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
   "images": [
     "swift/sign-in.png", "flutter-macos/sign-in.png",
     "flutter-macos/language-menu.png",
