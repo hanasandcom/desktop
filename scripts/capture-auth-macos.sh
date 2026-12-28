@@ -176,6 +176,10 @@ window_origin() {
   "${WINDOW_ID_HELPER}" "${1:-}" 2>/dev/null | awk '{print $2, $3}'
 }
 
+window_bounds() {
+  "${WINDOW_ID_HELPER}" "${1:-}" 2>/dev/null | awk '{print $5, $6}'
+}
+
 activate_and_size() {
   local pid="$1"
   osascript - "$pid" <<'OSA'
@@ -333,6 +337,22 @@ capture_state() {
   done
   [[ -n "${id}" ]] || { echo "No visible window for ${owner}" >&2; return 1; }
   activate_and_size "${pid}"
+  local width="" height="" bounds=""
+  # Flutter can restore its saved NSWindow frame after LaunchServices first
+  # reports the window. Reapply the review size until CoreGraphics confirms
+  # the actual on-screen window bounds; never save a scaled-down substitute.
+  for attempt in $(seq 1 12); do
+    sleep 0.2
+    bounds="$(window_bounds "${pid}" || true)"
+    read -r width height <<<"${bounds}"
+    if [[ "${width:-}" == 1080 && "${height:-}" == 752 ]]; then break; fi
+    echo "${owner} window bounds are ${width:-unknown}x${height:-unknown}; requesting 1080x752 (attempt ${attempt}/12)" >&2
+    activate_and_size "${pid}"
+  done
+  [[ "${width:-}" == 1080 && "${height:-}" == 752 ]] || {
+    echo "${owner} window bounds stayed ${width:-unknown}x${height:-unknown}; expected 1080x752" >&2
+    return 1
+  }
   # A newly launched Flutter window can be listed by CoreGraphics before the
   # WindowServer has a capturable surface. Retry the exact app-window capture
   # briefly instead of treating that transient as a broken page state.
