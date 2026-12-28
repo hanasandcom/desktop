@@ -86,6 +86,18 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(DesktopSidebar), findsOneWidget,
           reason: '${entry.key} must open inside the desktop shell');
+      final fixtureLabel = switch (entry.key) {
+        'top-mail' => 'Welcome to Hanasand',
+        'top-gallery' => 'No photos',
+        'top-workspace' => 'Personal',
+        'top-support' => 'No support conversations',
+        'top-logs' => 'No events',
+        _ => null,
+      };
+      if (fixtureLabel != null) {
+        expect(find.text(fixtureLabel), findsOneWidget,
+            reason: '${entry.key} must render its local review fixture');
+      }
     }
   });
 
