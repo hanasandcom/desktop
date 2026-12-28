@@ -476,7 +476,8 @@ launch_app() {
     # compare a resizable app window at the same logical size as the Swift
     # reference, so disable that launch behavior in this capture-only process.
     shift 2
-    if ! HANASAND_REVIEW_ROUTE="${review_route}" /usr/bin/open -na "${bundle}" --args --windowed "$@" >>"${log}" 2>&1; then
+    if ! HANASAND_REVIEW_ROUTE="${review_route}" /usr/bin/open -na "${bundle}" --args --windowed \
+      "--hanasand-review-window-size=${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" "$@" >>"${log}" 2>&1; then
       echo "LaunchServices could not open ${bundle}" >&2
       cat "${log}" >&2
       return 1

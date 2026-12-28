@@ -131,6 +131,24 @@ class MainFlutterWindow: NSWindow {
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
       self.restoration.attach(to: self, enterFullScreen: !CommandLine.arguments.contains("--windowed"))
+      // The native review matrix launches a windowed app at a declared logical
+      // size. Apply it after frame restoration so a prior user window frame
+      // cannot silently shrink the capture viewport. Runtime launches do not
+      // pass this argument and keep the normal restored frame.
+      if let sizeArgument = CommandLine.arguments.first(where: {
+        $0.hasPrefix("--hanasand-review-window-size=")
+      }) {
+        let value = String(sizeArgument.dropFirst("--hanasand-review-window-size=".count))
+        let dimensions = value.split(separator: "x", maxSplits: 1).compactMap { Double($0) }
+        if dimensions.count == 2, dimensions[0] >= 320, dimensions[1] >= 240,
+           dimensions[0] <= 4096, dimensions[1] <= 4096 {
+          self.setFrame(
+            NSRect(origin: self.frame.origin,
+                   size: NSSize(width: dimensions[0], height: dimensions[1])),
+            display: true
+          )
+        }
+      }
     }
   }
   private func enterCaptureOverlay() -> Bool {
