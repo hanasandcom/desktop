@@ -218,12 +218,14 @@ void main() {
     await t.pumpAndSettle();
     await t.sendKeyEvent(LogicalKeyboardKey.space);
     await t.pumpAndSettle();
-    expect(find.text('1'), findsOneWidget);
+    expect(find.byTooltip('Deselect message'), findsOneWidget);
+    expect(find.byTooltip('Select message'), findsOneWidget);
     await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await t.sendKeyEvent(LogicalKeyboardKey.keyA);
     await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await t.pumpAndSettle();
-    expect(find.text('2'), findsOneWidget);
+    expect(find.byTooltip('Deselect message'), findsNWidgets(2));
+    expect(find.byTooltip('Select message'), findsNothing);
     expect(s.posts, isEmpty);
   });
 
@@ -476,7 +478,13 @@ void main() {
         } else {
           expect(find.byTooltip('Filter'), findsNothing);
         }
-        await tester.tap(find.text(label));
+        final target = width == 320
+            ? find.ancestor(
+                of: find.text(label),
+                matching: find.byWidgetPredicate(
+                    (widget) => widget is CheckedPopupMenuItem))
+            : find.widgetWithText(TextButton, label);
+        await tester.tap(target);
         await tester.pumpAndSettle();
         expect(find.text('First demo'),
             label == 'Starred' ? findsNothing : findsOneWidget);

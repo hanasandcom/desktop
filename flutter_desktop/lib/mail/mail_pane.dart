@@ -825,8 +825,11 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   }
 
   Widget _folderMenu() => PopupMenuButton<(bool, String)>(
-        icon: const DesktopIcon(Icons.view_sidebar_outlined,
-            style: SymbolStyle.sidebar, size: 18),
+        child: const SizedBox.square(
+            dimension: 24,
+            child: Center(
+                child: DesktopIcon(Icons.view_sidebar_outlined,
+                    style: SymbolStyle.sidebar, size: 15))),
         tooltip: tr('Mailboxes', 'Postkasser', 'Buzones'),
         enabled: !_writing && (_folders.isNotEmpty || _accounts.isNotEmpty),
         itemBuilder: (context) => [
@@ -881,12 +884,19 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         },
       );
 
+  // 135-MailNativePanel parts 01 and 03 use a 15pt symbol in a 24pt target.
+  Widget _mailIcon(IconData icon, String label, VoidCallback? action) =>
+      SizedBox.square(
+          dimension: 24,
+          child: IconButton(
+              tooltip: label,
+              padding: EdgeInsets.zero,
+              icon: DesktopIcon(icon, style: SymbolStyle.sidebar, size: 15),
+              onPressed: action));
+
   Widget _selectionActions(List<_Json> visible) {
-    return Row(children: [
-      _icon(Icons.close,
-          tr('Clear selection', 'Fjern utvalg', 'Quitar selección'), _back),
-      Expanded(child: Text('${_selected.length}')),
-      _icon(
+    return Row(spacing: 6, children: [
+      _mailIcon(
           Icons.select_all,
           tr('Select all visible', 'Velg alle synlige', 'Seleccionar visibles'),
           _writing
@@ -896,20 +906,23 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                       ..clear()
                       ..addAll(visible.map((m) => m['id'] as String));
                   })),
-      _moreActions(_selected.toList(), busy: _writing),
-      if (_chosenRows.any((m) => m['isRead'] != true))
-        _icon(
-            Icons.mark_email_read_outlined,
-            tr('Mark read', 'Merk som lest', 'Marcar como leído'),
-            _writing ? null : () => _act('read', _selected)),
-      if (_chosenRows.any((m) => m['isRead'] == true))
-        _icon(
-            Icons.mark_email_unread_outlined,
-            tr('Mark unread', 'Merk som ulest', 'Marcar como no leído'),
-            _writing ? null : () => _act('unread', _selected)),
-      _icon(Icons.archive_outlined, tr('Archive', 'Arkiver', 'Archivar'),
+      _mailIcon(
+          Icons.cancel_outlined,
+          tr('Clear selection', 'Fjern utvalg', 'Quitar selección'),
+          _writing ? null : _back),
+      const Spacer(),
+      _mailIcon(Icons.archive_outlined, tr('Archive', 'Arkiver', 'Archivar'),
           _writing ? null : () => _act('archive', _selected)),
-      _icon(
+      _mailIcon(
+          Icons.mark_email_read_outlined,
+          tr('Mark read', 'Merk som lest', 'Marcar como leído'),
+          _writing ? null : () => _act('read', _selected)),
+      _mailIcon(
+          Icons.mark_email_unread_outlined,
+          tr('Mark unread', 'Merk som ulest', 'Marcar como no leído'),
+          _writing ? null : () => _act('unread', _selected)),
+      _moreActions(_selected.toList(), busy: _writing, selection: true),
+      _mailIcon(
           Icons.delete_outline,
           tr('Move to trash', 'Flytt til papirkurv', 'Mover a la papelera'),
           _writing ? null : () => _act('trash', _selected)),
@@ -935,109 +948,133 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
       });
     }
 
-    return Row(children: [
-      _folderMenu(),
-      Expanded(child: LayoutBuilder(builder: (context, constraints) {
-        final theme = DesktopTheme.of(context);
-        final caption =
-            TextStyle(fontSize: 11, color: theme.text, letterSpacing: 0);
-        final heading =
-            caption.copyWith(fontSize: 13, fontWeight: FontWeight.w600);
-        double measure(String text, TextStyle style) {
-          final painter = TextPainter(
-              text: TextSpan(text: text, style: style),
-              textScaler: MediaQuery.textScalerOf(context),
-              textDirection: Directionality.of(context))
-            ..layout();
-          final width = painter.width.ceilToDouble();
-          painter.dispose();
-          return width;
-        }
+    return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(spacing: 8, children: [
+          _folderMenu(),
+          Expanded(child: LayoutBuilder(builder: (context, constraints) {
+            final theme = DesktopTheme.of(context);
+            final caption =
+                TextStyle(fontSize: 11, color: theme.text, letterSpacing: 0);
+            final heading =
+                caption.copyWith(fontSize: 13, fontWeight: FontWeight.w600);
+            double measure(String text, TextStyle style) {
+              final painter = TextPainter(
+                  text: TextSpan(text: text, style: style),
+                  textScaler: MediaQuery.textScalerOf(context),
+                  textDirection: Directionality.of(context))
+                ..layout();
+              final width = painter.width.ceilToDouble();
+              painter.dispose();
+              return width;
+            }
 
-        final segment =
-            filters.map((text) => measure(text, caption)).reduce(max) + 12;
-        final width = segment * filters.length;
-        if (width > constraints.maxWidth) {
-          return Row(children: [
-            Expanded(
-                child: Tooltip(
-                    message: _account,
-                    child: Text(label,
-                        style: heading,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis))),
-            PopupMenuButton<_Filter>(
-              tooltip: tr('Filter', 'Filtrer', 'Filtrar'),
-              icon: DesktopIcon(_filter == _Filter.all
-                  ? Icons.filter_list
-                  : _filter == _Filter.unread
-                      ? Icons.mark_email_unread_outlined
-                      : Icons.star),
-              onSelected: applyFilter,
-              itemBuilder: (context) => [
-                for (final value in _Filter.values)
-                  CheckedPopupMenuItem(
-                      value: value,
-                      checked: _filter == value,
-                      child: Text(filters[value.index]))
-              ],
-            )
-          ]);
-        }
-        return Row(children: [
-          if (measure(label, heading) + 12 + width <= constraints.maxWidth)
-            Flexible(
-                child: Padding(
-                    padding: const EdgeInsets.only(right: 8),
+            final segment =
+                filters.map((text) => measure(text, caption)).reduce(max) + 12;
+            final width = segment * filters.length;
+            if (width > constraints.maxWidth) {
+              return Row(children: [
+                Expanded(
                     child: Tooltip(
                         message: _account,
                         child: Text(label,
+                            style: heading,
                             maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: heading)))),
-          DecoratedBox(
-              decoration: BoxDecoration(
-                  color: theme.surfaceStrong,
-                  borderRadius: BorderRadius.circular(5)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                for (final value in _Filter.values)
-                  Semantics(
-                      selected: value == _filter,
-                      child: SizedBox(
-                          width: segment,
-                          child: TextButton(
-                              style: TextButton.styleFrom(
-                                  minimumSize: const Size(0, 18),
-                                  padding: EdgeInsets.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  foregroundColor: theme.text,
-                                  backgroundColor: value == _filter
-                                      ? theme.text.withValues(alpha: 0.24)
-                                      : Colors.transparent,
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(5))),
-                              onPressed: () => applyFilter(value),
-                              child: Text(filters[value.index],
-                                  style: caption, maxLines: 1))))
-              ]))
-        ]);
-      })),
-      _icon(
-          Icons.notifications_none,
-          tr('Reminders', 'Påminnelser', 'Recordatorios'),
-          _folder.isEmpty || _writing
-              ? null
-              : () => setState(() {
-                    _showReminders = true;
-                  })),
-      _icon(
-          _showSearch ? Icons.search_off : Icons.search,
-          tr('Search mail', 'Søk i e-post', 'Buscar correo'),
-          _folder.isEmpty || _writing ? null : _toggleSearch),
-      _icon(Icons.edit_square, tr('Compose', 'Skriv e-post', 'Redactar'),
-          _canSend && !_writing ? _compose : null),
-    ]);
+                            overflow: TextOverflow.ellipsis))),
+                PopupMenuButton<_Filter>(
+                  tooltip: tr('Filter', 'Filtrer', 'Filtrar'),
+                  icon: DesktopIcon(_filter == _Filter.all
+                      ? Icons.filter_list
+                      : _filter == _Filter.unread
+                          ? Icons.mark_email_unread_outlined
+                          : Icons.star),
+                  onSelected: applyFilter,
+                  itemBuilder: (context) => [
+                    for (final value in _Filter.values)
+                      CheckedPopupMenuItem(
+                          value: value,
+                          checked: _filter == value,
+                          child: Text(filters[value.index]))
+                  ],
+                )
+              ]);
+            }
+            return Row(children: [
+              if (measure(label, heading) + 12 + width <= constraints.maxWidth)
+                Flexible(
+                    child: Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Tooltip(
+                            message: _account,
+                            child: Text(label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: heading)))),
+              DecoratedBox(
+                  decoration: BoxDecoration(
+                      color: theme.surfaceStrong,
+                      borderRadius: BorderRadius.circular(5)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    for (final value in _Filter.values)
+                      Semantics(
+                          selected: value == _filter,
+                          child: SizedBox(
+                              width: segment,
+                              child: TextButton(
+                                  style: TextButton.styleFrom(
+                                      minimumSize: const Size(0, 18),
+                                      padding: EdgeInsets.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      foregroundColor: theme.text,
+                                      backgroundColor: value == _filter
+                                          ? theme.text.withValues(alpha: 0.24)
+                                          : Colors.transparent,
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(5))),
+                                  onPressed: () => applyFilter(value),
+                                  child: Text(filters[value.index],
+                                      style: caption, maxLines: 1))))
+                  ]))
+            ]);
+          })),
+          _mailIcon(
+              Icons.notifications_none,
+              tr('Reminders', 'Påminnelser', 'Recordatorios'),
+              _folder.isEmpty || _writing
+                  ? null
+                  : () => setState(() {
+                        _showReminders = true;
+                      })),
+          _mailIcon(
+              _showSearch ? Icons.search_off : Icons.search,
+              tr('Search mail', 'Søk i e-post', 'Buscar correo'),
+              _folder.isEmpty || _writing ? null : _toggleSearch),
+          _mailIcon(
+              Icons.edit_square,
+              tr('Compose', 'Skriv e-post', 'Redactar'),
+              _canSend && !_writing ? _compose : null),
+          PopupMenuButton<bool>(
+            enabled: !_writing && _account.isNotEmpty,
+            tooltip: tr('More', 'Mer', 'Más'),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                  value: true,
+                  child: Text(tr('Setup', 'Oppsett', 'Configuración')))
+            ],
+            onSelected: (_) {
+              if (mounted && !_writing) setState(() => _setup = true);
+            },
+            child: SizedBox.square(
+                dimension: 24,
+                child: Center(
+                    child: DesktopIcon(Icons.more_horiz_rounded,
+                        size: 15,
+                        style: SymbolStyle.sidebar,
+                        color: DesktopTheme.of(context).accent))),
+          ),
+        ]));
   }
 
   void _select(String id) {
@@ -1269,6 +1306,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     final rows = _visibleRows;
     return Column(children: [
       _toolbar(),
+      const SizedBox(height: 6),
       if (_showSearch)
         TextField(
           controller: _search,
@@ -1288,11 +1326,16 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
             if (value.trim() == _query) _load();
           },
         ),
-      if (_selected.isNotEmpty) _selectionActions(rows),
+      if (_showSearch) const SizedBox(height: 4),
+      if (_selected.isNotEmpty) ...[
+        _selectionActions(rows),
+        const SizedBox(height: 4),
+      ],
       if ((_loading && rows.isNotEmpty) || _writing)
         const LinearProgressIndicator(minHeight: 2)
       else
-        const Divider(height: 2),
+        const Divider(height: 1),
+      const SizedBox(height: 4),
       if (_failed)
         _error(() => _load(messageId: _retryMessageId, older: _failedOlder)),
       Expanded(
@@ -1844,7 +1887,8 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
             },
             autofocus: true,
             child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: IndexedStack(
                     index: _setup
                         ? 4

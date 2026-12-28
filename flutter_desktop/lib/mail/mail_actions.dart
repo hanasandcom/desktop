@@ -70,11 +70,29 @@ extension _MailActions on _MailboxState {
     };
   }
 
-  Widget _moreActions(List<String> ids, {required bool busy, _Json? row}) =>
+  Widget _moreActions(List<String> ids,
+          {required bool busy, _Json? row, bool selection = false}) =>
       PopupMenuButton<String>(
           enabled: !busy,
           tooltip: tr('More actions', 'Flere handlinger', 'Más acciones'),
-          icon: const DesktopIcon(Icons.more_horiz, size: 19),
+          child: selection
+              ? SizedBox(
+                  height: 24,
+                  child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 3,
+                      children: [
+                        DesktopIcon(Icons.folder_outlined,
+                            style: SymbolStyle.sidebar,
+                            size: 15,
+                            color: DesktopTheme.of(context).accent),
+                        DesktopIcon(Icons.keyboard_arrow_down_rounded,
+                            size: 10, color: DesktopTheme.of(context).accent)
+                      ]))
+              : const SizedBox.square(
+                  dimension: 40,
+                  child:
+                      Center(child: DesktopIcon(Icons.more_horiz, size: 19))),
           position: PopupMenuPosition.under,
           itemBuilder: (_) => _items(row),
           onSelected: _choose(ids));

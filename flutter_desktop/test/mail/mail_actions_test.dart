@@ -1,3 +1,4 @@
+import 'dart:ui' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'mail_pane_test.dart';
 import 'mail_setup_test.dart' show click;
@@ -33,7 +34,20 @@ void main() {
     await t.pumpAndSettle();
     await click(t, find.byTooltip('Select message').first);
     expect(find.byTooltip('Mark read'), findsOneWidget);
-    expect(find.byTooltip('Mark unread'), findsNothing);
+    expect(find.byTooltip('Mark unread'), findsOneWidget);
+    final labels = [
+      'Select all visible',
+      'Clear selection',
+      'Archive',
+      'Mark read',
+      'Mark unread',
+      'More actions',
+      'Move to trash'
+    ];
+    final centers =
+        labels.map((label) => t.getCenter(find.byTooltip(label)).dx).toList();
+    expect(centers, orderedEquals([...centers]..sort()));
+    expect(t.getSize(find.byTooltip('Archive')), const Size.square(24));
     await click(t, find.byTooltip('More actions'));
     expect(find.text('Star'), findsOneWidget);
     expect(find.text('Unstar'), findsNothing);
