@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:hanasand_desktop/main.dart';
 import 'package:hanasand_desktop/inventory/vm_inventory.dart';
