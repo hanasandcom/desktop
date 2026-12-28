@@ -1139,12 +1139,15 @@ void main() {
         matching: find.byType(Opacity)).first;
     expect(t.widget<Opacity>(menu).opacity, 0);
 
-    await t.sendMouseMoveTo(t.getCenter(title));
+    final pointer = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await pointer.addPointer(location: Offset.zero);
+    await pointer.moveTo(t.getCenter(title));
     await t.pump();
 
     expect(t.widget<Opacity>(menu).opacity, 1);
     expect(identical(t.widget<Text>(title), originalTitle), isTrue,
         reason: 'pointer movement should not rebuild row text or previews');
+    await pointer.removePointer();
     await t.pumpWidget(const SizedBox());
   });
 
