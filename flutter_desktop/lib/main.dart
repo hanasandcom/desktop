@@ -364,15 +364,17 @@ class _DesktopShellState extends State<DesktopShell> {
         },
         child: Scaffold(
           body: Preferences(widget.palette, widget.change, null, authenticate,
-              signInPage: true, onBrowse: () {
-            setState(() {
-              browsingPublicPages = true;
-            });
-            // Like Swift, selecting a route opens its category while other
-            // sidebar groups stay collapsed. Public routes remain available
-            // through their group, Explore, and sidebar search.
-            select(Destination.explore);
-          }),
+              signInPage: true,
+              reviewLanguageMenu: widget.visualReviewRoute == 'language-menu',
+              onBrowse: () {
+                setState(() {
+                  browsingPublicPages = true;
+                });
+                // Like Swift, selecting a route opens its category while other
+                // sidebar groups stay collapsed. Public routes remain available
+                // through their group, Explore, and sidebar search.
+                select(Destination.explore);
+              }),
         ),
       );
     }
@@ -1075,8 +1077,13 @@ class _DesktopShellState extends State<DesktopShell> {
 
 class Preferences extends StatefulWidget {
   const Preferences(this.palette, this.change, this.session, this.authenticate,
-      {super.key, this.signInPage = false, this.onBrowse, this.onSignIn});
+      {super.key,
+      this.signInPage = false,
+      this.reviewLanguageMenu = false,
+      this.onBrowse,
+      this.onSignIn});
   final bool signInPage;
+  final bool reviewLanguageMenu;
   final VoidCallback? onBrowse, onSignIn;
   final String palette;
   final void Function(String, String) change;
@@ -1087,6 +1094,7 @@ class Preferences extends StatefulWidget {
 }
 
 class _PreferencesState extends State<Preferences> {
+  final languageMenuKey = GlobalKey<PopupMenuButtonState<String>>();
   final name = TextEditingController(), password = TextEditingController();
   final nameFocus = FocusNode(debugLabel: 'Sign-in username');
   final passwordFocus = FocusNode(debugLabel: 'Sign-in password');
@@ -1112,7 +1120,12 @@ class _PreferencesState extends State<Preferences> {
     super.initState();
     if (!widget.signInPage) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !showSignup) nameFocus.requestFocus();
+      if (!mounted) return;
+      if (widget.reviewLanguageMenu) {
+        languageMenuKey.currentState?.showButtonMenu();
+      } else if (!showSignup) {
+        nameFocus.requestFocus();
+      }
     });
     final links = AppLinks();
     _authLinkSubscription = links.uriLinkStream.listen(

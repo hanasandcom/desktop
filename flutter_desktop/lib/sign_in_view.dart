@@ -407,6 +407,7 @@ Widget _signedOutTools(BuildContext context, _PreferencesState state) {
               size: 18, semanticLabel: browseLabel),
           color: theme.textSecondary),
     PopupMenuButton<String>(
+      key: state.languageMenuKey,
       tooltip: languageLabel,
       onSelected: (value) => state.widget.change('language', value),
       itemBuilder: (_) => [

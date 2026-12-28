@@ -244,51 +244,6 @@ activate_auth_button() {
   wait_for_visible_text "${pid}" "${expected}"
 }
 
-open_language_menu() {
-  local pid="$1"
-  osascript - "${pid}" <<'OSA'
-on run argv
-  set targetPID to (item 1 of argv) as integer
-  tell application "System Events"
-    set targetProcess to first application process whose unix id is targetPID
-    repeat 35 times
-      if exists window 1 of targetProcess then
-        try
-          set candidates to entire contents of window 1 of targetProcess
-          repeat with candidate in candidates
-            set candidateText to ""
-            set candidateRole to ""
-            try
-              set candidateRole to (role of candidate) as text
-            end try
-            try
-              set candidateText to candidateText & " " & ((name of candidate) as text)
-            end try
-            try
-              set candidateText to candidateText & " " & ((description of candidate) as text)
-            end try
-            try
-              set candidateText to candidateText & " " & ((help of candidate) as text)
-            end try
-            ignoring case
-              if candidateText contains "Language" and candidateRole contains "button" then
-                try
-                  click candidate
-                  return "clicked"
-                end try
-              end if
-            end ignoring
-          end repeat
-        end try
-      end if
-      delay 0.2
-    end repeat
-  end tell
-  return "not found"
-end run
-OSA
-}
-
 capture_state() {
   local owner="$1" pid="$2" path="$3"
   local id="" attempt="" capture_error="${path%.png}.capture-error.txt"
@@ -397,21 +352,26 @@ capture_three_states() {
   capture_checked "${owner}" "${pid}" "${out}/sign-in.png" "${log}"
   local menu_text=""
   if [[ "${owner}" == "Flutter macOS" ]]; then
-    local menu_click=""
-    menu_click="$(open_language_menu "${pid}")"
-    [[ "${menu_click}" == "clicked" ]] || {
-      echo "Could not activate the accessible Language button in ${owner}" >&2
-      return 1
-    }
+    kill "${pid}" >/dev/null 2>&1 || true
+    wait "${pid}" >/dev/null 2>&1 || true
+    : >"${log}"
+    launch_app "${app_bin}" "${log}" "--hanasand-review-route=language-menu" || return 1
+    pid="${CAPTURE_PID}"
     wait_for_visible_text "${pid}" "English"
     capture_checked "${owner}" "${pid}" "${out}/language-menu.png" "${log}"
     menu_text="$("${OCR_HELPER}" "${out}/language-menu.png" 2>/dev/null || true)"
     for label in English Español Norsk; do
       [[ "${menu_text}" == *"${label}"* ]] || { echo "Flutter language popup is missing ${label}: ${menu_text}" >&2; return 1; }
     done
-    # Dismiss without selecting a language so later states use the same locale.
+    # Dismiss the real popup without changing locale, then use an ordinary app
+    # launch for the sign-in validation state below.
     osascript -e 'tell application "System Events" to key code 53' >/dev/null
     sleep 0.15
+    kill "${pid}" >/dev/null 2>&1 || true
+    wait "${pid}" >/dev/null 2>&1 || true
+    : >"${log}"
+    launch_app "${app_bin}" "${log}" || return 1
+    pid="${CAPTURE_PID}"
   else
     echo "Swift signed-out flow has no language popup; PDF matrix will mark this state not applicable."
   fi

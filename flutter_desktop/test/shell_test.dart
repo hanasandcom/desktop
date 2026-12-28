@@ -587,4 +587,20 @@ void main() {
     expect(find.text('Buscar herramienta'), findsOneWidget);
     expect(prefs.getString('language'), 'es');
   });
+
+  testWidgets('language menu review state opens the real signed-out popup',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+        DesktopApp(prefs, visualReviewRoute: 'language-menu'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('locale-flag-en')), findsOneWidget);
+    expect(find.byKey(const ValueKey('locale-flag-es')), findsOneWidget);
+    expect(find.byKey(const ValueKey('locale-flag-nb')), findsOneWidget);
+    await tester.tap(find.text('Norsk'));
+    await tester.pumpAndSettle();
+    expect(prefs.getString('language'), 'nb');
+  });
 }
