@@ -55,21 +55,44 @@ struct GalleryLibraryNativePanel: View {
     @State private var sessionRevision = 0
     private final class ScrollPosition { var offset: CGFloat = 0 }
     @State private var position = ScrollPosition()
+    @State private var pagingAnchor: (month: String, tile: String, shortPage: Bool)?
+    @State private var approachingOldest = false
     @State private var showOldest = false
     @State private var showNewest = false
     @State private var galleryContentHeight: CGFloat = 0
     @State private var galleryViewportHeight: CGFloat = 0
     @State private var hoveredAlbumID: String?
 
+    #if DEBUG
+    private static func probeFiles(_ indices: Range<Int>) -> [GalleryLibraryItem] {
+        indices.map { index in
+            GalleryLibraryItem(id: "fixture-\(index)", name: "Document \(index)",
+                               type: "application/pdf", isFavorite: false,
+                               uploadedAt: String(format: "2026-%02d-%02dT09:00:00Z", index / 20 + 1, index % 20 + 1))
+        }
+    }
+    #endif
+
+    private var needsOlderPage: Bool {
+        hasMore && !loading && !loadingMore && error.isEmpty &&
+        galleryViewportHeight > 0 && galleryContentHeight > 0 &&
+        (galleryContentHeight <= galleryViewportHeight + 360 || approachingOldest)
+    }
+
     private func recordOffset(_ newOffset: CGFloat) {
         let oldOffset = position.offset
         position.offset = newOffset
         #if DEBUG
-        if model.isVisualFixture && Self.scrollProbe { print("Gallery offset", newOffset) }
+        if model.isVisualFixture && Self.scrollProbe { print("Gallery offset", newOffset, galleryContentHeight, galleryViewportHeight, hasMore) }
         #endif
         updateJumpButtons()
-        guard oldOffset < 0, newOffset > oldOffset, newOffset >= -100 else { return }
-        loadMore()
+        // SwiftUI can briefly report zero while anchoring a larger grid.
+        // Only arm pagination on an upward crossing and cancel if it settles away.
+        if newOffset < -360 {
+            if approachingOldest { approachingOldest = false }
+        } else if oldOffset < -360 {
+            approachingOldest = true
+        }
     }
 
     private func updateJumpButtons() {
@@ -241,12 +264,6 @@ struct GalleryLibraryNativePanel: View {
                             ScrollView(.vertical) {
                             LazyVStack(alignment: .leading, spacing: 14) {
                                 Color.clear.frame(height: 1).id("gallery-oldest-anchor")
-                                if hasMore && !loadingMore && galleryContentHeight <= galleryViewportHeight {
-                                    Button("Load older photos") { loadMore() }.buttonStyle(.link)
-                                }
-                                if loadingMore {
-                                    ProgressView("Loading older photos…").font(.system(size: 12)).padding(.vertical, 8)
-                                }
                                 if loading && files.isEmpty {
                                     NativeEmptyState(title: "Loading files", message: "Searching the signed-in account’s private CDN library.")
                                 } else if files.isEmpty && error.isEmpty {
@@ -273,10 +290,12 @@ struct GalleryLibraryNativePanel: View {
                                                             }
                                                         }
                                                     }
+                                                    .id("gallery-tile-" + file.id)
                                                 }
                                             }
                                         }
                                         .padding(.top, 8)
+                                        .id(group.key)
                                     }
                                 }
                                 Color.clear.frame(height: 1).id("gallery-newest-anchor")
@@ -284,18 +303,61 @@ struct GalleryLibraryNativePanel: View {
                             .padding(18)
                             .frame(maxWidth: .infinity, alignment: .topLeading)
                             .background(GeometryReader { geometry in
-                                Color.clear.preference(key: GalleryContentHeightPreferenceKey.self, value: geometry.size.height)
-                                    .preference(key: GalleryScrollOffsetPreferenceKey.self,
+                                Color.clear.preference(key: GalleryScrollOffsetPreferenceKey.self,
                                                 value: geometry.frame(in: .named("galleryScroll")).minY)
                             })
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                galleryContentHeight = height
+                                updateJumpButtons()
+                            }
                             }
                             .defaultScrollAnchor(.bottom)
+                            .onChange(of: files.count) { previous, current in
+                                guard let anchor = pagingAnchor else { return }
+                                pagingAnchor = nil
+                                // A prepend at the top can otherwise leave the viewport
+                                // pinned to the NEW oldest row, preventing another crossing.
+                                guard current > previous else { return }
+                                let request = activeRequest
+                                DispatchQueue.main.async {
+                                    guard request == activeRequest, position.offset >= -360 else { return }
+                                    if anchor.shortPage {
+                                        galleryProxy.scrollTo("gallery-newest-anchor", anchor: .bottom)
+                                    } else if groupedFiles.first?.key != anchor.month {
+                                        // Scroll to a direct LazyVStack child. Nested grid
+                                        // tiles in a distant month may not exist yet.
+                                        galleryProxy.scrollTo(anchor.month, anchor: .top)
+                                    } else if groupedFiles.first?.items.first?.id != anchor.tile {
+                                        galleryProxy.scrollTo("gallery-tile-" + anchor.tile, anchor: .top)
+                                    }
+                                }
+                            }
+                            .overlay(alignment: .top) {
+                                if loadingMore {
+                                    ProgressView("Loading older photos…").font(.system(size: 12))
+                                        .padding(8).background(.regularMaterial, in: Capsule())
+                                        .allowsHitTesting(false)
+                                }
+                            }
+                            .task(id: needsOlderPage ? offset : nil) {
+                                // Let the new grid settle before checking for a short page.
+                                guard needsOlderPage else { return }
+                                try? await Task.sleep(for: .milliseconds(200))
+                                guard !Task.isCancelled, needsOlderPage else { return }
+                                guard position.offset >= -360 else { return }
+                                if let month = groupedFiles.first, let tile = month.items.first {
+                                    pagingAnchor = (month.key, tile.id, galleryContentHeight <= galleryViewportHeight + 360)
+                                }
+                                approachingOldest = false
+                                loadMore()
+                            }
                             .id(files.isEmpty)
                             .coordinateSpace(name: "galleryScroll")
                             .modifier(GalleryOffsetObserver(update: recordOffset))
-                            .background(GeometryReader { geometry in
-                                Color.clear.preference(key: GalleryViewportHeightPreferenceKey.self, value: geometry.size.height)
-                            })
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                galleryViewportHeight = height
+                                updateJumpButtons()
+                            }
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             VStack(spacing: 8) {
                                 if showOldest {
@@ -312,8 +374,6 @@ struct GalleryLibraryNativePanel: View {
                             .padding(16)
                           }
                           .frame(maxWidth: .infinity, maxHeight: .infinity)
-                          .onPreferenceChange(GalleryContentHeightPreferenceKey.self) { galleryContentHeight = $0; updateJumpButtons() }
-                          .onPreferenceChange(GalleryViewportHeightPreferenceKey.self) { galleryViewportHeight = $0; updateJumpButtons() }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
@@ -380,11 +440,10 @@ struct GalleryLibraryNativePanel: View {
                 NSApp.setActivationPolicy(.regular)
                 NSApp.activate(ignoringOtherApps: true)
                 // Exercise real grouping and grid layout without issuing CDN requests.
-                files = (0..<240).map { index in
-                    GalleryLibraryItem(id: "fixture-\(index)", name: "Document \(index)",
-                                       type: "application/pdf", isFavorite: false,
-                                       uploadedAt: String(format: "2026-%02d-%02dT09:00:00Z", index / 20 + 1, index % 20 + 1))
-                }
+                let paged = CommandLine.arguments.contains("--profile-library-pages")
+                offset = paged ? 1 : 240
+                files = Self.probeFiles((240 - offset)..<240)
+                hasMore = paged
                 return
             }
             #endif
@@ -392,7 +451,7 @@ struct GalleryLibraryNativePanel: View {
             sessionRevision += 1
             let request = UUID()
             activeRequest = request
-            files = []; offset = 0; hasMore = false; error = ""
+            files = []; offset = 0; hasMore = false; error = ""; approachingOldest = false; pagingAnchor = nil
             favoritePending = [:]
             preview = nil
             guard !impersonating, model.hasHanasandAuth else { return }
@@ -749,7 +808,7 @@ struct GalleryLibraryNativePanel: View {
                 files.append(contentsOf: page.items.filter { !loaded.contains($0.id) })
             }
             offset = page.nextOffset
-            hasMore = page.hasMore
+            hasMore = page.hasMore && page.nextOffset > requestedOffset
             error = ""
         } catch {
             guard request == activeRequest else { return }
@@ -762,7 +821,18 @@ struct GalleryLibraryNativePanel: View {
     }
 
     @MainActor private func loadMore() {
-        guard hasMore, !loading, !loadingMore else { return }
+        guard hasMore, !loading, !loadingMore, error.isEmpty else { return }
+        #if DEBUG
+        if model.isVisualFixture {
+            guard Self.scrollProbe, offset < 240 else { return }
+            let next = min(240, offset + 60)
+            files.append(contentsOf: Self.probeFiles((240 - next)..<(240 - offset)))
+            offset = next
+            hasMore = next < 240
+            print("Gallery automatic page", next)
+            return
+        }
+        #endif
         loadingMore = true
         let request = activeRequest
         Task { await loadPage(offset: offset, reset: false, request: request) }
@@ -988,16 +1058,6 @@ private struct GalleryOffsetObserver: ViewModifier {
 }
 
 private struct GalleryScrollOffsetPreferenceKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
-private struct GalleryContentHeightPreferenceKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
-private struct GalleryViewportHeightPreferenceKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
