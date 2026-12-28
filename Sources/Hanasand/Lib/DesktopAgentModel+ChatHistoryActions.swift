@@ -37,7 +37,7 @@ extension DesktopAgentModel {
                     : "I checked the VM inventory and found the matching entries.",
                 createdAt: createdAt
             )]
-            if index == 2 {
+            if index == 0 {
                 conversation.workspaceMeta["sidebarPinnedAt"] = .string(createdAt)
             }
             return conversation

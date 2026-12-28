@@ -246,7 +246,7 @@ class _DesktopShellState extends State<DesktopShell> {
         final thread = ChatThread(
           'visual-review-history-$index',
           title,
-          pinned: index == 2,
+          pinned: index == 0,
         )..updatedAt = DateTime.utc(2026, 10, 23)
             .subtract(Duration(minutes: index));
         thread.lines['visual-review-reply-$index'] = ChatLine(
