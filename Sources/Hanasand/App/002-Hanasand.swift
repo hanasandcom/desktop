@@ -60,6 +60,7 @@ struct Hanasand: App {
             "top-chat": .command,
             "chat-history-scrolled": .command,
             "top-mail": .mail,
+            "mail-sent": .mail,
             "top-gallery": .images,
             "gallery-recent": .images,
             "gallery-favorites": .images,
@@ -82,6 +83,28 @@ struct Hanasand: App {
             fixture.settings.authToken = "visual-review-only"
             fixture.settings.userID = "visual-review"
             fixture.selectedSection = section
+            if section == .mail {
+                let sent = argument.hasSuffix("=mail-sent")
+                let messages = #"""
+                [
+                  {"id":"review-message-1","subject":"Welcome to Hanasand","preview":"A local visual review message.",
+                   "from":[{"email":"review@example.invalid","name":"Visual Review"}],
+                   "to":[{"email":"visual-review@example.invalid","name":"You"}],"isRead":false,"receivedAt":"2026-12-28T09:15:00Z"},
+                  {"id":"review-message-2","subject":"Desktop review notes","preview":"These messages are synthetic and stay on this device.",
+                   "from":[{"email":"team@example.invalid","name":"Hanasand Team"}],
+                   "to":[{"email":"visual-review@example.invalid","name":"You"}],"isRead":true,"receivedAt":"2026-12-27T15:40:00Z"}
+                ]
+                """#
+                fixture.updateTypedDashboardState(from: #"""
+                {
+                  "actor":{"id":"visual-review","canSend":true},
+                  "mailboxAddress":"visual-review@example.invalid","mailboxUser":"visual-review",
+                  "selectedMailboxId":"\#(sent ? "sent" : "inbox")",
+                  "mailboxes":[{"id":"inbox","name":"Inbox","role":"inbox"},{"id":"sent","name":"Sent","role":"sent"}],
+                  "messages":\#(sent ? "[]" : messages),"accessibleAccounts":[],"filters":[],"nextCursor":""
+                }
+                """#, path: "/mail")
+            }
             if section == .command {
                 fixture.prepareVisualChatHistoryFixture(
                     scrolled: argument.hasSuffix("chat-history-scrolled")

@@ -195,24 +195,24 @@ class DesktopSession {
   final String _token;
   final String organization;
   final bool _visualReview;
+  final String _reviewMailbox;
   DesktopSession._(this._device, this.userId, this._token, this.organization,
-      {bool visualReview = false})
-      : _visualReview = visualReview;
+      {bool visualReview = false, String reviewMailbox = 'inbox'})
+      : _reviewMailbox = reviewMailbox,
+        _visualReview = visualReview;
 
   bool get isVisualReview => _visualReview;
 
   /// A network-free identity used only by capture builds enabled with the
   /// HANASAND_VISUAL_REVIEW dart define. All write methods fail closed.
-  static DesktopSession visualReview() => DesktopSession._(
-      DeviceIdentity(JsonWebKey.generate('ES256')),
-      'visual-review',
-      'visual-review-only',
-      'personal',
-      visualReview: true);
+  static DesktopSession visualReview({String mailbox = 'inbox'}) =>
+      DesktopSession._(DeviceIdentity(JsonWebKey.generate('ES256')),
+          'visual-review', 'visual-review-only', 'personal',
+          visualReview: true, reviewMailbox: mailbox);
 
   DesktopSession forOrganization(String id) =>
       DesktopSession._(_device, userId, _token, id,
-          visualReview: _visualReview);
+          visualReview: _visualReview, reviewMailbox: _reviewMailbox);
 
   static Future<DesktopSession> login(String username, String password) async {
     final name = username.trim();
@@ -600,7 +600,7 @@ class DesktopSession {
       return {'id': userId, 'name': 'Visual Review'};
     }
     if (path == 'mail/overview' || path == 'mail/search') {
-      final mailbox = query['mailboxId'] ?? 'inbox';
+      final mailbox = query['mailboxId'] ?? _reviewMailbox;
       final messages = [
         {
           'id': 'review-message-1',

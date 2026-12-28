@@ -16,7 +16,7 @@ class MatrixTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.pdf = self.root / "test.pdf"
-        self.states = ["top-gallery", "gallery-images", "gallery-videos"]
+        self.states = ["top-gallery", "gallery-images", "gallery-videos", "top-mail", "mail-sent"]
         for index, directory in enumerate(("macos/swift", "macos/flutter-macos", "linux", "windows")):
             target = self.root / directory
             target.mkdir(parents=True)
@@ -55,6 +55,11 @@ class MatrixTests(unittest.TestCase):
         path = self.root / "windows"
         (path / "gallery-images.png").write_bytes((path / "top-gallery.png").read_bytes())
         self.assemble("did not leave All photos")
+
+    def test_stuck_mailbox(self):
+        path = self.root / "macos/swift"
+        (path / "mail-sent.png").write_bytes((path / "top-mail.png").read_bytes())
+        self.assemble("did not leave Inbox")
 
     def test_duplicate_platform(self):
         for file in (self.root / "linux").glob("*.png"):

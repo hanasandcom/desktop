@@ -92,6 +92,7 @@ void main() {
           reason: '${entry.key} must open inside the desktop shell');
       final fixtureLabel = switch (entry.key) {
         'top-mail' => 'Welcome to Hanasand',
+        'mail-sent' => 'No messages',
         'top-gallery' || 'gallery-recent' => 'No photos yet',
         'gallery-favorites' => 'No favorites yet',
         'gallery-images' => 'No images yet',

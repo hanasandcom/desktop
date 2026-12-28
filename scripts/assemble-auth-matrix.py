@@ -171,6 +171,8 @@ def main() -> int:
                 common = current.keys() & fingerprints[other].keys()
                 if len(common) >= 3 and all(current[k] == fingerprints[other][k] for k in common):
                     raise ValueError(f"Identical capture sets for {name} and {other} in {root}")
+            if "mail-sent" in current and current["mail-sent"] == current.get("top-mail"):
+                raise ValueError(f"{name} did not leave Inbox for Sent in {root}")
             if "top-gallery" in current:
                 for state in current:
                     if state.startswith("gallery-") and current[state] == current["top-gallery"]:
