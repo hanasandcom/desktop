@@ -240,6 +240,9 @@ class _ChatHistoryState extends State<ChatHistory> {
               : Text(context.copy('No chats', 'Ingen samtaler', 'Sin chats')));
     }
     return ListView.builder(
+        // A small prefetch margin keeps long chat histories responsive on
+        // desktop pointers without laying out many hidden preview rows.
+        cacheExtent: 96,
         itemCount: items.length,
         itemBuilder: (context, index) {
           final thread = items[index];
