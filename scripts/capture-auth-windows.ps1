@@ -1,6 +1,13 @@
-param([Parameter(Mandatory=$true)][string]$OutputDirectory)
+param(
+  [Parameter(Mandatory=$true)][string]$OutputDirectory,
+  [int]$Width = 1080,
+  [int]$Height = 752
+)
 $ErrorActionPreference = 'Stop'
 $appPath = (Resolve-Path 'build/windows/x64/runner/Release/hanasand_desktop.exe').Path
+$script:CaptureWidth = $Width
+$script:CaptureHeight = $Height
+function Scale-Y([int]$Value) { return [int][Math]::Round($Value * $script:CaptureHeight / 752.0) }
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
@@ -47,10 +54,10 @@ function Set-CaptureDisplay {
     $mode = [AuthCaptureNative+DevMode]::new()
     $mode.Size = $modeSize
     if (![AuthCaptureNative]::EnumDisplaySettings([IntPtr]::Zero, $index, [ref]$mode)) { break }
-    if ($mode.PelsWidth -lt 1280 -or $mode.PelsHeight -lt 1024) { continue }
+    if ($mode.PelsWidth -lt ($Width + 80) -or $mode.PelsHeight -lt $Height) { continue }
     if ($null -eq $best -or ($mode.PelsWidth * $mode.PelsHeight) -lt ($best.PelsWidth * $best.PelsHeight)) { $best = $mode }
   }
-  if ($null -eq $best) { throw "No supported Windows mode can fit a 1080x752 capture at y=0 (current $($current.PelsWidth)x$($current.PelsHeight))" }
+  if ($null -eq $best) { throw "No supported Windows mode can fit a ${Width}x${Height} capture at y=0 (current $($current.PelsWidth)x$($current.PelsHeight))" }
   if ([AuthCaptureNative]::ChangeDisplaySettings([ref]$best, 4) -ne 0) {
     throw "Could not switch Windows display to $($best.PelsWidth)x$($best.PelsHeight)"
   }
@@ -80,7 +87,7 @@ function Start-Hanasand([string[]]$Arguments = @(), [string]$ReviewRoute = '') {
     if ($p.MainWindowHandle -ne [IntPtr]::Zero -and $p.Responding) { break }
     if ([DateTime]::UtcNow -ge $deadline) { throw 'Desktop window did not appear' }
   } while ($true)
-  $moved = [AuthCaptureNative]::MoveWindow($p.MainWindowHandle, 40, 0, 1080, 752, $true)
+  $moved = [AuthCaptureNative]::MoveWindow($p.MainWindowHandle, 40, 0, $Width, $Height, $true)
   if (!$moved) { throw "MoveWindow failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
   $windowRect = [AuthCaptureNative+Rect]::new()
   $clientRect = [AuthCaptureNative+Rect]::new()
@@ -111,7 +118,7 @@ function Save-Window([System.Diagnostics.Process]$Process, [string]$Name) {
   Write-Host ("CAPTURE_GEOMETRY state={0} outer={1}x{2}+{3}+{4} client={5}x{6}" -f `
     $Name, $width, $height, $rect.Left, $rect.Top,
     ($client.Right - $client.Left), ($client.Bottom - $client.Top))
-  if ($width -ne 1080 -or $height -ne 752) { throw "Unexpected Hanasand window size ${width}x${height}; expected 1080x752" }
+  if ($width -ne $script:CaptureWidth -or $height -ne $script:CaptureHeight) { throw "Unexpected Hanasand window size ${width}x${height}; expected $($script:CaptureWidth)x$($script:CaptureHeight)" }
   $bitmap = [System.Drawing.Bitmap]::new($width, $height)
   try {
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
@@ -130,8 +137,11 @@ function Test-LanguagePopup([string]$Baseline, [string]$Popup) {
   $after = [System.Drawing.Bitmap]::new($Popup)
   try {
     $changed = 0
-    for ($y = 550; $y -lt 690; $y++) {
-      for ($x = 430; $x -lt 650; $x++) {
+    $left = [int]($script:CaptureWidth / 2 - 110)
+    $top = Scale-Y 550
+    $bottom = Scale-Y 690
+    for ($y = $top; $y -lt $bottom; $y++) {
+      for ($x = $left; $x -lt ($left + 220); $x++) {
         $a = $before.GetPixel($x, $y); $b = $after.GetPixel($x, $y)
         if ([Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B) -gt 24) { $changed++ }
       }
@@ -165,13 +175,13 @@ try {
     Save-Window $process 'sign-in'
     $rect = [AuthCaptureNative+Rect]::new()
     if (![AuthCaptureNative]::GetWindowRect($process.MainWindowHandle, [ref]$rect)) { throw 'Could not read window origin for language menu' }
-    [AuthCaptureNative]::Click($rect.Left + 540, $rect.Top + 692)
+    [AuthCaptureNative]::Click($rect.Left + [int]($Width / 2), $rect.Top + (Scale-Y 692))
     Start-Sleep -Milliseconds 350
     Save-Window $process 'language-menu'
     Test-LanguagePopup (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory 'language-menu.png')
     [AuthCaptureNative]::Tap(0x1B)
     Start-Sleep -Milliseconds 150
-    [AuthCaptureNative]::Click($rect.Left + 540, $rect.Top + 323)
+    [AuthCaptureNative]::Click($rect.Left + [int]($Width / 2), $rect.Top + (Scale-Y 323))
     # Username is initially focused; two tabs reach Sign in. Empty-form validation
     # is local and does not submit an authentication request.
     [AuthCaptureNative]::Tap(0x09)
@@ -185,7 +195,7 @@ try {
   try {
     $rect = [AuthCaptureNative+Rect]::new()
     if (![AuthCaptureNative]::GetWindowRect($process.MainWindowHandle, [ref]$rect)) { throw 'Could not read window origin for signup' }
-    [AuthCaptureNative]::Click($rect.Left + 356, $rect.Top + 614)
+    [AuthCaptureNative]::Click($rect.Left + [int]($Width / 2 - 184), $rect.Top + (Scale-Y 614))
     Start-Sleep -Milliseconds 800
     Save-Window $process 'sign-up'
   } finally { Stop-Hanasand $process }
@@ -194,7 +204,7 @@ try {
   try {
     $rect = [AuthCaptureNative+Rect]::new()
     if (![AuthCaptureNative]::GetWindowRect($process.MainWindowHandle, [ref]$rect)) { throw 'Could not read window origin for recovery' }
-    [AuthCaptureNative]::Click($rect.Left + 724, $rect.Top + 614)
+    [AuthCaptureNative]::Click($rect.Left + [int]($Width / 2 + 184), $rect.Top + (Scale-Y 614))
     Start-Sleep -Milliseconds 800
     Save-Window $process 'recovery-code'
   } finally { Stop-Hanasand $process }
@@ -223,5 +233,5 @@ try {
   Restore-CaptureDisplay $originalDisplay
 }
 
-@{capture_surface='native application window';logical_window_size=@{width=1080;height=752};states=@('sign-in','language-menu','sign-in-empty-error','sign-up','recovery-code','top-chat','top-mail','top-shared-album','top-file-preview','top-gallery','top-infra','top-workspace','top-updates','top-control','top-explore','top-team','top-org-settings','top-repositories','top-projects','top-support','top-notes','top-documents','top-cases','top-logs','top-articles','top-help','top-activity','top-api-reference','top-status','top-settings','shared-album','file-preview','help','service-status','vm-inventory','vm-inventory-scrolled','chat-vm-targets','chat-vm-targets-scrolled');state_notes=@{ 'language-menu'='The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.'; 'shared-album'='Empty public album link entry; no token or private media supplied.'; 'file-preview'='Empty public file link entry; no private file ID supplied.'; 'help'='Actual Help page in the native application, launched with an isolated local visual-review fixture.'; 'service-status'='Public read-only service status view; content may change between captures.'; 'vm-inventory'='Authenticated VM inventory opening view; deterministic local review fixture only.'; 'vm-inventory-scrolled'='Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.'; 'chat-vm-targets'='First five VM targets, with power controls disabled in the local review fixture.'; 'chat-vm-targets-scrolled'='The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted.' }} |
+@{capture_surface='native application window';logical_window_size=@{width=$Width;height=$Height};states=@('sign-in','language-menu','sign-in-empty-error','sign-up','recovery-code','top-chat','top-mail','top-shared-album','top-file-preview','top-gallery','top-infra','top-workspace','top-updates','top-control','top-explore','top-team','top-org-settings','top-repositories','top-projects','top-support','top-notes','top-documents','top-cases','top-logs','top-articles','top-help','top-activity','top-api-reference','top-status','top-settings','shared-album','file-preview','help','service-status','vm-inventory','vm-inventory-scrolled','chat-vm-targets','chat-vm-targets-scrolled');state_notes=@{ 'language-menu'='The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.'; 'shared-album'='Empty public album link entry; no token or private media supplied.'; 'file-preview'='Empty public file link entry; no private file ID supplied.'; 'help'='Actual Help page in the native application, launched with an isolated local visual-review fixture.'; 'service-status'='Public read-only service status view; content may change between captures.'; 'vm-inventory'='Authenticated VM inventory opening view; deterministic local review fixture only.'; 'vm-inventory-scrolled'='Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.'; 'chat-vm-targets'='First five VM targets, with power controls disabled in the local review fixture.'; 'chat-vm-targets-scrolled'='The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted.' }} |
   ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $OutputDirectory 'manifest.json')

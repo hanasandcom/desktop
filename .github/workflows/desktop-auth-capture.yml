@@ -1,4 +1,4 @@
-name: Initial native desktop screenshot matrix
+name: Partial native desktop screenshot matrix
 on:
   push:
     branches:
@@ -9,7 +9,7 @@ permissions:
 jobs:
   macos:
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,7 +39,9 @@ jobs:
           XCODE_XCCONFIG_FILE="$RUNNER_TEMP/compile-only.xcconfig" \
             flutter build macos --release --no-pub --dart-define=HANASAND_VISUAL_REVIEW=true
       - name: Capture native desktop review states
-        run: bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures"
+        run: |
+          bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/1080x752" 1080 752
+          bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/1512x948" 1512 948
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -72,13 +74,14 @@ jobs:
       - name: Capture native desktop review states
         working-directory: flutter_desktop
         run: |
-          mkdir -p "$RUNNER_TEMP/auth-captures/linux"
-          XDG_CONFIG_HOME="$(mktemp -d)" LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- bash ../scripts/capture-auth-linux.sh "$RUNNER_TEMP/auth-captures/linux"
+          mkdir -p "$RUNNER_TEMP/auth-captures/1080x752/linux" "$RUNNER_TEMP/auth-captures/1512x948/linux"
+          XDG_CONFIG_HOME="$(mktemp -d)" LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- bash ../scripts/capture-auth-linux.sh "$RUNNER_TEMP/auth-captures/1080x752/linux" 1080 752
+          XDG_CONFIG_HOME="$(mktemp -d)" LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- bash ../scripts/capture-auth-linux.sh "$RUNNER_TEMP/auth-captures/1512x948/linux" 1512 948
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: desktop-captures-linux-${{ github.sha }}
-          path: ${{ runner.temp }}/auth-captures/linux
+          path: ${{ runner.temp }}/auth-captures
           if-no-files-found: warn
           retention-days: 30
   windows:
@@ -104,12 +107,14 @@ jobs:
       - name: Capture native desktop review states
         working-directory: flutter_desktop
         shell: pwsh
-        run: ../scripts/capture-auth-windows.ps1 -OutputDirectory "$env:RUNNER_TEMP\auth-captures\windows"
+        run: |
+          ../scripts/capture-auth-windows.ps1 -OutputDirectory "$env:RUNNER_TEMP\auth-captures\1080x752\windows" -Width 1080 -Height 752
+          ../scripts/capture-auth-windows.ps1 -OutputDirectory "$env:RUNNER_TEMP\auth-captures\1512x948\windows" -Width 1512 -Height 948
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: desktop-captures-windows-${{ github.sha }}
-          path: ${{ runner.temp }}\auth-captures\windows
+          path: ${{ runner.temp }}\auth-captures
           if-no-files-found: warn
           retention-days: 30
   assemble:
@@ -128,23 +133,24 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: desktop-captures-macos-${{ github.sha }}
-          path: ${{ runner.temp }}/comparison/macos
+          path: ${{ runner.temp }}/comparison
       - uses: actions/download-artifact@v4
         with:
           name: desktop-captures-linux-${{ github.sha }}
-          path: ${{ runner.temp }}/comparison/linux
+          path: ${{ runner.temp }}/comparison
       - uses: actions/download-artifact@v4
         with:
           name: desktop-captures-windows-${{ github.sha }}
-          path: ${{ runner.temp }}/comparison/windows
+          path: ${{ runner.temp }}/comparison
       - name: Assemble partial desktop comparison
         run: |
           python3 scripts/assemble-auth-matrix.py \
-            "$RUNNER_TEMP/comparison" \
-            "$RUNNER_TEMP/desktop-screenshot-matrix-initial.pdf"
+            "$RUNNER_TEMP/comparison/1080x752" \
+            "$RUNNER_TEMP/comparison/1512x948" \
+            "$RUNNER_TEMP/desktop-screenshot-matrix-partial.pdf"
       - uses: actions/upload-artifact@v4
         with:
-          name: desktop-screenshot-matrix-initial-${{ github.sha }}
-          path: ${{ runner.temp }}/desktop-screenshot-matrix-initial.pdf
+          name: desktop-screenshot-matrix-partial-${{ github.sha }}
+          path: ${{ runner.temp }}/desktop-screenshot-matrix-partial.pdf
           if-no-files-found: error
           retention-days: 30

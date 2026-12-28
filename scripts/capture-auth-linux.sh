@@ -3,6 +3,9 @@ set -euo pipefail
 
 APP="${HANASAND_FLUTTER_BIN:-$PWD/build/linux/x64/release/bundle/hanasand_desktop}"
 OUT="${1:?output directory required}"
+WIDTH="${2:-1080}"
+HEIGHT="${3:-752}"
+scale_y() { awk -v value="$1" -v height="${HEIGHT}" 'BEGIN { printf "%d", value * height / 752 }'; }
 mkdir -p "${OUT}"
 export XDG_CONFIG_HOME="$(mktemp -d)"
 export XDG_DATA_HOME="$(mktemp -d)"
@@ -43,7 +46,7 @@ start_app() {
     if [[ -n "${WINDOW_ID}" ]]; then
       wmctrl -ir "${WINDOW_ID}" -b remove,maximized_vert,maximized_horz || true
       # Match Swift's minimum app window as rendered by the macOS capture runner.
-      wmctrl -ir "${WINDOW_ID}" -e 0,40,40,1080,752
+      wmctrl -ir "${WINDOW_ID}" -e "0,40,40,${WIDTH},${HEIGHT}"
       xdotool windowactivate --sync "${WINDOW_ID}"
       sleep 1
       return 0
@@ -69,6 +72,10 @@ capture() {
   import -window "${WINDOW_ID}" "${OUT}/${name}.png"
   local captured
   captured="$(identify -format '%wx%h' "${OUT}/${name}.png")"
+  [[ "${captured}" == "${WIDTH}x${HEIGHT}" ]] || {
+    echo "Unexpected native-window capture size: ${captured}; expected ${WIDTH}x${HEIGHT}" >&2
+    return 1
+  }
   [[ "${captured}" == "${width}x${height}" ]] || {
     echo "Unexpected native-window capture size: ${captured}" >&2
     return 1
@@ -89,12 +96,12 @@ stop_app() {
 
 start_app
 capture sign-in
-# The globe is the centered control in the signed-out footer (1080x752 app
-# window). Capture the actual open popup, not a widget fixture.
-click_window_point 540 692
+# The globe is centered in the signed-out footer. Capture the actual popup,
+# not a widget fixture, at each requested logical viewport.
+click_window_point "$((WIDTH / 2))" "$(scale_y 692)"
 sleep 0.35
 capture language-menu
-menu_delta="$(compare -metric AE -crop 220x140+430+550 \
+menu_delta="$(compare -metric AE -crop "220x140+$((WIDTH / 2 - 110))+$(scale_y 550)" \
   "${OUT}/sign-in.png" "${OUT}/language-menu.png" null: 2>&1 || true)"
 [[ "${menu_delta}" =~ ^[0-9]+$ ]] && (( menu_delta > 500 )) || {
   echo "Language popup did not visibly open (changed pixels: ${menu_delta})" >&2
@@ -102,7 +109,7 @@ menu_delta="$(compare -metric AE -crop 220x140+430+550 \
 }
 xdotool key Escape
 sleep 0.15
-click_window_point 540 323
+click_window_point "$((WIDTH / 2))" "$(scale_y 323)"
 xdotool key --clearmodifiers Tab Tab Return
 sleep 0.5
 capture sign-in-empty-error
@@ -111,13 +118,13 @@ stop_app
 start_app
 # Use the account icon instead of tab-order assumptions; platform focus order
 # differs and the old sequence opened SSO on Linux while claiming signup.
-click_window_point 356 614
+click_window_point "$((WIDTH / 2 - 184))" "$(scale_y 614)"
 sleep 0.5
 capture sign-up
 stop_app
 
 start_app
-click_window_point 724 614
+click_window_point "$((WIDTH / 2 + 184))" "$(scale_y 614)"
 sleep 0.5
 capture recovery-code
 stop_app
@@ -207,5 +214,5 @@ printf 'SIGNED_IN_REVIEW_STATE_CHANGED_PIXELS state=chat-vm-targets-scrolled pix
 stop_app
 
 cat >"${OUT}/manifest.json" <<JSON
-{"capture_surface":"native application canvas","capture_size":{"width":1080,"height":752},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code","top-chat","top-mail","top-shared-album","top-file-preview","top-gallery","top-infra","top-workspace","top-updates","top-control","top-explore","top-team","top-org-settings","top-repositories","top-projects","top-support","top-notes","top-documents","top-cases","top-logs","top-articles","top-help","top-activity","top-api-reference","top-status","top-settings","shared-album","file-preview","help","service-status","vm-inventory","vm-inventory-scrolled","chat-vm-targets","chat-vm-targets-scrolled"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.","shared-album":"Empty public album link entry; no token or private media supplied.","file-preview":"Empty public file link entry; no private file ID supplied.","help":"Actual Help page in the native application, launched with an isolated local visual-review fixture.","service-status":"Public read-only service status view; content may change between captures.","vm-inventory":"Authenticated VM inventory opening view; deterministic local review fixture only.","vm-inventory-scrolled":"Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.","chat-vm-targets":"First five VM targets, with a visible scrollbar and power controls disabled in the local review fixture.","chat-vm-targets-scrolled":"The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."}}
+{"capture_surface":"native application canvas","capture_size":{"width":${WIDTH},"height":${HEIGHT}},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code","top-chat","top-mail","top-shared-album","top-file-preview","top-gallery","top-infra","top-workspace","top-updates","top-control","top-explore","top-team","top-org-settings","top-repositories","top-projects","top-support","top-notes","top-documents","top-cases","top-logs","top-articles","top-help","top-activity","top-api-reference","top-status","top-settings","shared-album","file-preview","help","service-status","vm-inventory","vm-inventory-scrolled","chat-vm-targets","chat-vm-targets-scrolled"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.","shared-album":"Empty public album link entry; no token or private media supplied.","file-preview":"Empty public file link entry; no private file ID supplied.","help":"Actual Help page in the native application, launched with an isolated local visual-review fixture.","service-status":"Public read-only service status view; content may change between captures.","vm-inventory":"Authenticated VM inventory opening view; deterministic local review fixture only.","vm-inventory-scrolled":"Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.","chat-vm-targets":"First five VM targets, with a visible scrollbar and power controls disabled in the local review fixture.","chat-vm-targets-scrolled":"The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."}}
 JSON

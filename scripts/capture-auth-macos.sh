@@ -3,6 +3,14 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="${1:?output directory required}"
+CAPTURE_WIDTH="${2:-1080}"
+CAPTURE_HEIGHT="${3:-752}"
+CAPTURE_ORIGIN_X=40
+CAPTURE_ORIGIN_Y=40
+if (( CAPTURE_WIDTH >= 1500 )); then
+  CAPTURE_ORIGIN_X=0
+  CAPTURE_ORIGIN_Y=0
+fi
 SWIFT_BIN="${HANASAND_SWIFT_BIN:-${ROOT_DIR}/.build/debug/Hanasand}"
 FLUTTER_APP="${HANASAND_FLUTTER_APP:-${ROOT_DIR}/flutter_desktop/build/macos/Build/Products/Release/hanasand_desktop.app}"
 mkdir -p "${OUT_DIR}/swift" "${OUT_DIR}/flutter-macos"
@@ -20,23 +28,26 @@ import Foundation
 
 let display = CGMainDisplayID()
 let modes = CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode] ?? []
-let command = CommandLine.arguments.dropFirst().first ?? "set"
+let arguments = Array(CommandLine.arguments.dropFirst())
+let command = arguments.first ?? "set"
 if command == "set" {
+    let requestedWidth = arguments.count > 1 ? (Int(arguments[1]) ?? 1080) : 1080
+    let requestedHeight = arguments.count > 2 ? (Int(arguments[2]) ?? 752) : 752
+    let originX = arguments.count > 3 ? (Int(arguments[3]) ?? 40) : 40
+    let originY = arguments.count > 4 ? (Int(arguments[4]) ?? 40) : 40
+    let minimumWidth = requestedWidth + originX
+    let minimumHeight = requestedHeight + originY
     guard let original = CGDisplayCopyDisplayMode(display) else {
         fputs("Could not read the original Mac display mode\n", stderr)
         exit(1)
     }
     print("\(original.pixelWidth) \(original.pixelHeight) \(Int(original.width)) \(Int(original.height)) \(original.refreshRate)")
     fputs("Mac capture display current: \(Int(original.width))×\(Int(original.height)) logical, \(original.pixelWidth)×\(original.pixelHeight) backing\n", stderr)
-    // The review window is 1080×752 logical points at a 40-point origin.
-    // Backing-pixel thresholds are not enough on Retina: a 1280×1024 mode
-    // leaves only about 640×512 points and WindowServer clamps the app window.
-    // Require a 1200×900 logical-point desktop so the full app window fits.
-    if original.width >= 1200 && original.height >= 900 { exit(0) }
-    let candidates = modes.filter { $0.width >= 1200 && $0.height >= 900 }
+    if original.width >= minimumWidth && original.height >= minimumHeight { exit(0) }
+    let candidates = modes.filter { $0.width >= minimumWidth && $0.height >= minimumHeight }
         .sorted { ($0.width * $0.height) < ($1.width * $1.height) }
     guard let target = candidates.first else {
-        fputs("Mac runner has no display mode at least 1200x900 logical points\n", stderr)
+        fputs("Mac runner has no display mode large enough for the requested \(requestedWidth)x\(requestedHeight) window\n", stderr)
         exit(1)
     }
     fputs("Mac capture display target: \(Int(target.width))×\(Int(target.height)) logical, \(target.pixelWidth)×\(target.pixelHeight) backing\n", stderr)
@@ -47,7 +58,7 @@ if command == "set" {
     var applied = false
     for _ in 0..<50 {
         if let current = CGDisplayCopyDisplayMode(display),
-           current.width >= 1200 && current.height >= 900 {
+           current.width >= minimumWidth && current.height >= minimumHeight {
             fputs("Mac capture display applied: \(Int(current.width))×\(Int(current.height)) logical\n", stderr)
             applied = true
             break
@@ -75,7 +86,7 @@ if command == "set" {
 SWIFT
 swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
   "${OUT_DIR}/set-capture-display.swift" -o "${DISPLAY_HELPER}"
-ORIGINAL_DISPLAY_MODE="$("${DISPLAY_HELPER}" set)"
+ORIGINAL_DISPLAY_MODE="$("${DISPLAY_HELPER}" set "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" "${CAPTURE_ORIGIN_X}" "${CAPTURE_ORIGIN_Y}")"
 read -r ORIGINAL_PIXEL_WIDTH ORIGINAL_PIXEL_HEIGHT ORIGINAL_WIDTH ORIGINAL_HEIGHT ORIGINAL_REFRESH <<<"${ORIGINAL_DISPLAY_MODE}"
 
 cleanup_capture_process() {
@@ -182,9 +193,13 @@ window_bounds() {
 
 activate_and_size() {
   local pid="$1"
-  osascript - "$pid" <<'OSA'
+  osascript - "$pid" "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" "${CAPTURE_ORIGIN_X}" "${CAPTURE_ORIGIN_Y}" <<'OSA'
 on run argv
   set targetPID to (item 1 of argv) as integer
+  set captureWidth to (item 2 of argv) as integer
+  set captureHeight to (item 3 of argv) as integer
+  set originX to (item 4 of argv) as integer
+  set originY to (item 5 of argv) as integer
   tell application "System Events"
     set targetProcess to first application process whose unix id is targetPID
     tell targetProcess
@@ -194,8 +209,8 @@ on run argv
         delay 0.2
       end repeat
       if exists window 1 then
-        set position of window 1 to {40, 40}
-        set size of window 1 to {1080, 752}
+        set position of window 1 to {originX, originY}
+        set size of window 1 to {captureWidth, captureHeight}
       end if
     end tell
   end tell
@@ -290,21 +305,23 @@ activate_auth_button() {
       echo "Could not read the live Mac window origin for ${owner}" >&2
       return 1
     }
-    # Swift's login card has two 40pt fields, a 16pt gap and a 36pt primary
-    # button. At the 1080×752 review viewport its center is y=402; y=420 sits
-    # on the lower edge and can miss the button on the hosted Mac runner.
-    "${CLICK_POINT_HELPER}" "$((origin_x + 540))" "$((origin_y + 402))"
+    # Match the current viewport while clicking the center of Swift's primary button.
+    local click_x=$((CAPTURE_WIDTH / 2))
+    local click_y
+    click_y="$(awk -v value=402 -v height="${CAPTURE_HEIGHT}" 'BEGIN { printf "%d", value * height / 752 }')"
+    "${CLICK_POINT_HELPER}" "$((origin_x + click_x))" "$((origin_y + click_y))"
     wait_for_visible_text "${pid}" "Enter username and password."
     return 0
   fi
   case "${owner}:${name}" in
-    "Swift Hanasand:Create an account") x=374; y=578; expected="Use at least 16 characters" ;;
-    "Swift Hanasand:Forgot password?") x=690; y=574; expected="We will send a one-time code" ;;
-    "Flutter macOS:Sign in") x=540; y=447; expected="Enter username and password" ;;
-    "Flutter macOS:Create an account") x=356; y=614; expected="Full name" ;;
-    "Flutter macOS:Forgot password?") x=724; y=614; expected="We will send a one-time code" ;;
+    "Swift Hanasand:Create an account") x=$((CAPTURE_WIDTH / 2 - 166)); y=578; expected="Use at least 16 characters" ;;
+    "Swift Hanasand:Forgot password?") x=$((CAPTURE_WIDTH / 2 + 150)); y=574; expected="We will send a one-time code" ;;
+    "Flutter macOS:Sign in") x=$((CAPTURE_WIDTH / 2)); y=447; expected="Enter username and password" ;;
+    "Flutter macOS:Create an account") x=$((CAPTURE_WIDTH / 2 - 184)); y=614; expected="Full name" ;;
+    "Flutter macOS:Forgot password?") x=$((CAPTURE_WIDTH / 2 + 184)); y=614; expected="We will send a one-time code" ;;
     *) echo "No measured control fallback for auth action: ${name}" >&2; return 1 ;;
   esac
+  y="$(awk -v value="${y}" -v height="${CAPTURE_HEIGHT}" 'BEGIN { printf "%d", value * height / 752 }')"
   origin="$(window_origin "${pid}")"
   read -r origin_x origin_y <<<"${origin}"
   [[ -n "${origin_x}" && -n "${origin_y}" ]] || {
@@ -345,12 +362,12 @@ capture_state() {
     sleep 0.2
     bounds="$(window_bounds "${pid}" || true)"
     read -r width height <<<"${bounds}"
-    if [[ "${width:-}" == 1080 && "${height:-}" == 752 ]]; then break; fi
-    echo "${owner} window bounds are ${width:-unknown}x${height:-unknown}; requesting 1080x752 (attempt ${attempt}/12)" >&2
+    if [[ "${width:-}" == "${CAPTURE_WIDTH}" && "${height:-}" == "${CAPTURE_HEIGHT}" ]]; then break; fi
+    echo "${owner} window bounds are ${width:-unknown}x${height:-unknown}; requesting ${CAPTURE_WIDTH}x${CAPTURE_HEIGHT} (attempt ${attempt}/12)" >&2
     activate_and_size "${pid}"
   done
-  [[ "${width:-}" == 1080 && "${height:-}" == 752 ]] || {
-    echo "${owner} window bounds stayed ${width:-unknown}x${height:-unknown}; expected 1080x752" >&2
+  [[ "${width:-}" == "${CAPTURE_WIDTH}" && "${height:-}" == "${CAPTURE_HEIGHT}" ]] || {
+    echo "${owner} window bounds stayed ${width:-unknown}x${height:-unknown}; expected ${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" >&2
     return 1
   }
   # A newly launched Flutter window can be listed by CoreGraphics before the
@@ -364,8 +381,8 @@ capture_state() {
         rm -f "${capture_error}"
         local dimensions=""
         dimensions="$(sips -g pixelWidth -g pixelHeight "${path}" | awk '/pixelWidth/ {w=$2} /pixelHeight/ {h=$2} END {print w, h}')"
-        if [[ "${dimensions}" != "1080 752" ]]; then
-          echo "${owner} capture size was ${dimensions:-unknown}; expected 1080x752" >&2
+        if [[ "${dimensions}" != "${CAPTURE_WIDTH} ${CAPTURE_HEIGHT}" ]]; then
+          echo "${owner} capture size was ${dimensions:-unknown}; expected ${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" >&2
           return 1
         fi
         return 0
@@ -591,7 +608,7 @@ done
 cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
-  "logical_window_size": {"width": 1080, "height": 752},
+  "logical_window_size": {"width": ${CAPTURE_WIDTH}, "height": ${CAPTURE_HEIGHT}},
   "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "top-infra", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-settings", "shared-album", "file-preview", "help", "service-status", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
   "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen."}},
   "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
