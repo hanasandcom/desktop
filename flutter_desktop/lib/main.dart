@@ -22,8 +22,6 @@ import 'inventory/vm_console.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:app_links/app_links.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter/gestures.dart'
-    show PointerScrollEvent, PointerSignalEvent;
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:url_launcher/url_launcher.dart';
@@ -153,7 +151,7 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
   final _frameUs = <int>[];
   Timer? _idle;
   bool _recording = false;
-  double? _pointerX;
+  double? _viewportX;
 
   @override
   void initState() {
@@ -168,20 +166,26 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
     super.dispose();
   }
 
-  void _onPointerSignal(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent ||
-        (event.scrollDelta.dx == 0 && event.scrollDelta.dy == 0)) {
-      return;
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification is ScrollStartNotification ||
+        notification is ScrollUpdateNotification) {
+      if (!_recording) {
+        _recording = true;
+        final renderObject = notification.context?.findRenderObject();
+        if (renderObject is RenderBox) {
+          _viewportX = renderObject.localToGlobal(Offset.zero).dx;
+        }
+        _buildUs.clear();
+        _rasterUs.clear();
+        _frameUs.clear();
+      }
+      _idle?.cancel();
+      _idle = Timer(const Duration(milliseconds: 250), _finish);
+    } else if (notification is ScrollEndNotification && _recording) {
+      _idle?.cancel();
+      _idle = Timer(const Duration(milliseconds: 250), _finish);
     }
-    if (!_recording) {
-      _recording = true;
-      _pointerX = event.position.dx;
-      _buildUs.clear();
-      _rasterUs.clear();
-      _frameUs.clear();
-    }
-    _idle?.cancel();
-    _idle = Timer(const Duration(milliseconds: 250), _finish);
+    return false;
   }
 
   void _onTimings(List<FrameTiming> timings) {
@@ -205,9 +209,9 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
     final frameMax = _frameUs.isEmpty
         ? 0
         : _frameUs.reduce((a, b) => a > b ? a : b);
-    debugPrint(
+    print(
       'VISUAL_SCROLL_FRAME_TIMINGS frames=${_frameUs.length} '
-      'pointer_x=${_pointerX?.toStringAsFixed(0) ?? 'unknown'} '
+      'viewport_x=${_viewportX?.toStringAsFixed(0) ?? 'unknown'} '
       'build_us_p50=${_percentile(_buildUs, .50)} '
       'build_us_p95=${_percentile(_buildUs, .95)} '
       'raster_us_p50=${_percentile(_rasterUs, .50)} '
@@ -219,7 +223,10 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
 
   @override
   Widget build(BuildContext context) =>
-      Listener(onPointerSignal: _onPointerSignal, child: widget.child);
+      NotificationListener<ScrollNotification>(
+        onNotification: _onScrollNotification,
+        child: widget.child,
+      );
 }
 
 class DesktopShell extends StatefulWidget {
