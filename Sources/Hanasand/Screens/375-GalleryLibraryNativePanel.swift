@@ -15,6 +15,14 @@ enum GalleryLibraryPaginationPolicy {
     }
 }
 
+struct GalleryLibraryGroup: Identifiable, Equatable {
+    let key: String
+    let title: String
+    let items: [GalleryLibraryItem]
+
+    var id: String { key }
+}
+
 @MainActor
 private final class GalleryLibraryScrollTracker: ObservableObject {
     @Published var offset: CGFloat = 0
@@ -77,6 +85,7 @@ struct GalleryLibraryNativePanel: View {
     @State private var shareAlbumTarget: GalleryAlbum?
     @State private var albumError = ""
     @State private var files: [GalleryLibraryItem] = []
+    @State private var groupedFiles: [GalleryLibraryGroup] = []
     @State private var offset = 0
     @State private var hasMore = false
     @State private var loading = false
@@ -127,22 +136,22 @@ struct GalleryLibraryNativePanel: View {
             return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
     }
-    private var groupedFiles: [(key: String, title: String, items: [GalleryLibraryItem])] {
+    static func groupLibraryFiles(_ files: [GalleryLibraryItem], recent: Bool) -> [GalleryLibraryGroup] {
         let grouped = Dictionary(grouping: files) { file -> String in
-            guard let date = Self.libraryDate(for: file, recent: recentOnly) else { return "recent" }
+            guard let date = libraryDate(for: file, recent: recent) else { return "recent" }
             return String(Calendar.current.dateComponents([.year, .month], from: date).year ?? 0)
                 + "-" + String(format: "%02d", Calendar.current.dateComponents([.year, .month], from: date).month ?? 0)
         }
         return grouped.keys.sorted().map { key in
             let items = (grouped[key] ?? []).sorted {
-                (Self.libraryDate(for: $0, recent: recentOnly) ?? .distantPast) < (Self.libraryDate(for: $1, recent: recentOnly) ?? .distantPast)
+                (libraryDate(for: $0, recent: recent) ?? .distantPast) < (libraryDate(for: $1, recent: recent) ?? .distantPast)
             }
             let title: String
             if key == "recent" { title = "Recently added" }
-            else if let date = items.first.flatMap({ Self.libraryDate(for: $0, recent: recentOnly) }) {
+            else if let date = items.first.flatMap({ libraryDate(for: $0, recent: recent) }) {
                 title = date.formatted(.dateTime.month(.wide).year())
             } else { title = key }
-            return (key, title, items)
+            return GalleryLibraryGroup(key: key, title: title, items: items)
         }
     }
     private var queryKey: GalleryLibraryQueryIdentity {
@@ -265,7 +274,7 @@ struct GalleryLibraryNativePanel: View {
                                 } else if files.isEmpty && error.isEmpty {
                                     NativeEmptyState(title: emptyTitle, message: emptyMessage)
                                 } else {
-                                    ForEach(groupedFiles, id: \.key) { group in
+                                    ForEach(groupedFiles) { group in
                                         VStack(alignment: .leading, spacing: 12) {
                                             Text(group.title)
                                                 .font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.text)
@@ -403,7 +412,7 @@ struct GalleryLibraryNativePanel: View {
             sessionRevision += 1
             let request = UUID()
             activeRequest = request
-            files = []; offset = 0; hasMore = false; error = ""
+            files = []; groupedFiles = []; offset = 0; hasMore = false; error = ""
             favoritePending = [:]
             preview = nil
             guard !impersonating, model.hasHanasandAuth else { return }
@@ -611,6 +620,7 @@ struct GalleryLibraryNativePanel: View {
         do {
             try await GalleryAlbumClient(settings: model.settings).restoreFromTrash(id: file.id)
             files.removeAll { $0.id == file.id }
+            groupedFiles = Self.groupLibraryFiles(files, recent: recentOnly)
             error = ""
         } catch {
             self.error = error.localizedDescription
@@ -761,6 +771,7 @@ struct GalleryLibraryNativePanel: View {
                 let loaded = Set(files.map(\.id))
                 files.append(contentsOf: page.items.filter { !loaded.contains($0.id) })
             }
+            groupedFiles = Self.groupLibraryFiles(files, recent: recentOnly)
             offset = page.nextOffset
             hasMore = page.hasMore
             error = ""
@@ -808,6 +819,7 @@ struct GalleryLibraryNativePanel: View {
                     sourceModifiedAt: file.sourceModifiedAt, sizeBytes: file.sizeBytes
                 )
             }
+            groupedFiles = Self.groupLibraryFiles(files, recent: recentOnly)
             return nil
         } catch {
             guard currentSession == sessionIdentity else { return nil }

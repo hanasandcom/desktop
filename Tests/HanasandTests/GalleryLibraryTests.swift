@@ -34,6 +34,34 @@ final class GalleryLibraryTests: XCTestCase {
         ))
     }
 
+    func testGalleryGroupsSortOnceBySelectedDateContract() {
+        let items = [
+            GalleryLibraryItem(
+                id: "march-late", name: nil, type: "image/jpeg", isFavorite: nil,
+                uploadedAt: "2026-01-01T12:00:00Z", photoTakenAt: "2026-03-20T12:00:00Z"
+            ),
+            GalleryLibraryItem(
+                id: "february", name: nil, type: "image/jpeg", isFavorite: nil,
+                uploadedAt: "2026-01-03T12:00:00Z", photoTakenAt: "2026-02-10T12:00:00Z"
+            ),
+            GalleryLibraryItem(
+                id: "march-early", name: nil, type: "image/jpeg", isFavorite: nil,
+                uploadedAt: nil, photoTakenAt: "2026-03-02T12:00:00Z"
+            ),
+            GalleryLibraryItem(
+                id: "missing-date", name: nil, type: "image/jpeg", isFavorite: nil
+            ),
+        ]
+
+        let capturedDateGroups = GalleryLibraryNativePanel.groupLibraryFiles(items, recent: false)
+        XCTAssertEqual(capturedDateGroups.map(\.key), ["2026-02", "2026-03", "recent"])
+        XCTAssertEqual(capturedDateGroups[1].items.map(\.id), ["march-early", "march-late"])
+
+        let recentGroups = GalleryLibraryNativePanel.groupLibraryFiles(items, recent: true)
+        XCTAssertEqual(recentGroups.map(\.key), ["2026-01", "recent"])
+        XCTAssertEqual(recentGroups[0].items.map(\.id), ["march-late", "february"])
+    }
+
     private var settings: HanasandDesktopSettings {
         var value = HanasandDesktopSettings()
         value.cdnBaseURL = "https://cdn.hanasand.test/api"
