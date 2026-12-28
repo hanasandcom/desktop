@@ -214,6 +214,18 @@ void main() {
       expect(sidebarText(group), findsOneWidget,
           reason: '$group should remain in the shared Swift sidebar');
     }
+    expect(
+      tester.getSize(find.byKey(const ValueKey('sidebar-group-files'))).height,
+      25,
+      reason: 'Swift disclosure rows use a compact 25pt height',
+    );
+    expect(
+      tester
+          .getTopLeft(find.byKey(const ValueKey('sidebar-group-files')))
+          .dx,
+      26,
+      reason: 'Swift navigation has 16pt scroll inset plus 10pt row inset',
+    );
     for (final page in [
       'Shared album',
       'File preview',

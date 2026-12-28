@@ -465,14 +465,20 @@ class _DesktopShellState extends State<DesktopShell> {
                               ]))))));
     }
 
-    List<Widget> navigationRows() {
+    List<WidgetBuilder> navigationRows() {
+      // Keep the navigation data eager but defer widget creation to the
+      // ListView's visible item range. Building Destination rows here caused
+      // every sidebar row (including menus and semantics wrappers) to be
+      // recreated on each shell rebuild before the scrollable could lazily
+      // lay them out.
+      WidgetBuilder row(Destination page) => (_) => destination(page);
       final items = Destination.matches(labels.keys, expanded ? filter : '')
         ..remove(Destination.settings);
       // Public destinations stay in the same category groups before and after
       // sign-in, matching SidebarCatalog. Search results remain flat so a
       // matching route is immediately reachable.
       if (filter.isNotEmpty) {
-        return items.map(destination).toList();
+        return items.map(row).toList();
       }
       final groups = {
         for (final entry in _groups.entries)
@@ -486,15 +492,14 @@ class _DesktopShellState extends State<DesktopShell> {
         Destination.workspace,
         Destination.updates,
       ];
-      if (filter.isNotEmpty) return items.map(destination).toList();
       final grouped = groups.values.expand((group) => group.$2).toSet();
       if (!expanded) {
         return [
-          for (final page in primary.where(items.contains)) destination(page),
+          for (final page in primary.where(items.contains)) row(page),
           if (items.contains(current) && !primary.contains(current))
-            destination(current),
+            row(current),
           if (groups.values.any((group) => group.$2.any(items.contains)))
-            MenuAnchor(
+            (_) => MenuAnchor(
               menuChildren: [
                 for (final entry in groups.entries)
                   if (entry.value.$2.any(items.contains))
@@ -525,14 +530,14 @@ class _DesktopShellState extends State<DesktopShell> {
         ];
       }
       return [
-        for (final page in primary.where(items.contains)) destination(page),
+        for (final page in primary.where(items.contains)) row(page),
         for (final page in items
             .where((p) => !primary.contains(p) && !grouped.contains(p))) ...[
-          destination(page)
+          row(page)
         ],
         for (final entry in groups.entries)
           if (entry.value.$2.any(items.contains)) ...[
-            Semantics(
+            (_) => Semantics(
                 button: true,
                 label: entry.value.$1,
                 value: context.tr(
@@ -552,25 +557,31 @@ class _DesktopShellState extends State<DesktopShell> {
                                 collapsed.add(entry.key);
                             }),
                         child: Padding(
-                            padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
-                            child: Row(children: [
-                              Expanded(
-                                  child: Text(entry.value.$1,
-                                      style: DesktopStyle.label.copyWith(
-                                          fontSize: 12,
-                                          color: style.textSecondary,
-                                          fontWeight: FontWeight.w500))),
-                              DesktopIcon(
-                                  collapsed.contains(entry.key)
-                                      ? Icons.chevron_right
-                                      : Icons.expand_more,
-                                  size: 14,
-                                  style: SymbolStyle.disclosure,
-                                  color: style.textSecondary)
-                            ]))))),
+                            padding: const EdgeInsets.symmetric(vertical: 1.5),
+                            child: SizedBox(
+                                key: ValueKey('sidebar-group-${entry.key}'),
+                                height: 25,
+                                child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 26),
+                                    child: Row(children: [
+                                      Expanded(
+                                          child: Text(entry.value.$1,
+                                              style: DesktopStyle.label.copyWith(
+                                                  fontSize: 12,
+                                                  color: style.textSecondary,
+                                                  fontWeight: FontWeight.w500))),
+                                      DesktopIcon(
+                                          collapsed.contains(entry.key)
+                                              ? Icons.chevron_right
+                                              : Icons.expand_more,
+                                          size: 14,
+                                          style: SymbolStyle.disclosure,
+                                          color: style.textSecondary)
+                                    ]))))))),
             if (!collapsed.contains(entry.key))
               for (final page in entry.value.$2.where(items.contains))
-                destination(page)
+                row(page)
           ]
       ];
     }
@@ -794,7 +805,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                 return ListView.builder(
                                   padding: EdgeInsets.zero,
                                   itemCount: rows.length,
-                                  itemBuilder: (context, index) => rows[index],
+                                  itemBuilder: (context, index) =>
+                                      rows[index](context),
                                 );
                               })),
                     Divider(
