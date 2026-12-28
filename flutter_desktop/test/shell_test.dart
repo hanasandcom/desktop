@@ -96,6 +96,20 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(DesktopSidebar), findsOneWidget,
           reason: '${entry.key} must open inside the desktop shell');
+      if (entry.key == 'gallery-populated' || entry.key == 'gallery-oldest') {
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        final grid =
+            tester.widget<CustomScrollView>(find.byType(CustomScrollView));
+        final position = grid.controller!.position;
+        expect(position.maxScrollExtent, greaterThan(1000));
+        if (entry.key == 'gallery-oldest') {
+          expect(position.extentAfter, lessThan(.5));
+        } else {
+          expect(position.pixels, 0);
+        }
+      }
       if (entry.key == 'mail-multiselect') {
         expect(find.byTooltip('Deselect message'), findsNWidgets(2));
         expect(find.byTooltip('Select message'), findsNothing);

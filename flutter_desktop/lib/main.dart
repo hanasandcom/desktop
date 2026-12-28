@@ -306,6 +306,8 @@ class _DesktopShellState extends State<DesktopShell> {
         session = null;
       } else {
         final reviewSession = DesktopSession.visualReview(
+            library: const {'gallery-populated', 'gallery-oldest'}
+                .contains(widget.visualReviewRoute),
             mailbox:
                 widget.visualReviewRoute == 'mail-sent' ? 'sent' : 'inbox');
         session = switch (reviewPage) {

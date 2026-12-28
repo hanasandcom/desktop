@@ -13,7 +13,7 @@ import json
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageCms
+from PIL import Image, ImageCms, ImageChops, ImageStat
 from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfgen.canvas import Canvas
 
@@ -63,6 +63,15 @@ def native_image(path: Path, logical_size: tuple[int, int]) -> Image.Image:
             # Flutter's Linux and Windows capture APIs emit untagged sRGB PNGs.
             image = source.convert("RGB")
     return image
+
+
+def gallery_sample(image: Image.Image) -> Image.Image:
+    # Only inspect the grid, excluding navigation, toolbar, and edge controls.
+    w, h = image.size
+    sample = image.crop((w // 2, h // 3, w * 9 // 10, h * 4 // 5)).convert("L").resize((96, 64))
+    if ImageStat.Stat(sample).stddev[0] < 12:
+        raise ValueError("Library capture has no visible photo detail")
+    return sample
 
 
 def manifest_size(manifest: dict, path: Path) -> tuple[int, int]:
@@ -115,6 +124,7 @@ def main() -> int:
             ("Linux", root / "linux"),
             ("Windows", root / "windows"),
         )
+        gallery_samples = {}
         fingerprints: dict[str, dict[str, bytes]] = {name: {} for name, _ in platform_roots}
         for state in states:
             # Keep native image pixels and searchable headings. The previous
@@ -160,6 +170,13 @@ def main() -> int:
                         document.drawCentredString(x + width / 2, y, line)
                     continue
                 with native_image(folder / f"{state}.png", panel_size) as image:
+                    if state in ("gallery-populated", "gallery-oldest"):
+                        sample = gallery_sample(image)
+                        if name in gallery_samples:
+                            delta = ImageChops.difference(sample, gallery_samples[name])
+                            if ImageStat.Stat(delta).mean[0] < 5:
+                                raise ValueError(f"{name} Library grid did not move in {root}")
+                        gallery_samples[name] = sample
                     fingerprints[name][state] = hashlib.sha256(image.tobytes()).digest()
                     document.drawImage(ImageReader(image), x, PADDING, width, height)
             document.showPage()

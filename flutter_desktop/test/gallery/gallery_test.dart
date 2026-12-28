@@ -344,6 +344,35 @@ void main() {
     expect(session.files.last, 'files/photo-2');
     expect(tester.takeException(), isNull);
   });
+  testWidgets(
+      'Gallery jump controls follow the Swift thresholds and return to newest',
+      (t) async {
+    final session = _Session(
+        (offset) async => offset == 0 ? List.generate(58, _photo) : []);
+    await t.pumpWidget(_app(session));
+    await t.pumpAndSettle();
+    final scroll =
+        t.widget<CustomScrollView>(find.byType(CustomScrollView)).controller!;
+    final up = find.byTooltip('Go to oldest photos');
+    final down = find.byTooltip('Go to newest photos');
+    for (final d in [1099.0, 1100.0, 2199.0, 2200.0]) {
+      scroll.jumpTo(d);
+      await t.pumpAndSettle();
+      expect(up, d >= 2200 ? findsOneWidget : findsNothing);
+      expect(down, d >= 1100 ? findsOneWidget : findsNothing);
+    }
+    expect(t.getSize(up), const Size.square(42));
+    await t.tap(up);
+    await t.pumpAndSettle();
+    expect(scroll.position.extentAfter, lessThan(1));
+    expect(up, findsNothing);
+    await t.tap(down);
+    await t.pumpAndSettle();
+    expect(scroll.offset, 0);
+    expect(down, findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('scrolling upward loads older pages without duplicates',
       (tester) async {
     final session = _Session((offset) async =>

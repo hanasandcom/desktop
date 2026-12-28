@@ -152,6 +152,8 @@ enum Destination {
     'gallery-videos': gallery,
     'gallery-trash': gallery,
     'gallery-search-empty': gallery,
+    'gallery-populated': gallery,
+    'gallery-oldest': gallery,
     'top-infra': infra,
     'top-workspace': workspace,
     'top-updates': updates,

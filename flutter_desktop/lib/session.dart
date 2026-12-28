@@ -197,23 +197,30 @@ class DesktopSession {
   final String organization;
   final bool _visualReview;
   final String _reviewMailbox;
+  final bool _reviewLibrary;
   DesktopSession._(this._device, this.userId, this._token, this.organization,
-      {bool visualReview = false, String reviewMailbox = 'inbox'})
-      : _reviewMailbox = reviewMailbox,
+      {bool visualReview = false,
+      String reviewMailbox = 'inbox',
+      bool reviewLibrary = false})
+      : _reviewLibrary = reviewLibrary,
+        _reviewMailbox = reviewMailbox,
         _visualReview = visualReview;
 
   bool get isVisualReview => _visualReview;
 
   /// A network-free identity used only by capture builds enabled with the
   /// HANASAND_VISUAL_REVIEW dart define. All write methods fail closed.
-  static DesktopSession visualReview({String mailbox = 'inbox'}) =>
+  static DesktopSession visualReview(
+          {String mailbox = 'inbox', bool library = false}) =>
       DesktopSession._(DeviceIdentity(JsonWebKey.generate('ES256')),
           'visual-review', 'visual-review-only', 'personal',
-          visualReview: true, reviewMailbox: mailbox);
+          visualReview: true, reviewMailbox: mailbox, reviewLibrary: library);
 
   DesktopSession forOrganization(String id) =>
       DesktopSession._(_device, userId, _token, id,
-          visualReview: _visualReview, reviewMailbox: _reviewMailbox);
+          visualReview: _visualReview,
+          reviewMailbox: _reviewMailbox,
+          reviewLibrary: _reviewLibrary);
 
   static Future<DesktopSession> login(String username, String password) async {
     final name = username.trim();
@@ -596,7 +603,7 @@ class DesktopSession {
     return _request(path, query, null);
   }
 
-  // Only the isolated profiler loads media. Normal empty-state captures
+  // The profiler and populated review routes use only local article covers. Normal empty-state captures
   // and all authenticated sessions retain their existing behavior.
   static final _galleryProbe =
       const bool.fromEnvironment('HANASAND_VISUAL_REVIEW') &&
@@ -660,9 +667,10 @@ class DesktopSession {
     if (path == 'logs/errors') return const {'errors': []};
     if (path == 'cases/monitoring') return const {'items': []};
     if (path == 'notes') return const [];
-    if (_galleryProbe && path == 'files/user/$userId') {
+    if ((_galleryProbe || _reviewLibrary) && path == 'files/user/$userId') {
       final start = int.parse(query['offset']!);
-      final end = min(240, start + int.parse(query['limit']!));
+      final end =
+          min(_reviewLibrary ? 47 : 240, start + int.parse(query['limit']!));
       return [
         for (int i = start; i < end; i++)
           {
@@ -880,7 +888,7 @@ class DesktopSession {
       bool cdn = false]) {
     final method = verb ?? (body == null ? 'GET' : 'POST');
     if (_visualReview) {
-      if (_galleryProbe &&
+      if ((_galleryProbe || _reviewLibrary) &&
           method == 'GET' &&
           binary &&
           cdn &&

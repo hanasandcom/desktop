@@ -51,6 +51,7 @@ class _LibraryView extends StatefulWidget {
 
 class _LibraryViewState extends State<_LibraryView> {
   late final _library = GalleryLibrary(widget.session);
+  final _jumps = ValueNotifier((oldest: false, newest: false));
   final _scroll = ScrollController(keepScrollOffset: false);
   final _input = TextEditingController();
   final _photos = <GalleryPhoto>[];
@@ -133,10 +134,70 @@ class _LibraryViewState extends State<_LibraryView> {
     _debounce?.cancel();
     _input.dispose();
     _scroll.dispose();
+    _jumps.dispose();
     super.dispose();
   }
 
+  // The lazy sliver revises its estimated extent after laying out the last rows.
+  void _revealReviewStart(int version, int attempts) {
+    if (!mounted || version != _version || !_scroll.hasClients || attempts == 0)
+      return;
+    final position = _scroll.position;
+    if (!position.hasContentDimensions || position.extentAfter < .5) return;
+    _scroll.jumpTo(position.maxScrollExtent);
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _revealReviewStart(version, attempts - 1));
+  }
+
+  // 375-GalleryLibraryNativePanel. Only the controls listen to threshold changes.
+  Widget _jumpControls() => ValueListenableBuilder(
+      valueListenable: _jumps,
+      builder: (context, visible, _) {
+        final theme = DesktopTheme.of(context);
+        Widget jump(bool oldest) => SizedBox.square(
+            dimension: 42,
+            child: IconButton(
+                tooltip: oldest
+                    ? _tr('Go to oldest photos', 'Gå til eldste bilder',
+                        'Ir a las fotos más antiguas')
+                    : _tr('Go to newest photos', 'Gå til nyeste bilder',
+                        'Ir a las fotos más recientes'),
+                style: IconButton.styleFrom(
+                    shape: const CircleBorder(),
+                    side: BorderSide(color: theme.divider),
+                    backgroundColor: theme.cardRaised
+                        .withValues(alpha: theme.cardRaised.a * .96)),
+                icon: DesktopIcon(
+                    oldest ? Icons.arrow_upward_rounded : Icons.arrow_downward,
+                    size: 17,
+                    style: SymbolStyle.upload,
+                    color: theme.text),
+                onPressed: () {
+                  if (!_scroll.hasClients) return;
+                  final target =
+                      oldest ? _scroll.position.maxScrollExtent : 0.0;
+                  if (MediaQuery.disableAnimationsOf(context)) {
+                    _scroll.jumpTo(target);
+                  } else {
+                    _scroll.animateTo(target,
+                        duration: const Duration(milliseconds: 250),
+                        curve: Curves.easeInOut);
+                  }
+                }));
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          if (visible.oldest) ...[jump(true), const SizedBox(height: 8)],
+          if (visible.newest) jump(false),
+        ]);
+      });
+
   void _checkOlder() {
+    if (_scroll.hasClients && _scroll.position.hasContentDimensions) {
+      final p = _scroll.position;
+      _jumps.value = (
+        oldest: p.pixels >= 2200 && p.extentAfter > 1,
+        newest: p.pixels >= 1100
+      );
+    }
     if (!_active || _failed || !_hasMore || _fetching || !_scroll.hasClients)
       return;
     final position = _scroll.position;
@@ -258,7 +319,11 @@ class _LibraryViewState extends State<_LibraryView> {
         _fetching = false;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _checkOlder();
+        if (!mounted) return;
+        if (start == 0 && widget.reviewRoute == 'gallery-oldest') {
+          _revealReviewStart(version, 4);
+        }
+        _checkOlder();
       });
     } catch (error) {
       if (!mounted || version != _version) return;
@@ -723,6 +788,7 @@ class _LibraryViewState extends State<_LibraryView> {
                             .formatMonthYear(row.month!),
                     style: TextStyle(
                         fontSize: 16,
+                        height: 1.25,
                         fontWeight: FontWeight.w600,
                         color: DesktopTheme.of(context).text)));
           }
@@ -833,35 +899,41 @@ class _LibraryViewState extends State<_LibraryView> {
 
   Widget _grid() {
     if (_photos.isEmpty) return _failed ? _retry() : _emptyLibrary();
-    return NotificationListener<ScrollMetricsNotification>(
-      onNotification: (_) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _checkOlder();
-        });
-        return false;
-      },
-      child: LayoutBuilder(
-          builder: (_, bounds) => CustomScrollView(
-                controller: _scroll,
-                reverse: true,
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.all(18),
-                    sliver: _trash
-                        ? SliverList.builder(
-                            itemCount: _photos.length,
-                            itemBuilder: (_, i) => _trashRow(_photos[i]),
-                          )
-                        : _monthRows(math.max(0.0, bounds.maxWidth - 36)),
-                  ),
-                  if (_failed)
-                    SliverToBoxAdapter(child: _retry())
-                  else if (_fetching)
-                    const SliverToBoxAdapter(
-                        child: LinearProgressIndicator(minHeight: 2)),
-                ],
-              )),
-    );
+    return Stack(fit: StackFit.expand, children: [
+      NotificationListener<ScrollMetricsNotification>(
+        onNotification: (_) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _checkOlder();
+          });
+          return false;
+        },
+        child: LayoutBuilder(
+            builder: (_, bounds) => CustomScrollView(
+                  controller: _scroll,
+                  reverse: true,
+                  slivers: [
+                    SliverPadding(
+                      // The reverse list starts at Swift's 1pt anchor plus 14pt spacing.
+                      padding: _trash
+                          ? const EdgeInsets.all(18)
+                          : const EdgeInsets.fromLTRB(18, 19, 18, 33),
+                      sliver: _trash
+                          ? SliverList.builder(
+                              itemCount: _photos.length,
+                              itemBuilder: (_, i) => _trashRow(_photos[i]),
+                            )
+                          : _monthRows(math.max(0.0, bounds.maxWidth - 36)),
+                    ),
+                    if (_failed)
+                      SliverToBoxAdapter(child: _retry())
+                    else if (_fetching)
+                      const SliverToBoxAdapter(
+                          child: LinearProgressIndicator(minHeight: 2)),
+                  ],
+                )),
+      ),
+      if (!_trash) Positioned(right: 16, bottom: 16, child: _jumpControls())
+    ]);
   }
 
   Widget _retry() => Center(

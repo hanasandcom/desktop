@@ -32,6 +32,8 @@ struct GalleryLibraryNativePanel: View {
     @State private var shareAlbumTarget: GalleryAlbum?
     @State private var albumError = ""
     #if DEBUG
+    private static let reviewOldest = CommandLine.arguments.contains("--hanasand-review-route=gallery-oldest")
+    private static let reviewLibrary = reviewOldest || CommandLine.arguments.contains("--hanasand-review-route=gallery-populated")
     private static let scrollProbe = CommandLine.arguments.contains("--profile-library-scroll")
     #endif
     private typealias Month = (key: String, title: String, items: [GalleryLibraryItem])
@@ -76,6 +78,13 @@ struct GalleryLibraryNativePanel: View {
         }
     }
     #endif
+
+    private var initialLibraryAnchor: UnitPoint {
+        #if DEBUG
+        if model.isVisualFixture && Self.reviewOldest { return .top }
+        #endif
+        return .bottom
+    }
 
     private var needsOlderPage: Bool {
         hasMore && !loading && !loadingMore && error.isEmpty &&
@@ -315,7 +324,7 @@ struct GalleryLibraryNativePanel: View {
                                 updateJumpButtons()
                             }
                             }
-                            .defaultScrollAnchor(.bottom)
+                            .defaultScrollAnchor(initialLibraryAnchor)
                             .onChange(of: files.count) { previous, current in
                                 guard let anchor = pagingAnchor else { return }
                                 pagingAnchor = nil
@@ -440,6 +449,17 @@ struct GalleryLibraryNativePanel: View {
         }
         .task(id: queryKey) {
             #if DEBUG
+            if model.isVisualFixture && Self.reviewLibrary {
+                let formatter = ISO8601DateFormatter()
+                guard let newest = formatter.date(from: "2026-10-23T00:00:00Z") else { return }
+                hasMore = false
+                files = (0..<47).map { index in
+                    GalleryLibraryItem(id: "scroll-photo-\(index)", name: "Photo \(index).jpg",
+                        type: "image/jpeg", isFavorite: false,
+                        photoTakenAt: formatter.string(from: newest.addingTimeInterval(-86400 * Double(index))))
+                }
+                return
+            }
             if model.isVisualFixture && Self.scrollProbe {
                 NSApp.setActivationPolicy(.regular)
                 NSApp.activate(ignoringOtherApps: true)
@@ -886,7 +906,17 @@ struct GalleryLibraryThumbnail: View {
     let sessionRevision: Int
     let trash: Bool
     var fetch: (HanasandDesktopSettings, String, Bool) async throws -> Data = { settings, id, trash in
-        try await GalleryAlbumClient(settings: settings).thumbnail(for: id, trash: trash)
+        #if DEBUG
+        if CommandLine.arguments.contains("--hanasand-review-route=gallery-oldest") ||
+            CommandLine.arguments.contains("--hanasand-review-route=gallery-populated") {
+            let covers = ["city", "project", "abstract"]
+            guard let index = Int(id.dropFirst("scroll-photo-".count)), (0..<47).contains(index),
+                  let url = Bundle.module.url(forResource: covers[index % covers.count], withExtension: "jpg")
+            else { throw GalleryAlbumClientError.invalidImage }
+            return try Data(contentsOf: url)
+        }
+        #endif
+        return try await GalleryAlbumClient(settings: settings).thumbnail(for: id, trash: trash)
     }
     @Environment(\.desktopTheme) private var theme
     @State private var image: NSImage?

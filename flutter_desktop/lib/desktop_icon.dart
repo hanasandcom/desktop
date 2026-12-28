@@ -110,6 +110,7 @@ class DesktopIcon extends StatelessWidget {
     Icons.add_reaction_outlined: 'face.smiling',
     Icons.archive_outlined: 'archivebox',
     Icons.arrow_back: 'arrow.left',
+    Icons.arrow_upward_rounded: 'arrow.up',
     Icons.arrow_downward: 'arrow.down',
     Icons.arrow_forward: 'arrow.right',
     Icons.arrow_outward: 'arrow.up.right',
@@ -294,6 +295,8 @@ class DesktopIcon extends StatelessWidget {
         '10m:chevron.right',
         '10m:chevron.down',
         '17m:photo.badge.plus',
+        '17m:arrow.up',
+        '17m:arrow.down',
         for (final symbol in [
           'paperplane.fill',
           'arrow.turn.down.right',
