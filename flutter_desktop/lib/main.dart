@@ -978,7 +978,7 @@ class _DesktopShellState extends State<DesktopShell> {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                    if (current != Destination.chat) ...[
+                    ...[
                       Container(
                         key: const ValueKey('desktop-page-header'),
                         height: 48,
@@ -992,16 +992,59 @@ class _DesktopShellState extends State<DesktopShell> {
                         ),
                         child: Row(
                           children: [
-                            Text(
-                              current == Destination.sharedAlbum
-                                  ? context.tr('Album', 'Album', 'Álbum')
-                                  : labels[current]!.$2,
-                              style: DesktopStyle.label.copyWith(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
+                            Expanded(
+                                child: Row(children: [
+                              Flexible(
+                                flex: 3,
+                                child: Text(
+                                  switch (current) {
+                                    Destination.chat => 'Hanasand Desktop',
+                                    Destination.sharedAlbum =>
+                                      context.tr('Album', 'Album', 'Álbum'),
+                                    _ => labels[current]!.$2,
+                                  },
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: DesktopStyle.label.copyWith(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
-                            ),
-                            const Spacer(),
+                              if (s != null && current == Destination.chat)
+                                Flexible(
+                                    flex: 3,
+                                    child: TextButton(
+                                      key: const ValueKey('chat-workspace'),
+                                      onPressed: () =>
+                                          select(Destination.workspace),
+                                      style: TextButton.styleFrom(
+                                          foregroundColor: style.accent),
+                                      child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            DesktopIcon(
+                                                Icons
+                                                    .keyboard_arrow_down_rounded,
+                                                color: style.accent,
+                                                size: 13),
+                                            const SizedBox(width: 5),
+                                            Flexible(
+                                                child: Text(
+                                                    s.organization.isEmpty ||
+                                                            s.organization ==
+                                                                'personal'
+                                                        ? context.tr(
+                                                            'Personal',
+                                                            'Personlig',
+                                                            'Personal')
+                                                        : s.organization,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis)),
+                                          ]),
+                                    )),
+                            ])),
                             if (current == Destination.settings && s != null)
                               IconButton(
                                 tooltip: context.tr(

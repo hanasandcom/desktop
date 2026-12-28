@@ -377,6 +377,21 @@ void main() {
     expect(more.right, lessThanOrEqualTo(minimize.left));
   });
 
+  testWidgets('Chat restores the native title and workspace shortcut',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance(),
+        visualReviewRoute: 'top-chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hanasand Desktop'), findsOneWidget);
+    final button = find.byKey(const ValueKey('chat-workspace'));
+    expect(find.descendant(of: button, matching: find.text('Personal')),
+        findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.byType(Workspaces), findsOneWidget);
+  });
+
   testWidgets('public deep-link review routes share the same sidebar shell',
       (tester) async {
     tester.view.devicePixelRatio = 1;
