@@ -77,7 +77,13 @@ class _DesktopSidebarState extends State<DesktopSidebar>
         child: ColoredBox(
             color: theme.sidebar,
             child: Row(children: [
-              Expanded(child: widget.child),
+              // Keep disclosure-row ink and hover repaints in the sidebar.
+              // Otherwise InkWell paints on the shared page Scaffold.
+              Expanded(
+                  child: RepaintBoundary(
+                      child: Material(
+                          type: MaterialType.transparency,
+                          child: widget.child))),
               if (widget.expanded)
                 MouseRegion(
                     cursor: SystemMouseCursors.resizeColumn,

@@ -28,7 +28,7 @@ OCR_HELPER="${OUT_DIR}/read-screen-text"
 DISPLAY_HELPER="${OUT_DIR}/set-capture-display"
 CAPTURE_PID=""
 ORIGINAL_DISPLAY_MODE=""
-mkdir -p "${OUT_DIR}/clang-module-cache"
+mkdir -p "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/hanasand-capture-clang-module-cache"
 
 cat >"${OUT_DIR}/set-capture-display.swift" <<'SWIFT'
 import CoreGraphics
@@ -92,7 +92,7 @@ if command == "set" {
     }
 }
 SWIFT
-swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
+swiftc -O -module-cache-path "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/hanasand-capture-clang-module-cache" \
   "${OUT_DIR}/set-capture-display.swift" -o "${DISPLAY_HELPER}"
 ORIGINAL_DISPLAY_MODE="$("${DISPLAY_HELPER}" set "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" "${CAPTURE_ORIGIN_X}" "${CAPTURE_ORIGIN_Y}")"
 read -r ORIGINAL_PIXEL_WIDTH ORIGINAL_PIXEL_HEIGHT ORIGINAL_WIDTH ORIGINAL_HEIGHT ORIGINAL_REFRESH <<<"${ORIGINAL_DISPLAY_MODE}"
@@ -133,8 +133,8 @@ if let match = matches.first {
     print("\(match.0) \(match.2) \(match.3) \(match.4) \(match.5)")
 }
 SWIFT
-mkdir -p "${OUT_DIR}/clang-module-cache"
-swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
+mkdir -p "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/hanasand-capture-clang-module-cache"
+swiftc -O -module-cache-path "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/hanasand-capture-clang-module-cache" \
   "${OUT_DIR}/find-window.swift" -o "${WINDOW_ID_HELPER}"
 
 cat >"${OUT_DIR}/click-point.swift" <<'SWIFT'
@@ -160,7 +160,7 @@ down.post(tap: .cghidEventTap)
 Thread.sleep(forTimeInterval: 0.08)
 up.post(tap: .cghidEventTap)
 SWIFT
-swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
+swiftc -O -module-cache-path "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/hanasand-capture-clang-module-cache" \
   "${OUT_DIR}/click-point.swift" -o "${CLICK_POINT_HELPER}"
 
 cat >"${OUT_DIR}/wheel-point.swift" <<'SWIFT'
@@ -189,7 +189,7 @@ for _ in 0..<count {
     Thread.sleep(forTimeInterval: 0.025)
 }
 SWIFT
-swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
+swiftc -O -module-cache-path "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/hanasand-capture-clang-module-cache" \
   "${OUT_DIR}/wheel-point.swift" -o "${WHEEL_POINT_HELPER}"
 
 cat >"${OUT_DIR}/read-screen-text.swift" <<'SWIFT'
@@ -213,7 +213,7 @@ do {
     exit(1)
 }
 SWIFT
-swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
+swiftc -O -module-cache-path "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/hanasand-capture-clang-module-cache" \
   "${OUT_DIR}/read-screen-text.swift" -o "${OCR_HELPER}"
 
 window_id() {
@@ -465,11 +465,10 @@ launch_app() {
   # its real PID through System Events; keep the Swift reference on direct exec.
   if [[ "${app_bin}" == *.app/Contents/MacOS/* ]]; then
     local bundle="${app_bin%%.app/Contents/MacOS/*}.app" bundle_id="" app_pid=""
-    local -a scroll_log_args=()
     local scroll_log_path=""
     if [[ "${review_route}" == "sidebar-wheel" || "${review_route}" == "top-help" ]]; then
       scroll_log_path="${out}/${review_route}-scroll-timings.log"
-      scroll_log_args+=("--hanasand-review-scroll-log=${scroll_log_path}")
+      : >"${scroll_log_path}"
     fi
     if ! bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
       "${bundle}/Contents/Info.plist" 2>>"${log}")"; then
@@ -482,9 +481,10 @@ launch_app() {
     # compare a resizable app window at the same logical size as the Swift
     # reference, so disable that launch behavior in this capture-only process.
     shift 2
-    if ! HANASAND_REVIEW_ROUTE="${review_route}" HANASAND_REVIEW_SCROLL_LOG="${scroll_log_path}" \
-      /usr/bin/open -na "${bundle}" --args --windowed \
-      "--hanasand-review-window-size=${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" "$@" "${scroll_log_args[@]}" >>"${log}" 2>&1; then
+    if ! /usr/bin/open -na "${bundle}" \
+      --env "HANASAND_REVIEW_ROUTE=${review_route}" \
+      --env "HANASAND_REVIEW_SCROLL_LOG=${scroll_log_path}" \
+      --args --windowed "--hanasand-review-window-size=${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" "$@" >>"${log}" 2>&1; then
       echo "LaunchServices could not open ${bundle}" >&2
       cat "${log}" >&2
       return 1
@@ -644,7 +644,7 @@ capture_native_wheel_state() {
   printf 'NATIVE_WHEEL_SCROLL_PASS surface=%s platform=%s changed_pixels=%s\n' \
     "${state}" "${owner}" "${changed}"
   if [[ "${owner}" == "Flutter macOS" ]]; then
-    local timing="" timing_log="${out}/${state}-scroll-timings.log"
+    local timing="" timing_log="${out}/${route}-scroll-timings.log"
     timing="$(grep 'VISUAL_SCROLL_FRAME_TIMINGS ' "${timing_log}" | tail -n 1 || true)"
     [[ -n "${timing}" ]] || {
       echo "Scroll timing probe did not record frames for ${state} (${timing_log})" >&2
@@ -654,7 +654,7 @@ capture_native_wheel_state() {
       echo "Scroll timing probe saw no rendered frames for ${state}: ${timing}" >&2
       return 1
     }
-    printf 'NATIVE_%s %s\n' "${state^^}" "${timing}"
+    printf 'NATIVE_%s %s\n' "$(tr a-z A-Z <<<"${state}")" "${timing}"
   fi
   kill "${pid}" >/dev/null 2>&1 || true
   wait "${pid}" >/dev/null 2>&1 || true

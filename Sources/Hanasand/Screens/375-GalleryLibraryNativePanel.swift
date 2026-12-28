@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import SwiftUI
 
 enum GalleryLibraryPaginationPolicy {
@@ -25,29 +26,31 @@ struct GalleryLibraryGroup: Identifiable, Equatable {
 
 @MainActor
 private final class GalleryLibraryScrollTracker: ObservableObject {
-    @Published var offset: CGFloat = 0
+    private(set) var offset: CGFloat = 0
+    @Published private(set) var buttons = (oldest: false, newest: false)
+
+    func update(offset: CGFloat, content: CGFloat, viewport: CGFloat) {
+        self.offset = offset
+        let distance = content - viewport - max(0, -offset)
+        let oldest = offset < -1 && distance >= 2200
+        let newest = distance >= 1100
+        guard oldest != buttons.oldest || newest != buttons.newest else { return }
+        buttons = (oldest, newest)
+    }
 }
 
 private struct GalleryLibraryJumpControls: View {
     @ObservedObject var tracker: GalleryLibraryScrollTracker
     @Environment(\.desktopTheme) private var theme
-    let contentHeight: CGFloat
-    let viewportHeight: CGFloat
     let scrollToOldest: () -> Void
     let scrollToNewest: () -> Void
 
-    private var rowsFromBottom: CGFloat {
-        guard contentHeight > viewportHeight else { return 0 }
-        let scrolledFromTop = max(0, -tracker.offset)
-        return max(0, contentHeight - viewportHeight - scrolledFromTop) / 220
-    }
-
     var body: some View {
         VStack(spacing: 8) {
-            if tracker.offset < -1 && rowsFromBottom >= 10 {
+            if tracker.buttons.oldest {
                 button("arrow.up", label: "Go to oldest photos", action: scrollToOldest)
             }
-            if rowsFromBottom >= 5 {
+            if tracker.buttons.newest {
                 button("arrow.down", label: "Go to newest photos", action: scrollToNewest)
             }
         }
@@ -318,8 +321,6 @@ struct GalleryLibraryNativePanel: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             GalleryLibraryJumpControls(
                                 tracker: galleryScrollTracker,
-                                contentHeight: galleryContentHeight,
-                                viewportHeight: galleryViewportHeight,
                                 scrollToOldest: {
                                     withAnimation(.easeInOut(duration: 0.25)) {
                                         galleryProxy.scrollTo("gallery-oldest-anchor", anchor: .top)
@@ -335,12 +336,18 @@ struct GalleryLibraryNativePanel: View {
                           .frame(maxWidth: .infinity, maxHeight: .infinity)
                           .onPreferenceChange(GalleryScrollOffsetPreferenceKey.self) { newOffset in
                             let oldOffset = galleryScrollTracker.offset
-                            galleryScrollTracker.offset = newOffset
+                            galleryScrollTracker.update(offset: newOffset, content: galleryContentHeight, viewport: galleryViewportHeight)
                             guard oldOffset < 0, newOffset > oldOffset, newOffset >= -100 else { return }
                             loadMore()
                           }
-                          .onPreferenceChange(GalleryContentHeightPreferenceKey.self) { galleryContentHeight = $0 }
-                          .onPreferenceChange(GalleryViewportHeightPreferenceKey.self) { galleryViewportHeight = $0 }
+                          .onPreferenceChange(GalleryContentHeightPreferenceKey.self) { height in
+                            galleryContentHeight = height
+                            galleryScrollTracker.update(offset: galleryScrollTracker.offset, content: galleryContentHeight, viewport: galleryViewportHeight)
+                          }
+                          .onPreferenceChange(GalleryViewportHeightPreferenceKey.self) { height in
+                            galleryViewportHeight = height
+                            galleryScrollTracker.update(offset: galleryScrollTracker.offset, content: galleryContentHeight, viewport: galleryViewportHeight)
+                          }
                           .task(id: shouldAutoLoadMore ? offset : nil) {
                             guard shouldAutoLoadMore else { return }
                             try? await Task.sleep(for: .milliseconds(180))
@@ -879,8 +886,20 @@ struct GalleryLibraryThumbnail: View {
             do {
                 let bytes = try await fetch(settings, file.id, trash)
                 guard !Task.isCancelled else { return }
-                guard let decoded = NSImage(data: bytes) else { throw GalleryAlbumClientError.invalidImage }
-                GalleryThumbnailImageCache.images.setObject(decoded, forKey: cacheKey, cost: bytes.count)
+                let bitmap = await Task.detached(priority: .utility) {
+                    guard let source = CGImageSourceCreateWithData(bytes as CFData, nil) else { return nil as CGImage? }
+                    return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                        kCGImageSourceCreateThumbnailFromImageAlways: true,
+                        kCGImageSourceCreateThumbnailWithTransform: true,
+                        kCGImageSourceShouldCacheImmediately: true,
+                        kCGImageSourceThumbnailMaxPixelSize: 768
+                    ] as CFDictionary)
+                }.value
+                guard !Task.isCancelled else { return }
+                guard let bitmap else { throw GalleryAlbumClientError.invalidImage }
+                let decoded = NSImage(cgImage: bitmap, size: .zero)
+                GalleryThumbnailImageCache.images.setObject(decoded, forKey: cacheKey,
+                                                            cost: bitmap.bytesPerRow * bitmap.height)
                 image = decoded
             } catch {
                 guard !Task.isCancelled else { return }
