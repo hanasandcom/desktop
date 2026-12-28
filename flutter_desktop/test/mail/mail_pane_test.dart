@@ -190,7 +190,12 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Search mail'));
     await t.pumpAndSettle();
+    expect(t.getSize(find.byType(TextField)).height, closeTo(20, 1));
+    expect(find.byTooltip('Clear'), findsNothing);
+    expect(find.byTooltip('Close search'), findsOneWidget);
     await t.enterText(find.byType(TextField), 'test');
+    await t.pump();
+    expect(find.byTooltip('Clear'), findsOneWidget);
     await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await t.sendKeyEvent(LogicalKeyboardKey.keyA);
     await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);

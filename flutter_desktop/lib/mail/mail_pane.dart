@@ -1338,13 +1338,40 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
           focusNode: _searchFocus,
           maxLength: 200,
           enabled: !_writing,
+          style:
+              const TextStyle(fontSize: 13, height: 16 / 13, letterSpacing: 0),
+          cursorHeight: 16,
+          cursorWidth: 1,
+          cursorColor: DesktopTheme.of(context).text,
           decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: DesktopTheme.of(context).field,
+              border: InputBorder.none,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               hintText: tr('Search mail', 'Søk i e-post', 'Buscar correo'),
+              hintStyle: TextStyle(
+                  fontSize: 13,
+                  height: 16 / 13,
+                  letterSpacing: 0,
+                  color: DesktopTheme.of(context).textSoft),
               counterText: '',
-              suffixIcon: _icon(Icons.clear, tr('Clear', 'Tøm', 'Borrar'), () {
-                _search.clear();
-                _reset();
-              })),
+              suffixIconConstraints:
+                  const BoxConstraints.tightFor(width: 20, height: 20),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      padding: EdgeInsets.zero,
+                      tooltip: tr('Clear', 'Tøm', 'Borrar'),
+                      icon: const DesktopIcon(Icons.clear, size: 13),
+                      onPressed: _writing
+                          ? null
+                          : () {
+                              _search.clear();
+                              _reset();
+                              _searchFocus.requestFocus();
+                            })),
           onChanged: (value) => _reset(query: value),
           onSubmitted: (value) {
             _debounce?.cancel();
