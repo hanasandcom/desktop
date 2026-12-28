@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:hanasand_desktop/desktop_sidebar.dart';
+import 'package:hanasand_desktop/mail/mail_pane.dart';
 import 'package:hanasand_desktop/desktop_theme.dart';
 import 'package:hanasand_desktop/desktop_icon.dart';
 import 'package:hanasand_desktop/windows_window_chrome.dart';
@@ -233,6 +234,31 @@ void main() {
       expect(find.bySemanticsLabel('Theme: Obsidian'), findsOneWidget);
     });
   }
+
+  testWidgets(
+      'Swift header divider stays inside 48pt when window controls change',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1080, 752));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final inset in [28.0, 0.0, 28.0]) {
+      await tester.pumpWidget(MaterialApp(
+          home: DesktopShell('Obsidian', (_, __) {},
+              visualReviewRoute: 'mail-selected', windowInset: inset)));
+      await tester.pump(const Duration(milliseconds: 100));
+      final header =
+          tester.getRect(find.byKey(const ValueKey('desktop-page-header')));
+      expect(header.top, inset);
+      expect(header.height, 48);
+      expect(tester.getTopLeft(find.byType(MailPane)).dy, header.bottom);
+      expect(tester.getTopLeft(find.byType(DesktopSidebar)).dy, 0);
+      final search = tester.getRect(find.descendant(
+          of: find.byType(DesktopSidebar), matching: find.byType(TextField)));
+      expect(search.top, inset + 56);
+      expect(search.height, 32);
+      expect(find.byTooltip('Deselect message'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
 
   testWidgets('public destinations use the shared grouped signed-out sidebar',
       (tester) async {

@@ -14,9 +14,28 @@ class MainFlutterWindow: NSWindow {
   private var captureHotKey: CaptureHotKey?
   private let restoration = WindowFrameRestorer.Coordinator(storageKey: "hanasand.desktop.windowFrame")
 
+  private var appearanceChannel: FlutterMethodChannel?
+
+  // Hidden-title-bar SwiftUI content starts at 28pt in the windowed reference.
+  // Respect larger accessibility controls and leave fullscreen unobstructed.
+  private var shellInset: Double {
+    guard !styleMask.contains(.fullScreen) else { return 0 }
+    let bottom = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton]
+      .compactMap { standardWindowButton($0) }
+      .filter { !$0.isHiddenOrHasHiddenAncestor }
+      .map { frame.height - $0.convert($0.bounds, to: nil).minY }
+      .max() ?? 0
+    return Double(max(28, bottom))
+  }
+
+  @objc private func updateShellInset(_ notification: Notification) {
+    appearanceChannel?.invokeMethod("windowInsetChanged", arguments: shellInset)
+  }
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
+    styleMask.insert(.fullSizeContentView)
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
 
@@ -26,6 +45,11 @@ class MainFlutterWindow: NSWindow {
     // extending the toolbar under the window controls.
     let chrome = FlutterMethodChannel(name: "com.hanasand.desktop/appearance",
                                       binaryMessenger: flutterViewController.engine.binaryMessenger)
+    appearanceChannel = chrome
+    for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+      NotificationCenter.default.addObserver(self, selector: #selector(updateShellInset(_:)),
+                                             name: name, object: self)
+    }
     chrome.setMethodCallHandler { [weak self] call, result in
       guard call.method == "setWindowTheme",
             let arguments = call.arguments as? [String: Any],
@@ -39,7 +63,7 @@ class MainFlutterWindow: NSWindow {
         srgbRed: CGFloat((rgb >> 16) & 255) / 255,
         green: CGFloat((rgb >> 8) & 255) / 255,
         blue: CGFloat(rgb & 255) / 255, alpha: 1)
-      result(nil)
+      result(self?.shellInset)
     }
 
     let symbols = FlutterMethodChannel(name: "com.hanasand.desktop/symbols",
