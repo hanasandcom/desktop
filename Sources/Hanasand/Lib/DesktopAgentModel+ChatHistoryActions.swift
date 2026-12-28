@@ -16,9 +16,39 @@ extension DesktopAgentModel {
         guard isVisualFixture else { return }
         settings.authToken = "visual-review-only"
         settings.userID = "visual-review"
-        let titles = (0..<30).map { index in
-            index == 0 ? "List my VMs" : index.isMultiple(of: 2) ? "Voice call" : "VM inventory question"
-        }
+        // Distinct titles make a six-row scroll observable even at exact row boundaries.
+        let titles = [
+            "List my VMs",
+            "VM inventory question",
+            "Voice call",
+            "Search my mail",
+            "Untitled project",
+            "Summarize notes",
+            "Check disk usage",
+            "Review deployment logs",
+            "Gallery imports",
+            "Network status",
+            "Build desktop app",
+            "Read support ticket",
+            "Show recent files",
+            "Release checklist",
+            "Compare CPU usage",
+            "Storage report",
+            "Find a document",
+            "Backup schedule",
+            "Service alerts",
+            "Prepare a draft",
+            "Show running VMs",
+            "Open calendar",
+            "Meeting notes",
+            "List repositories",
+            "Review account settings",
+            "Start a project",
+            "Check DNS records",
+            "Server locations",
+            "Explain this chart",
+            "Monthly report",
+        ]
         aiWorkspaceConversations = titles.enumerated().map { index, title in
             let createdAt = ISO8601DateFormatter().string(
                 from: Date(timeIntervalSince1970: 1_792_728_000 - Double(index * 60))

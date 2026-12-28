@@ -378,6 +378,34 @@ void main() {
     expect(more.right, lessThanOrEqualTo(minimize.left));
   });
 
+  testWidgets(
+      'history review scroll aligns the seventh conversation with the first row',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1080, 752);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    double? firstTop;
+    for (final route in ['top-chat', 'chat-history-scrolled']) {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(DesktopApp(preferences,
+          key: ValueKey(route), visualReviewRoute: route));
+      await tester.pumpAndSettle();
+      final first = find.text('List my VMs').hitTestable();
+      if (route == 'top-chat') {
+        firstTop = tester.getTopLeft(first).dy;
+      } else {
+        expect(first, findsNothing);
+        expect(
+            tester.getTopLeft(find.text('Check disk usage').hitTestable()).dy,
+            closeTo(firstTop!, 1));
+      }
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Chat restores the native title and workspace shortcut',
       (tester) async {
     SharedPreferences.setMockInitialValues({});

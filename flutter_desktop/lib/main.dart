@@ -295,17 +295,46 @@ class _DesktopShellState extends State<DesktopShell> {
       current = reviewPage;
       visited.add(reviewPage);
     }
-    if (_visualReviewBuild &&
+    if (reviewPage == Destination.chat &&
+        session?.isVisualReview == true &&
         const {'top-chat', 'chat-history-scrolled'}
             .contains(widget.visualReviewRoute)) {
       final reviewStore = ChatStore.of(session!);
       reviewStore.preserveLocalSeedOnAttach = true;
-      for (var index = 0; index < 30; index++) {
-        final title = index == 0
-            ? 'List my VMs'
-            : index.isEven
-                ? 'Voice call'
-                : 'VM inventory question';
+      // Match prepareVisualChatHistoryFixture in the Swift reference.
+      const titles = [
+        'List my VMs',
+        'VM inventory question',
+        'Voice call',
+        'Search my mail',
+        'Untitled project',
+        'Summarize notes',
+        'Check disk usage',
+        'Review deployment logs',
+        'Gallery imports',
+        'Network status',
+        'Build desktop app',
+        'Read support ticket',
+        'Show recent files',
+        'Release checklist',
+        'Compare CPU usage',
+        'Storage report',
+        'Find a document',
+        'Backup schedule',
+        'Service alerts',
+        'Prepare a draft',
+        'Show running VMs',
+        'Open calendar',
+        'Meeting notes',
+        'List repositories',
+        'Review account settings',
+        'Start a project',
+        'Check DNS records',
+        'Server locations',
+        'Explain this chart',
+        'Monthly report',
+      ];
+      for (final (index, title) in titles.indexed) {
         final thread = ChatThread(
           'visual-review-history-$index',
           title,
