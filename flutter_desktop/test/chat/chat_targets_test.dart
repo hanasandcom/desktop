@@ -246,7 +246,8 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('VM result follows the Swift target card content', (t) async {
+  testWidgets('VM results show resource and owner details in five-row cards',
+      (t) async {
     await t.pumpWidget(MaterialApp(
         home: Scaffold(
             body: SizedBox(
@@ -270,13 +271,37 @@ void main() {
                   },
                 ], openTarget: (_) {}, manage: (_) {})))));
     await t.pumpAndSettle();
-    expect(find.text('1 CPU'), findsNothing);
-    expect(find.text('1 GiB'), findsNothing);
-    expect(find.text('Hanasand'), findsNothing);
-    expect(find.text('eirikhanasand'), findsNothing);
-    expect(find.text('VM · running'), findsNWidgets(2));
+    expect(find.text('1 CPU'), findsOneWidget);
+    expect(find.text('1 GiB'), findsOneWidget);
+    expect(find.text('2 CPU'), findsOneWidget);
+    expect(find.text('8 GiB'), findsOneWidget);
+    expect(find.text('Hanasand · eirikhanasand'), findsOneWidget);
+    expect(find.text('Hanasand · another-user'), findsOneWidget);
     expect(find.byTooltip('Open Build VM'), findsOneWidget);
     expect(find.byTooltip('Power options for Build VM'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('resource badges fit narrow cards with long VM names', (t) async {
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SizedBox(
+                width: 290,
+                child: ChatTargets([
+                  {
+                    ...vm,
+                    'name': 'very-long-machine-name-with-resources',
+                    'cpu': '2',
+                    'memory': '8 GiB',
+                    'organization': 'Hanasand',
+                    'owner': 'eirikhanasand',
+                  }
+                ], openTarget: (_) {}, manage: (_) {})))));
+    await t.pumpAndSettle();
+    expect(find.text('2 CPU'), findsOneWidget);
+    expect(find.text('8 GiB'), findsOneWidget);
+    expect(find.byTooltip('Open very-long-machine-name-with-resources'),
+        findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }
