@@ -17,7 +17,8 @@ class MatrixTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.pdf = self.root / "test.pdf"
         self.states = ["top-gallery", "gallery-images", "gallery-videos", "top-mail", "mail-sent",
-                       "contact", "contact-ready", "contact-sending", "contact-error", "contact-received"]
+                       "contact", "contact-ready", "contact-sending", "contact-error", "contact-received",
+                       "vm-inventory", "vm-inventory-scrolled"]
         for index, directory in enumerate(("macos/swift", "macos/flutter-macos", "linux", "windows")):
             target = self.root / directory
             target.mkdir(parents=True)
@@ -66,6 +67,11 @@ class MatrixTests(unittest.TestCase):
         path = self.root / "macos/flutter-macos"
         (path / "contact-received.png").write_bytes((path / "contact-error.png").read_bytes())
         self.assemble("repeated contact-error for contact-received")
+
+    def test_stuck_vm_inventory(self):
+        path = self.root / "macos/swift"
+        (path / "vm-inventory-scrolled.png").write_bytes((path / "vm-inventory.png").read_bytes())
+        self.assemble("Swift did not scroll vm-inventory")
 
     def test_duplicate_platform(self):
         for file in (self.root / "linux").glob("*.png"):

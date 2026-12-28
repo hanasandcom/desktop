@@ -171,6 +171,13 @@ def main() -> int:
                 common = current.keys() & fingerprints[other].keys()
                 if len(common) >= 3 and all(current[k] == fingerprints[other][k] for k in common):
                     raise ValueError(f"Identical capture sets for {name} and {other} in {root}")
+            for start, scrolled in (
+                ("top-chat", "chat-history-scrolled"),
+                ("vm-inventory", "vm-inventory-scrolled"),
+                ("chat-vm-targets", "chat-vm-targets-scrolled"),
+            ):
+                if scrolled in current and current[scrolled] == current.get(start):
+                    raise ValueError(f"{name} did not scroll {start} in {root}")
             for family in (
                 ("contact", "contact-ready", "contact-sending", "contact-error", "contact-received"),
                 ("top-help", "faq-alerts", "faq-empty"),
