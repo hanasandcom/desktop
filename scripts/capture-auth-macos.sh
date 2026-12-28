@@ -594,6 +594,20 @@ for item in \
     "--hanasand-review-route=${state}"
 done
 
+# Do not read a real user's Gallery in the Swift reference app. The isolated
+# Swift fixture has no synthetic photo feed, so capture this state only in the
+# local Flutter review fixture and mark the Swift column N/A in the manifest.
+capture_public_route "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" \
+  "${OUT_DIR}/flutter-macos" gallery-scrolled Images \
+  "--hanasand-review-route=gallery-scrolled"
+changed="$(compare -metric AE "${OUT_DIR}/flutter-macos/top-gallery.png" \
+  "${OUT_DIR}/flutter-macos/gallery-scrolled.png" null: 2>&1 || true)"
+[[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+  echo "Flutter macOS auto-paginated Gallery state did not visibly differ from its initial viewport (changed pixels: ${changed})" >&2
+  exit 1
+}
+printf 'GALLERY_AUTO_PAGINATION_CHANGED_PIXELS platform=macOS pixels=%s\n' "${changed}"
+
 for owner in swift flutter-macos; do
   before="${OUT_DIR}/${owner}/vm-inventory.png"
   after="${OUT_DIR}/${owner}/vm-inventory-scrolled.png"
@@ -617,9 +631,9 @@ cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": ${CAPTURE_WIDTH}, "height": ${CAPTURE_HEIGHT}},
-  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "top-infra", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-settings", "shared-album", "file-preview", "help", "service-status", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
-  "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen."}},
-  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
+  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "gallery-scrolled", "top-infra", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-settings", "shared-album", "file-preview", "help", "service-status", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
+  "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen.", "gallery-scrolled": "The safe Swift review fixture has no synthetic photo feed; capturing it would require reading private user Gallery data."}},
+  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "gallery-scrolled": "Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
   "images": [
     "swift/sign-in.png", "flutter-macos/sign-in.png",
     "flutter-macos/language-menu.png",
@@ -644,10 +658,13 @@ from pathlib import Path
 
 path = Path(sys.argv[1])
 manifest = json.loads(path.read_text())
-manifest['images'] = ['flutter-macos/language-menu.png'] + [
-    item
-    for state in manifest['states'] if state != 'language-menu'
-    for item in (f'swift/{state}.png', f'flutter-macos/{state}.png')
-]
+not_applicable = manifest.get('not_applicable', {})
+manifest['images'] = ['flutter-macos/language-menu.png']
+for state in manifest['states']:
+    if state == 'language-menu':
+        continue
+    if state not in not_applicable.get('swift', {}):
+        manifest['images'].append(f'swift/{state}.png')
+    manifest['images'].append(f'flutter-macos/{state}.png')
 path.write_text(json.dumps(manifest, indent=2) + '\n')
 PY

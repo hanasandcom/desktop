@@ -137,6 +137,7 @@ enum Destination {
     'top-shared-album': sharedAlbum,
     'top-file-preview': cdnFile,
     'top-gallery': gallery,
+    'gallery-scrolled': gallery,
     'top-infra': infra,
     'top-workspace': workspace,
     'top-updates': updates,

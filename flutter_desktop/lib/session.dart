@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jose/jose.dart';
 import 'chat_upload.dart';
@@ -195,24 +196,28 @@ class DesktopSession {
   final String _token;
   final String organization;
   final bool _visualReview;
+  final bool visualReviewGalleryScrolled;
   DesktopSession._(this._device, this.userId, this._token, this.organization,
-      {bool visualReview = false})
+      {bool visualReview = false, this.visualReviewGalleryScrolled = false})
       : _visualReview = visualReview;
 
   bool get isVisualReview => _visualReview;
 
   /// A network-free identity used only by capture builds enabled with the
   /// HANASAND_VISUAL_REVIEW dart define. All write methods fail closed.
-  static DesktopSession visualReview() => DesktopSession._(
+  static DesktopSession visualReview({bool galleryScrolled = false}) =>
+      DesktopSession._(
       DeviceIdentity(JsonWebKey.generate('ES256')),
       'visual-review',
       'visual-review-only',
       'personal',
-      visualReview: true);
+      visualReview: true,
+      visualReviewGalleryScrolled: galleryScrolled);
 
   DesktopSession forOrganization(String id) =>
       DesktopSession._(_device, userId, _token, id,
-          visualReview: _visualReview);
+          visualReview: _visualReview,
+          visualReviewGalleryScrolled: visualReviewGalleryScrolled);
 
   static Future<DesktopSession> login(String username, String password) async {
     final name = username.trim();
@@ -652,7 +657,26 @@ class DesktopSession {
     if (path == 'logs/errors') return const {'errors': []};
     if (path == 'cases/monitoring') return const {'items': []};
     if (path == 'notes') return const [];
-    if (path == 'albums' || path.startsWith('files/user/')) return const [];
+    if (path == 'albums') return const [];
+    if (path == 'files/user/$userId') {
+      final offset = int.tryParse(query['offset'] ?? '0');
+      final limit = int.tryParse(query['limit'] ?? '60');
+      if (offset == null || offset < 0 || limit != 60 || offset > 60) {
+        throw const SessionFailure(400);
+      }
+      return [
+        for (var index = offset; index < (offset == 0 ? 60 : 61); index++)
+          {
+            'id': 'review-photo-${index.toString().padLeft(3, '0')}',
+            'owner': userId,
+            'type': 'image/jpeg',
+            'name': 'Review photo ${index + 1}',
+            'uploaded_at': DateTime.utc(2026, 11, 30)
+                .subtract(Duration(days: index))
+                .toIso8601String(),
+          },
+      ];
+    }
     if (path.startsWith('projects/user/')) return const [];
     if (path == 'organizations/visual-review-org/members') {
       return {
@@ -856,7 +880,8 @@ class DesktopSession {
       bool cdn = false]) {
     final method = verb ?? (body == null ? 'GET' : 'POST');
     if (_visualReview) {
-      if (method != 'GET' || binary) throw const SessionFailure(403);
+      if (method != 'GET') throw const SessionFailure(403);
+      if (binary) return _visualReviewBytes(path);
       return Future.value(_visualReviewResponse(path, query));
     }
     final parts = path.replaceFirst(RegExp('^/'), '').split('/');
@@ -892,6 +917,14 @@ class DesktopSession {
         body,
         method: method,
         binary: binary);
+  }
+
+  Future<Uint8List> _visualReviewBytes(String path) async {
+    if (!RegExp(r'^files/review-photo-\d{3}$').hasMatch(path)) {
+      throw const SessionFailure(403);
+    }
+    final data = await rootBundle.load('assets/articles/abstract.jpg');
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   }
 
   static Future<Object?> _send(

@@ -63,6 +63,7 @@ class _LibraryViewState extends State<_LibraryView> {
   String? _progress;
   bool _active = false;
   bool _initialized = false;
+  bool _visualReviewInitialScrollApplied = false;
   String _search = '';
   Timer? _debounce;
   int? _preview;
@@ -218,7 +219,14 @@ class _LibraryViewState extends State<_LibraryView> {
         _fetching = false;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _checkOlder();
+        if (!mounted) return;
+        if (widget.session.visualReviewGalleryScrolled &&
+            !_visualReviewInitialScrollApplied &&
+            _scroll.hasClients) {
+          _visualReviewInitialScrollApplied = true;
+          _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        }
+        _checkOlder();
       });
     } catch (error) {
       if (!mounted || version != _version) return;

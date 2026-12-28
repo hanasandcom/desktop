@@ -221,7 +221,8 @@ class _DesktopShellState extends State<DesktopShell> {
       if (browsingPublicPages) {
         session = null;
       } else {
-        final reviewSession = DesktopSession.visualReview();
+        final reviewSession = DesktopSession.visualReview(
+            galleryScrolled: widget.visualReviewRoute == 'gallery-scrolled');
         session = switch (reviewPage) {
           Destination.logs => reviewSession.forOrganization(logsOrganization),
           Destination.team ||
