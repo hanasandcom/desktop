@@ -730,10 +730,11 @@ class _LibraryViewState extends State<_LibraryView> {
                             'Prøv et annet søk eller velg en annen samling.',
                             'Prueba otra búsqueda o elige otra colección.');
     return Align(
-        alignment: Alignment.bottomCenter,
+        alignment: Alignment.topCenter,
         child: SingleChildScrollView(
             primary: false,
-            padding: const EdgeInsets.all(18),
+            // Match Swift's 18pt inset, 1pt oldest anchor and 14pt stack gap.
+            padding: const EdgeInsets.fromLTRB(18, 33, 18, 18),
             child: desktopGroup(
                 context,
                 title,

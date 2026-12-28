@@ -180,14 +180,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
               Expanded(child: Builder(builder: (context) {
                 final lines = store.transcriptLines(store.selected);
                 return lines.isEmpty
-                    ? Center(
-                        child: Text(
-                            context.copy(
-                                'What can I help with?',
-                                'Hva kan jeg hjelpe med?',
-                                '¿En qué puedo ayudarte?'),
-                            style: Theme.of(context).textTheme.headlineSmall,
-                            textAlign: TextAlign.center))
+                    ? const _EmptyChat()
                     : ListView.builder(
                         key: ValueKey(store.selected?.id),
                         reverse: true,
@@ -568,5 +561,59 @@ class _ShimmerState extends State<_Shimmer>
               ]).createShader(Rect.fromLTWH(x, 0, width, rect.height));
             },
             child: child));
+  }
+}
+
+// 122-Transcript and 226-EmptyAIChatCard. Keep the prompt accessible
+// when the window is shorter than the native minimum content height.
+class _EmptyChat extends StatelessWidget {
+  const _EmptyChat();
+  @override
+  Widget build(BuildContext context) {
+    final t = DesktopTheme.of(context);
+    return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 52, 20, 0),
+        child: Center(
+            child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(minHeight: 420, maxWidth: 900),
+                child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                          width: 58,
+                          height: 58,
+                          alignment: Alignment.center,
+                          decoration: ShapeDecoration(
+                              color: t.card.withValues(alpha: t.card.a * .82),
+                              shape: RoundedSuperellipseBorder(
+                                  borderRadius: BorderRadius.circular(16))),
+                          child: DesktopIcon(Icons.work_outline,
+                              style: SymbolStyle.chatEmpty,
+                              size: 22,
+                              color: t.textSecondary)),
+                      const SizedBox(height: 18),
+                      Text(
+                          context.copy(
+                              'What can I help you with?',
+                              'Hva kan jeg hjelpe deg med?',
+                              '¿En qué puedo ayudarte?'),
+                          style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w600,
+                              color: t.text),
+                          textAlign: TextAlign.center),
+                      const SizedBox(height: 8),
+                      Text(
+                          context.copy(
+                              'Ask for a feature, a bug fix, or an app. Add context only when it helps.',
+                              'Be om en funksjon, en feilretting eller en app. Legg til kontekst ved behov.',
+                              'Pide una función, una corrección o una aplicación. Añade contexto si es útil.'),
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w400,
+                              color: t.textTertiary),
+                          textAlign: TextAlign.center)
+                    ]))));
   }
 }

@@ -183,6 +183,15 @@ Future<_Session> signIn(WidgetTester t, double width,
 }
 
 void main() {
+  testWidgets('empty transcript uses the Swift prompt and briefcase',
+      (tester) async {
+    await _connect(tester, _Session());
+    final prompt = find.text('What can I help you with?');
+    expect(tester.widget<Text>(prompt).style!.fontSize, 24);
+    expect(find.byIcon(Icons.work_outline), findsOneWidget);
+    expect(find.textContaining('Ask for a feature'), findsOneWidget);
+  });
+
   testWidgets(
       'streaming chat stays on progress state until the native final state',
       (t) async {
@@ -212,12 +221,7 @@ void main() {
       'toolState': 'completed',
       'toolProgressLabel': 'Checked VMs',
       'toolTargets': [
-        {
-          'type': 'vm',
-          'id': 'vm-1',
-          'name': 'Build VM',
-          'state': 'running'
-        }
+        {'type': 'vm', 'id': 'vm-1', 'name': 'Build VM', 'state': 'running'}
       ]
     });
     await t.pump(const Duration(milliseconds: 40));
@@ -1129,15 +1133,17 @@ void main() {
       final thread = ChatThread('thread-$index', 'Thread $index');
       store.threads[thread.id] = thread;
     }
-    await t.pumpWidget(MaterialApp(
-        home: Scaffold(body: ChatHistory(session: session))));
+    await t.pumpWidget(
+        MaterialApp(home: Scaffold(body: ChatHistory(session: session))));
     await t.pumpAndSettle();
 
     final title = find.text('Thread 0');
     final originalTitle = t.widget<Text>(title);
-    final menu = find.ancestor(
-        of: find.byTooltip('Chat actions').first,
-        matching: find.byType(Opacity)).first;
+    final menu = find
+        .ancestor(
+            of: find.byTooltip('Chat actions').first,
+            matching: find.byType(Opacity))
+        .first;
     expect(t.widget<Opacity>(menu).opacity, 0);
 
     final pointer = await t.createGesture(kind: PointerDeviceKind.mouse);

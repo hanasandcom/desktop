@@ -60,6 +60,7 @@ void main() {
     await t.pumpWidget(_app(session));
     await t.pumpAndSettle();
     expect(find.text('All photos'), findsOneWidget);
+    expect(t.getTopLeft(find.text('No photos yet')).dy, lessThan(160));
     expect(session.pages.single.containsKey('media'), isFalse);
     for (final label in ['Recent', 'Images', 'Videos', 'All photos']) {
       await t.tap(find.text(label));
