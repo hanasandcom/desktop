@@ -38,7 +38,10 @@ struct DesktopShell: View {
         .foregroundStyle(theme.text)
         .environment(\.desktopTheme, theme)
         .preferredColorScheme(model.appearancePreference.preferredColorScheme)
-        .background(WindowFrameRestorer(storageKey: "hanasand.desktop.windowFrame"))
+        .background(WindowFrameRestorer(
+            storageKey: "hanasand.desktop.windowFrame",
+            enterFullScreen: !ProcessInfo.processInfo.arguments.contains("--windowed")
+        ))
         .onChange(of: model.focusCommand) {
             commandFocused = true
         }

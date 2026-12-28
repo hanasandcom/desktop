@@ -464,7 +464,7 @@ launch_app() {
     return 1
   fi
   shift 2
-  HANASAND_REVIEW_ROUTE="${review_route}" "${app_bin}" "$@" >"${log}" 2>&1 &
+  HANASAND_REVIEW_ROUTE="${review_route}" "${app_bin}" "$@" --windowed >"${log}" 2>&1 &
   CAPTURE_PID="$!"
 }
 

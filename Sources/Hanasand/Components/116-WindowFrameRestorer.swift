@@ -61,6 +61,12 @@ enum WindowFrameRestorationLayout {
 
 struct WindowFrameRestorer: NSViewRepresentable {
     let storageKey: String
+    let enterFullScreen: Bool
+
+    init(storageKey: String, enterFullScreen: Bool = true) {
+        self.storageKey = storageKey
+        self.enterFullScreen = enterFullScreen
+    }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(storageKey: storageKey)
@@ -70,7 +76,7 @@ struct WindowFrameRestorer: NSViewRepresentable {
         let view = NSView()
         DispatchQueue.main.async {
             guard let window = view.window else { return }
-            context.coordinator.attach(to: window)
+            context.coordinator.attach(to: window, enterFullScreen: enterFullScreen)
         }
         return view
     }
@@ -78,7 +84,7 @@ struct WindowFrameRestorer: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {
         DispatchQueue.main.async {
             guard let window = nsView.window else { return }
-            context.coordinator.attach(to: window)
+            context.coordinator.attach(to: window, enterFullScreen: enterFullScreen)
         }
     }
 
