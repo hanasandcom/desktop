@@ -160,15 +160,20 @@ function Test-DistinctState([string]$Baseline, [string]$Candidate, [string]$Stat
   $after = [System.Drawing.Bitmap]::new($Candidate)
   try {
     if ($before.Size -ne $after.Size) { throw "$State capture has a different window size" }
-    $changed = 0
-    for ($y = 0; $y -lt $before.Height; $y++) {
-      for ($x = 0; $x -lt $before.Width; $x++) {
+    # Sample a regular 4×4 grid. PowerShell's per-pixel GetPixel loop over every
+    # 1.4M-pixel frame makes the two-viewport matrix scale poorly. These route
+    # transitions alter large regions; a 16× estimate retains the existing
+    # 1,000-pixel minimum while keeping each check bounded.
+    $changedSamples = 0
+    for ($y = 0; $y -lt $before.Height; $y += 4) {
+      for ($x = 0; $x -lt $before.Width; $x += 4) {
         $a = $before.GetPixel($x, $y); $b = $after.GetPixel($x, $y)
-        if ([Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B) -gt 24) { $changed++ }
+        if ([Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B) -gt 24) { $changedSamples++ }
       }
     }
-    if ($changed -le 1000) { throw "$State capture did not visibly differ from sign-in (changed pixels: $changed)" }
-    Write-Host ("AUTH_STATE_CHANGED_PIXELS state={0} pixels={1}" -f $State, $changed)
+    $estimatedChangedPixels = $changedSamples * 16
+    if ($estimatedChangedPixels -le 1000) { throw "$State capture did not visibly differ from sign-in (estimated changed pixels: $estimatedChangedPixels)" }
+    Write-Host ("AUTH_STATE_CHANGED_PIXELS state={0} estimatedPixels={1} sampled={2}" -f $State, $estimatedChangedPixels, $changedSamples)
   } finally { $before.Dispose(); $after.Dispose() }
 }
 
