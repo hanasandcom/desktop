@@ -225,6 +225,23 @@ void main() {
       26,
       reason: 'Swift navigation has 16pt scroll inset plus 10pt row inset',
     );
+    final fileGroup = find.byKey(const ValueKey('sidebar-group-files'));
+    expect(
+      tester
+          .getTopLeft(find.descendant(
+              of: fileGroup, matching: find.byType(DesktopIcon)))
+          .dx,
+      26,
+      reason: 'Swift disclosure chevrons lead the group label',
+    );
+    expect(
+      tester
+          .getTopLeft(
+              find.descendant(of: fileGroup, matching: find.text('Files')))
+          .dx,
+      48,
+      reason: 'Swift group labels follow the 14pt chevron and 8pt gap',
+    );
     for (final page in [
       'Shared album',
       'File preview',

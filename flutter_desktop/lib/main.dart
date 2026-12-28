@@ -571,22 +571,32 @@ class _DesktopShellState extends State<DesktopShell> {
                                         key: ValueKey(
                                             'sidebar-group-${entry.key}'),
                                         children: [
-                                          Expanded(
-                                              child: Text(entry.value.$1,
-                                                  style: DesktopStyle.label
-                                                      .copyWith(
-                                                          fontSize: 12,
-                                                          color: style
-                                                              .textSecondary,
-                                                          fontWeight: FontWeight
-                                                              .w500))),
                                           DesktopIcon(
                                               collapsed.contains(entry.key)
                                                   ? Icons.chevron_right
                                                   : Icons.expand_more,
                                               size: 14,
                                               style: SymbolStyle.disclosure,
-                                              color: style.textSecondary)
+                                              color: collapsed.contains(
+                                                          entry.key) &&
+                                                      entry.value.$2
+                                                          .contains(current)
+                                                  ? style.accent
+                                                  : style.textSecondary),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                              child: Text(entry.value.$1,
+                                                  style: DesktopStyle.label.copyWith(
+                                                      fontSize: 12,
+                                                      color: collapsed.contains(
+                                                                  entry.key) &&
+                                                              entry.value.$2
+                                                                  .contains(
+                                                                      current)
+                                                          ? style.accent
+                                                          : style.textSecondary,
+                                                      fontWeight:
+                                                          FontWeight.w500))),
                                         ]))))))),
             if (!collapsed.contains(entry.key))
               for (final page in entry.value.$2.where(items.contains)) row(page)
