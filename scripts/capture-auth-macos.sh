@@ -26,6 +26,82 @@ CLICK_POINT_HELPER="${OUT_DIR}/click-point"
 OCR_HELPER="${OUT_DIR}/read-screen-text"
 DISPLAY_HELPER="${OUT_DIR}/set-capture-display"
 CAPTURE_PID=""
+mkdir -p "${OUT_DIR}/clang-module-cache"
+
+cat >"${OUT_DIR}/set-capture-display.swift" <<'SWIFT'
+import CoreGraphics
+import Foundation
+
+let display = CGMainDisplayID()
+let modes = CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode] ?? []
+let arguments = Array(CommandLine.arguments.dropFirst())
+let command = arguments.first ?? "set"
+if command == "set" {
+    let requestedWidth = arguments.count > 1 ? (Int(arguments[1]) ?? 1080) : 1080
+    let requestedHeight = arguments.count > 2 ? (Int(arguments[2]) ?? 752) : 752
+    let originX = arguments.count > 3 ? (Int(arguments[3]) ?? 40) : 40
+    let originY = arguments.count > 4 ? (Int(arguments[4]) ?? 40) : 40
+    let minimumWidth = requestedWidth + originX
+    // Leave space for the menu bar and Dock outside the requested frame.
+    let minimumHeight = requestedHeight + originY + 140
+    guard let original = CGDisplayCopyDisplayMode(display) else {
+        fputs("Could not read the original Mac display mode\n", stderr)
+        exit(1)
+    }
+    func signalReady() throws {
+        let mode = "\(original.pixelWidth) \(original.pixelHeight) \(Int(original.width)) \(Int(original.height)) \(original.refreshRate)\n"
+        try mode.write(toFile: arguments[5], atomically: true, encoding: .utf8)
+    }
+    fputs("Mac capture display current: \(Int(original.width))×\(Int(original.height)) logical, \(original.pixelWidth)×\(original.pixelHeight) backing\n", stderr)
+    if original.width >= minimumWidth && original.height >= minimumHeight { try signalReady(); exit(0) }
+    let candidates = modes.filter { $0.width >= minimumWidth && $0.height >= minimumHeight }
+        .sorted { ($0.width * $0.height) < ($1.width * $1.height) }
+    guard let target = candidates.first else {
+        fputs("Mac runner has no display mode large enough for the requested \(requestedWidth)x\(requestedHeight) window\n", stderr)
+        exit(1)
+    }
+    fputs("Mac capture display target: \(Int(target.width))×\(Int(target.height)) logical, \(target.pixelWidth)×\(target.pixelHeight) backing\n", stderr)
+    guard CGDisplaySetDisplayMode(display, target, nil) == .success else {
+        fputs("Could not select a large Mac display mode\n", stderr)
+        exit(1)
+    }
+    var applied = false
+    for _ in 0..<50 {
+        if let current = CGDisplayCopyDisplayMode(display),
+           current.width >= minimumWidth && current.height >= minimumHeight {
+            fputs("Mac capture display applied: \(Int(current.width))×\(Int(current.height)) logical\n", stderr)
+            applied = true
+            break
+        }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    guard applied else {
+        fputs("Mac capture display did not reach the requested logical size\n", stderr)
+        exit(1)
+    }
+    // Keep the temporary mode active across both app launches.
+    try signalReady()
+    let parent = getppid()
+    while parent > 1 && getppid() == parent {
+        Thread.sleep(forTimeInterval: 1)
+    }
+} else if command == "restore", CommandLine.arguments.count == 7,
+          let pw = Int(CommandLine.arguments[2]),
+          let ph = Int(CommandLine.arguments[3]),
+          let w = Int(CommandLine.arguments[4]),
+          let h = Int(CommandLine.arguments[5]),
+          let refresh = Double(CommandLine.arguments[6]) {
+    if let original = modes.first(where: {
+        $0.pixelWidth == pw && $0.pixelHeight == ph &&
+        Int($0.width) == w && Int($0.height) == h &&
+        abs($0.refreshRate - refresh) < 1
+    }) {
+        _ = CGDisplaySetDisplayMode(display, original, nil)
+    }
+}
+SWIFT
+swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
+  "${OUT_DIR}/set-capture-display.swift" -o "${DISPLAY_HELPER}"
 DISPLAY_READY="$(mktemp -d)/mode"
 DISPLAY_PID=""
 cleanup_capture_process() {
