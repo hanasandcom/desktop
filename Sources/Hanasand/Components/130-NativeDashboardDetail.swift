@@ -62,12 +62,22 @@ struct NativeDashboardDetail: View {
         routeRegistry.contains(path)
     }
 
+    private var initialTarget: String? {
+        if model.selectedDashboardPath == "/profile" { return model.selectedNativeDashboardQuery["section"] }
+        #if DEBUG
+        if model.selectedDashboardPath == "/vms", model.isVisualFixture, model.visualFixtureScrolledVMInventory {
+            return "codex-mouiy4"
+        }
+        #endif
+        return nil
+    }
+
     var body: some View {
         FeatureWorkspace(
             title: isPublicInfoPage || compactHeader || model.selectedDashboardPath == "/api/openapi" ? "" : model.selectedDashboardTitle,
             subtitle: isPublicInfoPage ? "" : statusSubtitle,
             contentMaxWidth: NativePublicInfoPage.resolve(model.selectedDashboardPath ?? "") == nil ? 1040 : 1280,
-            initialScrollTarget: model.selectedDashboardPath == "/profile" ? model.selectedNativeDashboardQuery["section"] : nil
+            initialScrollTarget: initialTarget
         ) {
             HStack(spacing: 8) {
                 detailToolbarButton(title: "Back", icon: "chevron.left") {
