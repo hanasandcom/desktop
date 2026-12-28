@@ -210,7 +210,7 @@ void main() {
     Finder sidebarText(String label) =>
         find.descendant(of: sidebar, matching: find.text(label));
     final sidebarScroll =
-        find.descendant(of: sidebar, matching: find.byType(Scrollable));
+        find.descendant(of: sidebar, matching: find.byType(Scrollable)).first;
     Future<void> revealSidebarLabel(String label) async {
       await tester.scrollUntilVisible(sidebarText(label), 90,
           scrollable: sidebarScroll);
@@ -438,7 +438,9 @@ void main() {
     await tester.tap(find.text('Norsk'));
     await tester.pumpAndSettle();
     final sidebarScroll = find.descendant(
-        of: find.byType(DesktopSidebar), matching: find.byType(Scrollable));
+            of: find.byType(DesktopSidebar),
+            matching: find.byType(Scrollable))
+        .first;
     await tester.scrollUntilVisible(find.text('Filer'), 90,
         scrollable: sidebarScroll);
     await tester.pumpAndSettle();
@@ -740,7 +742,9 @@ void main() {
     await tester.tap(find.byTooltip('Ver herramientas públicas'));
     await tester.pumpAndSettle();
     final sidebarScroll = find.descendant(
-        of: find.byType(DesktopSidebar), matching: find.byType(Scrollable));
+            of: find.byType(DesktopSidebar),
+            matching: find.byType(Scrollable))
+        .first;
     await tester.scrollUntilVisible(find.text('Archivos'), 90,
         scrollable: sidebarScroll);
     await tester.pumpAndSettle();
