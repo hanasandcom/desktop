@@ -1,14 +1,14 @@
 import 'dart:typed_data';
-import '../desktop_icon.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import '../desktop_icon.dart';
 
 import 'package:material_ui/material_ui.dart';
 
 import 'gallery_library.dart';
 
-/// Private, widget-owned image. Dispose decoded pixels when the tile leaves
-/// the viewport or the signed-in session changes.
+/// Private gallery image. Thumbnails use a bounded, session-owned byte cache
+/// and Flutter's decoded image cache; originals keep their 4096px decode cap.
 class GalleryImage extends StatefulWidget {
   const GalleryImage({
     super.key,
@@ -30,7 +30,8 @@ class GalleryImage extends StatefulWidget {
 }
 
 class _GalleryImageState extends State<GalleryImage> {
-  ui.Image? _image;
+  Uint8List? _bytes;
+  ui.Image? _originalImage;
   bool _failed = false;
   bool _loading = false;
   bool _active = false;
@@ -39,7 +40,11 @@ class _GalleryImageState extends State<GalleryImage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _active = TickerMode.valuesOf(context).enabled;
-    if (_image == null && !_failed && !_loading && _active) {
+    if (_bytes == null &&
+        _originalImage == null &&
+        !_failed &&
+        !_loading &&
+        _active) {
       _load();
     }
   }
@@ -55,12 +60,16 @@ class _GalleryImageState extends State<GalleryImage> {
               current: () => mounted && _active,
             );
       if (!mounted || bytes == null) return;
+      if (!widget.original) {
+        setState(() => _bytes = bytes);
+        return;
+      }
       final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
       try {
         final descriptor = await ui.ImageDescriptor.encoded(buffer);
         try {
           if (!mounted) return;
-          final limit = widget.original ? 4096 : 420;
+          const limit = 4096;
           final longest = math.max(descriptor.width, descriptor.height);
           final codec = await descriptor.instantiateCodec(
             targetWidth: longest <= limit
@@ -76,7 +85,7 @@ class _GalleryImageState extends State<GalleryImage> {
               frame.image.dispose();
               return;
             }
-            setState(() => _image = frame.image);
+            setState(() => _originalImage = frame.image);
           } finally {
             codec.dispose();
           }
@@ -95,7 +104,7 @@ class _GalleryImageState extends State<GalleryImage> {
 
   @override
   void dispose() {
-    _image?.dispose();
+    _originalImage?.dispose();
     super.dispose();
   }
 
@@ -119,12 +128,25 @@ class _GalleryImageState extends State<GalleryImage> {
         },
       ));
     }
-    if (_image == null) {
+    if (_originalImage != null) {
+      return RawImage(
+        image: _originalImage,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
+      );
+    }
+    if (_bytes == null) {
       return widget.original
           ? const Center(child: CircularProgressIndicator.adaptive())
           : ColoredBox(color: Theme.of(context).colorScheme.surfaceContainer);
     }
-    return RawImage(
-        image: _image, fit: widget.original ? BoxFit.contain : BoxFit.cover);
+    return Image.memory(
+      _bytes!,
+      fit: widget.original ? BoxFit.contain : BoxFit.cover,
+      cacheWidth: 420,
+      filterQuality: FilterQuality.medium,
+      gaplessPlayback: true,
+    );
   }
 }

@@ -111,6 +111,7 @@ class _LibraryViewState extends State<_LibraryView> {
     _debounce?.cancel();
     _input.dispose();
     _scroll.dispose();
+    _library.dispose();
     super.dispose();
   }
 

@@ -1152,6 +1152,48 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('chat history scroll keeps hover menus quiet until scrolling ends',
+      (t) async {
+    final session = _Session();
+    final store = ChatStore.of(session);
+    for (var index = 0; index < 32; index++) {
+      final thread = ChatThread('scroll-$index', 'Scroll thread $index');
+      store.threads[thread.id] = thread;
+    }
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SizedBox(
+                height: 220,
+                child: ChatHistory(session: session)))));
+    await t.pumpAndSettle();
+
+    final firstRow = find.text('Scroll thread 0');
+    final pointerPosition = t.getCenter(firstRow);
+    final pointer = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await pointer.addPointer(location: pointerPosition);
+    await pointer.moveTo(pointerPosition);
+    await t.pump();
+    expect(
+        t.widget<Opacity>(find.ancestor(
+            of: find.byTooltip('Chat actions').first,
+            matching: find.byType(Opacity)).first).opacity,
+        1);
+
+    await t.sendEventToBinding(PointerScrollEvent(
+        position: pointerPosition, scrollDelta: const Offset(0, 180)));
+    await t.pump(const Duration(milliseconds: 40));
+    final menuOpacity = find.ancestor(
+        of: find.byTooltip('Chat actions'), matching: find.byType(Opacity));
+    expect(t.widgetList<Opacity>(menuOpacity).every((menu) => menu.opacity == 0),
+        isTrue);
+    await t.pump(const Duration(milliseconds: 100));
+    expect(t.widgetList<Opacity>(menuOpacity).any((menu) => menu.opacity == 1),
+        isTrue);
+
+    await pointer.removePointer();
+    await t.pumpWidget(const SizedBox());
+  });
+
   test('rename updates immediately, sends only title and rolls back on error',
       () async {
     final session = _HistorySession();

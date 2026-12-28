@@ -6,10 +6,12 @@ class _HistoryRow extends StatefulWidget {
       required this.thread,
       required this.selected,
       required this.enabled,
+      required this.scrolling,
       required this.edit,
       required this.open});
   final ChatThread thread;
   final bool selected, enabled;
+  final ValueListenable<bool> scrolling;
   final ValueChanged<HistoryAction>? edit;
   final VoidCallback open;
   @override
@@ -20,6 +22,29 @@ class _HistoryRowState extends State<_HistoryRow> {
   final menu = GlobalKey<PopupMenuButtonState<HistoryAction>>();
   final _revealMenu = ValueNotifier<bool>(false);
   bool _hovered = false, _focused = false;
+  bool _pointerOver = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.scrolling.addListener(_scrollChanged);
+  }
+
+  @override
+  void didUpdateWidget(_HistoryRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scrolling != widget.scrolling) {
+      oldWidget.scrolling.removeListener(_scrollChanged);
+      widget.scrolling.addListener(_scrollChanged);
+    }
+  }
+
+  void _scrollChanged() {
+    final hovered = _pointerOver && !widget.scrolling.value;
+    if (_hovered == hovered) return;
+    _hovered = hovered;
+    _updateMenuVisibility();
+  }
 
   void _updateMenuVisibility() {
     final visible = _hovered || _focused;
@@ -28,6 +53,7 @@ class _HistoryRowState extends State<_HistoryRow> {
 
   @override
   void dispose() {
+    widget.scrolling.removeListener(_scrollChanged);
     _revealMenu.dispose();
     super.dispose();
   }
@@ -68,10 +94,13 @@ class _HistoryRowState extends State<_HistoryRow> {
             // rebuilding the row title and parsing its preview on every
             // pointer enter/exit.
             onEnter: (_) {
+              _pointerOver = true;
+              if (widget.scrolling.value) return;
               _hovered = true;
               _updateMenuVisibility();
             },
             onExit: (_) {
+              _pointerOver = false;
               _hovered = false;
               _updateMenuVisibility();
             },
@@ -171,7 +200,17 @@ class ChatHistory extends StatefulWidget {
 }
 
 class _ChatHistoryState extends State<ChatHistory> {
+  final _scrolling = ValueNotifier<bool>(false);
+  Timer? _scrollEndTimer;
   ChatStore get store => ChatStore.of(widget.session);
+
+  @override
+  void dispose() {
+    _scrollEndTimer?.cancel();
+    _scrolling.dispose();
+    super.dispose();
+  }
+
   Future<void> _edit(ChatThread thread, HistoryAction action) async {
     String? name;
     if (action == HistoryAction.rename) {
@@ -239,22 +278,41 @@ class _ChatHistoryState extends State<ChatHistory> {
               ? const CircularProgressIndicator()
               : Text(context.copy('No chats', 'Ingen samtaler', 'Sin chats')));
     }
-    return ListView.builder(
-        itemCount: items.length,
-        itemBuilder: (context, index) {
-          final thread = items[index];
-          return _HistoryRow(
-              key: ValueKey(thread.id),
-              thread: thread,
-              selected: store.selected == thread,
-              enabled: store.pending == null || store.selected == thread,
-              edit: store.canEdit(thread)
-                  ? (action) => _edit(thread, action)
-                  : null,
-              open: () {
-                store.select(thread);
-                widget.onOpen?.call();
-              });
-        });
+    return NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (notification is ScrollStartNotification ||
+              notification is ScrollUpdateNotification) {
+            _scrollEndTimer?.cancel();
+            if (!_scrolling.value) _scrolling.value = true;
+          } else if (notification is ScrollEndNotification &&
+              _scrolling.value) {
+            // Wheel scrolling emits its end before MouseTracker processes the
+            // newly exposed row. Keep hover menus quiet through that hit-test
+            // pass, then reveal the one under the stationary pointer.
+            _scrollEndTimer?.cancel();
+            _scrollEndTimer = Timer(const Duration(milliseconds: 120), () {
+              if (mounted) _scrolling.value = false;
+            });
+          }
+          return false;
+        },
+        child: ListView.builder(
+            itemCount: items.length,
+            itemBuilder: (context, index) {
+              final thread = items[index];
+              return _HistoryRow(
+                  key: ValueKey(thread.id),
+                  thread: thread,
+                  selected: store.selected == thread,
+                  enabled: store.pending == null || store.selected == thread,
+                  scrolling: _scrolling,
+                  edit: store.canEdit(thread)
+                      ? (action) => _edit(thread, action)
+                      : null,
+                  open: () {
+                    store.select(thread);
+                    widget.onOpen?.call();
+                  });
+            }));
   }
 }

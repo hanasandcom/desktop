@@ -205,9 +205,44 @@ class GalleryLibrary {
   }
 
   // Limit simultaneous image reads. Scrolled-off tiles release their slots
-  // without starting obsolete requests. No bytes enter the global ImageCache.
+  // without starting obsolete requests. Keep a small session-owned thumbnail
+  // byte LRU so scrolling back over a tile reuses the same ImageProvider key
+  // and Flutter can reuse its decoded frame from ImageCache.
   final _waiting = Queue<Completer<void>>();
+  static const _thumbnailBudget = 16 * 1024 * 1024;
+  final _thumbnails = LinkedHashMap<String, Uint8List>();
+  int _thumbnailBytes = 0;
   int _active = 0;
+
+  void _rememberThumbnail(String id, Uint8List bytes) {
+    final previous = _thumbnails.remove(id);
+    if (previous != null) _thumbnailBytes -= previous.length;
+    if (bytes.length > _thumbnailBudget) return;
+    _thumbnails[id] = bytes;
+    _thumbnailBytes += bytes.length;
+    while (_thumbnailBytes > _thumbnailBudget && _thumbnails.isNotEmpty) {
+      final oldest = _thumbnails.keys.first;
+      final removed = _thumbnails.remove(oldest)!;
+      _thumbnailBytes -= removed.length;
+      unawaited(ResizeImage.resizeIfNeeded(420, null, MemoryImage(removed))
+          .evict());
+    }
+  }
+
+  Uint8List? _cachedThumbnail(String id) {
+    final bytes = _thumbnails.remove(id);
+    if (bytes != null) _thumbnails[id] = bytes;
+    return bytes;
+  }
+
+  void dispose() {
+    for (final bytes in _thumbnails.values) {
+      unawaited(
+          ResizeImage.resizeIfNeeded(420, null, MemoryImage(bytes)).evict());
+    }
+    _thumbnails.clear();
+    _thumbnailBytes = 0;
+  }
 
   Future<CdnPreview> video(GalleryPhoto photo) async {
     if (photo._account != session.userId || photo.trashed || photo.image)
@@ -226,6 +261,10 @@ class GalleryLibrary {
     if (photo._account != session.userId ||
         (original && (!photo.image || photo.trashed)))
       throw const FormatException();
+    if (!original && !photo.trashed && current()) {
+      final cached = _cachedThumbnail(photo.id);
+      if (cached != null) return cached;
+    }
     if (_active >= 4) {
       final slot = Completer<void>();
       _waiting.add(slot);
@@ -241,8 +280,10 @@ class GalleryLibrary {
             query: const {'variant': 'thumbnail', 'trash': '1'});
       if (!original) {
         try {
-          return await session
+          final bytes = await session
               .getCdnBytes(path, query: const {'variant': 'thumbnail'});
+          if (current()) _rememberThumbnail(photo.id, bytes);
+          return bytes;
         } on SessionFailure catch (error) {
           // Some small images have no derivative. Never retry auth failures.
           if (error.status != 404 && error.status != 413) rethrow;

@@ -150,6 +150,22 @@ void main() {
     expect(session.files, isEmpty);
   });
 
+  test('reuses the bounded session thumbnail bytes while scrolling back',
+      () async {
+    final session = _Session((_) async => [_photo(1)])..returnBytes = true;
+    final library = GalleryLibrary(session);
+    addTearDown(library.dispose);
+    final photo = (await library.load(0, '', false)).single;
+
+    final first = await library.read(photo,
+        original: false, current: () => true);
+    final second = await library.read(photo,
+        original: false, current: () => true);
+
+    expect(identical(first, second), isTrue);
+    expect(session.files, ['files/photo-1?thumbnail']);
+  });
+
   testWidgets('scrolling upward loads older pages without duplicates',
       (tester) async {
     final session = _Session((offset) async =>
