@@ -1,9 +1,9 @@
-import '../desktop_icon.dart';
-import '../desktop_theme.dart';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../desktop_icon.dart';
+import '../desktop_theme.dart';
 import '../destinations.dart';
 
 typedef _Target = Map<String, dynamic>;
@@ -121,137 +121,59 @@ class ChatTargets extends StatefulWidget {
 class _ChatTargetsState extends State<ChatTargets> {
   late final _scroll = ScrollController(
       initialScrollOffset: widget.initialScrollOffset, keepScrollOffset: false);
-  final _search = TextEditingController();
-  String _query = '';
-  bool _searching = false;
 
   @override
   void dispose() {
     _scroll.dispose();
-    _search.dispose();
     super.dispose();
-  }
-
-  void _filter(String text) {
-    if (_scroll.hasClients) _scroll.jumpTo(0);
-    setState(() => _query = text.trim().toLowerCase());
   }
 
   @override
   Widget build(BuildContext context) {
     final rows = safeTargets(widget.targets);
     if (rows.isEmpty) return const SizedBox.shrink();
-    final colors = Theme.of(context).colorScheme;
-    final vm = rows.any((row) => row['type'] == 'vm');
-    final host = rows.any((row) => row['type'] == 'host');
-    final title = vm && host
-        ? Destination.infra.title(context)
-        : vm
-            ? context.tr(
-                'Virtual machines', 'Virtuelle maskiner', 'Máquinas virtuales')
-            : context.tr('Hosts', 'Verter', 'Servidores');
-    final visible = rows
-        .where((r) =>
-            _query.isEmpty ||
-            r['name'].toLowerCase().contains(_query) ||
-            r['id'].toLowerCase().contains(_query))
-        .toList();
-    final height =
+    final rowExtent =
         math.max(58.0, MediaQuery.textScalerOf(context).scale(13) * 1.35 + 28);
+    final visibleCount = math.min(5, rows.length);
     return Container(
       constraints: const BoxConstraints(maxWidth: 520),
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-          border: Border.all(color: colors.outlineVariant),
-          borderRadius: BorderRadius.circular(14),
-          color: colors.surfaceContainerLow),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-              child: _searching
-                  ? TextField(
-                      autofocus: true,
-                      controller: _search,
-                      onChanged: _filter,
-                      decoration: InputDecoration(
-                          isDense: true,
-                          hintText: context.tr(
-                              'Search by name or ID',
-                              'Søk etter navn eller ID',
-                              'Buscar por nombre o ID')),
-                    )
-                  : Text(title, style: Theme.of(context).textTheme.titleSmall)),
-          if (rows.length > 1 || _searching)
-            IconButton(
-                tooltip: _searching
-                    ? context.tr('Clear search', 'Tøm søk', 'Borrar búsqueda')
-                    : context.tr('Search', 'Søk', 'Buscar'),
-                onPressed: () {
-                  _searching = !_searching;
-                  _search.clear();
-                  _filter('');
-                },
-                icon: DesktopIcon(_searching ? Icons.close : Icons.search,
-                    size: 18)),
-          if (widget.open != null)
-            IconButton(
-                tooltip: context.tr('Open infrastructure', 'Åpne infrastruktur',
-                    'Abrir infraestructura'),
-                onPressed: widget.open,
-                icon: const DesktopIcon(Icons.arrow_outward, size: 18)),
-        ]),
-        if (visible.isEmpty)
-          Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(
-                  context.tr('No matches', 'Ingen treff', 'Sin resultados')))
-        else
-          SizedBox(
-              height: height * math.min(5, visible.length),
-              child: ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(context)
-                      .copyWith(scrollbars: false),
-                  child: Scrollbar(
-                      controller: _scroll,
-                      thumbVisibility: visible.length > 5,
-                      child: ListView.builder(
-                        padding: const EdgeInsets.only(right: 12),
-                        controller: _scroll,
-                        primary: false,
-                        itemExtent: height,
-                        itemCount: visible.length,
-                        itemBuilder: (_, index) =>
-                            _row(context, visible[index]),
-                      ))))
-      ]),
+      margin: const EdgeInsets.only(top: 4),
+      child: SizedBox(
+        height: rowExtent * visibleCount,
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: Scrollbar(
+            controller: _scroll,
+            thumbVisibility: rows.length > 5,
+            child: ListView.builder(
+              padding: const EdgeInsets.only(right: 12),
+              controller: _scroll,
+              primary: false,
+              itemExtent: rowExtent,
+              itemCount: rows.length,
+              itemBuilder: (_, index) => _row(context, rows[index]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
   Widget _row(BuildContext context, _Target row) {
     final host = row['type'] == 'host';
     final name = row['name'] as String;
-    final status = _states[row['state']];
     final rawState = row['state'] as String?;
     final normalizedState = rawState?.toLowerCase();
     final isRunning =
         const {'running', 'online', 'starting'}.contains(normalizedState);
-    final statusText =
-        status == null ? null : context.tr(status.$1, status.$2, status.$3);
     final canManage =
         !host && row['canManage'] == true && widget.manage != null;
     final palette = DesktopTheme.of(context);
-    final stateColor = isRunning
-        ? palette.success
-        : normalizedState == 'stopped' ||
-                normalizedState == 'offline' ||
-                normalizedState == 'shut off'
-            ? palette.danger
-            : palette.textSoft;
+    final stateColor = isRunning ? palette.success : palette.danger;
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           color: palette.surface.withValues(alpha: .72),
           border: Border.all(
@@ -264,130 +186,33 @@ class _ChatTargetsState extends State<ChatTargets> {
               height: 8,
               decoration:
                   BoxDecoration(color: stateColor, shape: BoxShape.circle)),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                LayoutBuilder(builder: (context, constraints) {
-                  final nameStyle =
-                      Theme.of(context).textTheme.labelLarge?.copyWith(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: palette.text,
-                              ) ??
-                          TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: palette.text);
-                  final badgeStyle =
-                      Theme.of(context).textTheme.labelSmall?.copyWith(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: palette.success,
-                              ) ??
-                          TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: palette.success);
-                  final direction = Directionality.of(context);
-                  final scaler = MediaQuery.textScalerOf(context);
-                  double badgeWidth(String label) {
-                    final painter = TextPainter(
-                      text: TextSpan(text: label, style: badgeStyle),
-                      textDirection: direction,
-                      textScaler: scaler,
-                      maxLines: 1,
-                    )..layout();
-                    return painter.width + 29;
-                  }
-
-                  final cpu = row['cpu'] as String?;
-                  final memory = row['memory'] as String?;
-                  final resourceWidth = (cpu == null
-                          ? 0.0
-                          : badgeWidth('$cpu CPU')) +
-                      (memory == null ? 0.0 : badgeWidth(memory)) +
-                      ((cpu == null ? 0 : 1) + (memory == null ? 0 : 1)) * 6.0;
-                  final maxNameWidth = (constraints.maxWidth - resourceWidth)
-                      .clamp(0.0, constraints.maxWidth)
-                      .toDouble();
-                  final namePainter = TextPainter(
-                    text: TextSpan(text: name, style: nameStyle),
-                    textDirection: direction,
-                    textScaler: scaler,
+                Text(name,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: palette.text,
+                        ),
                     maxLines: 1,
-                    ellipsis: '…',
-                  )..layout(maxWidth: maxNameWidth);
-                  return Row(mainAxisSize: MainAxisSize.min, children: [
-                    SizedBox(
-                      width: namePainter.width,
-                      child: Tooltip(
-                        message: name,
-                        child: Text(name,
-                            style: nameStyle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                    if (cpu != null) ...[
-                      const SizedBox(width: 6),
-                      _targetBadge(context, Icons.memory, '$cpu CPU'),
-                    ],
-                    if (memory != null) ...[
-                      const SizedBox(width: 6),
-                      _targetBadge(context, Icons.sd_storage, memory),
-                    ],
-                  ]);
-                }),
-                if (row['organization'] is String || row['owner'] is String)
-                  Row(children: [
-                    if (row['organization'] case final String organization)
-                      Text(organization,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                    color: palette.textMuted,
-                                  ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
-                    if (row['organization'] is String && row['owner'] is String)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        child: Text('·',
-                            style: TextStyle(color: palette.textMuted)),
-                      ),
-                    if (row['owner'] is String) ...[
-                      DesktopIcon(Icons.person_outline,
-                          size: 12, color: palette.textMuted),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(row['owner'] as String,
-                            style:
-                                Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      color: palette.textMuted,
-                                    ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
-                      ),
-                    ],
-                  ])
-                else
-                  Text(
-                    [host ? 'HOST' : 'VM', if (statusText != null) statusText]
-                        .join(' · '),
+                    overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 2),
+                Text(
+                    rawState == null
+                        ? (row['type'] as String).toUpperCase()
+                        : '${(row['type'] as String).toUpperCase()} · $rawState',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
-                          color: palette.textSoft,
+                          color: palette.textMuted,
                         ),
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                    overflow: TextOverflow.ellipsis),
               ],
             ),
           ),
@@ -416,29 +241,6 @@ class _ChatTargetsState extends State<ChatTargets> {
             ),
         ]),
       ),
-    );
-  }
-
-  Widget _targetBadge(BuildContext context, IconData icon, String label) {
-    final palette = DesktopTheme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: palette.success.withValues(alpha: .09),
-        border: Border.all(color: palette.success.withValues(alpha: .32)),
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        DesktopIcon(icon,
-            size: 12, style: SymbolStyle.resultTarget, color: palette.success),
-        const SizedBox(width: 3),
-        Text(label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: palette.success,
-                )),
-      ]),
     );
   }
 

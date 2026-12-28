@@ -126,8 +126,7 @@ void main() {
         hasLength(100));
   });
 
-  testWidgets(
-      'five visible at first, lazy scrolling, filter and explicit navigation',
+  testWidgets('five visible at first and lazy scrolling to later targets',
       (t) async {
     int opens = 0;
     final rows =
@@ -141,25 +140,12 @@ void main() {
     expect(find.text('Node 4'), findsOneWidget);
     expect(find.text('Node 5'), findsNothing);
     expect(find.text('Node 9'), findsNothing);
+    await t.tap(find.byTooltip('Open Node 0'));
+    expect(opens, 1);
     await t.drag(find.byType(ListView), const Offset(0, -155));
     await t.pumpAndSettle();
     expect(find.text('Node 0'), findsNothing);
-    expect(find.byType(TextField), findsNothing);
     expect(t.widget<Scrollbar>(find.byType(Scrollbar)).thumbVisibility, isTrue);
-    await t.tap(find.byIcon(Icons.search));
-    await t.pumpAndSettle();
-    await t.enterText(find.byType(TextField), 'NODE-99');
-    await t.pumpAndSettle();
-    expect(find.text('Node 99'), findsOneWidget);
-    await t.enterText(find.byType(TextField), 'no such host');
-    await t.pumpAndSettle();
-    expect(find.text('No matches'), findsOneWidget);
-    await t.tap(find.byTooltip('Clear search'));
-    await t.pumpAndSettle();
-    expect(find.text('Node 0'), findsOneWidget);
-    expect(opens, 0);
-    await t.tap(find.byTooltip('Open infrastructure'));
-    expect(opens, 1);
     expect(t.takeException(), isNull);
   });
 
@@ -206,12 +192,7 @@ void main() {
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: const Scaffold(body: ChatTargets([vm, host]))));
       await t.pumpAndSettle();
-      expect(
-          find.byWidgetPredicate((widget) =>
-              widget is Text &&
-              widget.data?.contains(lang == 'es' ? 'En ejecución' : 'Kjører') ==
-                  true),
-          findsOneWidget);
+      expect(find.text('VM · running'), findsOneWidget);
       expect(find.byIcon(Icons.arrow_outward), findsNothing);
     });
   }
@@ -261,12 +242,11 @@ void main() {
     expect(managed, 'vm-1');
     await t.tap(find.byTooltip('Open Host 1'));
     expect(opened, 1);
-    expect(find.text('VM · Running'), findsOneWidget);
+    expect(find.text('VM · running'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('VM result shows resources and owner in the compact row',
-      (t) async {
+  testWidgets('VM result follows the Swift target card content', (t) async {
     await t.pumpWidget(MaterialApp(
         home: Scaffold(
             body: SizedBox(
@@ -288,21 +268,15 @@ void main() {
                     'organization': 'Hanasand',
                     'owner': 'another-user',
                   },
-                ])))));
+                ], openTarget: (_) {}, manage: (_) {})))));
     await t.pumpAndSettle();
-    expect(find.text('1 CPU'), findsOneWidget);
-    expect(find.text('1 GiB'), findsOneWidget);
-    expect(find.text('Hanasand'), findsNWidgets(2));
-    expect(find.text('eirikhanasand'), findsOneWidget);
-    expect(find.text('VM · Running'), findsNothing);
-    final nameRect = t.getRect(find.text('Build VM'));
-    final cpuBadge = find
-        .ancestor(of: find.text('1 CPU'), matching: find.byType(Container))
-        .first;
-    final cpuRect = t.getRect(cpuBadge);
-    expect(cpuRect.left - nameRect.right, lessThan(16));
-    expect(DesktopIcon.symbols[Icons.memory], 'cpu');
-    expect(DesktopIcon.symbols[Icons.sd_storage], 'memorychip');
+    expect(find.text('1 CPU'), findsNothing);
+    expect(find.text('1 GiB'), findsNothing);
+    expect(find.text('Hanasand'), findsNothing);
+    expect(find.text('eirikhanasand'), findsNothing);
+    expect(find.text('VM · running'), findsNWidgets(2));
+    expect(find.byTooltip('Open Build VM'), findsOneWidget);
+    expect(find.byTooltip('Power options for Build VM'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }
