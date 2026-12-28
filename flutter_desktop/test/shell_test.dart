@@ -79,8 +79,10 @@ void main() {
         .where((entry) => entry.key.startsWith('top-'))
         .toList();
     expect(routes.length, Destination.values.length);
-    routes.addAll(Destination.visualReviewRoutes.entries
-        .where((entry) => entry.key.startsWith('gallery-')));
+    routes.addAll(Destination.visualReviewRoutes.entries.where((entry) =>
+        entry.key.startsWith('gallery-') ||
+        entry.key == 'mail-sent' ||
+        entry.key.startsWith('policy-')));
 
     for (final entry in routes) {
       await tester.pumpWidget(DesktopApp(preferences,
@@ -91,6 +93,10 @@ void main() {
       expect(find.byType(DesktopSidebar), findsOneWidget,
           reason: '${entry.key} must open inside the desktop shell');
       final fixtureLabel = switch (entry.key) {
+        'policy-privacy' => 'Privacy policy',
+        'policy-terms' => 'Terms of use',
+        'policy-cookies' => 'Cookie policy',
+        'policy-security' => 'Report a security issue',
         'top-mail' => 'Welcome to Hanasand',
         'mail-sent' => 'No messages',
         'top-gallery' || 'gallery-recent' => 'No photos yet',

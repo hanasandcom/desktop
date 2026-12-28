@@ -113,6 +113,10 @@ struct Hanasand: App {
             return fixture
         }
         let reviewRoutes: [String: (path: String, title: String)] = [
+            "policy-privacy": ("/privacy", "Privacy policy"),
+            "policy-terms": ("/terms", "Terms of use"),
+            "policy-cookies": ("/cookies", "Cookie policy"),
+            "policy-security": ("/security.txt", "Report a security issue"),
             "help": ("/faq", "Help"),
             "shared-album": ("/shared/album", "Shared album"),
             "file-preview": ("/cdn/files", "File preview"),

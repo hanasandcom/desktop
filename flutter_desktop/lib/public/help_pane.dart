@@ -1,4 +1,5 @@
 import '../desktop_icon.dart';
+import '../desktop_theme.dart';
 import '../desktop_style.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +11,14 @@ import 'contact.dart';
 final helpData = jsonDecode(helpSnapshot) as Map;
 
 class HelpPane extends StatefulWidget {
-  const HelpPane({super.key});
+  const HelpPane({super.key, this.initialRoute});
+  final String? initialRoute;
+  static const reviewPages = {
+    'policy-privacy': '/privacy',
+    'policy-terms': '/terms',
+    'policy-cookies': '/cookies',
+    'policy-security': '/security.txt',
+  };
   @override
   State<HelpPane> createState() => _HelpPaneState();
 }
@@ -23,6 +31,12 @@ class _HelpPaneState extends State<HelpPane> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialRoute != null) {
+      selected = (helpData['pages'] as List)
+          .cast<Map>()
+          .where((p) => p['route'] == widget.initialRoute)
+          .firstOrNull;
+    }
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => preferences = p);
     });
@@ -69,6 +83,9 @@ class _HelpPaneState extends State<HelpPane> {
     final pages = (helpData['pages'] as List).cast<Map>();
     final page = selected;
     final route = page?['route'];
+    if (page != null && HelpPane.reviewPages.containsValue(route)) {
+      return policyPage(page, pages);
+    }
     final q = search.text.trim().toLowerCase();
     final style = Theme.of(context).textTheme;
     return Column(children: [
@@ -178,6 +195,120 @@ class _HelpPaneState extends State<HelpPane> {
                         ]
                       ]))))
     ]);
+  }
+
+  // 440-NativePublicInfoPanel.standardContentBody and 244-FeatureWorkspace.
+  Widget policyPage(Map page, List<Map> pages) {
+    final theme = DesktopTheme.of(context);
+    final body =
+        TextStyle(fontSize: 12, color: theme.textSecondary, letterSpacing: 0);
+    final sections = (page['sections'] as List).cast<Map>();
+    final links = (page['links'] as List)
+        .cast<Map>()
+        .where((link) => pages.any((p) => p['route'] == link['route']))
+        .toList();
+    Widget section(Map item) => desktopGroup(
+        context,
+        item['title'],
+        Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              for (final paragraph in item['paragraphs'])
+                Text(paragraph, style: body),
+              if (item['bullets'].isNotEmpty)
+                Column(spacing: 7, children: [
+                  for (final bullet in item['bullets'])
+                    Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 8,
+                        children: [
+                          Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: DesktopIcon(Icons.circle,
+                                  size: 4, color: theme.accent)),
+                          Expanded(child: Text(bullet, style: body))
+                        ])
+                ])
+            ]));
+    return SelectionArea(
+        child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1336),
+                child: ListView.separated(
+                    controller: scroll,
+                    padding: const EdgeInsets.fromLTRB(28, 28, 28, 32),
+                    itemCount: 1 + sections.length + (links.isEmpty ? 0 : 1),
+                    separatorBuilder: (_, __) => const SizedBox(height: 14),
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        return Stack(children: [
+                          desktopGroup(
+                              context,
+                              page['eyebrow'],
+                              Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: 8,
+                                  children: [
+                                    Text(page['title'],
+                                        style: TextStyle(
+                                            fontSize: 24,
+                                            fontWeight: FontWeight.w600,
+                                            color: theme.text,
+                                            letterSpacing: 0)),
+                                    Text(page['intro'],
+                                        style: body.copyWith(fontSize: 14))
+                                  ])),
+                          Positioned(
+                              top: 4,
+                              right: 8,
+                              child: IconButton(
+                                  tooltip: tr('Back', 'Tilbake', 'Volver'),
+                                  icon: const DesktopIcon(Icons.arrow_back,
+                                      size: 16),
+                                  onPressed: () => show(null)))
+                        ]);
+                      }
+                      if (index <= sections.length)
+                        return section(sections[index - 1]);
+                      return desktopGroup(
+                          context,
+                          tr('Related', 'Relatert', 'Relacionado'),
+                          Column(spacing: 8, children: [
+                            for (final link in links)
+                              Material(
+                                  color: theme.cardRaised,
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: InkWell(
+                                      borderRadius: BorderRadius.circular(8),
+                                      onTap: () => show(pages.firstWhere(
+                                          (p) => p['route'] == link['route'])),
+                                      child: Container(
+                                          alignment: Alignment.centerLeft,
+                                          padding: const EdgeInsets.all(9),
+                                          constraints: const BoxConstraints(
+                                              minHeight: 60),
+                                          child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              spacing: 4,
+                                              children: [
+                                                Text(link['title'],
+                                                    style: body.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: theme.text)),
+                                                if ((link['detail'] ?? '')
+                                                    .isNotEmpty)
+                                                  Text(link['detail'],
+                                                      style: body.copyWith(
+                                                          fontSize: 10,
+                                                          color: theme
+                                                              .textTertiary))
+                                              ]))))
+                          ]));
+                    }))));
   }
 
   Widget question(Map faq) {

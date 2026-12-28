@@ -88,6 +88,37 @@ void main() {
     expect(keys.last, isNot(keys.first));
     expect(find.textContaining('T123'), findsOneWidget);
   });
+  testWidgets(
+      'Policy sections scroll to the final heading and Back restores Help',
+      (t) async {
+    SharedPreferences.setMockInitialValues({});
+    for (final width in [320.0, 1080.0, 1512.0]) {
+      await t.binding.setSurfaceSize(Size(width, 752));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      for (final route in HelpPane.reviewPages.values) {
+        final page = (helpData['pages'] as List)
+            .cast<Map>()
+            .firstWhere((item) => item['route'] == route);
+        await t.pumpWidget(mount(
+            HelpPane(key: ValueKey((width, route)), initialRoute: route)));
+        await t.pumpAndSettle();
+        expect(t.widget<Text>(find.text(page['title'])).style?.fontSize, 24);
+        final last = find.text(page['sections'].last['title']);
+        await t.scrollUntilVisible(last, 480,
+            scrollable: find.byType(Scrollable).first, maxScrolls: 100);
+        await t.pumpAndSettle();
+        expect(last, findsOneWidget);
+        final position =
+            t.state<ScrollableState>(find.byType(Scrollable).first).position;
+        position.jumpTo(0);
+        await t.pumpAndSettle();
+        await t.tap(find.byTooltip('Back'));
+        await t.pumpAndSettle();
+        expect(find.text('Search help'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      }
+    }
+  });
   testWidgets('Search the bundled FAQ and save feedback locally', (t) async {
     SharedPreferences.setMockInitialValues({});
     await t.pumpWidget(mount(const HelpPane()));
