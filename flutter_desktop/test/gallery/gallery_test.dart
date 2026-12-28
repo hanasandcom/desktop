@@ -157,13 +157,37 @@ void main() {
     addTearDown(library.dispose);
     final photo = (await library.load(0, '', false)).single;
 
-    final first = await library.read(photo,
-        original: false, current: () => true);
-    final second = await library.read(photo,
-        original: false, current: () => true);
+    final first =
+        await library.read(photo, original: false, current: () => true);
+    final second =
+        await library.read(photo, original: false, current: () => true);
 
     expect(identical(first, second), isTrue);
     expect(session.files, ['files/photo-1?thumbnail']);
+  });
+
+  testWidgets('month groups display chronologically with native tile geometry',
+      (tester) async {
+    final session = _Session((_) async => [
+          {..._photo(0), 'photo_taken_at': '2026-10-20'},
+          {..._photo(1), 'photo_taken_at': '2026-10-10'},
+          {..._photo(2), 'photo_taken_at': '2026-09-15'},
+        ]);
+    await tester.pumpWidget(_app(session));
+    await tester.pumpAndSettle();
+    final september = tester.getTopLeft(find.text('September 2026'));
+    final october = tester.getTopLeft(find.text('October 2026'));
+    expect(september.dy, lessThan(october.dy));
+    Finder tile(String id) => find.byWidgetPredicate(
+        (widget) => widget is GalleryImage && widget.photo?.id == id);
+    final early = tester.getRect(tile('photo-1'));
+    final late = tester.getRect(tile('photo-0'));
+    expect(early.height, 184);
+    expect(late.left - early.right, closeTo(12, .01));
+    expect(early.top, greaterThan(october.dy));
+    await tester.tapAt(early.center);
+    await tester.pumpAndSettle();
+    expect(session.files.last, 'files/photo-1');
   });
 
   testWidgets('scrolling upward loads older pages without duplicates',
@@ -186,18 +210,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-      'automatically fills a tall viewport without a load-more action',
+  testWidgets('automatically fills a tall viewport without a load-more action',
       (tester) async {
     tester.view.physicalSize = const Size(1920, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final session = _Session(
-        (offset) async => offset == 0
-            ? List.generate(60, _photo)
-            : [_photo(60)]);
+    final session = _Session((offset) async =>
+        offset == 0 ? List.generate(60, _photo) : [_photo(60)]);
     await tester.pumpWidget(_app(session));
     await tester.pumpAndSettle();
 

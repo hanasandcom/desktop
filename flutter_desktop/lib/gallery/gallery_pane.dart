@@ -27,11 +27,10 @@ class GalleryPane extends StatelessWidget {
   final bool reviewScrollToOlder;
 
   @override
-  Widget build(BuildContext context) =>
-      _LibraryView(
-          key: ObjectKey(session),
-          session: session,
-          reviewScrollToOlder: reviewScrollToOlder);
+  Widget build(BuildContext context) => _LibraryView(
+      key: ObjectKey(session),
+      session: session,
+      reviewScrollToOlder: reviewScrollToOlder);
 }
 
 class _LibraryView extends StatefulWidget {
@@ -49,6 +48,7 @@ class _LibraryViewState extends State<_LibraryView> {
   final _scroll = ScrollController(keepScrollOffset: false);
   final _input = TextEditingController();
   final _photos = <GalleryPhoto>[];
+  List<MapEntry<DateTime?, List<int>>>? _groups;
   final _seen = <String>{};
   int _offset = 0;
   int _version = 0, _scope = 0;
@@ -216,6 +216,7 @@ class _LibraryViewState extends State<_LibraryView> {
           _seen.clear();
           _preview = null;
         }
+        _groups = null;
         final oldLength = _photos.length;
         for (final photo in page) {
           if (_seen.add(photo.id)) _photos.add(photo);
@@ -501,35 +502,109 @@ class _LibraryViewState extends State<_LibraryView> {
         });
         return false;
       },
-      child: CustomScrollView(
-        controller: _scroll,
-        reverse: true,
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.all(8),
-            sliver: _trash
-                ? SliverList.builder(
-                    itemCount: _photos.length,
-                    itemBuilder: (_, i) => _trashRow(_photos[i]),
-                  )
-                : SliverGrid.builder(
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 172,
-                      mainAxisSpacing: 4,
-                      crossAxisSpacing: 4,
+      child: LayoutBuilder(builder: (context, bounds) {
+        // Swift 375-GalleryLibraryNativePanel uses adaptive 190pt columns.
+        final columns = ((bounds.maxWidth - 36 + 12) / 202).floor();
+        return CustomScrollView(
+          controller: _scroll,
+          reverse: true,
+          slivers: [
+            if (_trash)
+              SliverPadding(
+                padding: const EdgeInsets.all(8),
+                sliver: SliverList.builder(
+                  itemCount: _photos.length,
+                  itemBuilder: (_, i) => _trashRow(_photos[i]),
+                ),
+              )
+            else
+              _monthRows(columns < 1 ? 1 : columns),
+            if (_failed)
+              SliverToBoxAdapter(child: _retry())
+            else if (_fetching)
+              const SliverToBoxAdapter(
+                  child: LinearProgressIndicator(minHeight: 2)),
+          ],
+        );
+      }),
+    );
+  }
+
+  // Keep preview and selection indices in server order. Group only when
+  // membership changes, never while scrolling or when a thumbnail resolves.
+  List<MapEntry<DateTime?, List<int>>> _groupPhotos() {
+    final months = <DateTime?, List<int>>{};
+    for (var i = 0; i < _photos.length; i++) {
+      final date = _photos[i].date?.toLocal();
+      final key = date == null ? null : DateTime(date.year, date.month);
+      (months[key] ??= []).add(i);
+    }
+    final groups = months.entries.toList()
+      ..sort((a, b) {
+        if (a.key == null) return b.key == null ? 0 : -1;
+        if (b.key == null) return 1;
+        return b.key!.compareTo(a.key!);
+      });
+    for (final group in groups) {
+      if (group.key == null) continue;
+      group.value.sort((a, b) {
+        final order = _photos[a].date!.compareTo(_photos[b].date!);
+        return order == 0 ? a.compareTo(b) : order;
+      });
+    }
+    return groups;
+  }
+
+  Widget _monthRows(int columns) {
+    final groups = _groups ??= _groupPhotos();
+    final rows = <WidgetBuilder>[];
+    for (final group in groups) {
+      final indices = group.value;
+      // The viewport grows upward. Reverse rows, keeping cells left to right.
+      for (var row = (indices.length - 1) ~/ columns; row >= 0; row--) {
+        final start = group.key == null
+            ? ((indices.length - 1) ~/ columns - row) * columns
+            : row * columns;
+        rows.add((context) => Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: SizedBox(
+                height: 184,
+                child: Row(children: [
+                  for (var column = 0; column < columns; column++) ...[
+                    if (column > 0) const SizedBox(width: 12),
+                    Expanded(
+                      child: start + column >= indices.length
+                          ? const SizedBox.shrink()
+                          : ClipRSuperellipse(
+                              borderRadius: BorderRadius.circular(10),
+                              child: _tile(indices[start + column]),
+                            ),
                     ),
-                    itemCount: _photos.length,
-                    itemBuilder: (_, i) => _tile(i),
-                  ),
-          ),
-          if (_failed)
-            SliverToBoxAdapter(child: _retry())
-          else if (_fetching)
-            const SliverToBoxAdapter(
-                child: LinearProgressIndicator(minHeight: 2)),
-        ],
-      ),
+                  ],
+                ]),
+              ),
+            ));
+      }
+      rows.add((context) => Padding(
+            padding: EdgeInsets.only(top: group == groups.last ? 8 : 22),
+            child: Text(
+              group.key == null
+                  ? _tr('Recently added', 'Nylig lagt til',
+                      'Añadidas recientemente')
+                  : MaterialLocalizations.of(context)
+                      .formatMonthYear(group.key!),
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: DesktopTheme.of(context).text),
+            ),
+          ));
+    }
+    return SliverPadding(
+      padding: const EdgeInsets.all(18),
+      sliver: SliverList.builder(
+          itemCount: rows.length,
+          itemBuilder: (context, index) => rows[index](context)),
     );
   }
 
@@ -569,6 +644,7 @@ class _LibraryViewState extends State<_LibraryView> {
         _confirm = null;
         if (updated == null || (_favorites && !updated.favorite)) {
           _preview = null;
+          _groups = null;
           _photos.remove(photo);
           _seen.remove(photo.id);
           _offset--;
