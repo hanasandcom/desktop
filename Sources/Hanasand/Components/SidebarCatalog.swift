@@ -95,7 +95,7 @@ enum SidebarCatalog {
         ("Administration", ["/management", "/users", "/role", "/organizations", "/db", "/db/backups", "/db/restore"])
     ]
 
-    @MainActor static func groups(_ model: DesktopAgentModel, query: String, locale: Locale) -> [Group] {
+    @MainActor static func makeGroups(_ model: DesktopAgentModel) -> [Group] {
         let actions = model.dashboardActions + model.adminActions + model.quickAppActions
         let entries = (primary + secondary).map(Entry.section) + actions.filter { dedicatedRoutes[$0.sidebarID] == nil }.map(Entry.action)
         var remaining = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -106,6 +106,12 @@ enum SidebarCatalog {
         let extras = entries.filter { remaining.removeValue(forKey: $0.id) != nil }
         if !extras.isEmpty { groups.append(Group(title: "Shortcuts", entries: extras)) }
 
+        return groups
+    }
+
+    @MainActor static func groups(_ model: DesktopAgentModel, query: String, locale: Locale) -> [Group] {
+        let groups = model.sidebarGroups
+        if query.isEmpty { return groups }
         let needle = DesktopRouteSearchMatcher.normalized(query)
         guard !needle.isEmpty else { return groups }
         let matches = groups.flatMap { group in

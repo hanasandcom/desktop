@@ -16,7 +16,16 @@ struct GalleryLibraryNativePanel: View {
     @State private var deleteAlbumTarget: GalleryAlbum?
     @State private var shareAlbumTarget: GalleryAlbum?
     @State private var albumError = ""
-    @State private var files: [GalleryLibraryItem] = []
+    private typealias Month = (key: String, title: String, items: [GalleryLibraryItem])
+    @State private var libraryItems: [GalleryLibraryItem] = []
+    @State private var groupedFiles: [Month] = []
+    private var files: [GalleryLibraryItem] {
+        get { libraryItems }
+        nonmutating set {
+            libraryItems = newValue
+            groupedFiles = Self.months(newValue, recent: recentOnly)
+        }
+    }
     @State private var offset = 0
     @State private var hasMore = false
     @State private var loading = false
@@ -27,19 +36,21 @@ struct GalleryLibraryNativePanel: View {
     @State private var restoring: Set<String> = []
     @State private var preview: GalleryLibraryItem?
     @State private var sessionRevision = 0
-    @State private var galleryScrollOffset: CGFloat = 0
+    private final class ScrollPosition { var offset: CGFloat = 0 }
+    @State private var position = ScrollPosition()
+    @State private var showOldest = false
+    @State private var showNewest = false
     @State private var galleryContentHeight: CGFloat = 0
     @State private var galleryViewportHeight: CGFloat = 0
     @State private var hoveredAlbumID: String?
 
-    private var galleryRowsFromBottom: CGFloat {
-        guard galleryContentHeight > galleryViewportHeight else { return 0 }
-        let scrolledFromTop = max(0, -galleryScrollOffset)
-        let distanceFromBottom = max(0, galleryContentHeight - galleryViewportHeight - scrolledFromTop)
-        return distanceFromBottom / 220
+    private func updateJumpButtons() {
+        let distance = galleryContentHeight - galleryViewportHeight - max(0, -position.offset)
+        let oldest = position.offset < -1 && distance >= 2200
+        let newest = distance >= 1100
+        if oldest != showOldest { showOldest = oldest }
+        if newest != showNewest { showNewest = newest }
     }
-
-    private var galleryIsAtTop: Bool { galleryScrollOffset >= -1 }
 
     private var impersonating: Bool {
         !model.settings.impersonatingUserID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
@@ -65,22 +76,34 @@ struct GalleryLibraryNativePanel: View {
             return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
     }
-    private var groupedFiles: [(key: String, title: String, items: [GalleryLibraryItem])] {
-        let grouped = Dictionary(grouping: files) { file -> String in
-            guard let date = Self.libraryDate(for: file, recent: recentOnly) else { return "recent" }
-            return String(Calendar.current.dateComponents([.year, .month], from: date).year ?? 0)
-                + "-" + String(format: "%02d", Calendar.current.dateComponents([.year, .month], from: date).month ?? 0)
+    // Parse once per item when the data changes, never in the scroll layout.
+    private static func months(_ items: [GalleryLibraryItem], recent: Bool) -> [Month] {
+        let calendar = Calendar.current
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let standard = ISO8601DateFormatter()
+        standard.formatOptions = [.withInternetDateTime]
+        func parse(_ value: String) -> Date? {
+            fractional.date(from: value) ?? standard.date(from: value)
         }
-        return grouped.keys.sorted().map { key in
-            let items = (grouped[key] ?? []).sorted {
-                (Self.libraryDate(for: $0, recent: recentOnly) ?? .distantPast) < (Self.libraryDate(for: $1, recent: recentOnly) ?? .distantPast)
+        func date(_ file: GalleryLibraryItem) -> Date? {
+            if recent { return file.uploadedAt.flatMap(parse) }
+            return file.photoTakenAt.flatMap(parse)
+                ?? file.sourceModifiedAt.flatMap(parse)
+                ?? file.uploadedAt.flatMap(parse)
+        }
+        let dated = items.map { (item: $0, date: date($0)) }
+        let groups = Dictionary(grouping: dated) { entry -> String in
+            guard let date = entry.date else { return "recent" }
+            let parts = calendar.dateComponents([.year, .month], from: date)
+            return String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 0)
+        }
+        return groups.keys.sorted().map { key in
+            let rows = (groups[key] ?? []).sorted {
+                ($0.date ?? .distantPast) < ($1.date ?? .distantPast)
             }
-            let title: String
-            if key == "recent" { title = "Recently added" }
-            else if let date = items.first.flatMap({ Self.libraryDate(for: $0, recent: recentOnly) }) {
-                title = date.formatted(.dateTime.month(.wide).year())
-            } else { title = key }
-            return (key, title, items)
+            let title = rows.first?.date?.formatted(.dateTime.month(.wide).year()) ?? "Recently added"
+            return (key, title, rows.map { $0.item })
         }
     }
     private var queryKey: GalleryLibraryQueryIdentity {
@@ -249,12 +272,12 @@ struct GalleryLibraryNativePanel: View {
                             })
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             VStack(spacing: 8) {
-                                if !galleryIsAtTop && galleryRowsFromBottom >= 10 {
+                                if showOldest {
                                     galleryJumpButton("arrow.up", label: "Go to oldest photos") {
                                         withAnimation(.easeInOut(duration: 0.25)) { galleryProxy.scrollTo("gallery-oldest-anchor", anchor: .top) }
                                     }
                                 }
-                                if galleryRowsFromBottom >= 5 {
+                                if showNewest {
                                     galleryJumpButton("arrow.down", label: "Go to newest photos") {
                                         withAnimation(.easeInOut(duration: 0.25)) { galleryProxy.scrollTo("gallery-newest-anchor", anchor: .bottom) }
                                     }
@@ -263,13 +286,15 @@ struct GalleryLibraryNativePanel: View {
                             .padding(16)
                           }
                           .frame(maxWidth: .infinity, maxHeight: .infinity)
-                          .onPreferenceChange(GalleryScrollOffsetPreferenceKey.self) { galleryScrollOffset = $0 }
-                          .onChange(of: galleryScrollOffset) { oldOffset, newOffset in
+                          .onPreferenceChange(GalleryScrollOffsetPreferenceKey.self) { newOffset in
+                            let oldOffset = position.offset
+                            position.offset = newOffset
+                            updateJumpButtons()
                             guard oldOffset < 0, newOffset > oldOffset, newOffset >= -100 else { return }
                             loadMore()
                           }
-                          .onPreferenceChange(GalleryContentHeightPreferenceKey.self) { galleryContentHeight = $0 }
-                          .onPreferenceChange(GalleryViewportHeightPreferenceKey.self) { galleryViewportHeight = $0 }
+                          .onPreferenceChange(GalleryContentHeightPreferenceKey.self) { galleryContentHeight = $0; updateJumpButtons() }
+                          .onPreferenceChange(GalleryViewportHeightPreferenceKey.self) { galleryViewportHeight = $0; updateJumpButtons() }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
@@ -623,22 +648,6 @@ struct GalleryLibraryNativePanel: View {
 
     private func openFile(_ file: GalleryLibraryItem) {
         model.openNativeDashboard(path: "/cdn/files", label: file.name ?? "CDN file", detailID: file.id)
-    }
-
-    private static func parseDate(_ value: String) -> Date? {
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = fractional.date(from: value) { return date }
-        let standard = ISO8601DateFormatter()
-        standard.formatOptions = [.withInternetDateTime]
-        return standard.date(from: value)
-    }
-
-    private static func libraryDate(for file: GalleryLibraryItem, recent: Bool = false) -> Date? {
-        if recent { return file.uploadedAt.flatMap(parseDate) }
-        return file.photoTakenAt.flatMap(parseDate)
-            ?? file.sourceModifiedAt.flatMap(parseDate)
-            ?? file.uploadedAt.flatMap(parseDate)
     }
 
     @MainActor private func loadAlbums() async {

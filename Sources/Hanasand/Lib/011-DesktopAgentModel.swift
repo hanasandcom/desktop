@@ -328,6 +328,9 @@ final class DesktopAgentModel: ObservableObject {
     }
 #endif
 
+    // These route definitions are constant. Selection and localized search stay live.
+    private(set) lazy var sidebarGroups = SidebarCatalog.makeGroups(self)
+
     var quickAppActions: [DesktopAction] {
         [
             .route("Hanasand", "Open the native public home screen.", "house", "/"),
