@@ -1139,8 +1139,7 @@ void main() {
         matching: find.byType(Opacity)).first;
     expect(t.widget<Opacity>(menu).opacity, 0);
 
-    await t.sendEventToBinding(
-        PointerEnterEvent(position: t.getCenter(title)));
+    await t.sendMouseMoveTo(t.getCenter(title));
     await t.pump();
 
     expect(t.widget<Opacity>(menu).opacity, 1);
