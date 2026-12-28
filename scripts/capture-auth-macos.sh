@@ -270,7 +270,10 @@ activate_auth_button() {
       echo "Could not read the live Mac window origin for ${owner}" >&2
       return 1
     }
-    "${CLICK_POINT_HELPER}" "$((origin_x + 540))" "$((origin_y + 420))"
+    # Swift's login card has two 40pt fields, a 16pt gap and a 36pt primary
+    # button. At the 1080×752 review viewport its center is y=402; y=420 sits
+    # on the lower edge and can miss the button on the hosted Mac runner.
+    "${CLICK_POINT_HELPER}" "$((origin_x + 540))" "$((origin_y + 402))"
     wait_for_visible_text "${pid}" "Enter username and password."
     return 0
   fi
