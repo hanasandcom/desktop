@@ -41,6 +41,12 @@ public static class AuthCaptureNative {
   [DllImport("user32.dll", SetLastError=true)] public static extern bool GetCursorPos(out Point point);
   [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+  [DllImport("user32.dll", SetLastError=true)] private static extern IntPtr SendMessage(IntPtr hwnd, uint message, UIntPtr wParam, IntPtr lParam);
+  public static void Wheel(IntPtr hwnd, int x, int y, short delta) {
+    var wParam = new UIntPtr(((uint)(ushort)delta) << 16);
+    var lParam = new IntPtr(unchecked((int)(((uint)(ushort)y << 16) | (ushort)x)));
+    SendMessage(hwnd, 0x020A, wParam, lParam);
+  }
   public static void Tap(byte key) { keybd_event(key, 0, 0, UIntPtr.Zero); keybd_event(key, 0, 2, UIntPtr.Zero); }
   public static void Click(int x, int y) { SetCursorPos(x, y); mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero); mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); }
 }
@@ -195,9 +201,8 @@ function Send-Wheel([System.Diagnostics.Process]$Process, [int]$X, [int]$Y, [int
     throw "Wheel pointer missed target: expected ${targetX},${targetY}; got $($cursor.X),$($cursor.Y)"
   }
   Write-Host ("NATIVE_WHEEL_TARGET screen={0},{1} window={2}" -f $cursor.X, $cursor.Y, $Process.MainWindowHandle)
-  $wheelData = [BitConverter]::ToUInt32([BitConverter]::GetBytes($Delta), 0)
   for ($index = 0; $index -lt $Count; $index++) {
-    [AuthCaptureNative]::mouse_event(0x0800, 0, 0, $wheelData, [UIntPtr]::Zero)
+    [AuthCaptureNative]::Wheel($Process.MainWindowHandle, $cursor.X, $cursor.Y, [int16]$Delta)
     Start-Sleep -Milliseconds 25
   }
   Start-Sleep -Milliseconds 350
