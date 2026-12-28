@@ -450,7 +450,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Load older messages'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Select').first);
+    await tester.tap(find.byTooltip('Select message').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Archive'));
     await tester.pumpAndSettle();
@@ -665,7 +665,7 @@ void main() {
     final session = MailFixture()..rejectAction = true;
     await tester.pumpWidget(inbox(session));
     await tester.pumpAndSettle();
-    await action(tester, 'Select');
+    await action(tester, 'Select message');
     await action(tester, 'Archive');
     expect(find.text('Mail action failed'), findsOneWidget);
     expect(find.text('First demo'), findsOneWidget);

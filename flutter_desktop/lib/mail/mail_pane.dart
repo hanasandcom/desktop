@@ -169,6 +169,8 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    if (widget.reviewRoute == 'mail-selected')
+      _selected.add('review-message-1');
     _filter = switch (widget.reviewRoute) {
       'mail-unread' => _Filter.unread,
       'mail-starred' => _Filter.starred,
@@ -879,7 +881,42 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         },
       );
 
-  Widget _toolbar(List<_Json> visible) {
+  Widget _selectionActions(List<_Json> visible) {
+    return Row(children: [
+      _icon(Icons.close,
+          tr('Clear selection', 'Fjern utvalg', 'Quitar selección'), _back),
+      Expanded(child: Text('${_selected.length}')),
+      _icon(
+          Icons.select_all,
+          tr('Select all visible', 'Velg alle synlige', 'Seleccionar visibles'),
+          _writing
+              ? null
+              : () => setState(() {
+                    _selected
+                      ..clear()
+                      ..addAll(visible.map((m) => m['id'] as String));
+                  })),
+      _moreActions(_selected.toList(), busy: _writing),
+      if (_chosenRows.any((m) => m['isRead'] != true))
+        _icon(
+            Icons.mark_email_read_outlined,
+            tr('Mark read', 'Merk som lest', 'Marcar como leído'),
+            _writing ? null : () => _act('read', _selected)),
+      if (_chosenRows.any((m) => m['isRead'] == true))
+        _icon(
+            Icons.mark_email_unread_outlined,
+            tr('Mark unread', 'Merk som ulest', 'Marcar como no leído'),
+            _writing ? null : () => _act('unread', _selected)),
+      _icon(Icons.archive_outlined, tr('Archive', 'Arkiver', 'Archivar'),
+          _writing ? null : () => _act('archive', _selected)),
+      _icon(
+          Icons.delete_outline,
+          tr('Move to trash', 'Flytt til papirkurv', 'Mover a la papelera'),
+          _writing ? null : () => _act('trash', _selected)),
+    ]);
+  }
+
+  Widget _toolbar() {
     final box = _folders.where((f) => f['id'] == _folder).firstOrNull;
     final label = box == null || box['role'] == 'inbox'
         ? tr('Inbox', 'Innboks', 'Recibidos')
@@ -889,41 +926,6 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
       tr('Unread', 'Ulest', 'No leídos'),
       tr('Starred', 'Stjernemerket', 'Destacados')
     ];
-    if (_selected.isNotEmpty) {
-      return Row(children: [
-        _icon(Icons.close,
-            tr('Clear selection', 'Fjern utvalg', 'Quitar selección'), _back),
-        Expanded(child: Text('${_selected.length}')),
-        _icon(
-            Icons.select_all,
-            tr('Select all visible', 'Velg alle synlige',
-                'Seleccionar visibles'),
-            _writing
-                ? null
-                : () => setState(() {
-                      _selected
-                        ..clear()
-                        ..addAll(visible.map((m) => m['id'] as String));
-                    })),
-        _moreActions(_selected.toList(), busy: _writing),
-        if (_chosenRows.any((m) => m['isRead'] != true))
-          _icon(
-              Icons.mark_email_read_outlined,
-              tr('Mark read', 'Merk som lest', 'Marcar como leído'),
-              _writing ? null : () => _act('read', _selected)),
-        if (_chosenRows.any((m) => m['isRead'] == true))
-          _icon(
-              Icons.mark_email_unread_outlined,
-              tr('Mark unread', 'Merk som ulest', 'Marcar como no leído'),
-              _writing ? null : () => _act('unread', _selected)),
-        _icon(Icons.archive_outlined, tr('Archive', 'Arkiver', 'Archivar'),
-            _writing ? null : () => _act('archive', _selected)),
-        _icon(
-            Icons.delete_outline,
-            tr('Move to trash', 'Flytt til papirkurv', 'Mover a la papelera'),
-            _writing ? null : () => _act('trash', _selected)),
-      ]);
-    }
     void applyFilter(_Filter value) {
       if (_filter == value) return;
       if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -1059,44 +1061,68 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         : email.isEmpty
             ? name
             : '$name <$email>';
-    final colors = Theme.of(context).colorScheme;
-    final content =
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Expanded(
-            child: Text(
-                sender.isEmpty
-                    ? tr('Unknown sender', 'Ukjent avsender',
-                        'Remitente desconocido')
-                    : sender,
+    final theme = DesktopTheme.of(context);
+    final checked = _selected.contains(id);
+    final content = Column(
+        spacing: 2,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              spacing: 6,
+              children: [
+                Flexible(
+                    child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 6,
+                        children: [
+                      Flexible(
+                          child: Text(
+                              sender.isEmpty
+                                  ? tr('Unknown sender', 'Ukjent avsender',
+                                      'Remitente desconocido')
+                                  : sender,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: unread
+                                      ? FontWeight.bold
+                                      : FontWeight.w500))),
+                      if (row['hasAttachment'] == true ||
+                          _rows(row['attachments']).isNotEmpty)
+                        DesktopIcon(Icons.attach_file,
+                            size: 13,
+                            semanticLabel: tr(
+                                'Attachments', 'Vedlegg', 'Archivos adjuntos')),
+                      if (starred)
+                        DesktopIcon(Icons.star,
+                            size: 13,
+                            color: theme.accent,
+                            semanticLabel:
+                                tr('Starred', 'Stjernemerket', 'Destacados')),
+                    ])),
+                ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 165),
+                    child: Text(_stamp(row),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: DesktopTheme.of(context).textMuted))),
+              ]),
+          Text(_subject(row),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: unread ? FontWeight.w600 : FontWeight.normal)),
+          if (_field(row, 'preview').isNotEmpty)
+            Text(_field(row, 'preview'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontWeight: unread ? FontWeight.bold : FontWeight.w500))),
-        if (row['hasAttachment'] == true ||
-            _rows(row['attachments']).isNotEmpty)
-          const Padding(
-              padding: EdgeInsets.only(right: 6),
-              child: DesktopIcon(Icons.attach_file, size: 14)),
-        ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 165),
-            child: Text(_stamp(row),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 11, color: DesktopTheme.of(context).textMuted))),
-      ]),
-      Text(_subject(row),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-              fontWeight: unread ? FontWeight.w600 : FontWeight.normal)),
-      if (_field(row, 'preview').isNotEmpty)
-        Text(_field(row, 'preview'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
-    ]);
+                style: TextStyle(fontSize: 12, color: theme.textMuted)),
+        ]);
     return Material(
         key: ValueKey(id),
         color: _selected.contains(id) ||
@@ -1118,31 +1144,51 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                 : (details) => _contextActions(row, details.globalPosition),
             onLongPress: () => _select(id),
             child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
                 child: Row(children: [
-                  SizedBox(
-                      width: 36,
-                      child: _selected.isNotEmpty
-                          ? Checkbox(
-                              value: _selected.contains(id),
-                              onChanged: (_) => _select(id))
-                          : IconButton(
+                  Semantics(
+                      checked: checked,
+                      child: SizedBox.square(
+                          dimension: 24,
+                          child: IconButton(
+                              padding: EdgeInsets.zero,
+                              tooltip: checked
+                                  ? tr('Deselect message', 'Fjern meldingsvalg',
+                                      'Deseleccionar mensaje')
+                                  : tr('Select message', 'Velg melding',
+                                      'Seleccionar mensaje'),
                               icon: DesktopIcon(
-                                  unread
-                                      ? Icons.circle
-                                      : Icons.radio_button_unchecked,
-                                  size: unread ? 9 : 12),
-                              tooltip: tr('Select', 'Velg', 'Seleccionar'),
-                              onPressed: () => _select(id))),
-                  Expanded(child: content),
-                  _icon(
-                      starred ? Icons.star : Icons.star_border,
-                      starred
-                          ? tr('Unstar', 'Fjern stjerne', 'Quitar estrella')
-                          : tr('Star', 'Merk med stjerne', 'Destacar'),
-                      _writing
-                          ? null
-                          : () => _act(starred ? 'unflag' : 'flag', [id])),
+                                  checked
+                                      ? Icons.check_box
+                                      : Icons.check_box_outline_blank,
+                                  style: SymbolStyle.sidebar,
+                                  size: 15,
+                                  color: checked
+                                      ? theme.accent
+                                      : theme.textTertiary),
+                              onPressed: _writing ? null : () => _select(id)))),
+                  const SizedBox(width: 6),
+                  Expanded(
+                      child: Semantics(
+                          value: unread
+                              ? tr('Unread', 'Ulest', 'No leído')
+                              : tr('Read', 'Lest', 'Leído'),
+                          child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                    padding:
+                                        const EdgeInsets.only(top: 5, right: 7),
+                                    child: SizedBox.square(
+                                        dimension: 7,
+                                        child: DecoratedBox(
+                                            decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: unread
+                                                    ? theme.accent
+                                                    : Colors.transparent)))),
+                                Expanded(child: content),
+                              ]))),
                 ]))));
   }
 
@@ -1222,7 +1268,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   Widget _inbox() {
     final rows = _visibleRows;
     return Column(children: [
-      _toolbar(rows),
+      _toolbar(),
       if (_showSearch)
         TextField(
           controller: _search,
@@ -1242,6 +1288,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
             if (value.trim() == _query) _load();
           },
         ),
+      if (_selected.isNotEmpty) _selectionActions(rows),
       if ((_loading && rows.isNotEmpty) || _writing)
         const LinearProgressIndicator(minHeight: 2)
       else

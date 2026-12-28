@@ -140,6 +140,7 @@ enum Destination {
     'mail-sent': mail,
     'mail-unread': mail,
     'mail-starred': mail,
+    'mail-selected': mail,
     'top-shared-album': sharedAlbum,
     'top-file-preview': cdnFile,
     'top-gallery': gallery,

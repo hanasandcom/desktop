@@ -181,7 +181,7 @@ def main() -> int:
             if "mail-sent" in current and current["mail-sent"] == current.get("top-mail"):
                 raise ValueError(f"{name} did not leave Inbox for Sent in {root}")
             for family in (
-                ("top-mail", "mail-sent", "mail-unread", "mail-starred"),
+                ("top-mail", "mail-sent", "mail-unread", "mail-starred", "mail-selected"),
                 ("top-chat", "chat-tools-expanded", "chat-tools-compact"),
                 ("contact", "contact-ready", "contact-sending", "contact-error", "contact-received"),
                 ("top-help", "faq-alerts", "faq-empty"),

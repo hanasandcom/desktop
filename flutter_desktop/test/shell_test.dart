@@ -95,6 +95,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(DesktopSidebar), findsOneWidget,
           reason: '${entry.key} must open inside the desktop shell');
+      if (entry.key == 'mail-selected') {
+        expect(find.byTooltip('Deselect message'), findsOneWidget);
+        expect(find.byTooltip('Select message'), findsOneWidget);
+        expect(find.byTooltip('Clear selection'), findsOneWidget);
+        expect(find.text('Inbox'), findsOneWidget);
+      }
       final fixtureLabel = switch (entry.key) {
         'contact' ||
         'contact-ready' ||

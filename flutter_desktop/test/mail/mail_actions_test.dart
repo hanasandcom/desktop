@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'mail_pane_test.dart';
 import 'mail_setup_test.dart' show click;
 
@@ -32,7 +31,7 @@ void main() {
       (t) async {
     await t.pumpWidget(inbox(Mixed(), width: 320));
     await t.pumpAndSettle();
-    await click(t, find.byTooltip('Select').first);
+    await click(t, find.byTooltip('Select message').first);
     expect(find.byTooltip('Mark read'), findsOneWidget);
     expect(find.byTooltip('Mark unread'), findsNothing);
     await click(t, find.byTooltip('More actions'));
@@ -52,7 +51,7 @@ void main() {
     await t.pumpWidget(inbox(f, width: 320));
     await t.pumpAndSettle();
     await click(t, find.text('Load older messages'));
-    await click(t, find.byTooltip('Select').first);
+    await click(t, find.byTooltip('Select message').first);
     await click(t, find.byTooltip('Select all visible'));
     await click(t, find.byTooltip('More actions'));
     expect(find.text('Move to Inbox'), findsNothing);
@@ -65,7 +64,7 @@ void main() {
     }
     expect(find.text('First demo'), findsNothing);
     expect(find.text('Older message'), findsOneWidget);
-    expect(t.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+    expect(find.byTooltip('Deselect message'), findsOneWidget);
   });
   testWidgets('secondary click affects the clicked message outside a selection',
       (t) async {
@@ -73,7 +72,7 @@ void main() {
     await t.pumpWidget(inbox(f));
     await t.pumpAndSettle();
     await click(t, find.text('Load older messages'));
-    await click(t, find.byTooltip('Select').first);
+    await click(t, find.byTooltip('Select message').first);
     final g = await t.startGesture(t.getCenter(find.text('Older message')),
         buttons: 2);
     await g.up();

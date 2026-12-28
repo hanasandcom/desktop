@@ -67,6 +67,7 @@ struct Hanasand: App {
             "mail-sent": .mail,
             "mail-unread": .mail,
             "mail-starred": .mail,
+            "mail-selected": .mail,
             "top-gallery": .images,
             "gallery-recent": .images,
             "gallery-favorites": .images,
@@ -111,6 +112,7 @@ struct Hanasand: App {
                   "messages":\#(sent ? "[]" : messages),"accessibleAccounts":[],"filters":[],"nextCursor":""
                 }
                 """#, path: "/mail")
+                if argument.hasSuffix("=mail-selected") { fixture.selectedMailMessageIDs = ["review-message-1"] }
             }
             if section == .command {
                 if argument.hasSuffix("chat-tools-expanded") { fixture.aiRightRailMode = .expanded }
