@@ -126,6 +126,9 @@ class MainFlutterWindow: NSWindow {
 
     super.awakeFromNib()
     title = "Hanasand"
+    // Match Swift's `.windowStyle(.hiddenTitleBar)`: the content view extends
+    // through the transparent titlebar region instead of losing a 75pt band.
+    styleMask.insert(.fullSizeContentView)
     titleVisibility = .hidden
     titlebarAppearsTransparent = true
     DispatchQueue.main.async { [weak self] in
