@@ -160,6 +160,8 @@ enum Destination {
     'top-logs': logs,
     'top-articles': articles,
     'top-help': help,
+    'faq-alerts': help,
+    'faq-empty': help,
     'policy-privacy': help,
     'policy-terms': help,
     'policy-cookies': help,

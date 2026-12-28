@@ -119,6 +119,43 @@ void main() {
       }
     }
   });
+  testWidgets('FAQ switches categories, filters answers and restores expansion',
+      (t) async {
+    SharedPreferences.setMockInitialValues({});
+    for (final width in [320.0, 1080.0]) {
+      await t.binding.setSurfaceSize(Size(width, 752));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t.pumpWidget(
+          mount(HelpPane(key: ValueKey(width), initialRoute: '/faq')));
+      await t.pumpAndSettle();
+      if (width == 320) {
+        await t.ensureVisible(find.byTooltip('Category'));
+        await t.pumpAndSettle();
+        await t.tap(find.byTooltip('Category'));
+        await t.pumpAndSettle();
+      }
+      final alerts =
+          width == 320 ? find.text('Alerts').last : find.text('Alerts').first;
+      await t.ensureVisible(alerts);
+      await t.pumpAndSettle();
+      await t.tap(alerts);
+      await t.pumpAndSettle();
+      expect(find.text('5 answers'), findsOneWidget);
+      expect(find.text('What is a threat actor?'), findsNothing);
+      expect(find.text('Was this useful?'), findsOneWidget);
+      await t.scrollUntilVisible(find.byType(TextField), -280,
+          scrollable: find.byType(Scrollable).first);
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'no-match-8842');
+      await t.pumpAndSettle();
+      expect(find.text('No matching answers'), findsOneWidget);
+      await t.enterText(find.byType(TextField), '');
+      await t.pumpAndSettle();
+      expect(find.text('5 answers'), findsOneWidget);
+      expect(find.text('Was this useful?'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    }
+  });
   testWidgets('Search the bundled FAQ and save feedback locally', (t) async {
     SharedPreferences.setMockInitialValues({});
     await t.pumpWidget(mount(const HelpPane()));
@@ -128,9 +165,15 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Answers for security teams evaluating Hanasand.'));
     await t.pumpAndSettle();
+    expect(find.text('Was this useful?'), findsOneWidget);
+    await t.ensureVisible(find.text(question));
     await t.tap(find.text(question));
     await t.pumpAndSettle();
-    expect(find.text('Helpful?'), findsOneWidget);
+    expect(find.text('Was this useful?'), findsNothing);
+    await t.tap(find.text(question));
+    await t.pumpAndSettle();
+    expect(find.text('Was this useful?'), findsOneWidget);
+    await t.ensureVisible(find.byTooltip('Yes'));
     await t.tap(find.byTooltip('Yes'));
     await t.pumpAndSettle();
     expect((await SharedPreferences.getInstance()).getBool('faq.$question'),

@@ -109,6 +109,19 @@ struct NativePublicInfoPanel: View {
         self.onNavigate = onNavigate
         self.homeActivityViewModel = homeActivityViewModel
         self.cookieSettingsDefaults = cookieSettingsDefaults
+        #if DEBUG
+        if page.kind == .faq, let route = CommandLine.arguments.first(where: { $0.hasPrefix("--hanasand-review-route=") }) {
+            _faqFeedback = State(initialValue: [:])
+            if route.hasSuffix("=faq-alerts") {
+                _selectedFAQCategory = State(initialValue: "Alerts")
+                _expandedFAQQuestion = State(initialValue: NativePublicInfoPage.faqItems.first { $0.category == "Alerts" }?.question)
+            } else if route.hasSuffix("=faq-empty") {
+                _search = State(initialValue: "no-match-8842")
+                _expandedFAQQuestion = State(initialValue: nil)
+            }
+            return
+        }
+        #endif
         _faqFeedback = State(initialValue: initialFAQFeedback ?? NativeFAQFeedbackStore.load())
     }
 

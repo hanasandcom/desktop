@@ -52,7 +52,8 @@ class DesktopStyle {
       textStyle: WidgetStatePropertyAll(label.copyWith(fontFamily: family)));
 }
 
-Widget desktopGroup(BuildContext context, String title, Widget body) {
+Widget desktopGroup(BuildContext context, String title, Widget body,
+    {TextStyle? titleStyle, String? subtitle}) {
   final t = DesktopTheme.of(context);
   return Container(
       width: double.infinity,
@@ -73,14 +74,26 @@ Widget desktopGroup(BuildContext context, String title, Widget body) {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title,
-                style: TextStyle(
-                    fontFamily:
-                        Theme.of(context).textTheme.bodyMedium?.fontFamily,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: t.text,
-                    letterSpacing: 0,
-                    height: 1.22)),
+                style: titleStyle ??
+                    TextStyle(
+                        fontFamily:
+                            Theme.of(context).textTheme.bodyMedium?.fontFamily,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: t.text,
+                        letterSpacing: 0,
+                        height: 1.22)),
+            if (subtitle != null) ...[
+              const SizedBox(height: 4),
+              Text(subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0,
+                      color: t.textTertiary)),
+            ],
             const SizedBox(height: 12),
             body
           ])));

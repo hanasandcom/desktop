@@ -8,10 +8,13 @@ import '../destinations.dart';
 import 'help_snapshot.dart';
 import 'contact.dart';
 
+part 'faq.dart';
+
 final helpData = jsonDecode(helpSnapshot) as Map;
 
 class HelpPane extends StatefulWidget {
-  const HelpPane({super.key, this.initialRoute});
+  const HelpPane({super.key, this.initialRoute, this.reviewState});
+  final String? reviewState;
   final String? initialRoute;
   static const reviewPages = {
     'policy-privacy': '/privacy',
@@ -83,6 +86,16 @@ class _HelpPaneState extends State<HelpPane> {
     final pages = (helpData['pages'] as List).cast<Map>();
     final page = selected;
     final route = page?['route'];
+    if (page != null && route == '/faq') {
+      return _Faq(
+          page: page,
+          reviewState: widget.reviewState,
+          preferences: preferences,
+          onBack: () => show(null),
+          onVote: preference,
+          onContact: () =>
+              show(pages.firstWhere((p) => p['route'] == '/contact')));
+    }
     if (page != null && HelpPane.reviewPages.containsValue(route)) {
       return policyPage(page, pages);
     }
@@ -97,7 +110,7 @@ class _HelpPaneState extends State<HelpPane> {
               onPressed: () => show(null)),
           Expanded(child: Text(page['title'], style: style.titleMedium))
         ]),
-      if (page == null || route == '/faq' || route == '/reserved-usernames')
+      if (page == null || route == '/reserved-usernames')
         Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
@@ -180,9 +193,6 @@ class _HelpPaneState extends State<HelpPane> {
                                       ...plan['features']
                                     ].join('\n'))
                                   ]),
-                          if (route == '/faq')
-                            for (final faq in helpData['questions'])
-                              if (matches(faq, q)) question(faq),
                           for (final link in page['links'])
                             if (pages.any((p) => p['route'] == link['route']))
                               ListTile(
@@ -309,34 +319,5 @@ class _HelpPaneState extends State<HelpPane> {
                                               ]))))
                           ]));
                     }))));
-  }
-
-  Widget question(Map faq) {
-    final key = 'faq.${faq["question"]}';
-    return ExpansionTile(
-        key: ValueKey(key),
-        title: Text(faq['question']),
-        tilePadding: EdgeInsets.zero,
-        children: [
-          Align(
-              alignment: Alignment.centerLeft,
-              child: SelectableText(faq['answer'])),
-          Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text(tr('Helpful?', 'Nyttig?', '¿Útil?')),
-            for (final answer in [true, false])
-              IconButton(
-                  tooltip:
-                      answer ? tr('Yes', 'Ja', 'Sí') : tr('No', 'Nei', 'No'),
-                  isSelected: preferences?.getBool(key) == answer,
-                  onPressed: preferences == null
-                      ? null
-                      : () => preference(key, answer),
-                  icon: DesktopIcon(
-                      answer
-                          ? Icons.thumb_up_outlined
-                          : Icons.thumb_down_outlined,
-                      size: 16))
-          ])
-        ]);
   }
 }

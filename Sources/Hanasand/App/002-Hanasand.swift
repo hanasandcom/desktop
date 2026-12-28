@@ -134,6 +134,8 @@ struct Hanasand: App {
             "top-cases": ("/cases", "Monitoring cases"),
             "top-logs": ("/logs", "Logs"),
             "top-articles": ("/content/articles", "Articles"),
+            "faq-alerts": ("/faq", "Help"),
+            "faq-empty": ("/faq", "Help"),
             "top-help": ("/faq", "Help"),
             "top-activity": ("/activity", "Activity"),
             "top-api-reference": ("/api", "API reference"),

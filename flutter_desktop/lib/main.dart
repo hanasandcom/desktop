@@ -1173,8 +1173,11 @@ class _DesktopShellState extends State<DesktopShell> {
                                             key: ValueKey(articleRequest),
                                             articleId: articleId),
                                         Destination.help => HelpPane(
+                                            reviewState:
+                                                widget.visualReviewRoute,
                                             initialRoute: HelpPane.reviewPages[
-                                                widget.visualReviewRoute]),
+                                                    widget.visualReviewRoute] ??
+                                                '/faq'),
                                         Destination.activity =>
                                           const ActivityPane(),
                                         Destination.apiReference =>
