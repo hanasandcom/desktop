@@ -79,6 +79,8 @@ void main() {
         .where((entry) => entry.key.startsWith('top-'))
         .toList();
     expect(routes.length, Destination.values.length);
+    routes.addAll(Destination.visualReviewRoutes.entries
+        .where((entry) => entry.key.startsWith('gallery-')));
 
     for (final entry in routes) {
       await tester.pumpWidget(DesktopApp(preferences,
@@ -90,7 +92,11 @@ void main() {
           reason: '${entry.key} must open inside the desktop shell');
       final fixtureLabel = switch (entry.key) {
         'top-mail' => 'Welcome to Hanasand',
-        'top-gallery' => 'No photos',
+        'top-gallery' || 'gallery-recent' => 'No photos yet',
+        'gallery-favorites' => 'No favorites yet',
+        'gallery-images' => 'No images yet',
+        'gallery-videos' => 'No videos yet',
+        'gallery-trash' => 'Trash is empty',
         'top-workspace' => 'Personal',
         'top-support' => 'No support conversations',
         'top-logs' => 'No events',

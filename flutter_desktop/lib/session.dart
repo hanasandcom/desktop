@@ -203,13 +203,12 @@ class DesktopSession {
 
   /// A network-free identity used only by capture builds enabled with the
   /// HANASAND_VISUAL_REVIEW dart define. All write methods fail closed.
-  static DesktopSession visualReview() =>
-      DesktopSession._(
-        DeviceIdentity(JsonWebKey.generate('ES256')),
-        'visual-review',
-        'visual-review-only',
-        'personal',
-        visualReview: true);
+  static DesktopSession visualReview() => DesktopSession._(
+      DeviceIdentity(JsonWebKey.generate('ES256')),
+      'visual-review',
+      'visual-review-only',
+      'personal',
+      visualReview: true);
 
   DesktopSession forOrganization(String id) =>
       DesktopSession._(_device, userId, _token, id,
@@ -653,7 +652,9 @@ class DesktopSession {
     if (path == 'logs/errors') return const {'errors': []};
     if (path == 'cases/monitoring') return const {'items': []};
     if (path == 'notes') return const [];
-    if (path == 'albums' || path.startsWith('files/user/')) return const [];
+    if (path == 'albums' ||
+        path == 'files/trash' ||
+        path.startsWith('files/user/')) return const [];
     if (path.startsWith('projects/user/')) return const [];
     if (path == 'organizations/visual-review-org/members') {
       return {

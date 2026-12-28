@@ -187,6 +187,37 @@ void main() {
     expect(session.files, isEmpty);
   });
 
+  testWidgets(
+      'month rows keep the newest below older files and open the selected file after resize',
+      (tester) async {
+    final session = _Session((_) async => [
+          {..._photo(0), 'uploaded_at': '2026-10-27'},
+          {..._photo(1), 'uploaded_at': '2026-09-08'},
+          {..._photo(2), 'uploaded_at': '2026-10-03'},
+        ]);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1340, 900));
+    await tester.pumpWidget(_app(session));
+    await tester.pumpAndSettle();
+    expect(find.text('Upload'), findsOneWidget);
+    expect(find.text('Refresh'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('September 2026')).dy,
+        lessThan(tester.getTopLeft(find.text('October 2026')).dy));
+    Finder tile(int id) => find.byWidgetPredicate(
+        (w) => w is Tooltip && (w.message ?? '').startsWith('Image $id'));
+    expect(tester.getSize(tile(0)).height, 184);
+    expect(tester.getTopLeft(tile(0)).dx - tester.getTopRight(tile(2)).dx,
+        closeTo(12, .01));
+    await tester.binding.setSurfaceSize(const Size(360, 900));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(tile(0)).dy - tester.getBottomLeft(tile(2)).dy,
+        closeTo(12, .01));
+    expect(session.pages.length, 1);
+    await tester.tap(tile(2));
+    await tester.pumpAndSettle();
+    expect(session.files.last, 'files/photo-2');
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('scrolling upward loads older pages without duplicates',
       (tester) async {
     final session = _Session((offset) async =>

@@ -5,7 +5,18 @@ struct GalleryLibraryNativePanel: View {
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
     @State private var search = ""
+    #if DEBUG
+    @State private var collection: String = {
+        for filter in ["recent", "favorites", "images", "videos", "trash"] {
+            if CommandLine.arguments.contains("--hanasand-review-route=gallery-\(filter)") {
+                return filter
+            }
+        }
+        return "all"
+    }()
+    #else
     @State private var collection = "all"
+    #endif
     @State private var selectedMonth = ""
     @State private var albumTimeline: [GalleryAlbumMonth] = []
     @State private var albums: [GalleryAlbum] = []

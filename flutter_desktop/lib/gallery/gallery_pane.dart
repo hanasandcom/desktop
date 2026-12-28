@@ -5,6 +5,7 @@ import '../desktop_icon.dart';
 import '../desktop_style.dart';
 import '../desktop_theme.dart';
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,17 +22,19 @@ import 'gallery_library.dart';
 part 'gallery_toolbar.dart';
 
 class GalleryPane extends StatelessWidget {
-  const GalleryPane({super.key, required this.session});
+  const GalleryPane({super.key, required this.session, this.reviewRoute});
   final DesktopSession session;
+  final String? reviewRoute;
 
   @override
-  Widget build(BuildContext context) =>
-      _LibraryView(key: ObjectKey(session), session: session);
+  Widget build(BuildContext context) => _LibraryView(
+      key: ObjectKey(session), session: session, reviewRoute: reviewRoute);
 }
 
 class _LibraryView extends StatefulWidget {
-  const _LibraryView({super.key, required this.session});
+  const _LibraryView({super.key, required this.session, this.reviewRoute});
   final DesktopSession session;
+  final String? reviewRoute;
 
   @override
   State<_LibraryView> createState() => _LibraryViewState();
@@ -42,6 +45,15 @@ class _LibraryViewState extends State<_LibraryView> {
   final _scroll = ScrollController(keepScrollOffset: false);
   final _input = TextEditingController();
   final _photos = <GalleryPhoto>[];
+  // Rows refer back to the CDN list so preview navigation and edits retain
+  // their original file identity. Only data or column-count changes regroup.
+  final _rows = <({DateTime? month, List<int> indices})>[];
+  int _columns = 0;
+  void _invalidateGrid() {
+    _columns = 0;
+    _rows.clear();
+  }
+
   final _seen = <String>{};
   int _offset = 0;
   int _version = 0, _scope = 0;
@@ -77,6 +89,11 @@ class _LibraryViewState extends State<_LibraryView> {
   @override
   void initState() {
     super.initState();
+    _recent = widget.reviewRoute == 'gallery-recent';
+    _favorites = widget.reviewRoute == 'gallery-favorites';
+    _images = widget.reviewRoute == 'gallery-images';
+    _videos = widget.reviewRoute == 'gallery-videos';
+    _trash = widget.reviewRoute == 'gallery-trash';
     _scroll.addListener(_checkOlder);
   }
 
@@ -172,6 +189,7 @@ class _LibraryViewState extends State<_LibraryView> {
       _search = query;
       _confirm = null;
       _photos.clear();
+      _invalidateGrid();
       _picked.clear();
       _selecting = false;
       _seen.clear();
@@ -210,6 +228,7 @@ class _LibraryViewState extends State<_LibraryView> {
         if (refresh) {
           _confirm = null;
           _photos.clear();
+          _invalidateGrid();
           _seen.clear();
           _preview = null;
         }
@@ -217,6 +236,7 @@ class _LibraryViewState extends State<_LibraryView> {
         for (final photo in page) {
           if (_seen.add(photo.id)) _photos.add(photo);
         }
+        if (_photos.length != oldLength) _invalidateGrid();
         // Offsets refer to the raw CDN page, including overlap on a moving feed.
         _offset = start + page.length;
         _hasMore =
@@ -236,6 +256,7 @@ class _LibraryViewState extends State<_LibraryView> {
           _confirm = null;
           _months = [];
           _photos.clear();
+          _invalidateGrid();
           _seen.clear();
           _preview = null;
           _offset = 0;
@@ -328,13 +349,13 @@ class _LibraryViewState extends State<_LibraryView> {
     final theme = DesktopTheme.of(context);
     final filters = _filters;
     Widget heading(String label) => Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 4),
+        padding: const EdgeInsets.only(top: 14, bottom: 3),
         child: Text(label.toUpperCase(),
             style: TextStyle(
-                fontSize: 11,
+                fontSize: 10,
                 fontWeight: FontWeight.w600,
                 color: theme.textTertiary,
-                letterSpacing: 0.6)));
+                letterSpacing: 0.8)));
     Widget entry(String label, IconData icon, bool selected, VoidCallback open,
         {bool create = false}) {
       final color = selected ? theme.accent : theme.textSecondary;
@@ -440,108 +461,304 @@ class _LibraryViewState extends State<_LibraryView> {
         ],
       );
 
-  Widget _toolbar(bool wide) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(children: [
-          if (!wide) _collectionMenu(),
-          Expanded(
-              child: TextField(
-            controller: _input,
-            maxLength: 120,
-            style: DesktopStyle.label,
-            decoration: DesktopStyle(context)
-                .search(!wide || _trash
-                    ? _collection
-                    : _tr('Search photos', 'Søk i bilder', 'Buscar fotos'))
-                .copyWith(
-                  counterText: '',
-                  suffixIcon: _input.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip:
-                              _tr('Clear search', 'Tøm søk', 'Borrar búsqueda'),
-                          icon: const DesktopIcon(Icons.close, size: 14),
-                          onPressed: () {
-                            _input.clear();
+  Widget _toolbar(bool wide) => LayoutBuilder(builder: (_, bounds) {
+        final theme = DesktopTheme.of(context);
+        final full = wide &&
+            bounds.maxWidth >= 700 &&
+            MediaQuery.textScalerOf(context).scale(13) <= 16;
+        final title = _filters.first.active
+            ? _tr('Library', 'Bibliotek', 'Biblioteca')
+            : _collection;
+        final refresh = _tr('Refresh', 'Oppdater', 'Actualizar');
+        final VoidCallback? reload = _fetching || _writing
+            ? null
+            : () {
+                _loadAlbums();
+                _load(refresh: true);
+              };
+        Widget action(String label, IconData icon, VoidCallback? onPressed) =>
+            TextButton(
+                onPressed: onPressed,
+                style: TextButton.styleFrom(
+                    foregroundColor: theme.text,
+                    backgroundColor: theme.cardRaised,
+                    shape: const StadiumBorder(),
+                    side: BorderSide(
+                        color: theme.divider
+                            .withValues(alpha: theme.divider.a * .8)),
+                    padding: const EdgeInsets.symmetric(horizontal: 13),
+                    minimumSize: const Size(0, 34),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w400)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  DesktopIcon(icon, size: 13),
+                  const SizedBox(width: 9),
+                  Text(label, maxLines: 1)
+                ]));
+        return Container(
+          padding: EdgeInsets.symmetric(
+              horizontal: wide ? 18 : 12, vertical: wide ? 12 : 8),
+          decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: theme.divider))),
+          child: Row(children: [
+            if (wide) ...[
+              Expanded(
+                  child: Text(title,
+                      style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                          color: theme.text),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis)),
+              const SizedBox(width: 10),
+            ],
+            if (!wide) _collectionMenu(),
+            Expanded(
+                flex: 2,
+                child: Align(
+                    alignment: Alignment.centerRight,
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 380),
+                        child: TextField(
+                          controller: _input,
+                          maxLength: 120,
+                          style: DesktopStyle.label,
+                          decoration: DesktopStyle(context)
+                              .search(!wide || _trash
+                                  ? _collection
+                                  : _tr('Search photos', 'Søk i bilder',
+                                      'Buscar fotos'))
+                              .copyWith(
+                                counterText: '',
+                                suffixIcon: _input.text.isEmpty
+                                    ? null
+                                    : IconButton(
+                                        tooltip: _tr('Clear search', 'Tøm søk',
+                                            'Borrar búsqueda'),
+                                        icon: const DesktopIcon(Icons.close,
+                                            size: 14),
+                                        onPressed: () {
+                                          _input.clear();
+                                          setState(() {});
+                                          _applyFilters();
+                                        },
+                                      ),
+                              ),
+                          onChanged: (_) {
                             setState(() {});
-                            _applyFilters();
+                            _debounce?.cancel();
+                            _debounce = Timer(const Duration(milliseconds: 300),
+                                _applyFilters);
                           },
-                        ),
-                ),
-            onChanged: (_) {
-              setState(() {});
-              _debounce?.cancel();
-              _debounce =
-                  Timer(const Duration(milliseconds: 300), _applyFilters);
-            },
-            onSubmitted: (_) => _applyFilters(),
-          )),
-          if (_album != null && (_months.isNotEmpty || _month.isNotEmpty))
-            PopupMenuButton<String>(
-              tooltip: _month.isEmpty
-                  ? _tr('All months', 'Alle måneder', 'Todos los meses')
-                  : _month,
-              initialValue: _month,
-              icon: DesktopIcon(
-                  _month.isEmpty
-                      ? Icons.calendar_today_outlined
-                      : Icons.filter_alt,
-                  size: 16),
-              onSelected: (month) {
-                _month = month;
-                _applyFilters(force: true);
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                    value: '',
-                    child: Text(
-                        _tr('All months', 'Alle måneder', 'Todos los meses'))),
-                for (final month in _months)
+                          onSubmitted: (_) => _applyFilters(),
+                        )))),
+            if (_album != null && (_months.isNotEmpty || _month.isNotEmpty))
+              PopupMenuButton<String>(
+                tooltip: _month.isEmpty
+                    ? _tr('All months', 'Alle måneder', 'Todos los meses')
+                    : _month,
+                initialValue: _month,
+                icon: DesktopIcon(
+                    _month.isEmpty
+                        ? Icons.calendar_today_outlined
+                        : Icons.filter_alt,
+                    size: 16),
+                onSelected: (month) {
+                  _month = month;
+                  _applyFilters(force: true);
+                },
+                itemBuilder: (_) => [
                   PopupMenuItem(
-                      value: month,
-                      child: Text(MaterialLocalizations.of(context)
-                          .formatMonthYear(DateTime.parse('$month-01')))),
-              ],
-            ),
-          _actionsMenu(wide),
-          IconButton(
-            tooltip: _tr('Refresh', 'Oppdater', 'Actualizar'),
-            icon: const DesktopIcon(Icons.refresh, size: 16),
-            onPressed: _fetching || _writing
-                ? null
-                : () {
-                    _loadAlbums();
-                    _load(refresh: true);
-                  },
-          ),
-        ]),
-      );
+                      value: '',
+                      child: Text(_tr(
+                          'All months', 'Alle måneder', 'Todos los meses'))),
+                  for (final month in _months)
+                    PopupMenuItem(
+                        value: month,
+                        child: Text(MaterialLocalizations.of(context)
+                            .formatMonthYear(DateTime.parse('$month-01')))),
+                ],
+              ),
+            if (full && !_trash) ...[
+              const SizedBox(width: 10),
+              action(
+                  _tr('Upload', 'Last opp', 'Subir'),
+                  Icons.vertical_align_top,
+                  _writing ? null : () => _run('upload', _album)),
+            ],
+            if (full) ...[
+              const SizedBox(width: 10),
+              action(
+                  _fetching ? _tr('Loading…', 'Laster…', 'Cargando…') : refresh,
+                  Icons.refresh,
+                  reload),
+            ],
+            _actionsMenu(wide, full),
+            if (!full)
+              IconButton(
+                  tooltip: refresh,
+                  icon: const DesktopIcon(Icons.refresh, size: 16),
+                  onPressed: reload),
+          ]),
+        );
+      });
+
+  Widget _monthRows(double width) {
+    final columns = math.max(1, ((width + 12) / 202).floor());
+    if (_columns != columns) {
+      _invalidateGrid();
+      _columns = columns;
+      final groups = <DateTime?, List<int>>{};
+      for (final (i, photo) in _photos.indexed) {
+        final date = photo.date;
+        final month = date == null ? null : DateTime(date.year, date.month);
+        (groups[month] ??= []).add(i);
+      }
+      final months = groups.keys.whereType<DateTime>().toList()
+        ..sort((a, b) => b.compareTo(a));
+      // The scroll view grows upwards. Emit each month's last row first,
+      // keeping the items inside a row in left-to-right date order.
+      for (final month in [if (groups.containsKey(null)) null, ...months]) {
+        final indices = groups[month]!;
+        indices.sort((a, b) {
+          final order = _photos[a].date?.compareTo(_photos[b].date!) ?? 0;
+          return order != 0 ? order : b.compareTo(a);
+        });
+        for (int start = ((indices.length - 1) ~/ columns) * columns;
+            start >= 0;
+            start -= columns) {
+          _rows.add((
+            month: month,
+            indices: indices.sublist(
+                start, math.min(start + columns, indices.length))
+          ));
+        }
+        _rows.add((month: month, indices: const <int>[]));
+      }
+    }
+    final tileWidth = (width - 12 * (columns - 1)) / columns;
+    return SliverList.builder(
+        itemCount: _rows.length,
+        itemBuilder: (_, i) {
+          final row = _rows[i];
+          if (row.indices.isEmpty) {
+            return Padding(
+                padding: const EdgeInsets.only(top: 22, bottom: 12),
+                child: Text(
+                    row.month == null
+                        ? _tr('Recently added', 'Nylig lagt til',
+                            'Añadidos recientemente')
+                        : MaterialLocalizations.of(context)
+                            .formatMonthYear(row.month!),
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: DesktopTheme.of(context).text)));
+          }
+          return Padding(
+              padding: EdgeInsets.only(
+                  bottom: i == 0 || _rows[i - 1].indices.isEmpty ? 0 : 12),
+              child: Row(children: [
+                for (final (column, index) in row.indices.indexed) ...[
+                  if (column > 0) const SizedBox(width: 12),
+                  SizedBox(
+                      width: tileWidth,
+                      height: 184,
+                      child: ClipRSuperellipse(
+                          borderRadius: BorderRadius.circular(10),
+                          child: _tile(index))),
+                ]
+              ]));
+        });
+  }
+
+  Widget _emptyLibrary() {
+    final theme = DesktopTheme.of(context);
+    final loading = !_initialized || _fetching;
+    final title = loading
+        ? _tr('Loading files', 'Laster filer', 'Cargando archivos')
+        : _album != null
+            ? _tr('No photos in this album', 'Ingen bilder i dette albumet',
+                'No hay fotos en este álbum')
+            : _favorites
+                ? _tr('No favorites yet', 'Ingen favoritter ennå',
+                    'Sin favoritos todavía')
+                : _videos
+                    ? _tr('No videos yet', 'Ingen videoer ennå',
+                        'Sin vídeos todavía')
+                    : _images
+                        ? _tr('No images yet', 'Ingen bilder ennå',
+                            'Sin imágenes todavía')
+                        : _trash
+                            ? _tr('Trash is empty', 'Papirkurven er tom',
+                                'La papelera está vacía')
+                            : _search.isEmpty
+                                ? _tr('No photos yet', 'Ingen bilder',
+                                    'Sin fotos')
+                                : _tr(
+                                    'No matching photos',
+                                    'Ingen bilder funnet',
+                                    'No hay fotos coincidentes');
+    final message = loading
+        ? _tr(
+            'Searching the signed-in account’s private CDN library.',
+            'Søker i kontoens private CDN-bibliotek.',
+            'Buscando en la biblioteca CDN privada de la cuenta.')
+        : _album != null
+            ? _tr(
+                'This album has no photos matching your search.',
+                'Ingen bilder i albumet samsvarer med søket.',
+                'No hay fotos en este álbum que coincidan con tu búsqueda.')
+            : _favorites
+                ? _tr(
+                    'Mark files as favorites to find them here.',
+                    'Merk filer som favoritter for å finne dem her.',
+                    'Marca archivos como favoritos para encontrarlos aquí.')
+                : _trash
+                    ? _tr(
+                        'Deleted files will appear here until they expire.',
+                        'Slettede filer vises her til de utløper.',
+                        'Los archivos eliminados aparecerán aquí hasta que caduquen.')
+                    : _search.isEmpty
+                        ? _tr(
+                            'Upload photos to start your private library.',
+                            'Last opp bilder for å starte ditt private bibliotek.',
+                            'Sube fotos para iniciar tu biblioteca privada.')
+                        : _tr(
+                            'Try another search or choose a different collection.',
+                            'Prøv et annet søk eller velg en annen samling.',
+                            'Prueba otra búsqueda o elige otra colección.');
+    return Align(
+        alignment: Alignment.bottomCenter,
+        child: SingleChildScrollView(
+            primary: false,
+            padding: const EdgeInsets.all(18),
+            child: desktopGroup(
+                context,
+                title,
+                Row(children: [
+                  Container(
+                      width: 38,
+                      height: 38,
+                      decoration: ShapeDecoration(
+                          color: theme.accentSoft,
+                          shape: RoundedSuperellipseBorder(
+                              borderRadius: BorderRadius.circular(14))),
+                      child: DesktopIcon(Icons.inbox_outlined,
+                          size: 16, color: theme.accent)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: Text(message,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: theme.textSecondary)))
+                ]))));
+  }
 
   Widget _grid() {
-    if (_photos.isEmpty) {
-      if (_failed) return _retry();
-      if (!_initialized || _fetching)
-        return const Center(child: CircularProgressIndicator.adaptive());
-      if (_trash)
-        return Center(
-            child: Text(_search.isEmpty
-                ? _tr('Trash is empty', 'Papirkurven er tom',
-                    'La papelera está vacía')
-                : _tr('No matching files', 'Ingen filer funnet',
-                    'No se encontraron archivos')));
-      return Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-        DesktopIcon(Icons.photo_outlined,
-            size: 32, color: DesktopTheme.of(context).textTertiary),
-        const SizedBox(height: 10),
-        Text(_videos
-            ? _tr('No videos', 'Ingen videoer', 'Sin vídeos')
-            : _search.isEmpty && !_favorites && _month.isEmpty
-                ? _tr('No photos', 'Ingen bilder', 'Sin fotos')
-                : _tr('No matching photos', 'Ingen bilder funnet',
-                    'No hay fotos coincidentes'))
-      ]));
-    }
+    if (_photos.isEmpty) return _failed ? _retry() : _emptyLibrary();
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: (_) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -549,35 +766,27 @@ class _LibraryViewState extends State<_LibraryView> {
         });
         return false;
       },
-      child: CustomScrollView(
-        controller: _scroll,
-        reverse: true,
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.all(8),
-            sliver: _trash
-                ? SliverList.builder(
-                    itemCount: _photos.length,
-                    itemBuilder: (_, i) => _trashRow(_photos[i]),
-                  )
-                : SliverGrid.builder(
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 172,
-                      mainAxisSpacing: 4,
-                      crossAxisSpacing: 4,
-                    ),
-                    itemCount: _photos.length,
-                    itemBuilder: (_, i) => _tile(i),
+      child: LayoutBuilder(
+          builder: (_, bounds) => CustomScrollView(
+                controller: _scroll,
+                reverse: true,
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.all(18),
+                    sliver: _trash
+                        ? SliverList.builder(
+                            itemCount: _photos.length,
+                            itemBuilder: (_, i) => _trashRow(_photos[i]),
+                          )
+                        : _monthRows(math.max(0.0, bounds.maxWidth - 36)),
                   ),
-          ),
-          if (_failed)
-            SliverToBoxAdapter(child: _retry())
-          else if (_fetching)
-            const SliverToBoxAdapter(
-                child: LinearProgressIndicator(minHeight: 2)),
-        ],
-      ),
+                  if (_failed)
+                    SliverToBoxAdapter(child: _retry())
+                  else if (_fetching)
+                    const SliverToBoxAdapter(
+                        child: LinearProgressIndicator(minHeight: 2)),
+                ],
+              )),
     );
   }
 
@@ -618,6 +827,7 @@ class _LibraryViewState extends State<_LibraryView> {
         if (updated == null || (_favorites && !updated.favorite)) {
           _preview = null;
           _photos.remove(photo);
+          _invalidateGrid();
           _seen.remove(photo.id);
           _offset--;
           _version++;

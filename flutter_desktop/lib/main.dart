@@ -265,8 +265,8 @@ class _DesktopShellState extends State<DesktopShell> {
           'visual-review-history-$index',
           title,
           pinned: index == 0,
-        )..updatedAt = DateTime.utc(2026, 10, 23)
-            .subtract(Duration(minutes: index));
+        )..updatedAt =
+            DateTime.utc(2026, 10, 23).subtract(Duration(minutes: index));
         thread.lines['visual-review-reply-$index'] = ChatLine(
           'visual-review-reply-$index',
           false,
@@ -838,7 +838,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                       onSubmitted: (query) {
                                         if (query.trim().isEmpty) return;
                                         final matches = Destination.matches(
-                                        Destination.values, query)
+                                            Destination.values, query)
                                           ..remove(Destination.settings);
                                         if (matches.isEmpty) return;
                                         sidebarQuery.clear();
@@ -1129,7 +1129,10 @@ class _DesktopShellState extends State<DesktopShell> {
                                                 previousDestination ??
                                                     Destination.explore)),
                                         Destination.gallery => GalleryPane(
-                                            key: ValueKey(scope), session: s!),
+                                            key: ValueKey(scope),
+                                            session: s!,
+                                            reviewRoute:
+                                                widget.visualReviewRoute),
                                         Destination.workspace => Workspaces(
                                             key: ValueKey(scope),
                                             session: s!,

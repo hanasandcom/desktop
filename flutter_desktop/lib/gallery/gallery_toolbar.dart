@@ -1,7 +1,7 @@
 part of 'gallery_pane.dart';
 
 extension _GalleryToolbar on _LibraryViewState {
-  Widget _actionsMenu(bool wide) {
+  Widget _actionsMenu(bool wide, bool full) {
     final a = _album;
     PopupMenuItem<String> item(String key, IconData icon, String title) =>
         PopupMenuItem(
@@ -14,11 +14,12 @@ extension _GalleryToolbar on _LibraryViewState {
     return PopupMenuButton<String>(
         enabled: !_writing,
         tooltip: _tr('Photo actions', 'Bildevalg', 'Acciones de fotos'),
-        icon: const DesktopIcon(Icons.add, size: 16),
+        icon: const DesktopIcon(Icons.more_horiz, size: 16),
         onSelected: (key) => _run(key, a),
         itemBuilder: (_) => [
-              item('upload', Icons.upload_outlined,
-                  _tr('Upload photos', 'Last opp bilder', 'Subir fotos')),
+              if (!full || _trash)
+                item('upload', Icons.upload_outlined,
+                    _tr('Upload photos', 'Last opp bilder', 'Subir fotos')),
               item(
                   'review',
                   Icons.photo_library_outlined,
