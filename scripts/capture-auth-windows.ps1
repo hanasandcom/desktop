@@ -98,6 +98,10 @@ function Start-Hanasand([string[]]$Arguments = @(), [string]$ReviewRoute = '') {
 }
 
 function Save-Window([System.Diagnostics.Process]$Process, [string]$Name) {
+  # Keep transient hover tooltips and pointer highlights out of the captured
+  # application state. The review window begins at x=40 on the virtual display.
+  [AuthCaptureNative]::SetCursorPos(0, 0) | Out-Null
+  Start-Sleep -Milliseconds 700
   $rect = [AuthCaptureNative+Rect]::new()
   if (![AuthCaptureNative]::GetWindowRect($Process.MainWindowHandle, [ref]$rect)) { throw 'Could not read Hanasand window bounds' }
   $width = $rect.Right - $rect.Left
