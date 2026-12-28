@@ -436,7 +436,9 @@ class _DesktopShellState extends State<DesktopShell> {
                       child: SizedBox(
                           height: 30,
                           child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisAlignment: expanded
+                                  ? MainAxisAlignment.start
+                                  : MainAxisAlignment.center,
                               children: [
                                 if (expanded) const SizedBox(width: 10),
                                 DesktopIcon(item.$1,
@@ -500,33 +502,35 @@ class _DesktopShellState extends State<DesktopShell> {
             row(current),
           if (groups.values.any((group) => group.$2.any(items.contains)))
             (_) => MenuAnchor(
-              menuChildren: [
-                for (final entry in groups.entries)
-                  if (entry.value.$2.any(items.contains))
-                    SubmenuButton(
-                      menuChildren: [
-                        for (final page in entry.value.$2.where(items.contains))
-                          MenuItemButton(
-                            onPressed: () => select(page),
-                            child: Row(children: [
-                              DesktopIcon(labels[page]!.$1,
-                                  size: 16, color: style.textSecondary),
-                              const SizedBox(width: 9),
-                              Text(labels[page]!.$2),
-                            ]),
-                          ),
-                      ],
-                      child: Text(entry.value.$1),
-                    ),
-              ],
-              builder: (context, controller, _) => IconButton(
-                tooltip: context.tr('More', 'Mer', 'Más'),
-                icon: DesktopIcon(Icons.more_horiz,
-                    size: 18, color: style.textSecondary),
-                onPressed: () =>
-                    controller.isOpen ? controller.close() : controller.open(),
-              ),
-            ),
+                  menuChildren: [
+                    for (final entry in groups.entries)
+                      if (entry.value.$2.any(items.contains))
+                        SubmenuButton(
+                          menuChildren: [
+                            for (final page
+                                in entry.value.$2.where(items.contains))
+                              MenuItemButton(
+                                onPressed: () => select(page),
+                                child: Row(children: [
+                                  DesktopIcon(labels[page]!.$1,
+                                      size: 16, color: style.textSecondary),
+                                  const SizedBox(width: 9),
+                                  Text(labels[page]!.$2),
+                                ]),
+                              ),
+                          ],
+                          child: Text(entry.value.$1),
+                        ),
+                  ],
+                  builder: (context, controller, _) => IconButton(
+                    tooltip: context.tr('More', 'Mer', 'Más'),
+                    icon: DesktopIcon(Icons.more_horiz,
+                        size: 18, color: style.textSecondary),
+                    onPressed: () => controller.isOpen
+                        ? controller.close()
+                        : controller.open(),
+                  ),
+                ),
         ];
       }
       return [
@@ -567,23 +571,25 @@ class _DesktopShellState extends State<DesktopShell> {
                                         key: ValueKey(
                                             'sidebar-group-${entry.key}'),
                                         children: [
-                                      Expanded(
-                                          child: Text(entry.value.$1,
-                                              style: DesktopStyle.label.copyWith(
-                                                  fontSize: 12,
-                                                  color: style.textSecondary,
-                                                  fontWeight: FontWeight.w500))),
-                                      DesktopIcon(
-                                          collapsed.contains(entry.key)
-                                              ? Icons.chevron_right
-                                              : Icons.expand_more,
-                                          size: 14,
-                                          style: SymbolStyle.disclosure,
-                                          color: style.textSecondary)
-                                    ]))))))),
+                                          Expanded(
+                                              child: Text(entry.value.$1,
+                                                  style: DesktopStyle.label
+                                                      .copyWith(
+                                                          fontSize: 12,
+                                                          color: style
+                                                              .textSecondary,
+                                                          fontWeight: FontWeight
+                                                              .w500))),
+                                          DesktopIcon(
+                                              collapsed.contains(entry.key)
+                                                  ? Icons.chevron_right
+                                                  : Icons.expand_more,
+                                              size: 14,
+                                              style: SymbolStyle.disclosure,
+                                              color: style.textSecondary)
+                                        ]))))))),
             if (!collapsed.contains(entry.key))
-              for (final page in entry.value.$2.where(items.contains))
-                row(page)
+              for (final page in entry.value.$2.where(items.contains)) row(page)
           ]
       ];
     }

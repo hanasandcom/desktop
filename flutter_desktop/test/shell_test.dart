@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:hanasand_desktop/desktop_sidebar.dart';
 import 'package:hanasand_desktop/desktop_theme.dart';
+import 'package:hanasand_desktop/desktop_icon.dart';
 import 'package:hanasand_desktop/windows_window_chrome.dart';
 import 'package:hanasand_desktop/session.dart';
 import 'package:hanasand_desktop/public/help_pane.dart';
@@ -220,9 +221,7 @@ void main() {
       reason: 'Swift disclosure rows use a compact 25pt height',
     );
     expect(
-      tester
-          .getTopLeft(find.byKey(const ValueKey('sidebar-group-files')))
-          .dx,
+      tester.getTopLeft(find.byKey(const ValueKey('sidebar-group-files'))).dx,
       26,
       reason: 'Swift navigation has 16pt scroll inset plus 10pt row inset',
     );
@@ -267,6 +266,10 @@ void main() {
       expect(find.byTooltip(page), findsOneWidget,
           reason: '$page should remain reachable in the shared sidebar');
       expect(sidebarText(page), findsOneWidget);
+      final icon = find.descendant(
+          of: find.byTooltip(page), matching: find.byType(DesktopIcon));
+      expect(tester.getTopLeft(icon).dx, 26,
+          reason: 'expanded Swift sidebar rows align to the shared 26pt inset');
     }
     await openGroup('Shortcuts');
     await tester.tap(find.byTooltip('Help'));
