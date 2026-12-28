@@ -174,6 +174,15 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
   void initState() {
     super.initState();
     SchedulerBinding.instance.addTimingsCallback(_onTimings);
+    final logPath = widget.logPath;
+    if (logPath != null && logPath.isNotEmpty) {
+      try {
+        File(logPath).writeAsStringSync('VISUAL_SCROLL_PROBE_READY\n',
+            mode: FileMode.append, flush: true);
+      } on FileSystemException catch (error) {
+        stderr.writeln('Could not initialize review scroll timings: $error');
+      }
+    }
   }
 
   @override
@@ -186,23 +195,26 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
   bool _onScrollNotification(ScrollNotification notification) {
     if (notification is ScrollStartNotification ||
         notification is ScrollUpdateNotification) {
-      if (!_recording) {
-        _recording = true;
-        final renderObject = notification.context?.findRenderObject();
-        if (renderObject is RenderBox) {
-          _viewportX = renderObject.localToGlobal(Offset.zero).dx;
-        }
-        _buildUs.clear();
-        _rasterUs.clear();
-        _frameUs.clear();
-      }
-      _idle?.cancel();
-      _idle = Timer(const Duration(milliseconds: 250), _finish);
+      _markScrollActivity(notification.context?.findRenderObject());
     } else if (notification is ScrollEndNotification && _recording) {
       _idle?.cancel();
       _idle = Timer(const Duration(milliseconds: 250), _finish);
     }
     return false;
+  }
+
+  void _markScrollActivity([RenderObject? renderObject]) {
+    if (!_recording) {
+      _recording = true;
+      if (renderObject is RenderBox) {
+        _viewportX = renderObject.localToGlobal(Offset.zero).dx;
+      }
+      _buildUs.clear();
+      _rasterUs.clear();
+      _frameUs.clear();
+    }
+    _idle?.cancel();
+    _idle = Timer(const Duration(milliseconds: 250), _finish);
   }
 
   void _onTimings(List<FrameTiming> timings) {
@@ -249,9 +261,12 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
 
   @override
   Widget build(BuildContext context) =>
-      NotificationListener<ScrollNotification>(
-        onNotification: _onScrollNotification,
-        child: widget.child,
+      Listener(
+        onPointerSignal: (_) => _markScrollActivity(),
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onScrollNotification,
+          child: widget.child,
+        ),
       );
 }
 
