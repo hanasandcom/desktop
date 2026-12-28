@@ -292,7 +292,10 @@ class _LibraryViewState extends State<_LibraryView> {
               ],
               Expanded(
                   child: Column(children: [
-                if (_selecting) _selectionBar() else _toolbar(wide),
+                if (_selecting)
+                  _selectionBar()
+                else
+                  _toolbar(wide, bounds.maxWidth >= 960),
                 if (_progress != null)
                   LinearProgressIndicator(
                       semanticsLabel: _progress, minHeight: 2),
@@ -480,91 +483,149 @@ class _LibraryViewState extends State<_LibraryView> {
         ],
       );
 
-  Widget _toolbar(bool wide) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(children: [
-          if (!wide) _collectionMenu(),
-          if (wide) ...[
-            Flexible(
-                child: Text(_collection,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.w600))),
-            const SizedBox(width: 10)
-          ],
-          Expanded(
-              child: TextField(
-            controller: _input,
-            maxLength: 120,
-            style: DesktopStyle.label,
-            decoration: DesktopStyle(context)
-                .search(!wide || _trash
-                    ? _collection
-                    : _tr('Search photos', 'Søk i bilder', 'Buscar fotos'))
-                .copyWith(
-                  counterText: '',
-                  suffixIcon: _input.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip:
-                              _tr('Clear search', 'Tøm søk', 'Borrar búsqueda'),
-                          icon: const DesktopIcon(Icons.close, size: 14),
-                          onPressed: () {
-                            _input.clear();
-                            setState(() {});
-                            _applyFilters();
-                          },
-                        ),
-                ),
-            onChanged: (_) {
-              setState(() {});
-              _debounce?.cancel();
-              _debounce =
-                  Timer(const Duration(milliseconds: 300), _applyFilters);
-            },
-            onSubmitted: (_) => _applyFilters(),
-          )),
-          if (_album != null && (_months.isNotEmpty || _month.isNotEmpty))
-            PopupMenuButton<String>(
-              tooltip: _month.isEmpty
-                  ? _tr('All months', 'Alle måneder', 'Todos los meses')
-                  : _month,
-              initialValue: _month,
-              icon: DesktopIcon(
-                  _month.isEmpty
-                      ? Icons.calendar_today_outlined
-                      : Icons.filter_alt,
-                  size: 16),
-              onSelected: (month) {
-                _month = month;
-                _applyFilters(force: true);
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                    value: '',
-                    child: Text(
-                        _tr('All months', 'Alle måneder', 'Todos los meses'))),
-                for (final month in _months)
-                  PopupMenuItem(
-                      value: month,
-                      child: Text(MaterialLocalizations.of(context)
-                          .formatMonthYear(DateTime.parse('$month-01')))),
-              ],
-            ),
-          _actionsMenu(),
-          IconButton(
-            tooltip: _tr('Refresh', 'Oppdater', 'Actualizar'),
-            icon: const DesktopIcon(Icons.refresh, size: 16),
-            onPressed: _fetching || _writing
-                ? null
-                : () {
-                    _loadAlbums();
-                    _load(refresh: true);
-                  },
+  Widget _toolbar(bool wide, bool showLabels) {
+    final theme = DesktopTheme.of(context);
+    final refresh = _tr('Refresh', 'Oppdater', 'Actualizar');
+    void reload() {
+      _loadAlbums();
+      _load(refresh: true);
+    }
+
+    final canReload = !_fetching && !_writing;
+    // Swift 249-ActionButton and 375-GalleryLibraryNativePanel.
+    Widget action(String label, IconData icon, VoidCallback? onPressed) =>
+        TextButton(
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.standard,
+            minimumSize: const Size(34, 34),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: 13),
+            shape: const StadiumBorder(),
+            foregroundColor: theme.text,
+            backgroundColor: theme.cardRaised,
+            side: BorderSide(
+                color: theme.divider.withValues(alpha: theme.divider.a * .8)),
           ),
-        ]),
-      );
+          onPressed: onPressed,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            DesktopIcon(icon, size: 13),
+            const SizedBox(width: 9),
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w400,
+                    letterSpacing: 0))
+          ]),
+        );
+    return DecoratedBox(
+        decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: theme.divider))),
+        child: Padding(
+          padding:
+              EdgeInsets.symmetric(horizontal: wide ? 18 : 8, vertical: 12),
+          child: Row(children: [
+            if (!wide) _collectionMenu(),
+            if (wide) ...[
+              Expanded(
+                  child: Text(_collection,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 20, fontWeight: FontWeight.w600))),
+              const SizedBox(width: 10)
+            ],
+            Flexible(
+                flex: wide ? 2 : 1,
+                fit: FlexFit.tight,
+                child: Align(
+                    alignment: Alignment.centerRight,
+                    heightFactor: 1,
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 380),
+                        child: TextField(
+                          controller: _input,
+                          maxLength: 120,
+                          style: DesktopStyle.label,
+                          decoration: DesktopStyle(context)
+                              .search(!wide || _trash
+                                  ? _collection
+                                  : _tr('Search photos', 'Søk i bilder',
+                                      'Buscar fotos'))
+                              .copyWith(
+                                counterText: '',
+                                suffixIcon: _input.text.isEmpty
+                                    ? null
+                                    : IconButton(
+                                        tooltip: _tr('Clear search', 'Tøm søk',
+                                            'Borrar búsqueda'),
+                                        icon: const DesktopIcon(Icons.close,
+                                            size: 14),
+                                        onPressed: () {
+                                          _input.clear();
+                                          setState(() {});
+                                          _applyFilters();
+                                        },
+                                      ),
+                              ),
+                          onChanged: (_) {
+                            setState(() {});
+                            _debounce?.cancel();
+                            _debounce = Timer(const Duration(milliseconds: 300),
+                                _applyFilters);
+                          },
+                          onSubmitted: (_) => _applyFilters(),
+                        )))),
+            if (_album != null && (_months.isNotEmpty || _month.isNotEmpty))
+              PopupMenuButton<String>(
+                tooltip: _month.isEmpty
+                    ? _tr('All months', 'Alle måneder', 'Todos los meses')
+                    : _month,
+                initialValue: _month,
+                icon: DesktopIcon(
+                    _month.isEmpty
+                        ? Icons.calendar_today_outlined
+                        : Icons.filter_alt,
+                    size: 16),
+                onSelected: (month) {
+                  _month = month;
+                  _applyFilters(force: true);
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                      value: '',
+                      child: Text(_tr(
+                          'All months', 'Alle måneder', 'Todos los meses'))),
+                  for (final month in _months)
+                    PopupMenuItem(
+                        value: month,
+                        child: Text(MaterialLocalizations.of(context)
+                            .formatMonthYear(DateTime.parse('$month-01')))),
+                ],
+              ),
+            if (showLabels && !_trash) ...[
+              const SizedBox(width: 10),
+              action(
+                  _tr('Upload', 'Last opp', 'Subir'),
+                  Icons.vertical_align_top,
+                  _writing ? null : () => _run('upload', _album)),
+            ],
+            if (showLabels) ...[
+              const SizedBox(width: 10),
+              action(
+                  _fetching ? _tr('Loading…', 'Laster…', 'Cargando…') : refresh,
+                  Icons.refresh,
+                  canReload ? reload : null),
+            ],
+            _actionsMenu(),
+            if (!showLabels)
+              IconButton(
+                tooltip: refresh,
+                icon: const DesktopIcon(Icons.refresh, size: 16),
+                onPressed: canReload ? reload : null,
+              ),
+          ]),
+        ));
+  }
 
   Widget _grid() {
     if (_photos.isEmpty) {

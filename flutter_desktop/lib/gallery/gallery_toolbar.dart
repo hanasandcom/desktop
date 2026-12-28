@@ -14,11 +14,12 @@ extension _GalleryToolbar on _LibraryViewState {
     return PopupMenuButton<String>(
         enabled: !_writing,
         tooltip: _tr('Photo actions', 'Bildevalg', 'Acciones de fotos'),
-        icon: const DesktopIcon(Icons.add, size: 16),
+        icon: const DesktopIcon(Icons.more_horiz, size: 16),
         onSelected: (key) => _run(key, a),
         itemBuilder: (_) => [
-              item('upload', Icons.upload_outlined,
-                  _tr('Upload photos', 'Last opp bilder', 'Subir fotos')),
+              if (!_trash)
+                item('upload', Icons.vertical_align_top,
+                    _tr('Upload photos', 'Last opp bilder', 'Subir fotos')),
               item(
                   'review',
                   Icons.photo_library_outlined,

@@ -44,14 +44,16 @@ if command == "set" {
     let originX = arguments.count > 3 ? (Int(arguments[3]) ?? 40) : 40
     let originY = arguments.count > 4 ? (Int(arguments[4]) ?? 40) : 40
     let minimumWidth = requestedWidth + originX
-    let minimumHeight = requestedHeight + originY
+    // Allow room for the menu bar and Dock even at the wide viewport.
+    let minimumHeight = requestedHeight + max(originY, 120)
     guard let original = CGDisplayCopyDisplayMode(display) else {
         fputs("Could not read the original Mac display mode\n", stderr)
         exit(1)
     }
     print("\(original.pixelWidth) \(original.pixelHeight) \(Int(original.width)) \(Int(original.height)) \(original.refreshRate)")
     fputs("Mac capture display current: \(Int(original.width))×\(Int(original.height)) logical, \(original.pixelWidth)×\(original.pixelHeight) backing\n", stderr)
-    if original.width >= minimumWidth && original.height >= minimumHeight { exit(0) }
+    fflush(stdout)
+    if original.width >= minimumWidth && original.height >= minimumHeight { print("ready"); exit(0) }
     let candidates = modes.filter { $0.width >= minimumWidth && $0.height >= minimumHeight }
         .sorted { ($0.width * $0.height) < ($1.width * $1.height) }
     guard let target = candidates.first else {
@@ -77,6 +79,12 @@ if command == "set" {
         fputs("Mac capture display did not reach the requested logical size\n", stderr)
         exit(1)
     }
+    // CGDisplaySetDisplayMode can revert when the requesting process exits.
+    // Stay alive only while the owning capture shell is running.
+    let owner = getppid()
+    print("ready")
+    fflush(stdout)
+    while owner > 1 && getppid() == owner { Thread.sleep(forTimeInterval: 0.5) }
 } else if command == "restore", CommandLine.arguments.count == 7,
           let pw = Int(CommandLine.arguments[2]),
           let ph = Int(CommandLine.arguments[3]),
@@ -94,13 +102,18 @@ if command == "set" {
 SWIFT
 swiftc -O -module-cache-path "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/hanasand-capture-clang-module-cache" \
   "${OUT_DIR}/set-capture-display.swift" -o "${DISPLAY_HELPER}"
-ORIGINAL_DISPLAY_MODE="$("${DISPLAY_HELPER}" set "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" "${CAPTURE_ORIGIN_X}" "${CAPTURE_ORIGIN_Y}")"
-read -r ORIGINAL_PIXEL_WIDTH ORIGINAL_PIXEL_HEIGHT ORIGINAL_WIDTH ORIGINAL_HEIGHT ORIGINAL_REFRESH <<<"${ORIGINAL_DISPLAY_MODE}"
+DISPLAY_PID=""
+DISPLAY_STATUS="${OUT_DIR}/display-status.txt"
 
 cleanup_capture_process() {
   if [[ "${CAPTURE_PID}" =~ ^[0-9]+$ ]]; then
     kill "${CAPTURE_PID}" >/dev/null 2>&1 || true
     wait "${CAPTURE_PID}" >/dev/null 2>&1 || true
+  fi
+  if [[ -n "${DISPLAY_PID:-}" ]]; then
+    kill "${DISPLAY_PID}" >/dev/null 2>&1 || true
+    wait "${DISPLAY_PID}" >/dev/null 2>&1 || true
+    DISPLAY_PID=""
   fi
   if [[ "${ORIGINAL_PIXEL_WIDTH:-}" =~ ^[0-9]+$ && "${ORIGINAL_PIXEL_HEIGHT:-}" =~ ^[0-9]+$ && \
         "${ORIGINAL_WIDTH:-}" =~ ^[0-9]+$ && "${ORIGINAL_HEIGHT:-}" =~ ^[0-9]+$ ]]; then
@@ -109,6 +122,16 @@ cleanup_capture_process() {
   fi
 }
 trap cleanup_capture_process EXIT INT TERM
+: >"${DISPLAY_STATUS}"
+"${DISPLAY_HELPER}" set "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" "${CAPTURE_ORIGIN_X}" "${CAPTURE_ORIGIN_Y}" >"${DISPLAY_STATUS}" &
+DISPLAY_PID=$!
+for attempt in $(seq 1 80); do
+  if grep -qx ready "${DISPLAY_STATUS}"; then break; fi
+  if ! kill -0 "${DISPLAY_PID}" 2>/dev/null; then break; fi
+  sleep 0.1
+done
+read -r ORIGINAL_PIXEL_WIDTH ORIGINAL_PIXEL_HEIGHT ORIGINAL_WIDTH ORIGINAL_HEIGHT ORIGINAL_REFRESH <"${DISPLAY_STATUS}"
+grep -qx ready "${DISPLAY_STATUS}" || { echo "Mac display setup failed" >&2; exit 1; }
 
 cat >"${OUT_DIR}/find-window.swift" <<'SWIFT'
 import CoreGraphics
@@ -409,6 +432,7 @@ capture_state() {
     activate_and_size "${pid}"
   done
   [[ "${width:-}" == "${CAPTURE_WIDTH}" && "${height:-}" == "${CAPTURE_HEIGHT}" ]] || {
+    system_profiler SPDisplaysDataType >&2 || true
     echo "${owner} window bounds stayed ${width:-unknown}x${height:-unknown}; expected ${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" >&2
     return 1
   }

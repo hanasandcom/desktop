@@ -185,6 +185,25 @@ void main() {
     expect(session.files, ['files/photo-1?thumbnail']);
   });
 
+  testWidgets(
+      'wide Gallery uses Swift action sizes and refreshes the current library',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1340, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final session = _Session((_) async => [_photo(0)]);
+    await tester.pumpWidget(_app(session));
+    await tester.pumpAndSettle();
+    for (final label in ['Upload', 'Refresh']) {
+      final button = find.widgetWithText(TextButton, label);
+      expect(tester.getSize(button).height, 34);
+    }
+    expect(tester.getSize(find.byType(TextField)).width, 380);
+    await tester.tap(find.text('Refresh'));
+    await tester.pumpAndSettle();
+    expect(session.pages.map((q) => q['offset']), ['0', '0']);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('month groups display chronologically with native tile geometry',
       (tester) async {
     final session = _Session((_) async => [
