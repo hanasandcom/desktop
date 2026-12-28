@@ -559,12 +559,14 @@ class _DesktopShellState extends State<DesktopShell> {
                         child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 1.5),
                             child: SizedBox(
-                                key: ValueKey('sidebar-group-${entry.key}'),
                                 height: 25,
                                 child: Padding(
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 26),
-                                    child: Row(children: [
+                                    child: Row(
+                                        key: ValueKey(
+                                            'sidebar-group-${entry.key}'),
+                                        children: [
                                       Expanded(
                                           child: Text(entry.value.$1,
                                               style: DesktopStyle.label.copyWith(
