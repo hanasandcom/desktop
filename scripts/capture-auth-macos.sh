@@ -201,7 +201,8 @@ window_bounds() {
 
 activate_and_size() {
   local pid="$1"
-  osascript - "$pid" "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" "${CAPTURE_ORIGIN_X}" "${CAPTURE_ORIGIN_Y}" <<'OSA'
+  local actual_bounds=""
+  actual_bounds="$(osascript - "$pid" "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" "${CAPTURE_ORIGIN_X}" "${CAPTURE_ORIGIN_Y}" <<'OSA'
 on run argv
   set targetPID to (item 1 of argv) as integer
   set captureWidth to (item 2 of argv) as integer
@@ -219,11 +220,14 @@ on run argv
       if exists window 1 then
         set position of window 1 to {originX, originY}
         set size of window 1 to {captureWidth, captureHeight}
+        return ((position of window 1) as text) & " " & ((size of window 1) as text)
       end if
     end tell
   end tell
 end run
 OSA
+  )"
+  echo "${actual_bounds:-no accessible window}" >&2
 }
 
 wait_for_visible_text() {
@@ -472,15 +476,8 @@ capture_three_states() {
   local app_bin="$1" owner="$2" out="$3"
   local pid=""
   local log="${out}/application.log"
-  local review_args=()
-  if [[ "${owner}" == "Swift Hanasand" ]]; then
-    # Avoid opening a real account session on the release station or reading
-    # Keychain state. The DEBUG capture build exposes a local signed-out
-    # fixture for deterministic review.
-    review_args=(--signed-out-review)
-  fi
   : >"${log}"
-  launch_app "${app_bin}" "${log}" "${review_args[@]}" || return 1
+  launch_auth_review_app "${app_bin}" "${owner}" "${log}" || return 1
   pid="${CAPTURE_PID}"
   capture_checked "${owner}" "${pid}" "${out}/sign-in.png" "${log}"
   local menu_text=""
@@ -503,7 +500,7 @@ capture_three_states() {
     kill "${pid}" >/dev/null 2>&1 || true
     wait "${pid}" >/dev/null 2>&1 || true
     : >"${log}"
-    launch_app "${app_bin}" "${log}" "${review_args[@]}" || return 1
+    launch_auth_review_app "${app_bin}" "${owner}" "${log}" || return 1
     pid="${CAPTURE_PID}"
   else
     echo "Swift signed-out flow has no language popup; PDF matrix will mark this state not applicable."
@@ -516,7 +513,7 @@ capture_three_states() {
   wait "${pid}" >/dev/null 2>&1 || true
 
   : >"${log}"
-  launch_app "${app_bin}" "${log}" "${review_args[@]}" || return 1
+  launch_auth_review_app "${app_bin}" "${owner}" "${log}" || return 1
   pid="${CAPTURE_PID}"
   activate_auth_button "${pid}" "${owner}" "Create an account"
   sleep 0.8
@@ -525,7 +522,7 @@ capture_three_states() {
   wait "${pid}" >/dev/null 2>&1 || true
 
   : >"${log}"
-  launch_app "${app_bin}" "${log}" "${review_args[@]}" || return 1
+  launch_auth_review_app "${app_bin}" "${owner}" "${log}" || return 1
   pid="${CAPTURE_PID}"
   activate_auth_button "${pid}" "${owner}" "Forgot password?"
   sleep 0.8
@@ -539,6 +536,18 @@ capture_three_states() {
       return 1
     fi
   done
+}
+
+launch_auth_review_app() {
+  local app_bin="$1" owner="$2" log="$3"
+  if [[ "${owner}" == "Swift Hanasand" ]]; then
+    # Avoid opening a real account session on the release station or reading
+    # Keychain state. The DEBUG capture build exposes a local signed-out
+    # fixture for deterministic review.
+    launch_app "${app_bin}" "${log}" --signed-out-review
+  else
+    launch_app "${app_bin}" "${log}"
+  fi
 }
 
 capture_public_route() {
