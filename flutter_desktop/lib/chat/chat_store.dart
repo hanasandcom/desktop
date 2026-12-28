@@ -24,6 +24,7 @@ class ChatStore extends ChangeNotifier {
   final DesktopSession session;
   double visualReviewTargetScrollOffset = 0;
   final historyChanges = ChangeNotifier();
+  final paneChanges = ChangeNotifier();
   final _lineChanges = <String, ValueNotifier<int>>{};
   final _pendingLineNotifications = <String>{};
   ChatThread? _transcriptThread;
@@ -51,8 +52,10 @@ class ChatStore extends ChangeNotifier {
     _transcriptLength = -1;
     _transcriptOrder = null;
     super.notifyListeners();
-    historyChanges.notifyListeners();
+    paneChanges.notifyListeners();
   }
+
+  void notifyHistoryListeners() => historyChanges.notifyListeners();
 
   final powerRequests = PowerRequests();
   bool canRequestPower(String thread, String line, String host, String action) {
@@ -367,7 +370,10 @@ class ChatStore extends ChangeNotifier {
       return false;
     } finally {
       _saving.remove(thread.id);
-      if (!_ended) notifyListeners();
+      if (!_ended) {
+        notifyListeners();
+        notifyHistoryListeners();
+      }
     }
   }
 
@@ -405,7 +411,10 @@ class ChatStore extends ChangeNotifier {
       loadFailed = true;
     } finally {
       loading = false;
-      if (!_ended) notifyListeners();
+      if (!_ended) {
+        notifyListeners();
+        notifyHistoryListeners();
+      }
     }
   }
 
@@ -421,6 +430,7 @@ class ChatStore extends ChangeNotifier {
     _buffers.clear();
     _watchObserver();
     notifyListeners();
+    notifyHistoryListeners();
   }
 
   Future<void> _connect() async {
@@ -712,6 +722,9 @@ class ChatStore extends ChangeNotifier {
       _watchObserver();
     }
     notifyListeners();
+    if (type == 'prompt_complete' || type == 'prompt_error') {
+      notifyHistoryListeners();
+    }
   }
 
   void _updateHistory(ChatJson event) {
@@ -758,6 +771,7 @@ class ChatStore extends ChangeNotifier {
         ..addEntries(ordered.map((t) => MapEntry(t.id, t)));
     }
     notifyListeners();
+    notifyHistoryListeners();
   }
 
   // Keep the latest conversation first within its pin group. Only the
@@ -771,6 +785,7 @@ class ChatStore extends ChangeNotifier {
     threads
       ..clear()
       ..addEntries(others.map((item) => MapEntry(item.id, item)));
+    notifyHistoryListeners();
   }
 
   void _clearSlots() {
@@ -869,6 +884,7 @@ class ChatStore extends ChangeNotifier {
     ++_revision;
     if (!_needed) _disconnect();
     notifyListeners();
+    notifyHistoryListeners();
   }
 
   Future<void> stop() async {

@@ -129,7 +129,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-        listenable: store.historyChanges,
+        listenable: store.paneChanges,
         builder: (context, _) {
           final selected = store.selected;
           final newChat = context.copy('New chat', 'Ny samtale', 'Nuevo chat');

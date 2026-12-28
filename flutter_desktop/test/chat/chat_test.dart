@@ -1383,15 +1383,23 @@ void main() {
         home: Scaffold(body: ChatPane(session: session, autofocus: true))));
     expect(session.sockets.length, 1);
     var sidebarUpdates = 0;
+    var paneUpdates = 0;
     var activeLineUpdates = 0;
     var unrelatedLineUpdates = 0;
     store.historyChanges.addListener(() => sidebarUpdates++);
+    store.paneChanges.addListener(() => paneUpdates++);
     store
         .lineChanges(request['assistantMessageId'] as String)
         .addListener(() => activeLineUpdates++);
     final otherLine = store.selected!.lines.values
         .firstWhere((line) => line.id != request['assistantMessageId']);
     store.lineChanges(otherLine.id).addListener(() => unrelatedLineUpdates++);
+    final sidebarBeforeGeneralUpdate = sidebarUpdates;
+    store.notifyListeners();
+    expect(paneUpdates, 1,
+        reason: 'general chat state still updates the active pane');
+    expect(sidebarUpdates, sidebarBeforeGeneralUpdate,
+        reason: 'general chat state does not rebuild the history sidebar');
     final lineOrderBeforeStream = store.transcriptLines(store.selected);
     final sidebarBeforeTool = sidebarUpdates;
     final lineBeforeTool = activeLineUpdates;

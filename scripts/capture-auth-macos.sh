@@ -9,12 +9,64 @@ mkdir -p "${OUT_DIR}/swift" "${OUT_DIR}/flutter-macos"
 WINDOW_ID_HELPER="${OUT_DIR}/find-window"
 CLICK_POINT_HELPER="${OUT_DIR}/click-point"
 OCR_HELPER="${OUT_DIR}/read-screen-text"
+DISPLAY_HELPER="${OUT_DIR}/set-capture-display"
 CAPTURE_PID=""
+ORIGINAL_DISPLAY_MODE=""
+mkdir -p "${OUT_DIR}/clang-module-cache"
+
+cat >"${OUT_DIR}/set-capture-display.swift" <<'SWIFT'
+import CoreGraphics
+import Foundation
+
+let display = CGMainDisplayID()
+let modes = CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode] ?? []
+let command = CommandLine.arguments.dropFirst().first ?? "set"
+if command == "set" {
+    guard let original = CGDisplayCopyDisplayMode(display) else {
+        fputs("Could not read the original Mac display mode\n", stderr)
+        exit(1)
+    }
+    print("\(original.pixelWidth) \(original.pixelHeight) \(Int(original.width)) \(Int(original.height)) \(original.refreshRate)")
+    if original.width >= 1100 && original.height >= 800 { exit(0) }
+    let candidates = modes.filter { $0.width >= 1100 && $0.height >= 800 }
+        .sorted { ($0.width * $0.height) < ($1.width * $1.height) }
+    guard let target = candidates.first else {
+        fputs("Mac runner has no display mode at least 1100x800 points\n", stderr)
+        exit(1)
+    }
+    guard CGDisplaySetDisplayMode(display, target, nil) == .success else {
+        fputs("Could not select a large Mac display mode\n", stderr)
+        exit(1)
+    }
+} else if command == "restore", CommandLine.arguments.count == 7,
+          let pw = Int(CommandLine.arguments[2]),
+          let ph = Int(CommandLine.arguments[3]),
+          let w = Int(CommandLine.arguments[4]),
+          let h = Int(CommandLine.arguments[5]),
+          let refresh = Double(CommandLine.arguments[6]) {
+    if let original = modes.first(where: {
+        $0.pixelWidth == pw && $0.pixelHeight == ph &&
+        Int($0.width) == w && Int($0.height) == h &&
+        abs($0.refreshRate - refresh) < 1
+    }) {
+        _ = CGDisplaySetDisplayMode(display, original, nil)
+    }
+}
+SWIFT
+swiftc -O -module-cache-path "${OUT_DIR}/clang-module-cache" \
+  "${OUT_DIR}/set-capture-display.swift" -o "${DISPLAY_HELPER}"
+ORIGINAL_DISPLAY_MODE="$("${DISPLAY_HELPER}" set)"
+read -r ORIGINAL_PIXEL_WIDTH ORIGINAL_PIXEL_HEIGHT ORIGINAL_WIDTH ORIGINAL_HEIGHT ORIGINAL_REFRESH <<<"${ORIGINAL_DISPLAY_MODE}"
 
 cleanup_capture_process() {
   if [[ "${CAPTURE_PID}" =~ ^[0-9]+$ ]]; then
     kill "${CAPTURE_PID}" >/dev/null 2>&1 || true
     wait "${CAPTURE_PID}" >/dev/null 2>&1 || true
+  fi
+  if [[ "${ORIGINAL_PIXEL_WIDTH:-}" =~ ^[0-9]+$ && "${ORIGINAL_PIXEL_HEIGHT:-}" =~ ^[0-9]+$ && \
+        "${ORIGINAL_WIDTH:-}" =~ ^[0-9]+$ && "${ORIGINAL_HEIGHT:-}" =~ ^[0-9]+$ ]]; then
+    "${DISPLAY_HELPER}" restore "${ORIGINAL_PIXEL_WIDTH}" "${ORIGINAL_PIXEL_HEIGHT}" \
+      "${ORIGINAL_WIDTH}" "${ORIGINAL_HEIGHT}" "${ORIGINAL_REFRESH:-0}" >/dev/null 2>&1 || true
   fi
 }
 trap cleanup_capture_process EXIT INT TERM
@@ -267,6 +319,12 @@ capture_state() {
       rm -f "${path}" "${capture_error}"
       if screencapture -x -o -l"${id}" "${path}" 2>"${capture_error}" && [[ -s "${path}" ]]; then
         rm -f "${capture_error}"
+        local dimensions=""
+        dimensions="$(sips -g pixelWidth -g pixelHeight "${path}" | awk '/pixelWidth/ {w=$2} /pixelHeight/ {h=$2} END {print w, h}')"
+        if [[ "${dimensions}" != "1080 752" ]]; then
+          echo "${owner} capture size was ${dimensions:-unknown}; expected 1080x752" >&2
+          return 1
+        fi
         return 0
       fi
     fi
