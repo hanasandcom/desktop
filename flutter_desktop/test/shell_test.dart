@@ -187,7 +187,7 @@ void main() {
   testWidgets('public destinations use the shared grouped signed-out sidebar',
       (tester) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1080, 752);
+    tester.view.physicalSize = const Size(1080, 1200);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({});
@@ -209,13 +209,6 @@ void main() {
     final sidebar = find.byType(DesktopSidebar);
     Finder sidebarText(String label) =>
         find.descendant(of: sidebar, matching: find.text(label));
-    final sidebarScroll =
-        find.descendant(of: sidebar, matching: find.byType(Scrollable)).first;
-    Future<void> revealSidebarLabel(String label) async {
-      await tester.scrollUntilVisible(sidebarText(label), 90,
-          scrollable: sidebarScroll);
-      await tester.pumpAndSettle();
-    }
     for (final label in [
       'Chat',
       'Mail',
@@ -227,8 +220,6 @@ void main() {
       expect(sidebarText(label), findsOneWidget,
           reason: 'Swift keeps $label in the primary sidebar while signed out');
     }
-    await revealSidebarLabel('Tools');
-    await revealSidebarLabel('IDE');
     final toolsGroup = find.byKey(const ValueKey('sidebar-group-tools'));
     expect(toolsGroup, findsOneWidget);
     expect(
@@ -237,11 +228,9 @@ void main() {
       reason: 'Swift places IDE inside the Tools disclosure group',
     );
     for (final group in ['Tools', 'Files', 'Servers', 'Shortcuts']) {
-      await revealSidebarLabel(group);
       expect(sidebarText(group), findsOneWidget,
           reason: '$group should remain in the shared Swift sidebar');
     }
-    await revealSidebarLabel('Files');
     expect(
       tester.getSize(find.byKey(const ValueKey('sidebar-group-files'))).height,
       25,
@@ -284,15 +273,12 @@ void main() {
     // shared sidebar and page header mounted while switching destinations.
     Future<void> openGroup(String group) async {
       final label = find.descendant(of: sidebar, matching: find.text(group));
-      await tester.scrollUntilVisible(label, 90, scrollable: sidebarScroll);
-      await tester.pumpAndSettle();
       await tester.tap(label);
       await tester.pumpAndSettle();
     }
 
     await openGroup('Files');
     for (final page in ['Shared album', 'File preview']) {
-      await revealSidebarLabel(page);
       await tester.tap(find.byTooltip(page));
       await tester.pumpAndSettle();
       if (page == 'Shared album') {
@@ -317,18 +303,15 @@ void main() {
           reason: 'expanded Swift sidebar rows align to the shared 26pt inset');
     }
     await openGroup('Shortcuts');
-    await revealSidebarLabel('Help');
     await tester.tap(find.byTooltip('Help'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Help'), findsOneWidget);
     expect(sidebarText('Help'), findsOneWidget);
     await openGroup('Servers');
-    await revealSidebarLabel('Service status');
     await tester.tap(find.byTooltip('Service status'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Service status'), findsOneWidget);
     expect(sidebarText('Service status'), findsOneWidget);
-    await revealSidebarLabel('Chat');
     await tester.tap(find.byTooltip('Chat'));
     await tester.pumpAndSettle();
     expect(find.byType(DesktopShell), findsNothing,
@@ -423,6 +406,10 @@ void main() {
 
   testWidgets('public page header uses the globe for language choices',
       (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1080, 1200);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(DesktopApp(await SharedPreferences.getInstance()));
     await tester.pumpAndSettle();
@@ -437,20 +424,10 @@ void main() {
     }
     await tester.tap(find.text('Norsk'));
     await tester.pumpAndSettle();
-    final sidebarScroll = find.descendant(
-            of: find.byType(DesktopSidebar),
-            matching: find.byType(Scrollable))
-        .first;
-    await tester.scrollUntilVisible(find.text('Filer'), 90,
-        scrollable: sidebarScroll);
-    await tester.pumpAndSettle();
     expect(find.text('Filer'), findsOneWidget);
     expect(find.text('Delt album'), findsNothing,
         reason: 'public routes stay in the collapsed Files category');
     await tester.tap(find.text('Filer'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Delt album'), 90,
-        scrollable: sidebarScroll);
     await tester.pumpAndSettle();
     expect(find.text('Delt album'), findsOneWidget);
     expect(find.byType(DesktopSidebar), findsOneWidget,
@@ -715,6 +692,10 @@ void main() {
 
   testWidgets('Language and theme update the shell without signing in',
       (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1080, 1200);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(DesktopApp(prefs));
@@ -741,19 +722,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Ver herramientas públicas'));
     await tester.pumpAndSettle();
-    final sidebarScroll = find.descendant(
-            of: find.byType(DesktopSidebar),
-            matching: find.byType(Scrollable))
-        .first;
-    await tester.scrollUntilVisible(find.text('Archivos'), 90,
-        scrollable: sidebarScroll);
-    await tester.pumpAndSettle();
     expect(find.text('Archivos'), findsOneWidget);
     expect(find.text('Servidores'), findsOneWidget);
     await tester.tap(find.text('Archivos'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Álbum compartido'), 90,
-        scrollable: sidebarScroll);
     await tester.pumpAndSettle();
     expect(find.text('Álbum compartido'), findsOneWidget,
         reason: 'localized public routes remain inside their Swift category');
