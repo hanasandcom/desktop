@@ -55,6 +55,10 @@ The following decisions are from the Hanasand App reviewer. Pass names refer to 
 
 The signed Mac Keychain failure remains unconfirmed on a real mailbox. Tests inject transient Keychain failures, check stale refresh suppression and exercise recovery. The Flutter session client completed sign-in, organization and VM reads and logout against isolated staging through a test transport with in-memory key storage. The disposable account had no organizations or machines and was removed after logout. It did not exercise the operating system credential stores or Mail. User sessions are excluded from these tests.
 
+## Current partial native capture evidence
+
+At commit `b8f64e154263a93b1bb2d4f941081dd82b25c051`, the CI capture matrix produced 1080×752 native-window artifacts for Linux and Windows in run `52203116310` (Linux artifact digest `sha256:7b4937abf19b1f828a6f052b9d89fb741bcc28a9151caddce2ac8c9937a8a11b`; Windows artifact digest `sha256:19ab4bcff5fc28d2a86b50d15973707181e5ddf3e2b577b3a52fa19ec838c763`). The 13 captured states are listed in each artifact manifest. Both include signed-out auth, Shared album, File preview, Help, Service status, VM inventory at two scroll positions, and Chat VM targets at two scroll positions. These artifacts are partial Flutter captures; they are not Swift side-by-side comparisons, do not cover all routes or states, and do not establish scroll-frame performance. macOS capture run `52203116310` was still queued when recorded. Native Linux run `52203116293` and Windows run `52203116350` were green; macOS native run `52203116420` was queued. No full comparison PDF has been assembled.
+
 ## Baseline issues for verification
 
 1. **Lost work.** `Lib/DesktopAgentModel+Navigation.swift` clears note selection, content and title on Back. Verify discard handling with an unsaved edit. Keep drafts isolated between accounts and organizations. A brief focus loss must preserve drafts.
