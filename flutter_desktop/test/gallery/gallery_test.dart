@@ -54,6 +54,43 @@ Widget _app(_Session session, {String lang = 'en'}) => MaterialApp(
     );
 
 void main() {
+  testWidgets('Library separates upload order from image and video filters',
+      (t) async {
+    final session = _Session((_) async => []);
+    await t.pumpWidget(_app(session));
+    await t.pumpAndSettle();
+    expect(find.text('All photos'), findsOneWidget);
+    expect(session.pages.single.containsKey('media'), isFalse);
+    for (final label in ['Recent', 'Images', 'Videos', 'All photos']) {
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+      final query = session.pages.last;
+      expect(query['sort'], label == 'Recent' ? 'uploaded' : null);
+      expect(query['media'], {'Images': 'images', 'Videos': 'videos'}[label]);
+    }
+    expect(session.pages.length, 5);
+  });
+  test('mixed library keeps video type and recent upload dates', () async {
+    final session = _Session((_) async => [
+          _photo(1),
+          {
+            ..._photo(2),
+            'type': 'video/mp4',
+            'uploaded_at': '2026-04-12',
+            'photo_taken_at': '2024-05-10'
+          }
+        ]);
+    final page =
+        await GalleryLibrary(session).page(0, '', mixed: true, recent: true);
+    expect(page.photos.map((e) => e.image), [true, false]);
+    expect(page.photos.last.date?.year, 2026);
+    final invalid = _Session((_) async => [
+          {..._photo(1), 'type': 'application/pdf'}
+        ]);
+    await expectLater(GalleryLibrary(invalid).page(0, '', mixed: true),
+        throwsFormatException);
+  });
+
   test(
       'video filter is explicit and only accepts video rows for the current account',
       () async {

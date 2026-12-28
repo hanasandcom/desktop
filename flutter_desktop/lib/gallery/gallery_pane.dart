@@ -48,7 +48,7 @@ class _LibraryViewState extends State<_LibraryView> {
   bool _hasMore = true;
   bool _fetching = false;
   bool _failed = false;
-  bool _favorites = false, _videos = false;
+  bool _favorites = false, _videos = false, _recent = false, _images = false;
   bool _trash = false, _writing = false, _albumError = false;
   GalleryPhoto? _confirm;
   GalleryAlbum? _album;
@@ -147,11 +147,15 @@ class _LibraryViewState extends State<_LibraryView> {
       {GalleryAlbum? album,
       bool favorites = false,
       bool trash = false,
+      bool recent = false,
+      bool images = false,
       bool videos = false}) {
     _input.clear();
     _album = album;
     _favorites = favorites;
     _videos = videos;
+    _recent = recent;
+    _images = images;
     _trash = trash;
     _months = [];
     _month = '';
@@ -194,6 +198,8 @@ class _LibraryViewState extends State<_LibraryView> {
       final result = await _library.page(start, _search,
           favorites: _favorites,
           videos: _videos,
+          recent: _recent,
+          mixed: !_images && !_videos && !_trash && _album == null,
           trash: _trash,
           album: _album,
           month: _month);
@@ -252,7 +258,7 @@ class _LibraryViewState extends State<_LibraryView> {
             final wide = bounds.maxWidth >= 680;
             return Row(children: [
               if (wide) ...[
-                SizedBox(width: 184, child: _sidebar()),
+                SizedBox(width: 220, child: _sidebar()),
                 const VerticalDivider(width: 1)
               ],
               Expanded(
@@ -271,64 +277,126 @@ class _LibraryViewState extends State<_LibraryView> {
     ]);
   }
 
+  List<({String label, IconData icon, VoidCallback open, bool active})>
+      get _filters => [
+            (
+              label: _tr('All photos', 'Alle bilder', 'Todas las fotos'),
+              icon: Icons.grid_view,
+              open: () => _open(),
+              active: _album == null &&
+                  !_trash &&
+                  !_favorites &&
+                  !_images &&
+                  !_videos &&
+                  !_recent
+            ),
+            (
+              label: _tr('Recent', 'Nylige', 'Recientes'),
+              icon: Icons.schedule,
+              open: () => _open(recent: true),
+              active: _recent
+            ),
+            (
+              label: _tr('Favorites', 'Favoritter', 'Favoritos'),
+              icon: Icons.favorite_border,
+              open: () => _open(favorites: true),
+              active: _favorites
+            ),
+            (
+              label: _tr('Images', 'Bilder', 'Imágenes'),
+              icon: Icons.image_outlined,
+              open: () => _open(images: true),
+              active: _images
+            ),
+            (
+              label: _tr('Videos', 'Videoer', 'Vídeos'),
+              icon: Icons.videocam_outlined,
+              open: () => _open(videos: true),
+              active: _videos
+            ),
+            (
+              label: _tr('Trash', 'Papirkurv', 'Papelera'),
+              icon: Icons.delete_outline,
+              open: () => _open(trash: true),
+              active: _trash
+            ),
+          ];
   String get _collection =>
-      _album?.name ??
-      (_trash
-          ? _tr('Trash', 'Papirkurv', 'Papelera')
-          : _favorites
-              ? _tr('Favorites', 'Favoritter', 'Favoritos')
-              : _videos
-                  ? _tr('Videos', 'Videoer', 'Vídeos')
-                  : _tr('Photos', 'Bilder', 'Fotos'));
+      _album?.name ?? _filters.firstWhere((f) => f.active).label;
 
   Widget _sidebar() {
-    Widget entry(
-            String label, IconData icon, bool selected, VoidCallback open) =>
-        ListTile(
-            dense: true,
-            selected: selected,
-            leading: DesktopIcon(icon, size: 16),
-            minLeadingWidth: 20,
-            horizontalTitleGap: 8,
-            title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            onTap: open);
-    return ListView.builder(
+    final theme = DesktopTheme.of(context);
+    final filters = _filters;
+    Widget heading(String label) => Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 4),
+        child: Text(label.toUpperCase(),
+            style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: theme.textTertiary,
+                letterSpacing: 0.6)));
+    Widget entry(String label, IconData icon, bool selected, VoidCallback open,
+        {bool create = false}) {
+      final color = selected ? theme.accent : theme.textSecondary;
+      return Semantics(
+          selected: selected,
+          button: true,
+          child: Material(
+              color: selected ? theme.accentSoft : theme.cardRaised,
+              borderRadius: BorderRadius.circular(8),
+              child: InkWell(
+                  onTap: create && _writing ? null : open,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                      constraints: BoxConstraints(minHeight: create ? 34 : 29),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 7),
+                      child: Row(
+                          mainAxisAlignment: create
+                              ? MainAxisAlignment.center
+                              : MainAxisAlignment.start,
+                          children: [
+                            DesktopIcon(icon, size: 13, color: color),
+                            const SizedBox(width: 8),
+                            Flexible(
+                                child: Text(label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: selected || create
+                                            ? FontWeight.w500
+                                            : FontWeight.w400,
+                                        color: color)))
+                          ])))));
+    }
+
+    final rows = <Widget>[
+      heading(_tr('Library', 'Bibliotek', 'Biblioteca')),
+      for (final f in filters.take(2)) entry(f.label, f.icon, f.active, f.open),
+      heading(_tr('Collections', 'Samlinger', 'Colecciones')),
+      for (final f in filters.skip(2)) entry(f.label, f.icon, f.active, f.open),
+      heading(_tr('Albums', 'Album', 'Álbumes')),
+    ];
+    return ListView.separated(
         primary: false,
-        padding: EdgeInsets.zero,
-        itemCount: 5 + _albums.length + (_albumError ? 1 : 0),
+        padding: const EdgeInsets.all(14),
+        separatorBuilder: (_, __) => const SizedBox(height: 6),
+        itemCount: rows.length + _albums.length + 1 + (_albumError ? 1 : 0),
         itemBuilder: (_, i) {
-          if (i == 0)
-            return entry(
-                _tr('Photos', 'Bilder', 'Fotos'),
-                Icons.photo_library_outlined,
-                !_trash && !_videos && !_favorites && _album == null,
-                () => _open());
-          if (i == 1)
-            return entry(_tr('Videos', 'Videoer', 'Vídeos'),
-                Icons.videocam_outlined, _videos, () => _open(videos: true));
-          if (i == 2)
-            return entry(
-                _tr('Favorites', 'Favoritter', 'Favoritos'),
-                Icons.favorite_border,
-                _favorites,
-                () => _open(favorites: true));
-          if (i == 3)
-            return entry(_tr('Trash', 'Papirkurv', 'Papelera'),
-                Icons.delete_outline, _trash, () => _open(trash: true));
-          if (i == 4)
-            return _albums.isEmpty && !_albumError
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
-                    child: Text(_tr('Albums', 'Album', 'Álbumes'),
-                        style: Theme.of(context).textTheme.labelSmall));
-          if (i - 5 >= _albums.length)
+          if (i < rows.length) return rows[i];
+          final index = i - rows.length;
+          if (index == _albums.length)
+            return entry(_tr('New album', 'Nytt album', 'Nuevo álbum'),
+                Icons.add, false, () => _run('new', null),
+                create: true);
+          if (index > _albums.length)
             return entry(
                 _tr('Retry albums', 'Last album på nytt', 'Reintentar álbumes'),
                 Icons.refresh,
                 false,
                 _loadAlbums);
-          final album = _albums[i - 5];
+          final album = _albums[index];
           return entry(
               album.name,
               album.pinned
@@ -353,18 +421,14 @@ class _LibraryViewState extends State<_LibraryView> {
             if (_albums.contains(i)) _open(album: i);
             return;
           }
-          _open(favorites: i == -2, trash: i == -3, videos: i == -5);
+          if (i is int) _filters[i].open();
         },
         itemBuilder: (_) => [
-          PopupMenuItem(
-              value: -1, child: Text(_tr('Photos', 'Bilder', 'Fotos'))),
-          PopupMenuItem(
-              value: -5, child: Text(_tr('Videos', 'Videoer', 'Vídeos'))),
-          PopupMenuItem(
-              value: -2,
-              child: Text(_tr('Favorites', 'Favoritter', 'Favoritos'))),
-          PopupMenuItem(
-              value: -3, child: Text(_tr('Trash', 'Papirkurv', 'Papelera'))),
+          for (final (index, filter) in _filters.indexed)
+            CheckedPopupMenuItem(
+                value: index,
+                checked: filter.active,
+                child: Text(filter.label)),
           if (_albumError)
             PopupMenuItem(
                 value: -4,
@@ -439,7 +503,7 @@ class _LibraryViewState extends State<_LibraryView> {
                           .formatMonthYear(DateTime.parse('$month-01')))),
               ],
             ),
-          _actionsMenu(),
+          _actionsMenu(wide),
           IconButton(
             tooltip: _tr('Refresh', 'Oppdater', 'Actualizar'),
             icon: const DesktopIcon(Icons.refresh, size: 16),

@@ -59,11 +59,15 @@ class GalleryPhoto {
 
   static GalleryPhoto decode(Object? raw, String owner) => _decode(raw, owner);
   static GalleryPhoto _decode(Object? raw, String owner,
-      {bool shared = false, bool trash = false, bool videos = false}) {
+      {bool shared = false,
+      bool trash = false,
+      bool videos = false,
+      bool mixed = false,
+      bool recent = false}) {
     if (raw is! Map ||
         raw['type'] is! String ||
         (!trash &&
-            (videos
+            (videos || (mixed && !_types.contains(raw["type"]))
                 ? !CdnPreview.media.contains(raw['type']) ||
                     !(raw['type'] as String).startsWith('video/')
                 : !_types.contains(raw['type']))) ||
@@ -82,9 +86,11 @@ class GalleryPhoto {
       name is String ? name.trim() : '',
       trash
           ? date('deleted_at', 'deletedAt')
-          : date('photo_taken_at', 'photoTakenAt') ??
-              date('source_modified_at', 'sourceModifiedAt') ??
-              date('uploaded_at', 'uploadedAt'),
+          : recent
+              ? date('uploaded_at', 'uploadedAt')
+              : date('photo_taken_at', 'photoTakenAt') ??
+                  date('source_modified_at', 'sourceModifiedAt') ??
+                  date('uploaded_at', 'uploadedAt'),
       raw['owner'] == owner && raw['is_favorite'] == true,
       !trash && raw['owner'] == owner,
       trash,
@@ -115,11 +121,15 @@ class GalleryLibrary {
       int offset, String search,
       {bool favorites = false,
       bool videos = false,
+      bool mixed = false,
+      bool recent = false,
       bool trash = false,
       GalleryAlbum? album,
       String month = ''}) async {
     final owner = session.userId;
-    if (videos && (trash || favorites) ||
+    if ((recent && !mixed) ||
+        (mixed && (album != null || trash || videos)) ||
+        videos && (trash || favorites) ||
         offset < 0 ||
         offset > 1000000 ||
         owner.isEmpty ||
@@ -140,7 +150,8 @@ class GalleryLibrary {
       'limit': '$pageSize',
       'offset': '$offset',
       'search': search.trim(),
-      if (!trash) 'media': videos ? 'videos' : 'images',
+      if (recent) 'sort': 'uploaded',
+      if (!trash && !mixed) 'media': videos ? 'videos' : 'images',
       if (favorites) 'favorites': 'true',
       if (month.isNotEmpty) 'month': month,
     });
@@ -172,7 +183,11 @@ class GalleryLibrary {
     final photos = [
       for (final row in items)
         GalleryPhoto._decode(row, owner,
-            shared: album != null, trash: trash, videos: videos)
+            shared: album != null,
+            trash: trash,
+            videos: videos,
+            mixed: mixed,
+            recent: recent)
     ];
     return (
       photos: photos,
@@ -193,7 +208,7 @@ class GalleryLibrary {
         result['id'] != photo.id ||
         result['favorite'] != next) throw const FormatException();
     return GalleryPhoto._(photo.id, photo.name, photo.date, next, true, false,
-        true, photo._account, photo.addedBy);
+        photo.image, photo._account, photo.addedBy);
   }
 
   Future<void> restore(GalleryPhoto photo) async {

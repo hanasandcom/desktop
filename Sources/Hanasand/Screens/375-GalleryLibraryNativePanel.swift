@@ -16,6 +16,9 @@ struct GalleryLibraryNativePanel: View {
     @State private var deleteAlbumTarget: GalleryAlbum?
     @State private var shareAlbumTarget: GalleryAlbum?
     @State private var albumError = ""
+    #if DEBUG
+    private static let scrollProbe = CommandLine.arguments.contains("--profile-library-scroll")
+    #endif
     private typealias Month = (key: String, title: String, items: [GalleryLibraryItem])
     @State private var libraryItems: [GalleryLibraryItem] = []
     @State private var groupedFiles: [Month] = []
@@ -24,6 +27,9 @@ struct GalleryLibraryNativePanel: View {
         nonmutating set {
             libraryItems = newValue
             groupedFiles = Self.months(newValue, recent: recentOnly)
+            #if DEBUG
+            if Self.scrollProbe { print("Gallery regroup", newValue.count) }
+            #endif
         }
     }
     @State private var offset = 0
@@ -43,6 +49,17 @@ struct GalleryLibraryNativePanel: View {
     @State private var galleryContentHeight: CGFloat = 0
     @State private var galleryViewportHeight: CGFloat = 0
     @State private var hoveredAlbumID: String?
+
+    private func recordOffset(_ newOffset: CGFloat) {
+        let oldOffset = position.offset
+        position.offset = newOffset
+        #if DEBUG
+        if model.isVisualFixture && Self.scrollProbe { print("Gallery offset", newOffset) }
+        #endif
+        updateJumpButtons()
+        guard oldOffset < 0, newOffset > oldOffset, newOffset >= -100 else { return }
+        loadMore()
+    }
 
     private func updateJumpButtons() {
         let distance = galleryContentHeight - galleryViewportHeight - max(0, -position.offset)
@@ -211,11 +228,6 @@ struct GalleryLibraryNativePanel: View {
                         ScrollViewReader { galleryProxy in
                           ZStack(alignment: .bottomTrailing) {
                             ScrollView(.vertical) {
-                            Color.clear.frame(height: 0)
-                                .background(GeometryReader { geometry in
-                                    Color.clear.preference(key: GalleryScrollOffsetPreferenceKey.self,
-                                                           value: geometry.frame(in: .named("galleryScroll")).minY)
-                                })
                             LazyVStack(alignment: .leading, spacing: 14) {
                                 Color.clear.frame(height: 1).id("gallery-oldest-anchor")
                                 if hasMore && !loadingMore && galleryContentHeight <= galleryViewportHeight {
@@ -262,11 +274,14 @@ struct GalleryLibraryNativePanel: View {
                             .frame(maxWidth: .infinity, alignment: .topLeading)
                             .background(GeometryReader { geometry in
                                 Color.clear.preference(key: GalleryContentHeightPreferenceKey.self, value: geometry.size.height)
+                                    .preference(key: GalleryScrollOffsetPreferenceKey.self,
+                                                value: geometry.frame(in: .named("galleryScroll")).minY)
                             })
                             }
                             .defaultScrollAnchor(.bottom)
                             .id(files.isEmpty)
                             .coordinateSpace(name: "galleryScroll")
+                            .modifier(GalleryOffsetObserver(update: recordOffset))
                             .background(GeometryReader { geometry in
                                 Color.clear.preference(key: GalleryViewportHeightPreferenceKey.self, value: geometry.size.height)
                             })
@@ -286,13 +301,6 @@ struct GalleryLibraryNativePanel: View {
                             .padding(16)
                           }
                           .frame(maxWidth: .infinity, maxHeight: .infinity)
-                          .onPreferenceChange(GalleryScrollOffsetPreferenceKey.self) { newOffset in
-                            let oldOffset = position.offset
-                            position.offset = newOffset
-                            updateJumpButtons()
-                            guard oldOffset < 0, newOffset > oldOffset, newOffset >= -100 else { return }
-                            loadMore()
-                          }
                           .onPreferenceChange(GalleryContentHeightPreferenceKey.self) { galleryContentHeight = $0; updateJumpButtons() }
                           .onPreferenceChange(GalleryViewportHeightPreferenceKey.self) { galleryViewportHeight = $0; updateJumpButtons() }
                         }
@@ -356,6 +364,19 @@ struct GalleryLibraryNativePanel: View {
             albumTimeline = []
         }
         .task(id: queryKey) {
+            #if DEBUG
+            if model.isVisualFixture && Self.scrollProbe {
+                NSApp.setActivationPolicy(.regular)
+                NSApp.activate(ignoringOtherApps: true)
+                // Exercise real grouping and grid layout without issuing CDN requests.
+                files = (0..<240).map { index in
+                    GalleryLibraryItem(id: "fixture-\(index)", name: "Document \(index)",
+                                       type: "application/pdf", isFavorite: false,
+                                       uploadedAt: String(format: "2026-%02d-%02dT09:00:00Z", index / 20 + 1, index % 20 + 1))
+                }
+                return
+            }
+            #endif
             guard !model.isVisualFixture else { return }
             sessionRevision += 1
             let request = UUID()
@@ -939,6 +960,20 @@ private struct GalleryLibraryPreviewIdentity: Equatable {
     let fileID: String
     let session: GalleryAlbumSessionIdentity
     let attempt: Int
+}
+
+private struct GalleryOffsetObserver: ViewModifier {
+    let update: (CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.onScrollGeometryChange(for: CGFloat.self) {
+                -($0.contentOffset.y + $0.contentInsets.top)
+            } action: { _, offset in update(offset) }
+        } else {
+            content.onPreferenceChange(GalleryScrollOffsetPreferenceKey.self, perform: update)
+        }
+    }
 }
 
 private struct GalleryScrollOffsetPreferenceKey: PreferenceKey {

@@ -1,7 +1,7 @@
 part of 'gallery_pane.dart';
 
 extension _GalleryToolbar on _LibraryViewState {
-  Widget _actionsMenu() {
+  Widget _actionsMenu(bool wide) {
     final a = _album;
     PopupMenuItem<String> item(String key, IconData icon, String title) =>
         PopupMenuItem(
@@ -24,8 +24,9 @@ extension _GalleryToolbar on _LibraryViewState {
                   Icons.photo_library_outlined,
                   _tr('Review local photos', 'Se lokale bilder',
                       'Revisar fotos locales')),
-              item('new', Icons.create_new_folder_outlined,
-                  _tr('New album', 'Nytt album', 'Nuevo álbum')),
+              if (!wide)
+                item('new', Icons.create_new_folder_outlined,
+                    _tr('New album', 'Nytt album', 'Nuevo álbum')),
               if (a == null &&
                   !_trash &&
                   _photos.isNotEmpty &&

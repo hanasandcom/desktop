@@ -17,6 +17,7 @@ final moduleSymbols = <IconData, String>{
   // 442-PublicArticleNativePanel
   Icons.book_outlined: 'book.closed',
   Icons.article_outlined: 'doc.richtext',
+  Icons.grid_view: 'square.grid.2x2',
   Icons.schedule: 'clock',
   Icons.videocam_outlined: 'video',
   Icons.videocam: 'video.fill',

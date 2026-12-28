@@ -60,7 +60,8 @@ stop_app() {
 profile_target() {
   local label="$1" route="$2" x="$3" y="$4" direction="$5"
   local log="$OUT/$label.log" before="$OUT/$label-before.png" after="$OUT/$label-after.png"
-  HANASAND_REVIEW_ROUTE="$route" "$APP" "--hanasand-review-route=$route" >"$log" 2>&1 &
+  : >"$log"
+  HANASAND_REVIEW_ROUTE="$route" "$APP" "--hanasand-review-route=$route" >>"$log" 2>&1 &
   APP_PID="$!"
   for _ in $(seq 1 100); do
     WINDOW_ID="$(wmctrl -lp | awk 'tolower($0) ~ /hanasand/ {print $1; exit}')"
@@ -79,7 +80,7 @@ profile_target() {
     xdotool click "$direction"
     sleep 0.025
   done
-  sleep 0.4
+  sleep 1.2
   printf 'SCROLL_END target=%s route=%s\n' "$label" "$route" >>"$log"
   import -window "$WINDOW_ID" "$after"
   local changed
