@@ -83,17 +83,17 @@ String? resolveVisualReviewScrollLog(List<String> executableArguments) {
   return null;
 }
 
-Future<void> main() async {
+Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
   await DesktopIcon.prepare();
   final visualReviewRoute = resolveVisualReviewRoute(
     enabled: _visualReviewBuild,
     environment: Platform.environment,
-    executableArguments: Platform.executableArguments,
+    executableArguments: arguments,
   );
   final visualReviewScrollLog = _visualReviewBuild
       ? (Platform.environment['HANASAND_REVIEW_SCROLL_LOG'] ??
-          resolveVisualReviewScrollLog(Platform.executableArguments))
+          resolveVisualReviewScrollLog(arguments))
       : null;
   runApp(DesktopApp(await SharedPreferences.getInstance(),
       visualReviewRoute: visualReviewRoute,

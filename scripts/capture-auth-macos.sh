@@ -466,8 +466,10 @@ launch_app() {
   if [[ "${app_bin}" == *.app/Contents/MacOS/* ]]; then
     local bundle="${app_bin%%.app/Contents/MacOS/*}.app" bundle_id="" app_pid=""
     local -a scroll_log_args=()
+    local scroll_log_path=""
     if [[ "${review_route}" == "sidebar-wheel" || "${review_route}" == "top-help" ]]; then
-      scroll_log_args+=("--hanasand-review-scroll-log=${out}/${review_route}-scroll-timings.log")
+      scroll_log_path="${out}/${review_route}-scroll-timings.log"
+      scroll_log_args+=("--hanasand-review-scroll-log=${scroll_log_path}")
     fi
     if ! bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
       "${bundle}/Contents/Info.plist" 2>>"${log}")"; then
@@ -480,7 +482,8 @@ launch_app() {
     # compare a resizable app window at the same logical size as the Swift
     # reference, so disable that launch behavior in this capture-only process.
     shift 2
-    if ! HANASAND_REVIEW_ROUTE="${review_route}" /usr/bin/open -na "${bundle}" --args --windowed \
+    if ! HANASAND_REVIEW_ROUTE="${review_route}" HANASAND_REVIEW_SCROLL_LOG="${scroll_log_path}" \
+      /usr/bin/open -na "${bundle}" --args --windowed \
       "--hanasand-review-window-size=${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" "$@" "${scroll_log_args[@]}" >>"${log}" 2>&1; then
       echo "LaunchServices could not open ${bundle}" >&2
       cat "${log}" >&2

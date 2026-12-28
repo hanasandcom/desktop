@@ -49,11 +49,9 @@ start_app() {
   done
   local app_log="${OUT}/${review_route:-signed-out}-application.log"
   local scroll_log="${OUT}/${review_route}-scroll-timings.log"
-  local -a app_args=("$@")
-  if [[ "${review_route}" == "sidebar-wheel" || "${review_route}" == "top-help" ]]; then
-    app_args+=("--hanasand-review-scroll-log=${scroll_log}")
-  fi
-  HANASAND_REVIEW_ROUTE="${review_route}" "${APP}" "${app_args[@]}" >"${app_log}" 2>&1 &
+  HANASAND_REVIEW_ROUTE="${review_route}" \
+    HANASAND_REVIEW_SCROLL_LOG="${scroll_log}" \
+    "${APP}" "$@" >"${app_log}" 2>&1 &
   APP_PID="$!"
   for _ in $(seq 1 100); do
     WINDOW_ID="$(wmctrl -lp | awk 'tolower($0) ~ /hanasand/ {print $1; exit}')"

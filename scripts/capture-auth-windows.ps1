@@ -92,6 +92,7 @@ function Restore-CaptureDisplay([AuthCaptureNative+DevMode]$Mode) {
 
 function Start-Hanasand([string[]]$Arguments = @(), [string]$ReviewRoute = '') {
   $previousRoute = [Environment]::GetEnvironmentVariable('HANASAND_REVIEW_ROUTE', 'Process')
+  $previousScrollLog = [Environment]::GetEnvironmentVariable('HANASAND_REVIEW_SCROLL_LOG', 'Process')
   [Environment]::SetEnvironmentVariable('HANASAND_REVIEW_ROUTE', $ReviewRoute, 'Process')
   try {
     $startParameters = @{
@@ -106,6 +107,7 @@ function Start-Hanasand([string[]]$Arguments = @(), [string]$ReviewRoute = '') {
       $timings = Join-Path $OutputDirectory "$ReviewRoute-scroll-timings.log"
       Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
       Remove-Item -LiteralPath $timings -Force -ErrorAction SilentlyContinue
+      [Environment]::SetEnvironmentVariable('HANASAND_REVIEW_SCROLL_LOG', $timings, 'Process')
       $Arguments += "--hanasand-review-scroll-log=`"$timings`""
       $startParameters.ArgumentList = $Arguments
       $startParameters.RedirectStandardOutput = $stdout
@@ -114,6 +116,7 @@ function Start-Hanasand([string[]]$Arguments = @(), [string]$ReviewRoute = '') {
     $p = Start-Process @startParameters
   } finally {
     [Environment]::SetEnvironmentVariable('HANASAND_REVIEW_ROUTE', $previousRoute, 'Process')
+    [Environment]::SetEnvironmentVariable('HANASAND_REVIEW_SCROLL_LOG', $previousScrollLog, 'Process')
   }
   $deadline = [DateTime]::UtcNow.AddSeconds(35)
   do {
