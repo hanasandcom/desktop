@@ -1603,4 +1603,19 @@ void main() {
     expect(session.sockets.last.sent, isEmpty);
     await tester.pumpWidget(const SizedBox());
   });
+
+  test('chat history preview cache reuses rows and invalidates changed text',
+      () {
+    var computations = 0;
+    final cache = ChatHistoryPreviewCache(onCompute: () => computations++);
+    final line = ChatLine('line', false, '**A short answer**', 'now');
+
+    expect(cache.preview(line), 'A short answer');
+    expect(cache.preview(line), 'A short answer');
+    expect(computations, 1);
+
+    line.content = '**An updated answer**';
+    expect(cache.preview(line), 'An updated answer');
+    expect(computations, 2);
+  });
 }

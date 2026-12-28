@@ -1,5 +1,47 @@
 part of 'chat_pane.dart';
 
+class ChatHistoryPreviewCache {
+  ChatHistoryPreviewCache({this.onCompute});
+
+  final void Function()? onCompute;
+  final _entries = Expando<_HistoryPreviewEntry>();
+
+  String preview(ChatLine line) {
+    final cached = _entries[line];
+    if (cached != null && identical(cached.source, line.content)) {
+      return cached.preview;
+    }
+    final value = _compute(line);
+    onCompute?.call();
+    _entries[line] = _HistoryPreviewEntry(line.content, value);
+    return value;
+  }
+
+  String _compute(ChatLine line) {
+    final snippet = String.fromCharCodes(line.content.runes.take(512));
+    if (line.user) return snippet.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final lines = snippet.split('\n').map((s) => s.trim()).where((s) =>
+        s.isNotEmpty &&
+        !s.startsWith('```') &&
+        !s.startsWith('|') &&
+        !RegExp(r'^[-:| ]+$').hasMatch(s));
+    final first =
+        lines.firstOrNull ?? snippet.split('\n').first.replaceAll('|', ' ');
+    return first
+        .replaceAll(RegExp(r'\*\*|__|`|^#+ '), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+}
+
+final chatHistoryPreviewCache = ChatHistoryPreviewCache();
+
+class _HistoryPreviewEntry {
+  const _HistoryPreviewEntry(this.source, this.preview);
+  final String source;
+  final String preview;
+}
+
 class _HistoryRow extends StatefulWidget {
   const _HistoryRow(
       {super.key,
@@ -58,27 +100,13 @@ class _HistoryRowState extends State<_HistoryRow> {
     super.dispose();
   }
 
-  String _preview(ChatLine line) {
-    final snippet = String.fromCharCodes(line.content.runes.take(512));
-    if (line.user) return snippet.trim().replaceAll(RegExp(r'\s+'), ' ');
-    final lines = snippet.split('\n').map((s) => s.trim()).where((s) =>
-        s.isNotEmpty &&
-        !s.startsWith('```') &&
-        !s.startsWith('|') &&
-        !RegExp(r'^[-:| ]+$').hasMatch(s));
-    return (lines.firstOrNull ?? snippet.split('\n').first.replaceAll('|', ' '))
-        .replaceAll(RegExp(r'\*\*|__|`|^#+ '), '')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-  }
-
   @override
   Widget build(BuildContext context) {
     final thread = widget.thread;
     final recent = thread.lines.values.lastOrNull;
     final preview = recent == null || recent.failed || recent.pending
         ? ''
-        : _preview(recent);
+        : chatHistoryPreviewCache.preview(recent);
     final colors = Theme.of(context).colorScheme;
     final label =
         context.copy('Chat actions', 'Samtalevalg', 'Acciones del chat');
