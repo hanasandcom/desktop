@@ -221,7 +221,10 @@ class _DesktopShellState extends State<DesktopShell> {
       if (browsingPublicPages) {
         session = null;
       } else {
-        final reviewSession = DesktopSession.visualReview();
+        final reviewSession = DesktopSession.visualReview(
+          skipChatReload: const {'top-chat', 'chat-history-scrolled'}
+              .contains(widget.visualReviewRoute),
+        );
         session = switch (reviewPage) {
           Destination.logs => reviewSession.forOrganization(logsOrganization),
           Destination.team ||

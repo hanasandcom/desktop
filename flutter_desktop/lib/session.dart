@@ -195,24 +195,30 @@ class DesktopSession {
   final String _token;
   final String organization;
   final bool _visualReview;
+  final bool _skipVisualReviewChatReload;
   DesktopSession._(this._device, this.userId, this._token, this.organization,
-      {bool visualReview = false})
-      : _visualReview = visualReview;
+      {bool visualReview = false, bool skipVisualReviewChatReload = false})
+      : _visualReview = visualReview,
+        _skipVisualReviewChatReload = skipVisualReviewChatReload;
 
   bool get isVisualReview => _visualReview;
+  bool get skipVisualReviewChatReload => _skipVisualReviewChatReload;
 
   /// A network-free identity used only by capture builds enabled with the
   /// HANASAND_VISUAL_REVIEW dart define. All write methods fail closed.
-  static DesktopSession visualReview() => DesktopSession._(
-      DeviceIdentity(JsonWebKey.generate('ES256')),
-      'visual-review',
-      'visual-review-only',
-      'personal',
-      visualReview: true);
+  static DesktopSession visualReview({bool skipChatReload = false}) =>
+      DesktopSession._(
+        DeviceIdentity(JsonWebKey.generate('ES256')),
+        'visual-review',
+        'visual-review-only',
+        'personal',
+        visualReview: true,
+        skipVisualReviewChatReload: skipChatReload);
 
   DesktopSession forOrganization(String id) =>
       DesktopSession._(_device, userId, _token, id,
-          visualReview: _visualReview);
+          visualReview: _visualReview,
+          skipVisualReviewChatReload: _skipVisualReviewChatReload);
 
   static Future<DesktopSession> login(String username, String password) async {
     final name = username.trim();

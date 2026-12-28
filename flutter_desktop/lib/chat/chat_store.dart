@@ -294,7 +294,7 @@ class ChatStore extends ChangeNotifier {
         if (!_needed) return;
         if (!session.isVisualReview) _connect();
         _watchObserver();
-        if (pending == null) reload();
+        if (pending == null && !session.skipVisualReviewChatReload) reload();
       });
     }
   }
