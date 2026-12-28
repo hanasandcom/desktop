@@ -242,7 +242,7 @@ class _ChatHistoryState extends State<ChatHistory> {
     return ListView.builder(
         // A small prefetch margin keeps long chat histories responsive on
         // desktop pointers without laying out many hidden preview rows.
-        cacheExtent: 96,
+        scrollCacheExtent: ScrollCacheExtent.pixels(96),
         itemCount: items.length,
         itemBuilder: (context, index) {
           final thread = items[index];
