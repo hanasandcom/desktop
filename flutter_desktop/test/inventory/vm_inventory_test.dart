@@ -3,7 +3,47 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hanasand_desktop/inventory/vm_inventory.dart';
 import 'package:hanasand_desktop/inventory/machine.dart';
 
+import 'package:hanasand_desktop/inventory/vm_console.dart';
+import 'package:hanasand_desktop/desktop_theme.dart';
+
 void main() {
+  testWidgets('compact VM cards preserve the console, power and menu controls',
+      (t) async {
+    await t.binding.setSurfaceSize(const Size(360, 700));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(MaterialApp(
+      theme: DesktopTheme.palettes['Obsidian']!.data,
+      home: Scaffold(
+          body: VmInventory(
+        load: () async => [
+          {
+            'name': 'node-with-a-long-name',
+            'status': 'running',
+            'can_manage': true,
+            'owner': 'owner-with-a-long-name',
+            'organization_name': 'a long organization',
+            'limits_cpu': '8',
+            'limits_memory': '16 GiB'
+          }
+        ],
+        get: (path) async => [],
+        post: (path, body) async => throw StateError('Unexpected write'),
+        console: ConsoleTransport(
+            (_, __) async => throw StateError('Unexpected open'),
+            (_) async => throw StateError('Unexpected ticket')),
+      )),
+    ));
+    await t.pumpAndSettle();
+    final console = find.byTooltip('Open node-with-a-long-name console');
+    final power = find.byTooltip('Stop node-with-a-long-name');
+    final more = find.byTooltip('More actions for node-with-a-long-name');
+    expect(t.getCenter(console).dy, t.getCenter(power).dy);
+    expect(t.getCenter(power).dy, t.getCenter(more).dy);
+    expect(t.getCenter(power).dx - t.getCenter(console).dx, 40);
+    expect(find.text('8 CPU'), findsOneWidget);
+    expect(find.text('16 GiB'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
   final data = [
     {
       'name': 'id1',
@@ -79,6 +119,12 @@ void main() {
     expect(find.text('Node 00'), findsOneWidget);
     expect(find.text('Node 04'), findsOneWidget);
     expect(find.text('Node 05'), findsNothing);
+    final cards = find.byType(ExpansionTile);
+    expect(
+        tester.getTopLeft(cards.at(1)).dy - tester.getTopLeft(cards.first).dy,
+        90);
+    expect(tester.getCenter(find.byTooltip('Start Node 00')).dy,
+        closeTo(tester.getCenter(cards.first).dy, 0.5));
     expect(find.text('1 CPU'), findsNWidgets(5));
     expect(find.text('1GB'), findsNWidgets(5));
     expect(find.byTooltip('Start Node 00'), findsOneWidget);

@@ -59,8 +59,14 @@ const _scrollFrameMetrics =
     bool.fromEnvironment('HANASAND_SCROLL_FRAME_METRICS');
 final palettes = DesktopTheme.palettes;
 
+// Only the isolated timing process sets this. Regular captures must retain
+// the same default group expansion as interactive app launches.
+final _scrollProbe = _visualReviewBuild && _scrollFrameMetrics
+    ? Platform.environment['HANASAND_SCROLL_PROBE']
+    : null;
+
 void _startScrollFrameMetrics() {
-  if (!_scrollFrameMetrics) return;
+  if (_scrollProbe == null) return;
   SchedulerBinding.instance.addTimingsCallback((frames) {
     for (final frame in frames) {
       stdout.writeln(
@@ -129,8 +135,21 @@ class _DesktopAppState extends State<DesktopApp> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Hanasand',
-      builder: (context, child) =>
-          WindowsWindowChrome(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) {
+        final shell =
+            WindowsWindowChrome(child: child ?? const SizedBox.shrink());
+        if (_scrollProbe == null) return shell;
+        return NotificationListener<ScrollUpdateNotification>(
+          onNotification: (event) {
+            if (event.metrics.axis == Axis.vertical) {
+              stdout.writeln('SCROLL_POSITION pixels=${event.metrics.pixels} '
+                  'delta=${event.scrollDelta ?? 0} depth=${event.depth}');
+            }
+            return false;
+          },
+          child: shell,
+        );
+      },
       locale: Locale(language),
       supportedLocales: languages.keys.map((code) => Locale(code)),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -280,6 +299,10 @@ class _DesktopShellState extends State<DesktopShell> {
     }
     for (final group in _groups.entries) {
       if (group.value.contains(current)) collapsed.remove(group.key);
+    }
+    if (_scrollProbe == 'navigation-sidebar' &&
+        widget.visualReviewRoute == 'top-mail') {
+      collapsed.clear();
     }
     stopListeningForCapture = listenForGlobalCapture(context, () => session);
   }

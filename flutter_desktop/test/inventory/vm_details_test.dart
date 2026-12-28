@@ -57,7 +57,13 @@ void main() {
     await t.pumpWidget(MaterialApp(
         home: Scaffold(
             body: VmInventory(
-                load: () async => [machine],
+                load: () async => [
+                      {
+                        ...machine,
+                        'organization_name': 'Workspace A',
+                        'owner': 'Owner A'
+                      }
+                    ],
                 get: (path) async {
                   calls.add(path);
                   return switch (path) {
@@ -84,6 +90,8 @@ void main() {
                 }))));
     await t.pumpAndSettle();
     expect(calls, ['vm/metrics']);
+    expect(find.text('Workspace A'), findsOneWidget);
+    expect(find.text('Owner A'), findsOneWidget);
     expect(find.textContaining('CPU 3.4%  ·  RAM 3.4/8 GB'), findsOneWidget);
     Future<void> tap(String name) async {
       await t.tap(find.text(name));

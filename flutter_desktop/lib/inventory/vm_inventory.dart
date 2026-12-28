@@ -457,86 +457,94 @@ class _VmInventoryState extends State<VmInventory> {
                               child: SizedBox(
                                 width: double.infinity,
                                 height: listHeight,
-                                child: Scrollbar(
-                                  controller: vmScroll,
-                                  thumbVisibility: rows.length > 5,
-                                  child: ListView.builder(
-                                    controller: vmScroll,
-                                    scrollCacheExtent:
-                                        ScrollCacheExtent.pixels(270),
-                                    padding: const EdgeInsets.only(right: 12),
-                                    itemCount: rows.length,
-                                    itemBuilder: (context, i) {
-                                      final vm = rows[i];
-                                      return _MachineRow(
-                                        key: ValueKey((
-                                          vm.id,
-                                          widget.targetRequest,
-                                        )),
-                                        machine: vm,
-                                        expand: widget.targetRequest > 0 &&
-                                            vm.id == widget.targetID,
-                                        resume: widget.userId != null &&
-                                                vm.owner == widget.userId &&
-                                                vm.organizationId ==
-                                                    (widget.organization ==
-                                                                'personal' ||
-                                                            widget.organization
-                                                                .isEmpty
+                                child: ScrollConfiguration(
+                                    behavior: ScrollConfiguration.of(context)
+                                        .copyWith(scrollbars: false),
+                                    child: Scrollbar(
+                                      controller: vmScroll,
+                                      thumbVisibility: rows.length > 5,
+                                      child: ListView.builder(
+                                        controller: vmScroll,
+                                        scrollCacheExtent:
+                                            ScrollCacheExtent.pixels(270),
+                                        padding:
+                                            const EdgeInsets.only(right: 12),
+                                        itemCount: rows.length,
+                                        itemBuilder: (context, i) {
+                                          final vm = rows[i];
+                                          return _MachineRow(
+                                            key: ValueKey((
+                                              vm.id,
+                                              widget.targetRequest,
+                                            )),
+                                            machine: vm,
+                                            expand: widget.targetRequest > 0 &&
+                                                vm.id == widget.targetID,
+                                            resume: widget.userId != null &&
+                                                    vm.owner == widget.userId &&
+                                                    vm.organizationId ==
+                                                        (widget.organization ==
+                                                                    'personal' ||
+                                                                widget
+                                                                    .organization
+                                                                    .isEmpty
+                                                            ? null
+                                                            : widget
+                                                                .organization) &&
+                                                    widget.post != null &&
+                                                    widget.authorizeCreation !=
+                                                        null &&
+                                                    !sending &&
+                                                    !busy
+                                                ? create
+                                                : null,
+                                            sample: latest[vm.id],
+                                            services: widget.services,
+                                            console: widget.console,
+                                            openConsole:
+                                                widget.console != null &&
+                                                        widget.get != null &&
+                                                        vm.canAccess
+                                                    ? () => openConsole(vm)
+                                                    : null,
+                                            post: widget.post,
+                                            put: widget.put,
+                                            read: widget.get,
+                                            generation: generation,
+                                            checkbox: selectable.contains(vm)
+                                                ? Checkbox(
+                                                    semanticLabel: context.tr(
+                                                      'Select ${vm.name}',
+                                                      'Velg ${vm.name}',
+                                                      'Seleccionar ${vm.name}',
+                                                    ),
+                                                    value: selected
+                                                        .contains(vm.id),
+                                                    onChanged: sending
                                                         ? null
-                                                        : widget
-                                                            .organization) &&
-                                                widget.post != null &&
-                                                widget.authorizeCreation !=
-                                                    null &&
-                                                !sending &&
-                                                !busy
-                                            ? create
-                                            : null,
-                                        sample: latest[vm.id],
-                                        services: widget.services,
-                                        console: widget.console,
-                                        openConsole: widget.console != null &&
-                                                widget.get != null &&
-                                                vm.canAccess
-                                            ? () => openConsole(vm)
-                                            : null,
-                                        post: widget.post,
-                                        put: widget.put,
-                                        read: widget.get,
-                                        generation: generation,
-                                        checkbox: selectable.contains(vm)
-                                            ? Checkbox(
-                                                semanticLabel: context.tr(
-                                                  'Select ${vm.name}',
-                                                  'Velg ${vm.name}',
-                                                  'Seleccionar ${vm.name}',
-                                                ),
-                                                value: selected.contains(vm.id),
-                                                onChanged: sending
-                                                    ? null
-                                                    : (v) => setState(() {
-                                                          if (v == true) {
-                                                            selected.add(vm.id);
-                                                          } else {
-                                                            selected
-                                                                .remove(vm.id);
-                                                          }
-                                                        }),
-                                              )
-                                            : null,
-                                        actions: chosen.isEmpty
-                                            ? vm.actions
-                                                .where(available)
-                                                .toList()
-                                            : const [],
-                                        act: sending || busy
-                                            ? null
-                                            : (action) => act([vm], action),
-                                      );
-                                    },
-                                  ),
-                                ),
+                                                        : (v) => setState(() {
+                                                              if (v == true) {
+                                                                selected
+                                                                    .add(vm.id);
+                                                              } else {
+                                                                selected.remove(
+                                                                    vm.id);
+                                                              }
+                                                            }),
+                                                  )
+                                                : null,
+                                            actions: chosen.isEmpty
+                                                ? vm.actions
+                                                    .where(available)
+                                                    .toList()
+                                                : const [],
+                                            act: sending || busy
+                                                ? null
+                                                : (action) => act([vm], action),
+                                          );
+                                        },
+                                      ),
+                                    )),
                               ),
                             );
                           },
@@ -621,169 +629,175 @@ class _MachineRow extends StatelessWidget {
           icon: DesktopIcon(icon,
               size: 16, style: SymbolStyle.resultTargetControl),
         );
+    final shape = RoundedRectangleBorder(
+      side: BorderSide(color: palette.surfaceBorderSoft),
+      borderRadius: BorderRadius.circular(18),
+    );
+    final usage = sample?.label(context) ?? '';
+    final badges = [
+      if (m.cpu.isNotEmpty) _ResourceBadge('${m.cpu} CPU', Icons.memory),
+      if (m.memory.isNotEmpty) _ResourceBadge(m.memory, Icons.sd_storage),
+    ];
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Container(
-        decoration: BoxDecoration(
-          color: palette.surface,
-          border: Border.all(color: palette.surfaceBorderSoft),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: ExpansionTile(
-          initiallyExpanded: expand,
-          tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-          backgroundColor: Colors.transparent,
-          collapsedBackgroundColor: Colors.transparent,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14)),
-          ),
-          collapsedShape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14)),
-          ),
-          leading: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (checkbox != null) checkbox!,
-              Tooltip(
-                message: m.status,
-                child: DesktopIcon(
-                  Icons.circle,
-                  size: 9,
-                  color: color,
-                  semanticLabel: m.status,
-                ),
-              ),
-            ],
-          ),
-          title: Row(
-            children: [
-              Flexible(
-                child: Text(
-                  m.name,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: palette.text,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (m.cpu.isNotEmpty) ...[
-                const SizedBox(width: 7),
-                _ResourceBadge('${m.cpu} CPU'),
-              ],
-              if (m.memory.isNotEmpty) ...[
-                const SizedBox(width: 7),
-                _ResourceBadge(m.memory),
-              ],
-            ],
-          ),
-          subtitle: Row(
-            children: [
-              Expanded(
-                child: _MachineMeta(
-                  machine: m,
-                  sample: sample,
-                  color: palette.textMuted,
-                ),
-              ),
-              if (openConsole != null)
-                circleAction(
-                  tooltip: context.tr(
-                    'Open ${m.name} console',
-                    'Åpne konsollen til ${m.name}',
-                    'Abrir consola de ${m.name}',
-                  ),
-                  icon: Icons.terminal,
-                  foreground: palette.textMuted,
-                  onPressed:
-                      m.state == MachineFilter.running ? openConsole : null,
-                ),
-              if (powerAction != null)
-                circleAction(
-                  tooltip: context.tr(
-                    '$powerEnglish ${m.name}',
-                    '$powerNorwegian ${m.name}',
-                    '$powerSpanish ${m.name}',
-                  ),
-                  icon: powerAction == 'Start'
-                      ? Icons.play_arrow_outlined
-                      : Icons.stop_outlined,
-                  foreground: powerAction == 'Start'
-                      ? palette.success
-                      : palette.textMuted,
-                  onPressed: act == null ? null : () => act!(powerAction),
-                ),
-              if (moreActions.isNotEmpty)
-                PopupMenuButton<String>(
-                  enabled: act != null,
-                  tooltip: context.tr(
-                    'More actions for ${m.name}',
-                    'Flere handlinger for ${m.name}',
-                    'Más acciones para ${m.name}',
-                  ),
-                  style: IconButton.styleFrom(
-                    foregroundColor: palette.textMuted,
-                    minimumSize: const Size(34, 34),
-                    maximumSize: const Size(34, 34),
-                    padding: EdgeInsets.zero,
-                    shape: const CircleBorder(),
-                    side: BorderSide(color: palette.surfaceBorderSoft),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  icon: const DesktopIcon(
-                    Icons.more_horiz,
-                    size: 16,
-                    style: SymbolStyle.resultTargetControl,
-                  ),
-                  position: PopupMenuPosition.under,
-                  onSelected: act,
-                  itemBuilder: (_) => [
-                    for (final action in moreActions)
-                      PopupMenuItem(
-                        value: action,
-                        child: Text(_machineActionLabel(context, action)),
-                      ),
-                  ],
-                ),
-            ],
-          ),
+      // ExpansionTile paints its own Material when given a shape. Keep the
+      // surface, stroke, hover and controls in that single layer.
+      child: ExpansionTile(
+        initiallyExpanded: expand,
+        tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+        minTileHeight: 80,
+        backgroundColor: palette.surface,
+        collapsedBackgroundColor: palette.surface,
+        shape: shape,
+        collapsedShape: shape,
+        title: Row(
           children: [
-            if (read != null &&
-                RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$').hasMatch(m.id))
-              VmDetails(
-                resume: resume,
-                key: ValueKey((
-                  m.id,
-                  generation,
-                  Localizations.localeOf(context),
-                )),
-                machine: m,
-                services: services,
-                console: console,
-                post: post,
-                put: put,
-                read: read!,
-              )
-            else
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                  child: SelectableText(
-                    [
-                      m.status,
-                      m.reason,
-                      m.id,
-                      m.host,
-                      m.system,
-                      m.address,
-                    ].where((s) => s.isNotEmpty).join('\n'),
-                  ),
+            if (checkbox != null) checkbox!,
+            Expanded(child: LayoutBuilder(builder: (context, bounds) {
+              final inline = bounds.maxWidth >= 265 &&
+                  MediaQuery.textScalerOf(context).scale(12) <= 15;
+              final resources = Row(
+                  mainAxisSize: MainAxisSize.min, spacing: 6, children: badges);
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  Row(spacing: 8, children: [
+                    Tooltip(
+                        message: m.status,
+                        child: Semantics(
+                            label: m.status,
+                            child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                    shape: BoxShape.circle, color: color)))),
+                    Flexible(
+                        child: Text(m.name,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                                color: palette.text,
+                                fontWeight: FontWeight.w600),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis)),
+                    if (inline && badges.isNotEmpty)
+                      Flexible(
+                          child: FittedBox(
+                              fit: BoxFit.scaleDown, child: resources)),
+                  ]),
+                  if (!inline && badges.isNotEmpty)
+                    FittedBox(fit: BoxFit.scaleDown, child: resources),
+                  _MachineMeta(machine: m, color: palette.textMuted),
+                  if (usage.isNotEmpty)
+                    Text(usage,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: palette.textMuted)),
+                ],
+              );
+            })),
+            if (openConsole != null)
+              circleAction(
+                tooltip: context.tr(
+                  'Open ${m.name} console',
+                  'Åpne konsollen til ${m.name}',
+                  'Abrir consola de ${m.name}',
                 ),
+                icon: Icons.terminal,
+                foreground: palette.textMuted,
+                onPressed:
+                    m.state == MachineFilter.running ? openConsole : null,
               ),
+            if (powerAction != null) ...[
+              if (openConsole != null) const SizedBox(width: 6),
+              circleAction(
+                tooltip: context.tr(
+                  '$powerEnglish ${m.name}',
+                  '$powerNorwegian ${m.name}',
+                  '$powerSpanish ${m.name}',
+                ),
+                icon: powerAction == 'Start'
+                    ? Icons.play_arrow_outlined
+                    : Icons.stop_outlined,
+                foreground: powerAction == 'Start'
+                    ? palette.success
+                    : palette.textMuted,
+                onPressed: act == null ? null : () => act!(powerAction),
+              ),
+            ],
+            if (moreActions.isNotEmpty) ...[
+              if (powerAction != null || openConsole != null)
+                const SizedBox(width: 6),
+              PopupMenuButton<String>(
+                enabled: act != null,
+                tooltip: context.tr(
+                  'More actions for ${m.name}',
+                  'Flere handlinger for ${m.name}',
+                  'Más acciones para ${m.name}',
+                ),
+                style: IconButton.styleFrom(
+                  foregroundColor: palette.textMuted,
+                  minimumSize: const Size(34, 34),
+                  maximumSize: const Size(34, 34),
+                  padding: EdgeInsets.zero,
+                  shape: const CircleBorder(),
+                  side: BorderSide(color: palette.surfaceBorderSoft),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: const DesktopIcon(
+                  Icons.more_horiz,
+                  size: 16,
+                  style: SymbolStyle.resultTargetControl,
+                ),
+                position: PopupMenuPosition.under,
+                onSelected: act,
+                itemBuilder: (_) => [
+                  for (final action in moreActions)
+                    PopupMenuItem(
+                      value: action,
+                      child: Text(_machineActionLabel(context, action)),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
+        children: [
+          if (read != null &&
+              RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$').hasMatch(m.id))
+            VmDetails(
+              resume: resume,
+              key: ValueKey((
+                m.id,
+                generation,
+                Localizations.localeOf(context),
+              )),
+              machine: m,
+              services: services,
+              console: console,
+              post: post,
+              put: put,
+              read: read!,
+            )
+          else
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                child: SelectableText(
+                  [
+                    m.status,
+                    m.reason,
+                    m.id,
+                    m.host,
+                    m.system,
+                    m.address,
+                  ].where((s) => s.isNotEmpty).join('\n'),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -801,7 +815,8 @@ String _machineActionLabel(BuildContext context, String action) =>
     };
 
 class _ResourceBadge extends StatelessWidget {
-  const _ResourceBadge(this.label);
+  const _ResourceBadge(this.label, this.icon);
+  final IconData icon;
   final String label;
 
   @override
@@ -814,57 +829,43 @@ class _ResourceBadge extends StatelessWidget {
         border: Border.all(color: palette.success.withValues(alpha: .46)),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: palette.success,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-      ),
+      child: Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
+        DesktopIcon(icon, size: 12, color: palette.success),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: palette.success,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+        )
+      ]),
     );
   }
 }
 
 class _MachineMeta extends StatelessWidget {
-  const _MachineMeta({
-    required this.machine,
-    required this.sample,
-    required this.color,
-  });
+  const _MachineMeta({required this.machine, required this.color});
   final Machine machine;
-  final VmSample? sample;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final values = [
-      if (machine.organization.isNotEmpty) machine.organization,
-      if (machine.owner.isNotEmpty) machine.owner,
-      if (sample != null && sample!.label(context).isNotEmpty)
-        sample!.label(context),
-    ];
-    if (values.isEmpty)
-      return Text(machine.status, style: TextStyle(color: color));
-    return Wrap(
-      spacing: 7,
-      runSpacing: 2,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(
-          values.first,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color),
-        ),
-        if (values.length > 1) ...[
-          Text('·', style: TextStyle(color: color)),
-          DesktopIcon(Icons.person_outline, size: 13, color: color),
-          Text(
-            values[1],
-            style:
-                Theme.of(context).textTheme.bodySmall?.copyWith(color: color),
-          ),
-        ],
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: color);
+    Widget field(String value) => Flexible(
+        child: Text(value,
+            style: style, maxLines: 1, overflow: TextOverflow.ellipsis));
+    return Row(spacing: 6, children: [
+      if (machine.organization.isNotEmpty) field(machine.organization),
+      if (machine.organization.isNotEmpty && machine.owner.isNotEmpty)
+        Container(
+            width: 1, height: 12, color: DesktopTheme.of(context).divider),
+      if (machine.owner.isNotEmpty) ...[
+        DesktopIcon(Icons.person_outline, size: 13, color: color),
+        field(machine.owner),
       ],
-    );
+      if (machine.organization.isEmpty && machine.owner.isEmpty)
+        field(machine.status),
+    ]);
   }
 }

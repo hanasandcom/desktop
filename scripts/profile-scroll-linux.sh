@@ -61,7 +61,7 @@ profile_target() {
   local label="$1" route="$2" x="$3" y="$4" direction="$5"
   local log="$OUT/$label.log" before="$OUT/$label-before.png" after="$OUT/$label-after.png"
   : >"$log"
-  HANASAND_REVIEW_ROUTE="$route" "$APP" "--hanasand-review-route=$route" >>"$log" 2>&1 &
+  HANASAND_SCROLL_PROBE="$label" HANASAND_REVIEW_ROUTE="$route" "$APP" "--hanasand-review-route=$route" >>"$log" 2>&1 &
   APP_PID="$!"
   for _ in $(seq 1 100); do
     WINDOW_ID="$(wmctrl -lp | awk 'tolower($0) ~ /hanasand/ {print $1; exit}')"
@@ -72,10 +72,10 @@ profile_target() {
   wmctrl -ir "$WINDOW_ID" -b remove,maximized_vert,maximized_horz || true
   wmctrl -ir "$WINDOW_ID" -e "0,40,40,$WIDTH,$HEIGHT"
   xdotool windowactivate --sync "$WINDOW_ID"
-  sleep 0.8
+  xdotool mousemove --window "$WINDOW_ID" "$x" "$y"
+  sleep 1.3
   import -window "$WINDOW_ID" "$before"
   printf 'SCROLL_BEGIN target=%s route=%s\n' "$label" "$route" >>"$log"
-  xdotool mousemove --window "$WINDOW_ID" "$x" "$y"
   for _ in $(seq 1 24); do
     xdotool click "$direction"
     sleep 0.025
@@ -112,6 +112,10 @@ for log_path in sorted(root.glob("*.log")):
     label = log_path.stem
     inside = False
     totals: list[int] = []
+    builds: list[int] = []
+    rasters: list[int] = []
+    distance = 0.0
+    expected_depth = 1 if label == "chat-vm-results" else 0
     for line in log_path.read_text(errors="replace").splitlines():
         if line.startswith("SCROLL_BEGIN "):
             inside = True
@@ -121,9 +125,16 @@ for log_path in sorted(root.glob("*.log")):
             continue
         if not inside:
             continue
-        match = re.search(r"total_us=(\d+)", line)
+        moved = re.search(r"SCROLL_POSITION pixels=\S+ delta=(\S+) depth=(\d+)", line)
+        if moved and int(moved.group(2)) == expected_depth:
+            distance += abs(float(moved.group(1)))
+        match = re.search(r"build_us=(\d+) raster_us=(\d+) total_us=(\d+)", line)
         if match:
-            totals.append(int(match.group(1)))
+            builds.append(int(match.group(1)))
+            rasters.append(int(match.group(2)))
+            totals.append(int(match.group(3)))
+    if distance < 50:
+        raise SystemExit(f"Only {distance:.1f} logical pixels scrolled for {label}")
     if len(totals) < 10:
         raise SystemExit(f"Only {len(totals)} scroll frames measured for {label}")
     ordered = sorted(totals)
@@ -133,6 +144,8 @@ for log_path in sorted(root.glob("*.log")):
     print(
         "SCROLL_FRAME_SUMMARY "
         f"target={label} frames={len(totals)} "
+        f"distance_px={distance:.1f} build_p50_ms={statistics.median(builds)/1000:.2f} "
+        f"raster_p50_ms={statistics.median(rasters)/1000:.2f} "
         f"p50_ms={statistics.median(totals) / 1000:.2f} "
         f"p95_ms={p95 / 1000:.2f} max_ms={max(totals) / 1000:.2f} "
         f"over_16_67ms={over_16} over_33_33ms={over_33}"
