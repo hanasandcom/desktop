@@ -462,7 +462,8 @@ class _VmInventoryState extends State<VmInventory> {
                                   thumbVisibility: rows.length > 5,
                                   child: ListView.builder(
                                     controller: vmScroll,
-                                    cacheExtent: 90,
+                                    scrollCacheExtent:
+                                        ScrollCacheExtent.pixels(90),
                                     padding: const EdgeInsets.only(right: 12),
                                     itemCount: rows.length,
                                     itemBuilder: (context, i) {

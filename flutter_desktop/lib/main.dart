@@ -1052,7 +1052,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                   // several rows ahead adds work during wheel
                                   // and trackpad scrolling without helping
                                   // navigation reach its next item.
-                                  cacheExtent: 96,
+                                  scrollCacheExtent:
+                                      ScrollCacheExtent.pixels(96),
                                   itemCount: rows.length,
                                   itemBuilder: (context, index) =>
                                       rows[index](context),

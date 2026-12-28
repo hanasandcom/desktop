@@ -198,7 +198,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                         // Avoid parsing several replies far offscreen while
                         // the user scrolls; retain a short lookahead for
                         // natural wheel and trackpad movement.
-                        cacheExtent: 120,
+                        scrollCacheExtent: ScrollCacheExtent.pixels(120),
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 10),
                         itemCount: lines.length,
