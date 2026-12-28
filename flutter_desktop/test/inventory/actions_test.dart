@@ -39,7 +39,7 @@ void main() {
     }
 
     Future<void> menu() async {
-      await t.tap(find.byTooltip('Actions for Alias'));
+      await t.tap(find.byTooltip('More actions for Alias'));
       await t.pumpAndSettle();
     }
 
@@ -47,8 +47,8 @@ void main() {
     await tap('Alias');
     expect(t.getCenter(find.byType(Checkbox)), checkbox);
     expect(find.text('Stop'), findsNothing);
-    await menu();
-    await tap('Stop');
+    await t.tap(find.byTooltip('Stop Alias'));
+    await t.pumpAndSettle();
     await tap('Cancel');
     expect(calls, isEmpty);
     await menu();

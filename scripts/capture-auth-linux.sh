@@ -28,7 +28,14 @@ cleanup() {
 trap cleanup EXIT
 
 start_app() {
-  "${APP}" >/dev/null 2>&1 &
+  local review_route=""
+  local arg
+  for arg in "$@"; do
+    if [[ "${arg}" == --hanasand-review-route=* ]]; then
+      review_route="${arg#--hanasand-review-route=}"
+    fi
+  done
+  HANASAND_REVIEW_ROUTE="${review_route}" "${APP}" "$@" >/dev/null 2>&1 &
   APP_PID="$!"
   for _ in $(seq 1 100); do
     WINDOW_ID="$(wmctrl -lp | awk 'tolower($0) ~ /hanasand/ {print $1; exit}')"
@@ -114,6 +121,72 @@ sleep 0.5
 capture recovery-code
 stop_app
 
+for state in sign-up recovery-code; do
+  changed="$(compare -metric AE "${OUT}/sign-in.png" "${OUT}/${state}.png" null: 2>&1 || true)"
+  [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+    echo "${state} capture did not visibly differ from sign-in (changed pixels: ${changed})" >&2
+    exit 1
+  }
+  printf 'AUTH_STATE_CHANGED_PIXELS state=%s pixels=%s\n' "${state}" "${changed}"
+done
+
+for state in shared-album file-preview help service-status; do
+  start_app "--hanasand-review-route=${state}"
+  sleep 0.7
+  capture "${state}"
+  changed="$(compare -metric AE "${OUT}/sign-in.png" "${OUT}/${state}.png" null: 2>&1 || true)"
+  [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+    echo "${state} review route did not visibly open (changed pixels: ${changed})" >&2
+    exit 1
+  }
+  printf 'PUBLIC_REVIEW_STATE_CHANGED_PIXELS state=%s pixels=%s\n' "${state}" "${changed}"
+  stop_app
+done
+
+start_app "--hanasand-review-route=vm-inventory"
+sleep 0.7
+capture vm-inventory
+changed="$(compare -metric AE "${OUT}/service-status.png" "${OUT}/vm-inventory.png" null: 2>&1 || true)"
+[[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+  echo "VM inventory review route did not visibly open (changed pixels: ${changed})" >&2
+  exit 1
+}
+printf 'SIGNED_IN_REVIEW_STATE_CHANGED_PIXELS state=vm-inventory pixels=%s\n' "${changed}"
+stop_app
+
+start_app "--hanasand-review-route=vm-inventory-scrolled"
+sleep 0.7
+capture vm-inventory-scrolled
+changed="$(compare -metric AE "${OUT}/vm-inventory.png" "${OUT}/vm-inventory-scrolled.png" null: 2>&1 || true)"
+[[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+  echo "Scrolled VM inventory review state did not visibly change (changed pixels: ${changed})" >&2
+  exit 1
+}
+printf 'SIGNED_IN_REVIEW_STATE_CHANGED_PIXELS state=vm-inventory-scrolled pixels=%s\n' "${changed}"
+stop_app
+
+start_app "--hanasand-review-route=chat-vm-targets"
+sleep 0.7
+capture chat-vm-targets
+changed="$(compare -metric AE "${OUT}/vm-inventory.png" "${OUT}/chat-vm-targets.png" null: 2>&1 || true)"
+[[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+  echo "VM target list review route did not visibly open (changed pixels: ${changed})" >&2
+  exit 1
+}
+printf 'SIGNED_IN_REVIEW_STATE_CHANGED_PIXELS state=chat-vm-targets pixels=%s\n' "${changed}"
+stop_app
+
+start_app "--hanasand-review-route=chat-vm-targets-scrolled"
+sleep 0.7
+capture chat-vm-targets-scrolled
+changed="$(compare -metric AE "${OUT}/chat-vm-targets.png" "${OUT}/chat-vm-targets-scrolled.png" null: 2>&1 || true)"
+[[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+  echo "Scrolled VM target review state did not visibly change (changed pixels: ${changed})" >&2
+  exit 1
+}
+printf 'SIGNED_IN_REVIEW_STATE_CHANGED_PIXELS state=chat-vm-targets-scrolled pixels=%s\n' "${changed}"
+stop_app
+
 cat >"${OUT}/manifest.json" <<JSON
-{"capture_surface":"native application canvas","capture_size":{"width":1080,"height":752},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control."}}
+{"capture_surface":"native application canvas","capture_size":{"width":1080,"height":752},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code","shared-album","file-preview","help","service-status","vm-inventory","vm-inventory-scrolled","chat-vm-targets","chat-vm-targets-scrolled"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.","shared-album":"Empty public album link entry; no token or private media supplied.","file-preview":"Empty public file link entry; no private file ID supplied.","help":"Actual Help page in the native application, launched with an isolated local visual-review fixture.","service-status":"Public read-only service status view; content may change between captures.","vm-inventory":"Authenticated VM inventory opening view; deterministic local review fixture only.","vm-inventory-scrolled":"Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.","chat-vm-targets":"First five VM targets, with a visible scrollbar and power controls disabled in the local review fixture.","chat-vm-targets-scrolled":"The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."}}
 JSON

@@ -27,6 +27,9 @@ class _Connection extends Fake implements WebSocket {
 
 class _Session extends Fake implements DesktopSession {
   @override
+  bool get isVisualReview => false;
+
+  @override
   final userId = 'demo';
   final sockets = <_Connection>[];
   final writes = <ChatJson>[];

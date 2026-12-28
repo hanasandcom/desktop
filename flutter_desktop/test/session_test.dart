@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hanasand_desktop/session.dart';
@@ -19,6 +20,43 @@ class _UpgradeProbe extends Fake implements HttpClient {
 }
 
 void main() {
+  test('visual review session is local, deterministic and read-only', () async {
+    final session = DesktopSession.visualReview();
+    final machines = await session.getJson('vms') as List;
+    expect(machines, hasLength(18));
+    expect((machines.first as Map)['name'], 'aaSylh');
+    expect((machines[8] as Map)['status'], 'running');
+    expect(await session.getJson('vm/metrics'), isEmpty);
+    final workspace = await session.getJson('ai/workspace') as Map;
+    final conversations = workspace['conversations'] as List;
+    final messages = (conversations.single as Map)['messages'] as List;
+    final metadata = (messages.last as Map)['metadata'] as Map;
+    final activities = metadata['toolActivities'] as List;
+    expect(((activities.single as Map)['targets'] as List), hasLength(18));
+    await expectLater(session.postJson('vm/aaSylh/start', {}),
+        throwsA(isA<SessionFailure>().having((e) => e.status, 'status', 403)));
+    final blocked = <Future<Object?> Function()>[
+      () =>
+          session.putJson('vm/aaSylh/display-name', {'displayName': 'changed'}),
+      () => session.deleteJson('vm/aaSylh'),
+      () => session.deleteWithBody('vm/aaSylh', {'confirmation': 'aaSylh'}),
+      () => session.patchMonitoringCase('HA-123', {'status': 'resolved'}),
+      () => session.postCdnJson('albums', {'name': 'fixture'}),
+      () => session.getBytes('files/fixture'),
+      () => session.uploadCdnFile((_) => Uint8List.fromList([1, 2, 3])),
+    ];
+    for (final request in blocked) {
+      await expectLater(
+          Future<Object?>.sync(request),
+          throwsA(
+              isA<SessionFailure>().having((e) => e.status, 'status', 403)));
+    }
+    await expectLater(Future<void>.sync(session.logout),
+        throwsA(isA<SessionFailure>().having((e) => e.status, 'status', 403)));
+    await expectLater(Future<Object?>.sync(session.openChatSocket),
+        throwsA(isA<SessionFailure>().having((e) => e.status, 'status', 403)));
+  });
+
   test('dart:io upgrades the signed chat URI through the exact endpoint',
       () async {
     final endpoint = Uri.https('api.hanasand.com', '/api/client/ws/gpt');

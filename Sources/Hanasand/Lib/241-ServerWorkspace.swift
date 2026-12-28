@@ -14,7 +14,12 @@ struct ServerWorkspace: View {
     @EnvironmentObject var model: DesktopAgentModel
 
     var body: some View {
-          FeatureWorkspace(title: "", subtitle: "", fillsAvailableHeight: true) {
+          FeatureWorkspace(
+            title: "",
+            subtitle: "",
+            initialScrollTarget: model.visualFixtureScrolledVMInventory && model.infrastructureVMInventory != nil ? "codex-mouiy4" : nil,
+            fillsAvailableHeight: true
+          ) {
             HostsNativePanel()
         }
           .task {

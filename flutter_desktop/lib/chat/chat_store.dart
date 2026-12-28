@@ -22,6 +22,38 @@ class FollowUp {
 class ChatStore extends ChangeNotifier {
   ChatStore._(this.session);
   final DesktopSession session;
+  double visualReviewTargetScrollOffset = 0;
+  final historyChanges = ChangeNotifier();
+  final _lineChanges = <String, ValueNotifier<int>>{};
+  final _pendingLineNotifications = <String>{};
+  ChatThread? _transcriptThread;
+  int _transcriptLength = -1;
+  List<ChatLine>? _transcriptOrder;
+
+  List<ChatLine> transcriptLines(ChatThread? thread) {
+    if (thread == null) return const [];
+    if (_transcriptThread != thread ||
+        _transcriptLength != thread.lines.length ||
+        _transcriptOrder == null) {
+      _transcriptThread = thread;
+      _transcriptLength = thread.lines.length;
+      _transcriptOrder = thread.lines.values.toList(growable: false);
+    }
+    return _transcriptOrder!;
+  }
+
+  Listenable lineChanges(String lineID) =>
+      _lineChanges.putIfAbsent(lineID, () => ValueNotifier<int>(0));
+
+  @override
+  void notifyListeners() {
+    _transcriptThread = null;
+    _transcriptLength = -1;
+    _transcriptOrder = null;
+    super.notifyListeners();
+    historyChanges.notifyListeners();
+  }
+
   final powerRequests = PowerRequests();
   bool canRequestPower(String thread, String line, String host, String action) {
     final current = selected;
@@ -46,6 +78,12 @@ class ChatStore extends ChangeNotifier {
     store._disconnect();
     store._deadline?.cancel();
     store._observer?.cancel();
+    store._deltaNotification?.cancel();
+    for (final notifier in store._lineChanges.values) {
+      notifier.dispose();
+    }
+    store._lineChanges.clear();
+    store._pendingLineNotifications.clear();
   }
 
   late final library = GalleryLibrary(session);
@@ -113,8 +151,23 @@ class ChatStore extends ChangeNotifier {
   int _users = 0, _generation = 0, _revision = 0;
   String _model = '';
   WebSocket? _socket;
-  Timer? _retry, _deadline, _handshake;
+  Timer? _retry, _deadline, _handshake, _deltaNotification;
   Future<void> _writes = Future.value();
+
+  void _scheduleLineNotification(String lineID) {
+    _pendingLineNotifications.add(lineID);
+    if (_deltaNotification != null) return;
+    _deltaNotification = Timer(const Duration(milliseconds: 32), () {
+      _deltaNotification = null;
+      if (_ended) return;
+      final changed = _pendingLineNotifications.toList(growable: false);
+      _pendingLineNotifications.clear();
+      for (final id in changed) {
+        final notifier = _lineChanges[id];
+        if (notifier != null) notifier.value++;
+      }
+    });
+  }
 
   // The gateway renews a 12-minute idle lease on tool, browser and text events.
   // Allow its terminal event to arrive before inferring a local interruption.
@@ -236,7 +289,7 @@ class ChatStore extends ChangeNotifier {
     if (_users == 1 && !_ended) {
       scheduleMicrotask(() {
         if (!_needed) return;
-        _connect();
+        if (!session.isVisualReview) _connect();
         _watchObserver();
         if (pending == null) reload();
       });
@@ -604,9 +657,18 @@ class ChatStore extends ChangeNotifier {
         return;
     }
     ++_revision;
+    if (type != 'prompt_delta') {
+      _deltaNotification?.cancel();
+      _deltaNotification = null;
+    }
     if (type == 'prompt_tool') {
       line.tool(event);
       if (mine) _persist(thread, line);
+      // Tool progress belongs to this transcript row. Rebuilding the chat
+      // history for every progress event makes both sidebar and transcript
+      // scrolling do unnecessary work during a streamed response.
+      _scheduleLineNotification(id);
+      return;
     }
     if (type == 'prompt_delta') {
       final value = (_buffers[id] ?? line.content) + text(event['delta']);
@@ -614,6 +676,8 @@ class ChatStore extends ChangeNotifier {
       _buffers[id] = value;
       line.content = publicAnswer(value);
       line.label = '';
+      _scheduleLineNotification(id);
+      return;
     }
     if (type == 'prompt_complete' || type == 'prompt_error') {
       _clearBrowsers(id);

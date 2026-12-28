@@ -1,4 +1,4 @@
-name: Signed-out native screenshot matrix
+name: Initial native desktop screenshot matrix
 on:
   push:
     branches:
@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   macos:
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -30,18 +30,18 @@ jobs:
           test "$(git -C "$sdk" rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
           echo "$sdk/bin" >> "$GITHUB_PATH"
       - name: Build the Swift reference app
-        run: swift build -c release
+        run: swift build
       - name: Build Flutter macOS app
         working-directory: flutter_desktop
         run: |
           flutter pub get --enforce-lockfile
-          flutter build macos --release --no-pub
-      - name: Capture signed-out auth states
+          flutter build macos --release --no-pub --dart-define=HANASAND_VISUAL_REVIEW=true
+      - name: Capture native desktop review states
         run: bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: auth-captures-macos-${{ github.sha }}
+          name: desktop-captures-macos-${{ github.sha }}
           path: ${{ runner.temp }}/auth-captures
           if-no-files-found: warn
           retention-days: 30
@@ -66,8 +66,8 @@ jobs:
         working-directory: flutter_desktop
         run: |
           flutter pub get --enforce-lockfile
-          flutter build linux --release --no-pub
-      - name: Capture signed-out auth states
+          flutter build linux --release --no-pub --dart-define=HANASAND_VISUAL_REVIEW=true
+      - name: Capture native desktop review states
         working-directory: flutter_desktop
         run: |
           mkdir -p "$RUNNER_TEMP/auth-captures/linux"
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: auth-captures-linux-${{ github.sha }}
+          name: desktop-captures-linux-${{ github.sha }}
           path: ${{ runner.temp }}/auth-captures/linux
           if-no-files-found: warn
           retention-days: 30
@@ -98,15 +98,15 @@ jobs:
         shell: pwsh
         run: |
           flutter pub get --enforce-lockfile
-          flutter build windows --release --no-pub
-      - name: Capture signed-out auth states
+          flutter build windows --release --no-pub --dart-define=HANASAND_VISUAL_REVIEW=true
+      - name: Capture native desktop review states
         working-directory: flutter_desktop
         shell: pwsh
         run: ../scripts/capture-auth-windows.ps1 -OutputDirectory "$env:RUNNER_TEMP\auth-captures\windows"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: auth-captures-windows-${{ github.sha }}
+          name: desktop-captures-windows-${{ github.sha }}
           path: ${{ runner.temp }}\auth-captures\windows
           if-no-files-found: warn
           retention-days: 30
@@ -125,24 +125,24 @@ jobs:
           sudo apt-get install -y --no-install-recommends python3-pil
       - uses: actions/download-artifact@v4
         with:
-          name: auth-captures-macos-${{ github.sha }}
+          name: desktop-captures-macos-${{ github.sha }}
           path: ${{ runner.temp }}/comparison/macos
       - uses: actions/download-artifact@v4
         with:
-          name: auth-captures-linux-${{ github.sha }}
+          name: desktop-captures-linux-${{ github.sha }}
           path: ${{ runner.temp }}/comparison/linux
       - uses: actions/download-artifact@v4
         with:
-          name: auth-captures-windows-${{ github.sha }}
+          name: desktop-captures-windows-${{ github.sha }}
           path: ${{ runner.temp }}/comparison/windows
-      - name: Assemble initial signed-out auth comparison
+      - name: Assemble partial desktop comparison
         run: |
           python3 scripts/assemble-auth-matrix.py \
             "$RUNNER_TEMP/comparison" \
-            "$RUNNER_TEMP/auth-screenshot-matrix-initial.pdf"
+            "$RUNNER_TEMP/desktop-screenshot-matrix-initial.pdf"
       - uses: actions/upload-artifact@v4
         with:
-          name: auth-screenshot-matrix-initial-${{ github.sha }}
-          path: ${{ runner.temp }}/auth-screenshot-matrix-initial.pdf
+          name: desktop-screenshot-matrix-initial-${{ github.sha }}
+          path: ${{ runner.temp }}/desktop-screenshot-matrix-initial.pdf
           if-no-files-found: error
           retention-days: 30

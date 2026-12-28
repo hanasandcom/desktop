@@ -168,6 +168,7 @@ struct HostsNativePanel: View {
                                     vmCard(vm)
                                 }
                                 .buttonStyle(.plain)
+                                .id(vm.name)
                             }
                         }
                         .modifier(VMUsageFeed(names: (model.infrastructureVMInventory ?? []).map(\.name)))

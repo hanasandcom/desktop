@@ -121,6 +121,8 @@ final class DesktopAgentModel: ObservableObject {
 
     @Published var selectedDashboardTitle = "Dashboard"; @Published var selectedNativeDashboardDetailID = ""; @Published var selectedNativeDashboardQuery: [String: String] = [:]; @Published var nativeCaseHandoffContext: BrowserCaseHandoffContext?; @Published var nativeDashboardPayload = "Select a page in the sidebar."; @Published var nativeDashboardStatus = "Ready"; @Published var isLoadingNativeDashboard = false
     var isVisualFixture = false
+    var visualFixtureScrolledAIResults = false
+    var visualFixtureScrolledVMInventory = false
     var nativeDashboardLoadID = UUID()
 
     @Published var backupServices: [DashboardBackupService] = []; @Published var backupFiles: [DashboardBackupFile] = []; @Published var notes: [DashboardNote] = []; @Published var selectedNoteID = ""

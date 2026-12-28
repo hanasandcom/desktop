@@ -38,6 +38,9 @@ class _Socket extends Fake implements WebSocket {
 
 class _Session extends Fake implements DesktopSession {
   @override
+  bool get isVisualReview => false;
+
+  @override
   final userId = 'demo';
   String profileId = 'demo';
   @override
@@ -210,6 +213,10 @@ void main() {
     final session = await signIn(t, 860);
     await t.tap(find.byTooltip('Home'));
     await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Tools'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Tools').first);
+    await t.pumpAndSettle();
     await t.tap(find.byTooltip('Explore'));
     await t.pumpAndSettle();
     final search = find.widgetWithText(TextField, 'Find a tool');
@@ -266,10 +273,9 @@ void main() {
     final session = await signIn(t, 860);
     await t.tap(find.byTooltip('Home'));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Security & intelligence'));
+    await t.ensureVisible(find.text('Monitoring'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Security & intelligence'));
-    await t.pumpAndSettle();
+    // Secondary groups start collapsed as in Swift's Sidebar.
     expect(find.text('Monitoring cases'), findsNothing);
     await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await t.sendKeyEvent(LogicalKeyboardKey.keyK);
@@ -427,7 +433,7 @@ void main() {
     'viewer',
     'changed'
   ]) {
-    testWidgets('VM menu uses current authorized canonical ID: $mode',
+    testWidgets('VM result power control validates available actions: $mode',
         (t) async {
       final session = await signIn(t, 860);
       final store = ChatStore.of(session);
@@ -465,39 +471,136 @@ void main() {
       store.threads['t'] = thread;
       store.select(thread);
       await t.pumpAndSettle();
-      final button = find.byTooltip('Manage Old name');
+      final button = find.byTooltip('Power options for Old name');
       if (mode == 'viewer') {
         expect(button, findsNothing);
+        await t.tap(find.byTooltip('Open Old name'));
+        await t.pumpAndSettle();
+        expect(find.byType(VmInventory), findsOneWidget);
+        expect(find.text('Test node'), findsOneWidget);
       } else {
         await t.tap(button);
         await t.pumpAndSettle();
         if (mode == 'revoked') {
           expect(find.byType(SimpleDialog), findsNothing);
+          expect(find.text('VM action unavailable. Check Infrastructure.'),
+              findsOneWidget);
         } else {
-          final action = ['stale', 'changed'].contains(mode) ? 'Restart' : mode;
-          expect(find.text('Test node'), findsOneWidget);
-          await t.tap(find.text(action).last);
-          await t.pumpAndSettle();
-          expect(session.vmWrites, isEmpty);
-          expect(find.text('Instance: vm-1'), findsOneWidget);
-          if (mode == 'stale')
-            session.inventory = [
-              {...vm, 'can_manage': false}
-            ];
-          if (mode == 'changed') store.select(null);
-          await t.tap(find.widgetWithText(FilledButton, action));
-          await t.pumpAndSettle();
+          expect(find.byType(SimpleDialog), findsOneWidget);
+          if (mode == 'Start') expect(find.text('Start'), findsOneWidget);
+          if (mode == 'Stop') expect(find.text('Stop'), findsOneWidget);
+          if (mode == 'Restart') expect(find.text('Restart'), findsOneWidget);
         }
+        expect(session.vmWrites, isEmpty);
       }
-      expect(
-          session.vmWrites,
-          ['Start', 'Stop', 'Restart'].contains(mode)
-              ? ['vm/vm-1/${mode.toLowerCase()}']
-              : []);
+      expect(session.vmWrites, isEmpty);
       await t.pumpWidget(const SizedBox());
       ChatStore.endSession(session);
     });
   }
+
+  testWidgets('VM power control shows choices without writing', (tester) async {
+    final session = await signIn(tester, 860);
+    session.inventory = [
+      {
+        'name': 'vm-1',
+        'display_name': 'Bakery',
+        'can_manage': true,
+        'status': 'running'
+      }
+    ];
+    final store = ChatStore.of(session);
+    final thread = ChatThread('manage-route', 'VMs');
+    thread.lines['reply'] = ChatLine.read({
+      'role': 'assistant',
+      'id': 'reply',
+      'content': 'Found the VM.',
+      'metadata': {
+        'toolActivities': [
+          {
+            'id': 'inventory',
+            'state': 'completed',
+            'label': 'VM inventory',
+            'targets': [
+              {
+                'id': 'vm-1',
+                'name': 'Bakery',
+                'type': 'vm',
+                'state': 'running',
+                'canManage': true
+              }
+            ]
+          }
+        ]
+      }
+    })!;
+    store.threads[thread.id] = thread;
+    store.select(thread);
+    var opened = '';
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: ChatPane(
+      session: session,
+      active: true,
+      destinations: const {Destination.infra},
+      openVm: (id) => opened = id,
+    ))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Power options for Bakery'));
+    await tester.pumpAndSettle();
+    expect(opened, isEmpty);
+    expect(session.vmWrites, isEmpty);
+    expect(find.byType(SimpleDialog), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('terminal icon opens the exact VM by canonical ID',
+      (tester) async {
+    final session = await signIn(tester, 860);
+    final store = ChatStore.of(session);
+    final thread = ChatThread('manage-route', 'VMs');
+    thread.lines['reply'] = ChatLine.read({
+      'role': 'assistant',
+      'id': 'reply',
+      'content': 'Found the VM.',
+      'metadata': {
+        'toolActivities': [
+          {
+            'id': 'inventory',
+            'state': 'completed',
+            'label': 'VM inventory',
+            'targets': [
+              {
+                'id': 'vm-1',
+                'name': 'Bakery',
+                'type': 'vm',
+                'state': 'running',
+                'canManage': true
+              }
+            ]
+          }
+        ]
+      }
+    })!;
+    store.threads[thread.id] = thread;
+    store.select(thread);
+    var opened = '';
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: ChatPane(
+      session: session,
+      active: true,
+      destinations: const {Destination.infra},
+      openVm: (id) => opened = id,
+    ))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open Bakery'));
+    expect(opened, 'vm-1');
+    expect(session.vmWrites, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   const proposal = {
     'kind': 'host_power_preview',
@@ -1279,6 +1382,35 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(body: ChatPane(session: session, autofocus: true))));
     expect(session.sockets.length, 1);
+    var sidebarUpdates = 0;
+    var activeLineUpdates = 0;
+    var unrelatedLineUpdates = 0;
+    store.historyChanges.addListener(() => sidebarUpdates++);
+    store
+        .lineChanges(request['assistantMessageId'] as String)
+        .addListener(() => activeLineUpdates++);
+    final otherLine = store.selected!.lines.values
+        .firstWhere((line) => line.id != request['assistantMessageId']);
+    store.lineChanges(otherLine.id).addListener(() => unrelatedLineUpdates++);
+    final lineOrderBeforeStream = store.transcriptLines(store.selected);
+    final sidebarBeforeTool = sidebarUpdates;
+    final lineBeforeTool = activeLineUpdates;
+    socket.emit({
+      ...base,
+      'type': 'prompt_tool',
+      'toolId': 'abc',
+      'toolState': 'running',
+      'toolProgressLabel': 'Reading inventory'
+    });
+    await tester.pump(const Duration(milliseconds: 33));
+    await tester.pump();
+    expect(find.text('Reading inventory'), findsOneWidget);
+    expect(sidebarUpdates, sidebarBeforeTool,
+        reason: 'tool progress does not rebuild the history sidebar');
+    expect(activeLineUpdates, greaterThan(lineBeforeTool),
+        reason: 'tool progress rebuilds only its transcript row');
+    final sidebarBeforeStream = sidebarUpdates;
+    final lineBeforeStream = activeLineUpdates;
     socket.emit({
       ...base,
       'type': 'prompt_delta',
@@ -1292,16 +1424,28 @@ void main() {
       'delta': 'private'
     });
     socket.emit({...base, 'type': 'prompt_delta', 'delta': 'Good'});
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 33));
     await tester.pump();
     expect(find.text('Good'), findsOneWidget);
+    expect(sidebarUpdates, sidebarBeforeStream,
+        reason:
+            'stream chunks update the transcript without rebuilding history');
+    expect(activeLineUpdates, greaterThan(lineBeforeStream),
+        reason: 'stream chunks notify only the active transcript row');
+    expect(unrelatedLineUpdates, 0,
+        reason: 'stream chunks do not rebuild other transcript rows');
+    expect(
+        identical(store.transcriptLines(store.selected), lineOrderBeforeStream),
+        isTrue,
+        reason: 'stream deltas reuse the unchanged transcript line order');
     socket.emit({...base, 'type': 'prompt_complete', 'content': 'Done'});
     await tester.pumpAndSettle();
     expect(find.text('Done'), findsOneWidget);
+    expect(sidebarUpdates, greaterThan(sidebarBeforeStream));
     expect(session.writes.last['pending'], false);
     expect(session.writes.last['metadata']['toolProgressLabel'], isNull);
     expect(session.writes.last['metadata']['toolActivities'].single['label'],
-        'Checking access');
+        'Reading inventory');
     expect(jsonEncode(session.writes), isNot(contains('private')));
     await tester.pumpWidget(const SizedBox());
   });

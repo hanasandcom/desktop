@@ -64,8 +64,14 @@ function Restore-CaptureDisplay([AuthCaptureNative+DevMode]$Mode) {
   if ([AuthCaptureNative]::ChangeDisplaySettings([ref]$Mode, 4) -ne 0) { throw 'Could not restore the original Windows display mode' }
 }
 
-function Start-Hanasand {
-  $p = Start-Process -FilePath $appPath -WorkingDirectory (Split-Path $appPath) -PassThru
+function Start-Hanasand([string[]]$Arguments = @(), [string]$ReviewRoute = '') {
+  $previousRoute = [Environment]::GetEnvironmentVariable('HANASAND_REVIEW_ROUTE', 'Process')
+  [Environment]::SetEnvironmentVariable('HANASAND_REVIEW_ROUTE', $ReviewRoute, 'Process')
+  try {
+    $p = Start-Process -FilePath $appPath -WorkingDirectory (Split-Path $appPath) -ArgumentList $Arguments -PassThru
+  } finally {
+    [Environment]::SetEnvironmentVariable('HANASAND_REVIEW_ROUTE', $previousRoute, 'Process')
+  }
   $deadline = [DateTime]::UtcNow.AddSeconds(35)
   do {
     Start-Sleep -Milliseconds 200
@@ -131,6 +137,23 @@ function Test-LanguagePopup([string]$Baseline, [string]$Popup) {
   } finally { $before.Dispose(); $after.Dispose() }
 }
 
+function Test-DistinctState([string]$Baseline, [string]$Candidate, [string]$State) {
+  $before = [System.Drawing.Bitmap]::new($Baseline)
+  $after = [System.Drawing.Bitmap]::new($Candidate)
+  try {
+    if ($before.Size -ne $after.Size) { throw "$State capture has a different window size" }
+    $changed = 0
+    for ($y = 0; $y -lt $before.Height; $y++) {
+      for ($x = 0; $x -lt $before.Width; $x++) {
+        $a = $before.GetPixel($x, $y); $b = $after.GetPixel($x, $y)
+        if ([Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B) -gt 24) { $changed++ }
+      }
+    }
+    if ($changed -le 1000) { throw "$State capture did not visibly differ from sign-in (changed pixels: $changed)" }
+    Write-Host ("AUTH_STATE_CHANGED_PIXELS state={0} pixels={1}" -f $State, $changed)
+  } finally { $before.Dispose(); $after.Dispose() }
+}
+
 $originalDisplay = Set-CaptureDisplay
 try {
   $process = Start-Hanasand
@@ -156,22 +179,38 @@ try {
 
   $process = Start-Hanasand
   try {
-    foreach ($key in 1..5) { [AuthCaptureNative]::Tap(0x09); Start-Sleep -Milliseconds 100 }
-    [AuthCaptureNative]::Tap(0x0D)
-    Start-Sleep -Seconds 1
+    $rect = [AuthCaptureNative+Rect]::new()
+    if (![AuthCaptureNative]::GetWindowRect($process.MainWindowHandle, [ref]$rect)) { throw 'Could not read window origin for signup' }
+    [AuthCaptureNative]::Click($rect.Left + 356, $rect.Top + 614)
+    Start-Sleep -Milliseconds 800
     Save-Window $process 'sign-up'
   } finally { Stop-Hanasand $process }
 
   $process = Start-Hanasand
   try {
-    foreach ($key in 1..6) { [AuthCaptureNative]::Tap(0x09); Start-Sleep -Milliseconds 100 }
-    [AuthCaptureNative]::Tap(0x0D)
-    Start-Sleep -Seconds 1
+    $rect = [AuthCaptureNative+Rect]::new()
+    if (![AuthCaptureNative]::GetWindowRect($process.MainWindowHandle, [ref]$rect)) { throw 'Could not read window origin for recovery' }
+    [AuthCaptureNative]::Click($rect.Left + 724, $rect.Top + 614)
+    Start-Sleep -Milliseconds 800
     Save-Window $process 'recovery-code'
   } finally { Stop-Hanasand $process }
+
+  Test-DistinctState (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory 'sign-up.png') 'sign-up'
+  Test-DistinctState (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory 'recovery-code.png') 'recovery-code'
+
+  foreach ($state in @('shared-album', 'file-preview', 'help', 'service-status', 'vm-inventory', 'vm-inventory-scrolled', 'chat-vm-targets', 'chat-vm-targets-scrolled')) {
+    $process = Start-Hanasand -Arguments @("--hanasand-review-route=$state") -ReviewRoute $state
+    try {
+      Start-Sleep -Milliseconds 700
+      Save-Window $process $state
+    } finally { Stop-Hanasand $process }
+    Test-DistinctState (Join-Path $OutputDirectory 'sign-in.png') (Join-Path $OutputDirectory "$state.png") $state
+  }
+  Test-DistinctState (Join-Path $OutputDirectory 'vm-inventory.png') (Join-Path $OutputDirectory 'vm-inventory-scrolled.png') 'vm-inventory-scrolled-from-first-page'
+  Test-DistinctState (Join-Path $OutputDirectory 'chat-vm-targets.png') (Join-Path $OutputDirectory 'chat-vm-targets-scrolled.png') 'chat-vm-targets-scrolled-from-first-page'
 } finally {
   Restore-CaptureDisplay $originalDisplay
 }
 
-@{capture_surface='native application window';logical_window_size=@{width=1080;height=752};states=@('sign-in','language-menu','sign-in-empty-error','sign-up','recovery-code');state_notes=@{ 'language-menu'='The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.' }} |
+@{capture_surface='native application window';logical_window_size=@{width=1080;height=752};states=@('sign-in','language-menu','sign-in-empty-error','sign-up','recovery-code','shared-album','file-preview','help','service-status','vm-inventory','vm-inventory-scrolled','chat-vm-targets','chat-vm-targets-scrolled');state_notes=@{ 'language-menu'='The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.'; 'shared-album'='Empty public album link entry; no token or private media supplied.'; 'file-preview'='Empty public file link entry; no private file ID supplied.'; 'help'='Actual Help page in the native application, launched with an isolated local visual-review fixture.'; 'service-status'='Public read-only service status view; content may change between captures.'; 'vm-inventory'='Authenticated VM inventory opening view; deterministic local review fixture only.'; 'vm-inventory-scrolled'='Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.'; 'chat-vm-targets'='First five VM targets, with power controls disabled in the local review fixture.'; 'chat-vm-targets-scrolled'='The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted.' }} |
   ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $OutputDirectory 'manifest.json')

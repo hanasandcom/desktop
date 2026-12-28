@@ -10,6 +10,8 @@ import 'destinations.dart';
 enum SymbolStyle {
   standard(''),
   run('13b'),
+  resultTarget('13s'),
+  resultTargetControl('16m'),
   expand('14r'),
   mailEmpty('title2'),
   editorFile('11b'),
@@ -130,6 +132,7 @@ class DesktopIcon extends StatelessWidget {
     Icons.forward: 'arrowshape.turn.up.right',
     Icons.help_outline: 'questionmark.circle',
     Icons.history: 'clock.arrow.circlepath',
+    Icons.key_outlined: 'key.horizontal',
     Icons.image_outlined: 'photo',
     Icons.insert_drive_file_outlined: 'doc',
     Icons.link: 'link',
@@ -192,6 +195,8 @@ class DesktopIcon extends StatelessWidget {
         '14r:sidebar.left',
         'title2:tray',
         '13b:terminal', '13b:exclamationmark.triangle',
+        '13s:desktopcomputer', '13s:server.rack',
+        '16m:terminal', '16m:server.rack', '16m:play', '16m:stop',
         // 214-IDEEditorTabButton and 210-IDEWorkspace Part06.
         '9b:xmark', '10s:infinity',
         for (final name in const [
@@ -303,7 +308,7 @@ class DesktopIcon extends StatelessWidget {
     // the AppKit image path and the portable outline path.
     final tint = inherited.color == theme.textSoft
         ? theme.textSoft
-        : color ?? theme.textMuted;
+        : color ?? inherited.color ?? theme.textMuted;
     if (data != null)
       return Image.memory(data,
           width: side,

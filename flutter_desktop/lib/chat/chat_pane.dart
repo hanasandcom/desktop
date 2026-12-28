@@ -38,6 +38,7 @@ class ChatPane extends StatefulWidget {
       this.destinations = const {},
       this.navigate,
       this.openMail,
+      this.openVm,
       this.autofocus = false,
       this.active = true,
       this.initialPrompt = ''});
@@ -46,6 +47,7 @@ class ChatPane extends StatefulWidget {
   final Set<Destination> destinations;
   final ValueChanged<Destination>? navigate;
   final ValueChanged<ChatJson>? openMail;
+  final ValueChanged<String>? openVm;
   final String initialPrompt;
 
   static void endSession(DesktopSession session) =>
@@ -127,11 +129,9 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-        listenable: store,
+        listenable: store.historyChanges,
         builder: (context, _) {
           final selected = store.selected;
-          final lines =
-              selected?.lines.values.toList().reversed.toList() ?? <ChatLine>[];
           final newChat = context.copy('New chat', 'Ny samtale', 'Nuevo chat');
           final title = context.copy('History', 'Historikk', 'Historial');
           return Column(children: [
@@ -177,24 +177,30 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                       session: widget.session,
                       onOpen: () => setState(() => history = false)))
             else ...[
-              Expanded(
-                  child: lines.isEmpty
-                      ? Center(
-                          child: Text(
-                              context.copy(
-                                  'What can I help with?',
-                                  'Hva kan jeg hjelpe med?',
-                                  '¿En qué puedo ayudarte?'),
-                              style: Theme.of(context).textTheme.headlineSmall,
-                              textAlign: TextAlign.center))
-                      : ListView.builder(
-                          key: ValueKey(selected?.id),
-                          reverse: true,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 10),
-                          itemCount: lines.length,
-                          itemBuilder: (context, i) =>
-                              _bubble(context, lines[i]))),
+              Expanded(child: Builder(builder: (context) {
+                final lines = store.transcriptLines(store.selected);
+                return lines.isEmpty
+                    ? Center(
+                        child: Text(
+                            context.copy(
+                                'What can I help with?',
+                                'Hva kan jeg hjelpe med?',
+                                '¿En qué puedo ayudarte?'),
+                            style: Theme.of(context).textTheme.headlineSmall,
+                            textAlign: TextAlign.center))
+                    : ListView.builder(
+                        key: ValueKey(store.selected?.id),
+                        reverse: true,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 10),
+                        itemCount: lines.length,
+                        itemBuilder: (context, i) {
+                          final line = lines[lines.length - 1 - i];
+                          return ListenableBuilder(
+                              listenable: store.lineChanges(line.id),
+                              builder: (context, _) => _bubble(context, line));
+                        });
+              })),
               if (selected?.writable == false)
                 Text(context.copy(
                     'Read only', 'Skrivebeskyttet', 'Solo lectura'))
@@ -232,19 +238,6 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
     final targets = line.targets;
     final thread = store.selected;
     final source = store;
-    bool targetIsCurrent(String id) {
-      final now = source.selected;
-      return mounted &&
-          attached &&
-          source == store &&
-          now != null &&
-          now.id == thread?.id &&
-          now.lines[line.id]?.targets.any((t) =>
-                  t['type'] == 'vm' &&
-                  t['id'] == id &&
-                  t['canManage'] == true) ==
-              true;
-    }
     final pages = widget.navigate == null || line.pending || line.failed
         ? <Destination>{}
         : line.destinations.intersection(widget.destinations);
@@ -256,21 +249,45 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
           if (targets.isNotEmpty)
             ChatTargets(targets,
                 key: ObjectKey(line),
+                controlsEnabled: !source.session.isVisualReview,
+                initialScrollOffset: source.visualReviewTargetScrollOffset,
                 manage: thread != null &&
                         thread.writable &&
                         widget.destinations.contains(Destination.infra)
-                    ? (id) => ChatVmActions.of(source.session)
-                            .open(context, source.session, id,
-                                () => thread.writable && targetIsCurrent(id))
-                    : null,
-                console: thread != null &&
-                        widget.destinations.contains(Destination.infra)
-                    ? (id) => ChatVmActions.of(source.session).openConsole(
-                        context, source.session, id, () => targetIsCurrent(id))
+                    ? (id) {
+                        bool active() {
+                          final now = source.selected;
+                          return mounted &&
+                              attached &&
+                              source == store &&
+                              now != null &&
+                              now.writable &&
+                              now.id == thread.id &&
+                              now.lines[line.id]?.targets.any((t) =>
+                                      t['type'] == 'vm' &&
+                                      t['id'] == id &&
+                                      t['canManage'] == true) ==
+                                  true;
+                        }
+
+                        if (!active()) return;
+                        ChatVmActions.of(source.session)
+                            .open(context, source.session, id, active);
+                      }
                     : null,
                 open: widget.destinations.contains(Destination.infra) &&
                         widget.navigate != null
                     ? () => widget.navigate!(Destination.infra)
+                    : null,
+                openTarget: widget.destinations.contains(Destination.infra) &&
+                        (widget.navigate != null || widget.openVm != null)
+                    ? (id) {
+                        if (widget.openVm case final openVm?) {
+                          openVm(id);
+                        } else if (widget.navigate case final navigate?) {
+                          navigate(Destination.infra);
+                        }
+                      }
                     : null),
           if (thread != null &&
               thread.writable &&

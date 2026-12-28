@@ -3,6 +3,8 @@ import 'package:hanasand_desktop/chat/chat_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hanasand_desktop/chat/chat_targets.dart';
+import 'package:hanasand_desktop/desktop_icon.dart';
+import 'package:hanasand_desktop/desktop_theme.dart';
 
 const vm = {
   'type': 'vm',
@@ -91,7 +93,7 @@ void main() {
   });
 
   testWidgets(
-      'seven visible at first, lazy scrolling, filter and explicit navigation',
+      'five visible at first, lazy scrolling, filter and explicit navigation',
       (t) async {
     int opens = 0;
     final rows =
@@ -102,7 +104,8 @@ void main() {
                 width: 290, child: ChatTargets(rows, open: () => opens++)))));
     await t.pumpAndSettle();
     expect(find.text('Node 0'), findsOneWidget);
-    expect(find.text('Node 6'), findsOneWidget);
+    expect(find.text('Node 4'), findsOneWidget);
+    expect(find.text('Node 5'), findsNothing);
     expect(find.text('Node 9'), findsNothing);
     await t.drag(find.byType(ListView), const Offset(0, -155));
     await t.pumpAndSettle();
@@ -126,6 +129,44 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('initial scroll offset opens the next five-row page', (t) async {
+    final rows =
+        List.generate(12, (i) => {...vm, 'id': 'node-$i', 'name': 'Node $i'});
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SizedBox(
+                width: 290,
+                child: ChatTargets(rows, initialScrollOffset: 5 * 58)))));
+    await t.pumpAndSettle();
+    expect(find.text('Node 0'), findsNothing);
+    expect(find.text('Node 5'), findsOneWidget);
+    expect(find.text('Node 9'), findsOneWidget);
+    expect(find.text('Node 10'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a pointer drag scrolls from the first five VMs to the rest',
+      (t) async {
+    final rows =
+        List.generate(12, (i) => {...vm, 'id': 'node-$i', 'name': 'Node $i'});
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SizedBox(
+                width: 290,
+                child: ChatTargets(rows)))));
+    await t.pumpAndSettle();
+    expect(find.text('Node 0'), findsOneWidget);
+    expect(find.text('Node 4'), findsOneWidget);
+    expect(find.text('Node 5'), findsNothing);
+
+    await t.drag(find.byType(ListView), const Offset(0, -330));
+    await t.pumpAndSettle();
+    expect(find.text('Node 0'), findsNothing);
+    expect(find.text('Node 5'), findsOneWidget);
+    expect(find.text('Node 6'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   for (final lang in ['es', 'nb']) {
     testWidgets('localized $lang with no available destination', (t) async {
       await t.pumpWidget(MaterialApp(
@@ -135,8 +176,61 @@ void main() {
           home: const Scaffold(body: ChatTargets([vm, host]))));
       await t.pumpAndSettle();
       expect(
-          find.text(lang == 'es' ? 'En ejecución' : 'Kjører'), findsOneWidget);
+          find.byWidgetPredicate((widget) =>
+              widget is Text &&
+              widget.data?.contains(lang == 'es' ? 'En ejecución' : 'Kjører') ==
+                  true),
+          findsOneWidget);
       expect(find.byIcon(Icons.arrow_outward), findsNothing);
     });
   }
+
+  testWidgets('VM result controls use compact icon actions with clear labels',
+      (t) async {
+    var managed = '';
+    var opened = 0;
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: ChatTargets(
+      [
+        vm,
+        {...host, 'canManage': true}
+      ],
+      manage: (id) => managed = id,
+      open: () {},
+      openTarget: (id) {
+        expect(id, 'vm-1');
+        opened++;
+      },
+    ))));
+    await t.pumpAndSettle();
+    expect(find.text('Manage'), findsNothing);
+    expect(find.byTooltip('Power options for Build VM'), findsOneWidget);
+    expect(find.byTooltip('Open Build VM'), findsOneWidget);
+    for (final label in ['Open Build VM', 'Power options for Build VM']) {
+      final icon = find.descendant(
+        of: find.byTooltip(label),
+        matching: find.byType(DesktopIcon),
+      );
+      expect(t.widget<DesktopIcon>(icon).style,
+          SymbolStyle.resultTargetControl);
+      expect(t.widget<DesktopIcon>(icon).size, 16);
+      expect(
+        IconTheme.of(t.element(icon)).color,
+        DesktopTheme.of(t.element(icon)).textSecondary,
+      );
+    }
+    final hostIcon = t.widget<DesktopIcon>(find.descendant(
+      of: find.byTooltip('Open Host 1'),
+      matching: find.byType(DesktopIcon),
+    ));
+    expect(hostIcon.icon, Icons.dns_outlined);
+    expect(hostIcon.style, SymbolStyle.resultTargetControl);
+    await t.tap(find.byTooltip('Power options for Build VM'));
+    expect(managed, 'vm-1');
+    await t.tap(find.byTooltip('Open Host 1'));
+    expect(opened, 1);
+    expect(find.text('VM · Running'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
 }

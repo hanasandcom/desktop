@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="${1:?output directory required}"
-SWIFT_BIN="${HANASAND_SWIFT_BIN:-${ROOT_DIR}/.build/release/Hanasand}"
+SWIFT_BIN="${HANASAND_SWIFT_BIN:-${ROOT_DIR}/.build/debug/Hanasand}"
 FLUTTER_APP="${HANASAND_FLUTTER_APP:-${ROOT_DIR}/flutter_desktop/build/macos/Build/Products/Release/hanasand_desktop.app}"
 mkdir -p "${OUT_DIR}/swift" "${OUT_DIR}/flutter-macos"
 WINDOW_ID_HELPER="${OUT_DIR}/find-window"
@@ -194,8 +194,26 @@ activate_auth_button() {
   # SwiftUI link without changing state, which previously mislabeled sign-in
   # frames as signup. Verify a unique next-state label before saving the frame.
   activate_and_size "${pid}"
+  if [[ "${owner}:${name}" == "Swift Hanasand:Sign in" ]]; then
+    # HanasandLoginGate focuses username on appear. The stable native tab order
+    # is username, password, primary Sign in. Avoid a guessed point that can
+    # move when the standalone Swift card is vertically centered at this size.
+    osascript - "${pid}" <<'OSA'
+on run argv
+  set targetPID to (item 1 of argv) as integer
+  tell application "System Events"
+    set targetProcess to first application process whose unix id is targetPID
+    set frontmost of targetProcess to true
+    key code 48
+    key code 48
+    key code 36
+  end tell
+end run
+OSA
+    wait_for_visible_text "${pid}" "Enter username and password"
+    return 0
+  fi
   case "${owner}:${name}" in
-    "Swift Hanasand:Sign in") x=540; y=420; expected="Enter username and password" ;;
     "Swift Hanasand:Create an account") x=374; y=578; expected="Use at least 16 characters" ;;
     "Swift Hanasand:Forgot password?") x=690; y=574; expected="We will send a one-time code" ;;
     "Flutter macOS:Sign in") x=540; y=447; expected="Enter username and password" ;;
@@ -271,6 +289,12 @@ capture_checked() {
 
 launch_app() {
   local app_bin="$1" log="$2"
+  local review_route="" arg
+  for arg in "${@:3}"; do
+    if [[ "${arg}" == --hanasand-review-route=* ]]; then
+      review_route="${arg#--hanasand-review-route=}"
+    fi
+  done
   # Flutter's packaged macOS executable can be SIGKILLed when started directly
   # from the Actions shell. Launch the bundle through LaunchServices and resolve
   # its real PID through System Events; keep the Swift reference on direct exec.
@@ -286,7 +310,8 @@ launch_app() {
     # Flutter normally enters fullscreen at launch. The screenshot matrix must
     # compare a resizable app window at the same logical size as the Swift
     # reference, so disable that launch behavior in this capture-only process.
-    if ! /usr/bin/open -na "${bundle}" --args --windowed >>"${log}" 2>&1; then
+    shift 2
+    if ! HANASAND_REVIEW_ROUTE="${review_route}" /usr/bin/open -na "${bundle}" --args --windowed "$@" >>"${log}" 2>&1; then
       echo "LaunchServices could not open ${bundle}" >&2
       cat "${log}" >&2
       return 1
@@ -307,7 +332,8 @@ launch_app() {
     cat "${log}" >&2
     return 1
   fi
-  "${app_bin}" >"${log}" 2>&1 &
+  shift 2
+  HANASAND_REVIEW_ROUTE="${review_route}" "${app_bin}" "$@" >"${log}" 2>&1 &
   CAPTURE_PID="$!"
 }
 
@@ -367,8 +393,25 @@ capture_three_states() {
   done
 }
 
+capture_public_route() {
+  local app_bin="$1" owner="$2" out="$3" state="$4" expected="$5"
+  local log="${3}/${4}-application.log"
+  shift 5
+  : >"${log}"
+  launch_app "${app_bin}" "${log}" "$@" || return 1
+  local pid="${CAPTURE_PID}"
+  wait_for_visible_text "${pid}" "${expected}"
+  capture_checked "${owner}" "${pid}" "${out}/${state}.png" "${log}"
+  if cmp -s "${out}/sign-in.png" "${out}/${state}.png"; then
+    echo "${owner} public review route did not visibly open: ${state}" >&2
+    return 1
+  fi
+  kill "${pid}" >/dev/null 2>&1 || true
+  wait "${pid}" >/dev/null 2>&1 || true
+}
+
 if [[ ! -x "${SWIFT_BIN}" ]]; then
-  SWIFT_BIN="$(find "${ROOT_DIR}/.build" -path '*/release/Hanasand' -type f -perm -111 -print -quit)"
+  SWIFT_BIN="$(find "${ROOT_DIR}/.build" -path '*/debug/Hanasand' -type f -perm -111 -print -quit)"
 fi
 test -x "${SWIFT_BIN}"
 test -d "${FLUTTER_APP}"
@@ -378,19 +421,54 @@ test -d "${FLUTTER_APP}"
 /usr/bin/codesign --verify --deep --strict "${FLUTTER_APP}"
 capture_three_states "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift"
 capture_three_states "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos"
+for item in 'shared-album|Shared album' 'file-preview|File preview' 'help|Help' 'service-status|Service status' 'vm-inventory|aaSylh' 'vm-inventory-scrolled|codex-mouiy4' 'chat-vm-targets|which vms do I have access to?' 'chat-vm-targets-scrolled|codex-mouiy4'; do
+  state="${item%%|*}"
+  expected="${item#*|}"
+  capture_public_route "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" "${state}" "${expected}" \
+    "--hanasand-review-route=${state}"
+  capture_public_route "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos" "${state}" "${expected}" \
+    "--hanasand-review-route=${state}"
+done
+
+for owner in swift flutter-macos; do
+  before="${OUT_DIR}/${owner}/vm-inventory.png"
+  after="${OUT_DIR}/${owner}/vm-inventory-scrolled.png"
+  changed="$(compare -metric AE "${before}" "${after}" null: 2>&1 || true)"
+  [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+    echo "${owner} scrolled VM inventory state did not visibly differ from the first page (changed pixels: ${changed})" >&2
+    exit 1
+  }
+  printf '%s scrolled VM inventory changed pixels=%s\n' "${owner}" "${changed}"
+  before="${OUT_DIR}/${owner}/chat-vm-targets.png"
+  after="${OUT_DIR}/${owner}/chat-vm-targets-scrolled.png"
+  changed="$(compare -metric AE "${before}" "${after}" null: 2>&1 || true)"
+  [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+    echo "${owner} scrolled VM target state did not visibly differ from the first page (changed pixels: ${changed})" >&2
+    exit 1
+  }
+  printf 'VM_TARGET_SCROLL_CHANGED_PIXELS platform=%s pixels=%s\n' "${owner}" "${changed}"
+done
 
 cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": 1080, "height": 752},
-  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code"],
-  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control."},
+  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "shared-album", "file-preview", "help", "service-status", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
+  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
   "images": [
     "swift/sign-in.png", "flutter-macos/sign-in.png",
     "swift/language-menu.png", "flutter-macos/language-menu.png",
     "swift/sign-in-empty-error.png", "flutter-macos/sign-in-empty-error.png",
     "swift/sign-up.png", "flutter-macos/sign-up.png",
-    "swift/recovery-code.png", "flutter-macos/recovery-code.png"
+    "swift/recovery-code.png", "flutter-macos/recovery-code.png",
+    "swift/shared-album.png", "flutter-macos/shared-album.png",
+    "swift/file-preview.png", "flutter-macos/file-preview.png",
+    "swift/help.png", "flutter-macos/help.png",
+    "swift/service-status.png", "flutter-macos/service-status.png",
+    "swift/vm-inventory.png", "flutter-macos/vm-inventory.png",
+    "swift/vm-inventory-scrolled.png", "flutter-macos/vm-inventory-scrolled.png",
+    "swift/chat-vm-targets.png", "flutter-macos/chat-vm-targets.png",
+    "swift/chat-vm-targets-scrolled.png", "flutter-macos/chat-vm-targets-scrolled.png"
   ]
 }
 JSON
