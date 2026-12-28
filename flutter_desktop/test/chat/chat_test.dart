@@ -1488,7 +1488,8 @@ void main() {
     socket.emit({...base, 'type': 'prompt_delta', 'delta': 'Good'});
     await tester.pump(const Duration(milliseconds: 33));
     await tester.pump();
-    expect(find.text('Good'), findsOneWidget);
+    expect(find.text('Good'), findsNothing,
+        reason: 'the native transcript shows progress until completion');
     expect(sidebarUpdates, sidebarBeforeStream,
         reason:
             'stream chunks update the transcript without rebuilding history');
