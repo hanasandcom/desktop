@@ -104,7 +104,7 @@ void main() {
         home: Scaffold(
           body: VmInventory(
             key: const ValueKey('restore-initial-scroll'),
-            initialScrollOffset: 5 * 80.0,
+            initialScrollOffset: 5 * 90.0,
             load: () async => rows,
             post: (path, body) async => <String, Object?>{},
           ),
@@ -114,7 +114,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Node 00'), findsNothing);
     expect(find.text('Node 05'), findsOneWidget);
-    expect(find.text('Node 08'), findsOneWidget);
+    expect(find.text('Node 09'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -446,7 +446,7 @@ class _VmInventoryState extends State<VmInventory> {
                             // inventories keep the full panel height so
                             // expanded VM details remain visible.
                             final desiredHeight = rows.length > 5
-                                ? 5 * 80.0
+                                ? 5 * 90.0
                                 : constraints.maxHeight;
                             final listHeight =
                                 constraints.maxHeight < desiredHeight

@@ -1040,7 +1040,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                             initialScrollOffset:
                                                 widget.visualReviewRoute ==
                                                         'vm-inventory-scrolled'
-                                                    ? 5 * 80.0
+                                                    ? 5 * 90.0
                                                     : 0,
                                             hostRequest: hostRequest,
                                             targetID: vmTargetID,
