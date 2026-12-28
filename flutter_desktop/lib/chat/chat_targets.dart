@@ -291,7 +291,7 @@ class _ChatTargetsState extends State<ChatTargets> {
                   ],
                   if (row['memory'] case final String memory) ...[
                     const SizedBox(width: 6),
-                    _targetBadge(context, Icons.sd_storage_outlined, memory),
+                    _targetBadge(context, Icons.sd_storage, memory),
                   ],
                 ]),
                 if (row['organization'] is String || row['owner'] is String)
