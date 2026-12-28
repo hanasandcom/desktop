@@ -169,6 +169,8 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
   Timer? _idle;
   bool _recording = false;
   double? _viewportX;
+  var _pointerSignals = 0;
+  var _scrollNotifications = 0;
 
   @override
   void initState() {
@@ -195,10 +197,14 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
   bool _onScrollNotification(ScrollNotification notification) {
     if (notification is ScrollStartNotification ||
         notification is ScrollUpdateNotification) {
+      _scrollNotifications++;
       _markScrollActivity(notification.context?.findRenderObject());
-    } else if (notification is ScrollEndNotification && _recording) {
-      _idle?.cancel();
-      _idle = Timer(const Duration(milliseconds: 250), _finish);
+    } else if (notification is ScrollEndNotification) {
+      _scrollNotifications++;
+      if (_recording) {
+        _idle?.cancel();
+        _idle = Timer(const Duration(milliseconds: 1200), _finish);
+      }
     }
     return false;
   }
@@ -214,7 +220,7 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
       _frameUs.clear();
     }
     _idle?.cancel();
-    _idle = Timer(const Duration(milliseconds: 250), _finish);
+    _idle = Timer(const Duration(milliseconds: 1200), _finish);
   }
 
   void _onTimings(List<FrameTiming> timings) {
@@ -240,6 +246,8 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
         : _frameUs.reduce((a, b) => a > b ? a : b);
     final summary =
       'VISUAL_SCROLL_FRAME_TIMINGS frames=${_frameUs.length} '
+      'pointer_signals=$_pointerSignals '
+      'scroll_notifications=$_scrollNotifications '
       'viewport_x=${_viewportX?.toStringAsFixed(0) ?? 'unknown'} '
       'build_us_p50=${_percentile(_buildUs, .50)} '
       'build_us_p95=${_percentile(_buildUs, .95)} '
@@ -262,7 +270,10 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
   @override
   Widget build(BuildContext context) =>
       Listener(
-        onPointerSignal: (_) => _markScrollActivity(),
+        onPointerSignal: (_) {
+          _pointerSignals++;
+          _markScrollActivity();
+        },
         child: NotificationListener<ScrollNotification>(
           onNotification: _onScrollNotification,
           child: widget.child,

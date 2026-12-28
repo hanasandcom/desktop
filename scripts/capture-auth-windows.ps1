@@ -234,7 +234,7 @@ function Send-Wheel([System.Diagnostics.Process]$Process, [int]$X, [int]$Y, [int
     Start-Sleep -Milliseconds 25
   }
   Write-Host ("NATIVE_WHEEL_DELIVERY target={0}" -f $wheelTarget)
-  Start-Sleep -Milliseconds 350
+  Start-Sleep -Milliseconds 1500
 }
 
 function Test-RegionChanged([string]$Baseline, [string]$Candidate, [string]$State, [int]$Left, [int]$Top, [int]$RegionWidth, [int]$RegionHeight) {
@@ -258,6 +258,7 @@ function Write-ScrollTimings([string]$Route, [string]$State) {
   $log = Join-Path $OutputDirectory "$Route-scroll-timings.log"
   $timing = Get-Content -LiteralPath $log | Where-Object { $_ -like '*VISUAL_SCROLL_FRAME_TIMINGS *' } | Select-Object -Last 1
   if (!$timing) { throw "Scroll timing probe did not record frames for $State ($log)" }
+  if ($timing -notmatch 'frames=[1-9][0-9]*') { throw "Scroll timing probe saw no rendered frames for ${State}: $timing" }
   Write-Host "NATIVE_$($State.ToUpperInvariant().Replace('-', '_')) $timing"
 }
 

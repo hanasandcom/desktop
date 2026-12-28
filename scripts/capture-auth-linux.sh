@@ -79,6 +79,10 @@ report_scroll_timings() {
     echo "Scroll timing probe did not record frames for ${route} (${log})" >&2
     return 1
   fi
+  [[ "${timing}" =~ frames=[1-9][0-9]* ]] || {
+    echo "Scroll timing probe saw no rendered frames for ${route}: ${timing}" >&2
+    return 1
+  }
   printf 'NATIVE_%s %s\n' "${label}" "${timing}"
 }
 capture() {
@@ -216,7 +220,7 @@ start_app "--hanasand-review-route=sidebar-wheel"
 sleep 0.7
 capture sidebar-wheel-before
 wheel_window_point 150 420 5
-sleep 0.35
+sleep 1.5
 capture sidebar-wheel
 sidebar_width="$(( WIDTH < 360 ? WIDTH : 360 ))"
 sidebar_height="$(( HEIGHT > 180 ? HEIGHT - 180 : HEIGHT ))"
@@ -234,7 +238,7 @@ start_app "--hanasand-review-route=top-help"
 sleep 0.7
 capture content-wheel-before
 wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5
-sleep 0.35
+sleep 1.5
 capture content-wheel
 content_left=360
 content_width="$(( WIDTH - content_left ))"

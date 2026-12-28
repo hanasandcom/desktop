@@ -628,7 +628,7 @@ capture_native_wheel_state() {
     y=$((CAPTURE_HEIGHT / 2))
   fi
   "${WHEEL_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))" -12 12
-  sleep 0.35
+  sleep 1.5
   capture_checked "${owner}" "${pid}" "${after}" "${log}"
   local crop_x=0 crop_width="$((CAPTURE_WIDTH < 360 ? CAPTURE_WIDTH : 360))"
   if [[ "${state}" == "content-wheel" ]]; then
@@ -648,6 +648,10 @@ capture_native_wheel_state() {
     timing="$(grep 'VISUAL_SCROLL_FRAME_TIMINGS ' "${timing_log}" | tail -n 1 || true)"
     [[ -n "${timing}" ]] || {
       echo "Scroll timing probe did not record frames for ${state} (${timing_log})" >&2
+      return 1
+    }
+    [[ "${timing}" =~ frames=[1-9][0-9]* ]] || {
+      echo "Scroll timing probe saw no rendered frames for ${state}: ${timing}" >&2
       return 1
     }
     printf 'NATIVE_%s %s\n' "${state^^}" "${timing}"
