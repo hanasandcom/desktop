@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'desktop_theme.dart';
@@ -287,6 +288,26 @@ class DesktopIcon extends StatelessWidget {
       if (missing.isNotEmpty)
         debugPrint(
             'Desktop symbols missing from AppKit, using Material glyphs: ${missing.join(", ")}');
+      if (_images.isNotEmpty) {
+        // AppKit symbols are small, but decoding each bitmap the first time a
+        // lazy row becomes visible can hitch a fast desktop scroll. Warm the
+        // decoded image cache after the first frame so startup stays visible.
+        SchedulerBinding.instance.scheduleTask(() {
+          final views = WidgetsBinding.instance.platformDispatcher.views;
+          final configuration = ImageConfiguration(
+            devicePixelRatio: views.isEmpty ? 1 : views.first.devicePixelRatio,
+          );
+          for (final bytes in _images.values) {
+            final stream = MemoryImage(bytes).resolve(configuration);
+            late final ImageStreamListener listener;
+            listener = ImageStreamListener(
+              (_, __) => stream.removeListener(listener),
+              onError: (_, __) => stream.removeListener(listener),
+            );
+            stream.addListener(listener);
+          }
+        }, Priority.idle);
+      }
     } on MissingPluginException {
       debugPrint(
           'Desktop symbols: native channel unavailable, using Material glyphs.');
