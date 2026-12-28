@@ -123,6 +123,7 @@ final class DesktopAgentModel: ObservableObject {
     var isVisualFixture = false
     var visualFixtureScrolledAIResults = false
     var visualFixtureScrolledVMInventory = false
+    var visualFixtureScrolledChatHistory = false
     var nativeDashboardLoadID = UUID()
 
     @Published var backupServices: [DashboardBackupService] = []; @Published var backupFiles: [DashboardBackupFile] = []; @Published var notes: [DashboardNote] = []; @Published var selectedNoteID = ""

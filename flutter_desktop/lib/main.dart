@@ -233,6 +233,33 @@ class _DesktopShellState extends State<DesktopShell> {
       current = reviewPage;
       visited.add(reviewPage);
     }
+    if (_visualReviewBuild &&
+        const {'top-chat', 'chat-history-scrolled'}
+            .contains(widget.visualReviewRoute)) {
+      final reviewStore = ChatStore.of(session!);
+      for (var index = 0; index < 30; index++) {
+        final title = index == 0
+            ? 'List my VMs'
+            : index.isEven
+                ? 'Voice call'
+                : 'VM inventory question';
+        final thread = ChatThread(
+          'visual-review-history-$index',
+          title,
+          pinned: index == 2,
+        )..updatedAt = DateTime.utc(2026, 10, 23)
+            .subtract(Duration(minutes: index));
+        thread.lines['visual-review-reply-$index'] = ChatLine(
+          'visual-review-reply-$index',
+          false,
+          index.isEven
+              ? 'Here is the result from the local review fixture.'
+              : 'I checked the VM inventory and found the matching entries.',
+          thread.updatedAt!.toIso8601String(),
+        );
+        reviewStore.threads[thread.id] = thread;
+      }
+    }
     for (final group in _groups.entries) {
       if (group.value.contains(current)) collapsed.remove(group.key);
     }
@@ -841,7 +868,12 @@ class _DesktopShellState extends State<DesktopShell> {
                                 child: ChatHistory(
                                     key: ValueKey(scope),
                                     session: s,
-                                    showNew: true))
+                                    showNew: true,
+                                    initialScrollOffset:
+                                        widget.visualReviewRoute ==
+                                                'chat-history-scrolled'
+                                            ? 6 * 64
+                                            : 0))
                             : Builder(builder: (context) {
                                 final rows = navigationRows();
                                 return ListView.builder(

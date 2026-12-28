@@ -162,16 +162,30 @@ class _HistoryRowState extends State<_HistoryRow> {
 
 class ChatHistory extends StatefulWidget {
   const ChatHistory(
-      {super.key, required this.session, this.onOpen, this.showNew = false});
+      {super.key,
+      required this.session,
+      this.onOpen,
+      this.showNew = false,
+      this.initialScrollOffset = 0});
   final DesktopSession session;
   final VoidCallback? onOpen;
   final bool showNew;
+  final double initialScrollOffset;
   @override
   State<ChatHistory> createState() => _ChatHistoryState();
 }
 
 class _ChatHistoryState extends State<ChatHistory> {
+  late final _scroll = ScrollController(
+      initialScrollOffset: widget.initialScrollOffset, keepScrollOffset: false);
   ChatStore get store => ChatStore.of(widget.session);
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   Future<void> _edit(ChatThread thread, HistoryAction action) async {
     String? name;
     if (action == HistoryAction.rename) {
@@ -243,6 +257,7 @@ class _ChatHistoryState extends State<ChatHistory> {
         // A small prefetch margin keeps long chat histories responsive on
         // desktop pointers without laying out many hidden preview rows.
         scrollCacheExtent: ScrollCacheExtent.pixels(96),
+        controller: _scroll,
         itemCount: items.length,
         itemBuilder: (context, index) {
           final thread = items[index];

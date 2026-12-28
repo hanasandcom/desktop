@@ -133,6 +133,7 @@ enum Destination {
   /// omit a screen when a destination is added to the app.
   static const visualReviewRoutes = <String, Destination>{
     'top-chat': chat,
+    'chat-history-scrolled': chat,
     'top-mail': mail,
     'top-shared-album': sharedAlbum,
     'top-file-preview': cdnFile,

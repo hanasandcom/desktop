@@ -58,6 +58,7 @@ struct Hanasand: App {
         }
         let reviewSections: [String: DesktopSection] = [
             "top-chat": .command,
+            "chat-history-scrolled": .command,
             "top-mail": .mail,
             "top-gallery": .images,
             "top-infra": .server,
@@ -76,6 +77,11 @@ struct Hanasand: App {
             fixture.settings.authToken = "visual-review-only"
             fixture.settings.userID = "visual-review"
             fixture.selectedSection = section
+            if section == .command {
+                fixture.prepareVisualChatHistoryFixture(
+                    scrolled: argument.hasSuffix("chat-history-scrolled")
+                )
+            }
             return fixture
         }
         let reviewRoutes: [String: (path: String, title: String)] = [

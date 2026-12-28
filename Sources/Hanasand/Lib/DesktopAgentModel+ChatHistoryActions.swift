@@ -12,6 +12,39 @@ enum ChatHistoryEdit {
 }
 
 extension DesktopAgentModel {
+    func prepareVisualChatHistoryFixture(scrolled: Bool = false) {
+        guard isVisualFixture else { return }
+        settings.authToken = "visual-review-only"
+        settings.userID = "visual-review"
+        let titles = (0..<30).map { index in
+            index == 0 ? "List my VMs" : index.isMultiple(of: 2) ? "Voice call" : "VM inventory question"
+        }
+        aiWorkspaceConversations = titles.enumerated().map { index, title in
+            let createdAt = ISO8601DateFormatter().string(
+                from: Date(timeIntervalSince1970: 1_792_728_000 - Double(index * 60))
+            )
+            var conversation = DesktopAIConversation(
+                id: "visual-review-history-\(index)",
+                ownerId: "visual-review",
+                title: title,
+                createdAt: createdAt
+            )
+            conversation.messages = [DesktopAIMessage(
+                id: "visual-review-reply-\(index)",
+                role: "assistant",
+                content: index.isMultiple(of: 2)
+                    ? "Here is the result from the local review fixture."
+                    : "I checked the VM inventory and found the matching entries.",
+                createdAt: createdAt
+            )]
+            if index == 2 {
+                conversation.workspaceMeta["sidebarPinnedAt"] = .string(createdAt)
+            }
+            return conversation
+        }
+        visualFixtureScrolledChatHistory = scrolled
+    }
+
     func applyChatHistoryUpdate(_ event: AISocketEvent) {
         guard let id = event.conversationId, let title = event.title, let stamp = event.updatedAt,
               let pinned = event.pinned, let archived = event.archived,

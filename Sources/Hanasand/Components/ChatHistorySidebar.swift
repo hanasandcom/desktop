@@ -43,12 +43,21 @@ struct ChatHistorySidebar: View {
                         .fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
                 }
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 4) {
-                        ForEach(chats.filter(\.isSidebarPinned) + chats.filter { !$0.isSidebarPinned }) { conversation in
-                            ChatHistoryRow(chat: conversation) {
-                                model.selectAIWorkspaceConversation(conversation)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 4) {
+                            ForEach(chats.filter(\.isSidebarPinned) + chats.filter { !$0.isSidebarPinned }) { conversation in
+                                ChatHistoryRow(chat: conversation) {
+                                    model.selectAIWorkspaceConversation(conversation)
+                                }
+                                .id(conversation.id)
                             }
+                        }
+                    }
+                    .onAppear {
+                        guard model.visualFixtureScrolledChatHistory else { return }
+                        DispatchQueue.main.async {
+                            proxy.scrollTo("visual-review-history-6", anchor: .top)
                         }
                     }
                 }
