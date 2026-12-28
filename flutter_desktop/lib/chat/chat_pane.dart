@@ -232,19 +232,6 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
     final targets = line.targets;
     final thread = store.selected;
     final source = store;
-    bool targetIsCurrent(String id) {
-      final now = source.selected;
-      return mounted &&
-          attached &&
-          source == store &&
-          now != null &&
-          now.id == thread?.id &&
-          now.lines[line.id]?.targets.any((t) =>
-                  t['type'] == 'vm' &&
-                  t['id'] == id &&
-                  t['canManage'] == true) ==
-              true;
-    }
     final pages = widget.navigate == null || line.pending || line.failed
         ? <Destination>{}
         : line.destinations.intersection(widget.destinations);
@@ -260,13 +247,20 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                         thread.writable &&
                         widget.destinations.contains(Destination.infra)
                     ? (id) => ChatVmActions.of(source.session)
-                            .open(context, source.session, id,
-                                () => thread.writable && targetIsCurrent(id))
-                    : null,
-                console: thread != null &&
-                        widget.destinations.contains(Destination.infra)
-                    ? (id) => ChatVmActions.of(source.session).openConsole(
-                        context, source.session, id, () => targetIsCurrent(id))
+                            .open(context, source.session, id, () {
+                          final now = source.selected;
+                          return mounted &&
+                              attached &&
+                              source == store &&
+                              now != null &&
+                              now.writable &&
+                              now.id == thread.id &&
+                              now.lines[line.id]?.targets.any((t) =>
+                                      t['type'] == 'vm' &&
+                                      t['id'] == id &&
+                                      t['canManage'] == true) ==
+                                  true;
+                        })
                     : null,
                 open: widget.destinations.contains(Destination.infra) &&
                         widget.navigate != null
