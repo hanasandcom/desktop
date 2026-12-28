@@ -39,6 +39,9 @@ class _Socket extends Fake implements WebSocket {
 
 class _Session extends Fake implements DesktopSession {
   @override
+  Future<Map<String, String>> memberships() async => const {};
+
+  @override
   bool get isVisualReview => false;
 
   @override
@@ -1347,6 +1350,36 @@ void main() {
     await tester.pump(const Duration(minutes: 2));
     expect(thread.lines.containsKey('batch'), false);
     expect(session.writes, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+      'App parity protects drafts and sends the Swift drill on explicit invocation',
+      (tester) async {
+    final session = _Session();
+    await _connect(tester, session);
+    final store = ChatStore.of(session);
+    store.draft.text = 'unsent';
+    await store.runParityDrill();
+    expect(store.draft.text, 'unsent');
+    expect(
+        session.sockets.single.sent
+            .where((event) => event['type'] == 'prompt_request'),
+        isEmpty);
+    store.draft.clear();
+    await store.runParityDrill();
+    final request = session.sockets.single.sent.last;
+    expect(request['type'], 'prompt_request');
+    expect(request['temperature'], .2);
+    expect(request['maxTokens'], 650);
+    expect(request['userMessage']['content'], ChatStore.parityPrompt);
+    expect(
+        File('../Sources/Hanasand/Models/083-DesktopAITraining.swift')
+            .readAsStringSync()
+            .replaceAll('\r\n', '\n')
+            .replaceAll('\n    ', '\n'),
+        contains(ChatStore.parityPrompt));
+    await store.stop();
     await tester.pumpWidget(const SizedBox());
   });
 

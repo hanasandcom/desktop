@@ -61,6 +61,8 @@ struct Hanasand: App {
         let reviewSections: [String: DesktopSection] = [
             "top-chat": .command,
             "chat-history-scrolled": .command,
+            "chat-tools-expanded": .command,
+            "chat-tools-compact": .command,
             "top-mail": .mail,
             "mail-sent": .mail,
             "top-gallery": .images,
@@ -109,6 +111,8 @@ struct Hanasand: App {
                 """#, path: "/mail")
             }
             if section == .command {
+                if argument.hasSuffix("chat-tools-expanded") { fixture.aiRightRailMode = .expanded }
+                if argument.hasSuffix("chat-tools-compact") { fixture.aiRightRailMode = .compact }
                 fixture.prepareVisualChatHistoryFixture(
                     scrolled: argument.hasSuffix("chat-history-scrolled")
                 )

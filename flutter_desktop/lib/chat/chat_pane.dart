@@ -20,6 +20,7 @@ import 'chat_store.dart';
 part 'chat_agents.dart';
 part 'chat_history.dart';
 part 'chat_queue.dart';
+part 'chat_tools.dart';
 
 extension _Copy on BuildContext {
   String copy(String english, String norwegian, String spanish) =>
@@ -35,6 +36,8 @@ class ChatPane extends StatefulWidget {
       {super.key,
       required this.session,
       this.inlineHistory = true,
+      this.toolsMode = ChatToolsMode.hidden,
+      this.changeTools,
       this.destinations = const {},
       this.navigate,
       this.openMail,
@@ -44,6 +47,8 @@ class ChatPane extends StatefulWidget {
       this.initialPrompt = ''});
   final DesktopSession session;
   final bool autofocus, active, inlineHistory;
+  final ChatToolsMode toolsMode;
+  final ValueChanged<ChatToolsMode>? changeTools;
   final Set<Destination> destinations;
   final ValueChanged<Destination>? navigate;
   final ValueChanged<ChatJson>? openMail;
@@ -59,6 +64,7 @@ class ChatPane extends StatefulWidget {
 
 class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
   late ChatStore store;
+  ChatThread? browserThread;
   bool history = false, attached = false, visible = false, foreground = true;
 
   @override
@@ -134,81 +140,129 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
           final selected = store.selected;
           final newChat = context.copy('New chat', 'Ny samtale', 'Nuevo chat');
           final title = context.copy('History', 'Historikk', 'Historial');
-          return Column(children: [
-            if (widget.inlineHistory)
-              Row(children: [
-                IconButton(
-                  tooltip: history
-                      ? context.copy('Back', 'Tilbake', 'Atrás')
-                      : title,
-                  icon: DesktopIcon(history ? Icons.arrow_back : Icons.history),
-                  onPressed: () {
-                    setState(() => history = !history);
-                    if (history) store.reload();
-                  },
-                ),
-                Expanded(
-                    child: Text(history ? title : selected?.title ?? newChat,
-                        style: Theme.of(context).textTheme.titleMedium,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis)),
-                if (!history && selected != null)
-                  IconButton(
-                      tooltip: newChat,
-                      icon: const DesktopIcon(Icons.edit_square),
-                      onPressed: store.pending == null
-                          ? () => store.select(null)
-                          : null),
-              ]),
-            if (store.loadFailed || store.saveFailed)
-              Row(children: [
-                Expanded(
-                    child: Text(context.copy('Could not sync chat',
-                        'Kunne ikke synkronisere', 'No se pudo sincronizar'))),
-                if (store.loadFailed)
-                  TextButton(
-                      onPressed: store.reload,
-                      child: Text(
-                          context.copy('Retry', 'Prøv igjen', 'Reintentar'))),
-              ]),
-            if (widget.inlineHistory && history)
-              Expanded(
-                  child: ChatHistory(
-                      session: widget.session,
-                      onOpen: () => setState(() => history = false)))
-            else ...[
-              Expanded(child: Builder(builder: (context) {
-                final lines = store.transcriptLines(store.selected);
-                return lines.isEmpty
-                    ? const _EmptyChat()
-                    : ListView.builder(
-                        key: ValueKey(store.selected?.id),
-                        reverse: true,
-                        // Transcript rows can contain Markdown replies. Keep
-                        // two viewports of lookahead to prepare the next rows
-                        // before a fast desktop wheel/trackpad scroll reaches
-                        // them without eagerly laying out the whole thread.
-                        scrollCacheExtent: ScrollCacheExtent.pixels(240),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 10),
-                        itemCount: lines.length,
-                        itemBuilder: (context, i) {
-                          final line = lines[lines.length - 1 - i];
-                          return ListenableBuilder(
-                              listenable: store.lineChanges(line.id),
-                              builder: (context, _) => _bubble(context, line));
-                        });
-              })),
-              if (selected?.writable == false)
-                Text(context.copy(
-                    'Read only', 'Skrivebeskyttet', 'Solo lectura'))
-              else
-                Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-                    child: ChatComposer(
-                        store: store, autofocus: widget.autofocus)),
-            ],
-          ]);
+          final preview = widget.toolsMode == ChatToolsMode.hidden
+              ? null
+              : selected?.lines.values
+                  .toList()
+                  .reversed
+                  .expand(store.previews)
+                  .where((p) => p.$2.value.live)
+                  .firstOrNull;
+          final browser = preview == null
+              ? null
+              : ChatBrowser(
+                  preview.$2,
+                  selected?.writable == true
+                      ? (input) =>
+                          store.sendInput(preview.$1, preview.$2, input)
+                      : null);
+          final inline = browser != null && browserThread == selected;
+          return LayoutBuilder(builder: (context, bounds) {
+            final mode = widget.toolsMode == ChatToolsMode.expanded &&
+                    bounds.maxWidth < 610
+                ? ChatToolsMode.compact
+                : widget.toolsMode;
+            return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                      child: Column(children: [
+                    if (inline)
+                      Flexible(
+                          child: SingleChildScrollView(
+                              primary: false, child: browser)),
+                    if (widget.inlineHistory)
+                      Row(children: [
+                        IconButton(
+                          tooltip: history
+                              ? context.copy('Back', 'Tilbake', 'Atrás')
+                              : title,
+                          icon: DesktopIcon(
+                              history ? Icons.arrow_back : Icons.history),
+                          onPressed: () {
+                            setState(() => history = !history);
+                            if (history) store.reload();
+                          },
+                        ),
+                        Expanded(
+                            child: Text(
+                                history ? title : selected?.title ?? newChat,
+                                style: Theme.of(context).textTheme.titleMedium,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis)),
+                        if (!history && selected != null)
+                          IconButton(
+                              tooltip: newChat,
+                              icon: const DesktopIcon(Icons.edit_square),
+                              onPressed: store.pending == null
+                                  ? () => store.select(null)
+                                  : null),
+                      ]),
+                    if (store.loadFailed || store.saveFailed)
+                      Row(children: [
+                        Expanded(
+                            child: Text(context.copy(
+                                'Could not sync chat',
+                                'Kunne ikke synkronisere',
+                                'No se pudo sincronizar'))),
+                        if (store.loadFailed)
+                          TextButton(
+                              onPressed: store.reload,
+                              child: Text(context.copy(
+                                  'Retry', 'Prøv igjen', 'Reintentar'))),
+                      ]),
+                    if (widget.inlineHistory && history)
+                      Expanded(
+                          child: ChatHistory(
+                              session: widget.session,
+                              onOpen: () => setState(() => history = false)))
+                    else ...[
+                      Expanded(child: Builder(builder: (context) {
+                        final lines = store.transcriptLines(store.selected);
+                        return lines.isEmpty
+                            ? const _EmptyChat()
+                            : ListView.builder(
+                                key: ValueKey(store.selected?.id),
+                                reverse: true,
+                                // Transcript rows can contain Markdown replies. Keep
+                                // two viewports of lookahead to prepare the next rows
+                                // before a fast desktop wheel/trackpad scroll reaches
+                                // them without eagerly laying out the whole thread.
+                                scrollCacheExtent:
+                                    ScrollCacheExtent.pixels(240),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 10),
+                                itemCount: lines.length,
+                                itemBuilder: (context, i) {
+                                  final line = lines[lines.length - 1 - i];
+                                  return ListenableBuilder(
+                                      listenable: store.lineChanges(line.id),
+                                      builder: (context, _) =>
+                                          _bubble(context, line));
+                                });
+                      })),
+                      if (selected?.writable == false)
+                        Text(context.copy(
+                            'Read only', 'Skrivebeskyttet', 'Solo lectura'))
+                      else
+                        Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+                            child: ChatComposer(
+                                store: store, autofocus: widget.autofocus)),
+                    ],
+                  ])),
+                  if (mode != ChatToolsMode.hidden &&
+                      widget.changeTools != null)
+                    _ChatTools(
+                        store: store,
+                        mode: mode,
+                        change: widget.changeTools!,
+                        browser: browser,
+                        showBrowser: inline,
+                        toggleBrowser: () => setState(
+                            () => browserThread = inline ? null : selected)),
+                ]);
+          });
         });
   }
 

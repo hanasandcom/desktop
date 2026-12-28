@@ -297,8 +297,17 @@ class _DesktopShellState extends State<DesktopShell> {
     }
     if (reviewPage == Destination.chat &&
         session?.isVisualReview == true &&
-        const {'top-chat', 'chat-history-scrolled'}
-            .contains(widget.visualReviewRoute)) {
+        const {
+          'top-chat',
+          'chat-history-scrolled',
+          'chat-tools-expanded',
+          'chat-tools-compact'
+        }.contains(widget.visualReviewRoute)) {
+      toolsMode = switch (widget.visualReviewRoute) {
+        'chat-tools-expanded' => ChatToolsMode.expanded,
+        'chat-tools-compact' => ChatToolsMode.compact,
+        _ => ChatToolsMode.hidden
+      };
       final reviewStore = ChatStore.of(session!);
       reviewStore.preserveLocalSeedOnAttach = true;
       // Match prepareVisualChatHistoryFixture in the Swift reference.
@@ -406,6 +415,7 @@ class _DesktopShellState extends State<DesktopShell> {
 
   DesktopSession? session;
   bool wide = true, showHistory = true;
+  ChatToolsMode toolsMode = ChatToolsMode.hidden;
   final visited = {Destination.settings};
   bool available(Destination page) =>
       (!page.requiresSession ||
@@ -477,6 +487,7 @@ class _DesktopShellState extends State<DesktopShell> {
       mailTarget = null;
       pendingFile = null;
       session = value;
+      toolsMode = ChatToolsMode.hidden;
       browsingPublicPages = false;
       visited.removeWhere(
           (page) => page.requiresSession || page == Destination.support);
@@ -1040,6 +1051,13 @@ class _DesktopShellState extends State<DesktopShell> {
                                   ),
                                 ),
                               ),
+                              if (current != Destination.chat) ...[
+                                const SizedBox(width: 12),
+                                ChatToolsToggle(
+                                    mode: toolsMode,
+                                    onChange: (m) =>
+                                        setState(() => toolsMode = m)),
+                              ],
                               if (s != null)
                                 Flexible(
                                   flex: 3,
@@ -1188,6 +1206,9 @@ class _DesktopShellState extends State<DesktopShell> {
                                             labels.keys.toSet(), select,
                                             back: backFromExplore),
                                         Destination.chat => ChatPane(
+                                            toolsMode: toolsMode,
+                                            changeTools: (m) =>
+                                                setState(() => toolsMode = m),
                                             inlineHistory: false,
                                             destinations: labels.keys.toSet(),
                                             navigate: select,

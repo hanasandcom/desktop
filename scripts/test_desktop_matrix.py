@@ -18,13 +18,14 @@ class MatrixTests(unittest.TestCase):
         self.pdf = self.root / "test.pdf"
         self.states = ["top-gallery", "gallery-images", "gallery-videos", "top-mail", "mail-sent",
                        "contact", "contact-ready", "contact-sending", "contact-error", "contact-received",
-                       "vm-inventory", "vm-inventory-scrolled"]
+                       "vm-inventory", "vm-inventory-scrolled",
+                       "top-chat", "chat-tools-expanded", "chat-tools-compact"]
         for index, directory in enumerate(("macos/swift", "macos/flutter-macos", "linux", "windows")):
             target = self.root / directory
             target.mkdir(parents=True)
             scale = 2 if index < 2 else 1
             for n, state in enumerate(self.states):
-                with Image.new("RGB", (400 * scale, 280 * scale), (index * 40, n * 20, 100)) as sample:
+                with Image.new("RGB", (400 * scale, 280 * scale), (index * 40, n * 14, 100)) as sample:
                     sample.save(target / f"{state}.png")
             (self.root / directory.split("/")[0] / "manifest.json").write_text(json.dumps({
                 "states": self.states, "logical_window_size": {"width": 400, "height": 280}
@@ -48,6 +49,11 @@ class MatrixTests(unittest.TestCase):
         for page in pdf.pages:
             self.assertEqual(page.extract_text().splitlines()[-4:], ["Swift", "macOS", "Linux", "Windows"])
             self.assertEqual(sorted(img.image.width for img in page.images), [400, 400, 800, 800])
+
+    def test_stuck_tools_panel(self):
+        path = self.root / "macos/swift"
+        (path / "chat-tools-compact.png").write_bytes((path / "chat-tools-expanded.png").read_bytes())
+        self.assemble("chat-tools-compact")
 
     def test_wrong_size(self):
         Image.new("RGB", (380, 280)).save(self.root / "linux/top-gallery.png")

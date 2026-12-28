@@ -154,6 +154,15 @@ class ChatStore extends ChangeNotifier {
   bool _ended = false, _authenticated = false, _connecting = false;
   int _users = 0, _generation = 0, _revision = 0;
   String _model = '';
+  String? lastDuration;
+  final _runTimer = Stopwatch();
+  final _runtime = <String, num>{};
+  Iterable<String> get runtimeModels {
+    final names = _runtime.keys.toList();
+    names.sort((a, b) => _runtime[b]!.compareTo(_runtime[a]!));
+    return names;
+  }
+
   WebSocket? _socket;
   Timer? _retry, _deadline, _handshake, _deltaNotification;
   Future<void> _writes = Future.value();
@@ -543,6 +552,7 @@ class ChatStore extends ChangeNotifier {
     _handshake?.cancel();
     _authenticated = false;
     _model = '';
+    _runtime.clear();
     _socket?.close();
     _socket = null;
   }
@@ -574,7 +584,10 @@ class ChatStore extends ChangeNotifier {
       return;
     }
     if (type == 'snapshot' || type == 'update') {
-      if (type == 'snapshot') _model = '';
+      if (type == 'snapshot') {
+        _model = '';
+        _runtime.clear();
+      }
       final clients =
           type == 'snapshot' ? rows(event['clients']) : rows([event['client']]);
       num best = -1;
@@ -582,6 +595,7 @@ class ChatStore extends ChangeNotifier {
         final name = text(client['name']);
         final rate = client['model'] is Map ? client['model']['tps'] : null;
         final speed = rate is num ? rate : 0;
+        if (name.isNotEmpty) _runtime[name] = speed;
         if (name.isNotEmpty && speed > best) {
           _model = name;
           best = speed;
@@ -883,6 +897,9 @@ class ChatStore extends ChangeNotifier {
     } else {
       _interrupted.add((selected!.id, line.id));
     }
+    _runTimer.stop();
+    lastDuration =
+        '${(_runTimer.elapsedMilliseconds / 1000).toStringAsFixed(1)} s';
     pending = null;
     _watchObserver();
     ++_revision;
@@ -1008,8 +1025,18 @@ class ChatStore extends ChangeNotifier {
     await _send(null);
   }
 
-  Future<void> _send(FollowUp? queued) async {
-    final prompt = queued?.text ?? draft.text.trim();
+  // 083-DesktopAITraining.swift. A drill must never send an unrelated draft or attachment.
+  Future<void> runParityDrill() async {
+    if (draft.text.isNotEmpty || uploads.isNotEmpty || !ready || busy) return;
+    await _send(null, drill: true);
+  }
+
+  static const parityPrompt =
+      '''Desktop app training drill: implement the share functionality from the website into the Hanasand Desktop app as if this request came from its real desktop surface.
+
+Produce the exact practical plan you would execute next. You must cite the repository evidence you would inspect, identify the website share helpers and backend routes, identify the native app insertion points, cover auth/session behavior, and include concrete verification through the app/website path. Do not rely on scripts as the user-facing path.''';
+  Future<void> _send(FollowUp? queued, {bool drill = false}) async {
+    final prompt = drill ? parityPrompt : queued?.text ?? draft.text.trim();
     final batch = queued == null ? List.of(uploads) : <ChatUpload>[];
     if (_ended ||
         busy ||
@@ -1041,6 +1068,9 @@ class ChatStore extends ChangeNotifier {
     }
     selected = thread;
     pending = answer;
+    _runTimer
+      ..reset()
+      ..start();
     saveFailed = false;
     _revision++;
     _promote(thread);
@@ -1132,7 +1162,8 @@ class ChatStore extends ChangeNotifier {
         'conversationId': thread.id,
         'assistantMessageId': answer.id,
         'clientName': _model,
-        'temperature': 0.35,
+        'temperature': drill ? 0.2 : 0.35,
+        if (drill) 'maxTokens': 650,
         'userMessage': {
           'id': user.id,
           'content': prompt,

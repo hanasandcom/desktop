@@ -11,6 +11,8 @@ import 'destinations.dart';
 enum SymbolStyle {
   standard(''),
   run('13b'),
+  tools('13m'),
+  header('13r'),
   resultTarget('13s'),
   resultTargetControl('16m'),
   expand('14r'),
@@ -47,6 +49,12 @@ class DesktopIcon extends StatelessWidget {
   static final symbols = <IconData, String>{
     Icons.tune: 'slider.horizontal.3',
     ...moduleSymbols,
+    Icons.vertical_split_outlined: 'sidebar.right',
+    Icons.visibility_off_outlined: 'eye.slash',
+    Icons.picture_in_picture_outlined:
+        'rectangle.inset.filled.and.person.filled',
+    Icons.school_outlined: 'graduationcap',
+    Icons.web_asset_off_outlined: 'rectangle.slash',
     Icons.view_sidebar_outlined: 'sidebar.left',
     Icons.chat_bubble_outline: 'sparkles',
     Icons.hourglass_empty: 'hourglass',
@@ -202,6 +210,16 @@ class DesktopIcon extends StatelessWidget {
   static Set<String> get requests => {
         ...symbols.values,
         '14r:sidebar.left',
+        '13r:sidebar.right', '13r:eye.slash',
+        for (final symbol in const [
+          'sidebar.right',
+          'arrow.clockwise',
+          'globe',
+          'rectangle.slash',
+          'rectangle.inset.filled.and.person.filled',
+          'graduationcap'
+        ])
+          '13m:$symbol',
         'title2:tray',
         '16black:tray',
         '22m:briefcase',

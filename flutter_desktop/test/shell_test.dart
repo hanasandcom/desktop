@@ -412,6 +412,33 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Chat tools resize without changing the selected conversation',
+      (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1080, 752);
+    addTearDown(t.view.resetDevicePixelRatio);
+    addTearDown(t.view.resetPhysicalSize);
+    SharedPreferences.setMockInitialValues({});
+    await t.pumpWidget(DesktopApp(await SharedPreferences.getInstance(),
+        visualReviewRoute: 'chat-tools-expanded'));
+    await t.pumpAndSettle();
+    final panel = find.byKey(const ValueKey('chat-tools-panel'));
+    expect(t.getSize(panel).width, 292);
+    expect(find.text('Refresh runtime'), findsOneWidget);
+    expect(find.text('0 models'), findsOneWidget);
+    expect(find.text('No run yet'), findsOneWidget);
+    await t.tap(find.byTooltip('Collapse to icons'));
+    await t.pumpAndSettle();
+    expect(t.getSize(panel).width, 62);
+    expect(find.text('Refresh runtime'), findsNothing);
+    expect(find.byTooltip('Browser'), findsOneWidget);
+    await t.tap(find.byTooltip('Expand tools'));
+    await t.pumpAndSettle();
+    expect(t.getSize(panel).width, 292);
+    expect(find.text('List my VMs'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Chat restores the native title and workspace shortcut',
       (tester) async {
     SharedPreferences.setMockInitialValues({});

@@ -108,6 +108,8 @@ class ChatBrowser extends StatelessWidget {
   const ChatBrowser(this.frames, this.send, {super.key});
   final ValueNotifier<BrowserFrame> frames;
   final _Send? send;
+  Future<void> popOut(BuildContext context) =>
+      showDialog<void>(context: context, builder: (_) => _Viewer(frames, send));
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -123,9 +125,7 @@ class ChatBrowser extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                        onTap: () => showDialog<void>(
-                            context: context,
-                            builder: (_) => _Viewer(frames, send)),
+                        onTap: () => popOut(context),
                         child: Padding(
                             padding: const EdgeInsets.all(11),
                             child: Column(

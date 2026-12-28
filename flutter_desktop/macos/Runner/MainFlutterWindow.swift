@@ -287,6 +287,8 @@ func desktopSymbol(_ key: String) -> Data? {
       pointSize = NSFont.preferredFont(forTextStyle: .title2).pointSize
       weight = .regular
     } else { return nil }
+  case "13r": (pointSize,weight) = (13,.regular)
+  case "13m": (pointSize,weight) = (13,.medium)
   case "13b": (pointSize,weight) = (13,.bold)
   case "13s": (pointSize,weight) = (13,.semibold)
   case "22m": (pointSize,weight) = (22,.medium)

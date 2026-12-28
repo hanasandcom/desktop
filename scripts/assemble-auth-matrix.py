@@ -179,6 +179,7 @@ def main() -> int:
                 if scrolled in current and current[scrolled] == current.get(start):
                     raise ValueError(f"{name} did not scroll {start} in {root}")
             for family in (
+                ("top-chat", "chat-tools-expanded", "chat-tools-compact"),
                 ("contact", "contact-ready", "contact-sending", "contact-error", "contact-received"),
                 ("top-help", "faq-alerts", "faq-empty"),
                 ("policy-privacy", "policy-cookies", "policy-security", "policy-terms"),

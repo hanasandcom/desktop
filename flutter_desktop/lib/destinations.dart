@@ -134,6 +134,8 @@ enum Destination {
   static const visualReviewRoutes = <String, Destination>{
     'top-chat': chat,
     'chat-history-scrolled': chat,
+    'chat-tools-expanded': chat,
+    'chat-tools-compact': chat,
     'top-mail': mail,
     'mail-sent': mail,
     'top-shared-album': sharedAlbum,
