@@ -60,6 +60,7 @@ struct Hanasand: App {
             "top-chat": .command,
             "top-mail": .mail,
             "top-gallery": .images,
+            "gallery-scrolled": .images,
             "top-infra": .server,
             "top-workspace": .browser,
             "top-updates": .updates,

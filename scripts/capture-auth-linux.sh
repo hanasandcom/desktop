@@ -180,6 +180,7 @@ for state in \
   top-logs top-articles top-help top-activity top-api-reference top-status \
   top-settings; do
   start_app "--hanasand-review-route=${state}"
+  xdotool mousemove --window "${WINDOW_ID}" 3 3
   sleep 0.35
   capture "${state}"
   changed="$(compare -metric AE "${OUT}/sign-in.png" "${OUT}/${state}.png" null: 2>&1 || true)"
@@ -205,6 +206,7 @@ for state in shared-album file-preview help service-status; do
 done
 
 start_app "--hanasand-review-route=gallery-scrolled"
+xdotool mousemove --window "${WINDOW_ID}" 3 3
 sleep 0.9
 capture gallery-scrolled
 changed="$(compare -metric AE "${OUT}/top-gallery.png" "${OUT}/gallery-scrolled.png" null: 2>&1 || true)"

@@ -3,6 +3,19 @@ import XCTest
 @testable import Hanasand
 
 final class GalleryLibraryTests: XCTestCase {
+#if DEBUG
+    @MainActor func testReviewGalleryHasSameOlderPageAsFlutter() async {
+        let first = GalleryLibraryNativePanel.reviewPage(offset: 0)
+        XCTAssertEqual(first.items.count, 60)
+        XCTAssertEqual(first.items.first?.uploadedAt, "2026-11-30T00:00:00Z")
+        XCTAssertTrue(first.hasMore)
+        let older = GalleryLibraryNativePanel.reviewPage(offset: first.nextOffset)
+        XCTAssertEqual(older.items.map(\.id), ["review-photo-060"])
+        XCTAssertEqual(older.items.first?.uploadedAt, "2026-10-01T00:00:00Z")
+        XCTAssertFalse(older.hasMore)
+    }
+#endif
+
     func testGalleryPaginationAutomaticallyFillsShortPagesAndStopsWhenTallEnough() {
         XCTAssertTrue(GalleryLibraryPaginationPolicy.shouldLoadMore(
             hasMore: true, isLoading: false, isLoadingMore: false, hasError: false,

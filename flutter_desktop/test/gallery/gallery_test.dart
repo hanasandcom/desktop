@@ -209,6 +209,40 @@ void main() {
     expect(session.files.last, 'files/photo-1');
   });
 
+  testWidgets('review reaches the actual oldest row across month boundaries',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(812, 704));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final session = _Session((offset) async => [
+          for (var index = offset; index < (offset == 0 ? 60 : 61); index++)
+            {
+              ..._photo(index),
+              'uploaded_at': DateTime.utc(2026, 11, 30)
+                  .subtract(Duration(days: index))
+                  .toIso8601String()
+            }
+        ]);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: GalleryPane(session: session, reviewScrollToOlder: true))));
+    await tester.pumpAndSettle();
+    final position = tester
+        .widget<CustomScrollView>(find.byType(CustomScrollView))
+        .controller!
+        .position;
+    expect(session.pages.map((page) => page['offset']), ['0', '60']);
+    expect(position.extentAfter, lessThan(1));
+    expect(find.text('October 2026').hitTestable(), findsOneWidget);
+    final oldest = find.byWidgetPredicate(
+        (w) => w is GalleryImage && w.photo?.id == 'photo-60');
+    final rect = tester.getRect(oldest);
+    final viewport = tester.getRect(find.byType(CustomScrollView));
+    expect(viewport.contains(rect.center), isTrue);
+    await tester.tapAt(rect.center);
+    await tester.pumpAndSettle();
+    expect(session.files.last, 'files/photo-60');
+  });
+
   testWidgets('scrolling upward loads older pages without duplicates',
       (tester) async {
     final session = _Session((offset) async =>

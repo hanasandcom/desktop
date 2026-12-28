@@ -348,6 +348,15 @@ struct GalleryLibraryNativePanel: View {
                             galleryViewportHeight = height
                             galleryScrollTracker.update(offset: galleryScrollTracker.offset, content: galleryContentHeight, viewport: galleryViewportHeight)
                           }
+                          .task(id: files.count) {
+#if DEBUG
+                            guard model.isVisualFixture, !files.isEmpty,
+                                  CommandLine.arguments.contains("--hanasand-review-route=gallery-scrolled") else { return }
+                            try? await Task.sleep(for: .milliseconds(150))
+                            guard !Task.isCancelled else { return }
+                            galleryProxy.scrollTo("gallery-oldest-anchor", anchor: .top)
+#endif
+                          }
                           .task(id: shouldAutoLoadMore ? offset : nil) {
                             guard shouldAutoLoadMore else { return }
                             try? await Task.sleep(for: .milliseconds(180))
@@ -415,7 +424,9 @@ struct GalleryLibraryNativePanel: View {
             albumTimeline = []
         }
         .task(id: queryKey) {
+#if !DEBUG
             guard !model.isVisualFixture else { return }
+#endif
             sessionRevision += 1
             let request = UUID()
             activeRequest = request
@@ -643,6 +654,21 @@ struct GalleryLibraryNativePanel: View {
             .padding(.bottom, 3)
     }
 
+    private func libraryThumbnail(_ file: GalleryLibraryItem) -> GalleryLibraryThumbnail {
+        var thumbnail = GalleryLibraryThumbnail(settings: model.settings, file: file, sessionRevision: sessionRevision, trash: trashOnly)
+#if DEBUG
+        if model.isVisualFixture {
+            thumbnail.fetch = { _, _, _ in
+                guard let url = Bundle.module.url(forResource: "abstract", withExtension: "jpg") else {
+                    throw GalleryAlbumClientError.invalidImage
+                }
+                return try Data(contentsOf: url, options: .mappedIfSafe)
+            }
+        }
+#endif
+        return thumbnail
+    }
+
     private func libraryTile(_ file: GalleryLibraryItem) -> some View {
         Button {
             if file.type.hasPrefix("image/") || file.type.hasPrefix("video/") { preview = file }
@@ -652,7 +678,7 @@ struct GalleryLibraryNativePanel: View {
                 if file.type.hasPrefix("image/") || file.type.hasPrefix("video/") {
                     // The lazy grid owns visibility. A second viewport test can suppress the
                     // first load when the scroll view starts at its bottom anchor.
-                    GalleryLibraryThumbnail(settings: model.settings, file: file, sessionRevision: sessionRevision, trash: trashOnly)
+                    libraryThumbnail(file)
                         .overlay(alignment: .bottomTrailing) {
                             if file.type.hasPrefix("video/") {
                                 Image(systemName: "video.fill").foregroundStyle(.white)
@@ -744,6 +770,21 @@ struct GalleryLibraryNativePanel: View {
         collection = "album:\(requestedID)"
     }
 
+#if DEBUG
+    // Match DesktopSession's local two-page feed. Never request private CDN media.
+    static func reviewPage(offset: Int) -> GalleryLibraryPage {
+        let start = min(61, max(0, offset))
+        let end = min(61, start + 60)
+        let formatter = ISO8601DateFormatter()
+        let items = (start..<end).map { index in
+            GalleryLibraryItem(id: String(format: "review-photo-%03d", index),
+                               name: "Review photo \(index + 1)", type: "image/jpeg", isFavorite: false,
+                               uploadedAt: formatter.string(from: Date(timeIntervalSince1970: 1_795_996_800 - Double(index) * 86400)))
+        }
+        return GalleryLibraryPage(items: items, nextOffset: end, hasMore: end < 61)
+    }
+#endif
+
     @MainActor private func loadPage(offset requestedOffset: Int, reset: Bool, request: UUID) async {
         guard request == activeRequest else { return }
         if reset { loading = true } else { loadingMore = true }
@@ -754,22 +795,30 @@ struct GalleryLibraryNativePanel: View {
             }
         }
         do {
-            let client = try GalleryAlbumClient(settings: model.settings)
             let page: GalleryLibraryPage
-            if trashOnly {
-                page = try await client.listTrashPage(offset: requestedOffset, search: search)
-            } else if let selectedAlbumID {
-                page = try await client.listAlbumLibraryPage(
-                    albumId: selectedAlbumID,
-                    offset: requestedOffset,
-                    search: search,
-                    month: selectedMonth
-                )
+            if model.isVisualFixture {
+#if DEBUG
+                page = Self.reviewPage(offset: requestedOffset)
+#else
+                return
+#endif
             } else {
-                page = try await client.listLibraryPage(offset: requestedOffset, search: search,
-                                                        favorites: favoritesOnly, imagesOnly: imagesOnly,
-                                                        videosOnly: videosOnly, recentOnly: recentOnly,
-                                                        pageSize: requestedOffset == 0 ? 24 : 60)
+                let client = try GalleryAlbumClient(settings: model.settings)
+                if trashOnly {
+                    page = try await client.listTrashPage(offset: requestedOffset, search: search)
+                } else if let selectedAlbumID {
+                    page = try await client.listAlbumLibraryPage(
+                        albumId: selectedAlbumID,
+                        offset: requestedOffset,
+                        search: search,
+                        month: selectedMonth
+                    )
+                } else {
+                    page = try await client.listLibraryPage(offset: requestedOffset, search: search,
+                                                            favorites: favoritesOnly, imagesOnly: imagesOnly,
+                                                            videosOnly: videosOnly, recentOnly: recentOnly,
+                                                            pageSize: requestedOffset == 0 ? 24 : 60)
+                }
             }
             guard request == activeRequest else { return }
             albumTimeline = page.timeline
@@ -781,6 +830,11 @@ struct GalleryLibraryNativePanel: View {
             groupedFiles = Self.groupLibraryFiles(files, recent: recentOnly)
             offset = page.nextOffset
             hasMore = page.hasMore
+#if DEBUG
+            if model.isVisualFixture {
+                FileHandle.standardError.write(Data("GALLERY_REVIEW_COUNT=\(files.count)\n".utf8))
+            }
+#endif
             error = ""
         } catch {
             guard request == activeRequest else { return }

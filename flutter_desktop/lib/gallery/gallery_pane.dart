@@ -70,7 +70,19 @@ class _LibraryViewState extends State<_LibraryView> {
   String? _progress;
   bool _active = false;
   bool _initialized = false;
-  bool _visualReviewInitialScrollApplied = false;
+  // A lazy month list refines its estimated extent as headers enter view.
+  // In the capture route follow those corrections through the second page.
+  void _settleGalleryViewport() {
+    if (!_active || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    if (widget.reviewScrollToOlder &&
+        position.hasContentDimensions &&
+        position.extentAfter > 0.5) {
+      _scroll.jumpTo(position.maxScrollExtent);
+    }
+    _checkOlder();
+  }
+
   String _search = '';
   Timer? _debounce;
   int? _preview;
@@ -241,13 +253,7 @@ class _LibraryViewState extends State<_LibraryView> {
           _load();
           return;
         }
-        if (widget.reviewScrollToOlder &&
-            !_visualReviewInitialScrollApplied &&
-            _scroll.hasClients) {
-          _visualReviewInitialScrollApplied = true;
-          _scroll.jumpTo(_scroll.position.maxScrollExtent);
-        }
-        _checkOlder();
+        _settleGalleryViewport();
       });
     } catch (error) {
       if (!mounted || version != _version) return;
@@ -588,7 +594,7 @@ class _LibraryViewState extends State<_LibraryView> {
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: (_) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _checkOlder();
+          if (mounted) _settleGalleryViewport();
         });
         return false;
       },

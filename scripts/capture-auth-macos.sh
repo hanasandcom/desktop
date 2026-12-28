@@ -596,6 +596,21 @@ capture_public_route() {
   launch_app "${app_bin}" "${log}" "$@" || return 1
   local pid="${CAPTURE_PID}"
   wait_for_visible_text "${pid}" "${expected}"
+  if [[ "${state}" == "top-gallery" || "${state}" == "gallery-scrolled" ]]; then
+    if [[ "${owner}" == "Swift Hanasand" ]]; then
+      local count=60
+      if [[ "${state}" == "gallery-scrolled" ]]; then count=61; fi
+      for attempt in $(seq 1 40); do
+        if grep -qx "GALLERY_REVIEW_COUNT=${count}" "${log}"; then break; fi
+        sleep 0.25
+      done
+      grep -qx "GALLERY_REVIEW_COUNT=${count}" "${log}" || {
+        echo "Swift Gallery failed to load ${count} fixture items" >&2
+        return 1
+      }
+    fi
+    sleep 1
+  fi
   capture_checked "${owner}" "${pid}" "${out}/${state}.png" "${log}"
   if cmp -s "${out}/sign-in.png" "${out}/${state}.png"; then
     echo "${owner} public review route did not visibly open: ${state}" >&2
@@ -673,7 +688,7 @@ capture_three_states "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift"
 capture_three_states "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos"
 for item in \
   'top-chat|Chat' 'top-mail|Mail' 'top-shared-album|Album' \
-  'top-file-preview|File preview' 'top-gallery|Images' \
+  'top-file-preview|File preview' 'top-gallery|Images' 'gallery-scrolled|Images' \
   'top-infra|Infrastructure' 'top-workspace|Workspace' \
   'top-updates|Updates' 'top-control|Control' 'top-explore|Explore' \
   'top-team|Team' 'top-org-settings|Organization Settings' \
@@ -696,19 +711,15 @@ for item in \
     "--hanasand-review-route=${state}"
 done
 
-# Do not read a real user's Gallery in the Swift reference app. The isolated
-# Swift fixture has no synthetic photo feed, so capture this state only in the
-# local Flutter review fixture and mark the Swift column N/A in the manifest.
-capture_public_route "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" \
-  "${OUT_DIR}/flutter-macos" gallery-scrolled Images \
-  "--hanasand-review-route=gallery-scrolled"
-changed="$(compare -metric AE "${OUT_DIR}/flutter-macos/top-gallery.png" \
-  "${OUT_DIR}/flutter-macos/gallery-scrolled.png" null: 2>&1 || true)"
+for app in swift flutter-macos; do
+changed="$(compare -metric AE "${OUT_DIR}/${app}/top-gallery.png" \
+  "${OUT_DIR}/${app}/gallery-scrolled.png" null: 2>&1 || true)"
 [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
-  echo "Flutter macOS auto-paginated Gallery state did not visibly differ from its initial viewport (changed pixels: ${changed})" >&2
+  echo "${app} auto-paginated Gallery state did not visibly differ from its initial viewport (changed pixels: ${changed})" >&2
   exit 1
 }
-printf 'GALLERY_AUTO_PAGINATION_CHANGED_PIXELS platform=macOS pixels=%s\n' "${changed}"
+printf 'GALLERY_AUTO_PAGINATION_CHANGED_PIXELS platform=%s pixels=%s\n' "${app}" "${changed}"
+done
 
 for item in \
   'sidebar-wheel|top-infra|Infrastructure' \
@@ -763,7 +774,7 @@ cat >"${OUT_DIR}/manifest.json" <<JSON
   "capture_surface": "native application window",
   "logical_window_size": {"width": ${CAPTURE_WIDTH}, "height": ${CAPTURE_HEIGHT}},
   "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "gallery-scrolled", "top-infra", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-settings", "shared-album", "file-preview", "help", "service-status", "sidebar-wheel", "content-wheel", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
-  "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen.", "gallery-scrolled": "The safe Swift review fixture has no synthetic photo feed; capturing it would require reading private user Gallery data."${SWIFT_SIDEBAR_NOT_APPLICABLE}}},
+  "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen."${SWIFT_SIDEBAR_NOT_APPLICABLE}}},
   "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "sidebar-wheel": "The Flutter visual fixture expands every sidebar category to force overflow before wheel input; Swift uses the real collapsed sidebar and is marked not applicable if its content fits.", "content-wheel": "Native wheel events over the long Help page; pixel changes are checked in page content.", "gallery-scrolled": "Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
   "images": [
     "swift/sign-in.png", "flutter-macos/sign-in.png",
