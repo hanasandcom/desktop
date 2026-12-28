@@ -195,7 +195,8 @@ window_origin() {
 }
 
 window_bounds() {
-  "${WINDOW_ID_HELPER}" "${1:-}" 2>/dev/null | awk '{print $5, $6}'
+  # find-window prints: window ID, x, y, width, height.
+  "${WINDOW_ID_HELPER}" "${1:-}" 2>/dev/null | awk '{print $4, $5}'
 }
 
 activate_and_size() {
