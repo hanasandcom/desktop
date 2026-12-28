@@ -3,6 +3,29 @@ import XCTest
 @testable import Hanasand
 
 final class GalleryLibraryTests: XCTestCase {
+    func testGalleryPaginationAutomaticallyFillsShortPagesAndStopsWhenTallEnough() {
+        XCTAssertTrue(GalleryLibraryPaginationPolicy.shouldLoadMore(
+            hasMore: true, isLoading: false, isLoadingMore: false, hasError: false,
+            contentHeight: 420, viewportHeight: 700
+        ))
+        XCTAssertFalse(GalleryLibraryPaginationPolicy.shouldLoadMore(
+            hasMore: true, isLoading: false, isLoadingMore: false, hasError: false,
+            contentHeight: 1400, viewportHeight: 700
+        ))
+        XCTAssertFalse(GalleryLibraryPaginationPolicy.shouldLoadMore(
+            hasMore: true, isLoading: true, isLoadingMore: false, hasError: false,
+            contentHeight: 420, viewportHeight: 700
+        ))
+        XCTAssertFalse(GalleryLibraryPaginationPolicy.shouldLoadMore(
+            hasMore: true, isLoading: false, isLoadingMore: false, hasError: true,
+            contentHeight: 420, viewportHeight: 700
+        ))
+        XCTAssertFalse(GalleryLibraryPaginationPolicy.shouldLoadMore(
+            hasMore: false, isLoading: false, isLoadingMore: false, hasError: false,
+            contentHeight: 420, viewportHeight: 700
+        ))
+    }
+
     private var settings: HanasandDesktopSettings {
         var value = HanasandDesktopSettings()
         value.cdnBaseURL = "https://cdn.hanasand.test/api"

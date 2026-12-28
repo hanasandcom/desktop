@@ -1,6 +1,66 @@
 import AppKit
 import SwiftUI
 
+enum GalleryLibraryPaginationPolicy {
+    static func shouldLoadMore(
+        hasMore: Bool,
+        isLoading: Bool,
+        isLoadingMore: Bool,
+        hasError: Bool,
+        contentHeight: CGFloat,
+        viewportHeight: CGFloat
+    ) -> Bool {
+        hasMore && !isLoading && !isLoadingMore && !hasError && viewportHeight > 0 &&
+            contentHeight <= viewportHeight + 300
+    }
+}
+
+@MainActor
+private final class GalleryLibraryScrollTracker: ObservableObject {
+    @Published var offset: CGFloat = 0
+}
+
+private struct GalleryLibraryJumpControls: View {
+    @ObservedObject var tracker: GalleryLibraryScrollTracker
+    @Environment(\.desktopTheme) private var theme
+    let contentHeight: CGFloat
+    let viewportHeight: CGFloat
+    let scrollToOldest: () -> Void
+    let scrollToNewest: () -> Void
+
+    private var rowsFromBottom: CGFloat {
+        guard contentHeight > viewportHeight else { return 0 }
+        let scrolledFromTop = max(0, -tracker.offset)
+        return max(0, contentHeight - viewportHeight - scrolledFromTop) / 220
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if tracker.offset < -1 && rowsFromBottom >= 10 {
+                button("arrow.up", label: "Go to oldest photos", action: scrollToOldest)
+            }
+            if rowsFromBottom >= 5 {
+                button("arrow.down", label: "Go to newest photos", action: scrollToNewest)
+            }
+        }
+        .padding(16)
+    }
+
+    private func button(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(theme.text)
+                .frame(width: 42, height: 42)
+                .background(theme.cardRaised.opacity(0.96), in: Circle())
+                .overlay(Circle().stroke(theme.divider, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .help(LocalizedStringKey(label))
+        .accessibilityLabel(label)
+    }
+}
+
 struct GalleryLibraryNativePanel: View {
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
@@ -27,19 +87,21 @@ struct GalleryLibraryNativePanel: View {
     @State private var restoring: Set<String> = []
     @State private var preview: GalleryLibraryItem?
     @State private var sessionRevision = 0
-    @State private var galleryScrollOffset: CGFloat = 0
+    @State private var galleryScrollTracker = GalleryLibraryScrollTracker()
     @State private var galleryContentHeight: CGFloat = 0
     @State private var galleryViewportHeight: CGFloat = 0
     @State private var hoveredAlbumID: String?
 
-    private var galleryRowsFromBottom: CGFloat {
-        guard galleryContentHeight > galleryViewportHeight else { return 0 }
-        let scrolledFromTop = max(0, -galleryScrollOffset)
-        let distanceFromBottom = max(0, galleryContentHeight - galleryViewportHeight - scrolledFromTop)
-        return distanceFromBottom / 220
+    private var shouldAutoLoadMore: Bool {
+        GalleryLibraryPaginationPolicy.shouldLoadMore(
+            hasMore: hasMore,
+            isLoading: loading,
+            isLoadingMore: loadingMore,
+            hasError: !error.isEmpty,
+            contentHeight: galleryContentHeight,
+            viewportHeight: galleryViewportHeight
+        )
     }
-
-    private var galleryIsAtTop: Bool { galleryScrollOffset >= -1 }
 
     private var impersonating: Bool {
         !model.settings.impersonatingUserID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
@@ -195,9 +257,6 @@ struct GalleryLibraryNativePanel: View {
                                 })
                             LazyVStack(alignment: .leading, spacing: 14) {
                                 Color.clear.frame(height: 1).id("gallery-oldest-anchor")
-                                if hasMore && !loadingMore && galleryContentHeight <= galleryViewportHeight {
-                                    Button("Load older photos") { loadMore() }.buttonStyle(.link)
-                                }
                                 if loadingMore {
                                     ProgressView("Loading older photos…").font(.system(size: 12)).padding(.vertical, 8)
                                 }
@@ -248,28 +307,37 @@ struct GalleryLibraryNativePanel: View {
                                 Color.clear.preference(key: GalleryViewportHeightPreferenceKey.self, value: geometry.size.height)
                             })
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            VStack(spacing: 8) {
-                                if !galleryIsAtTop && galleryRowsFromBottom >= 10 {
-                                    galleryJumpButton("arrow.up", label: "Go to oldest photos") {
-                                        withAnimation(.easeInOut(duration: 0.25)) { galleryProxy.scrollTo("gallery-oldest-anchor", anchor: .top) }
+                            GalleryLibraryJumpControls(
+                                tracker: galleryScrollTracker,
+                                contentHeight: galleryContentHeight,
+                                viewportHeight: galleryViewportHeight,
+                                scrollToOldest: {
+                                    withAnimation(.easeInOut(duration: 0.25)) {
+                                        galleryProxy.scrollTo("gallery-oldest-anchor", anchor: .top)
+                                    }
+                                },
+                                scrollToNewest: {
+                                    withAnimation(.easeInOut(duration: 0.25)) {
+                                        galleryProxy.scrollTo("gallery-newest-anchor", anchor: .bottom)
                                     }
                                 }
-                                if galleryRowsFromBottom >= 5 {
-                                    galleryJumpButton("arrow.down", label: "Go to newest photos") {
-                                        withAnimation(.easeInOut(duration: 0.25)) { galleryProxy.scrollTo("gallery-newest-anchor", anchor: .bottom) }
-                                    }
-                                }
-                            }
-                            .padding(16)
+                            )
                           }
                           .frame(maxWidth: .infinity, maxHeight: .infinity)
-                          .onPreferenceChange(GalleryScrollOffsetPreferenceKey.self) { galleryScrollOffset = $0 }
-                          .onChange(of: galleryScrollOffset) { oldOffset, newOffset in
+                          .onPreferenceChange(GalleryScrollOffsetPreferenceKey.self) { newOffset in
+                            let oldOffset = galleryScrollTracker.offset
+                            galleryScrollTracker.offset = newOffset
                             guard oldOffset < 0, newOffset > oldOffset, newOffset >= -100 else { return }
                             loadMore()
                           }
                           .onPreferenceChange(GalleryContentHeightPreferenceKey.self) { galleryContentHeight = $0 }
                           .onPreferenceChange(GalleryViewportHeightPreferenceKey.self) { galleryViewportHeight = $0 }
+                          .task(id: shouldAutoLoadMore ? offset : nil) {
+                            guard shouldAutoLoadMore else { return }
+                            try? await Task.sleep(for: .milliseconds(180))
+                            guard !Task.isCancelled, shouldAutoLoadMore else { return }
+                            loadMore()
+                          }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
@@ -366,20 +434,6 @@ struct GalleryLibraryNativePanel: View {
                 .zIndex(2)
             }
         }
-    }
-
-    private func galleryJumpButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(theme.text)
-                .frame(width: 42, height: 42)
-                .background(theme.cardRaised.opacity(0.96), in: Circle())
-                .overlay(Circle().stroke(theme.divider, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .help(LocalizedStringKey(label))
-        .accessibilityLabel(label)
     }
 
     private func collectionButton(_ title: String, value: String, icon: String) -> some View {
