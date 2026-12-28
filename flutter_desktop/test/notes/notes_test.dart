@@ -61,6 +61,14 @@ void main() {
     s = NotesFixture();
     api = NotesClient(s, () => true);
   });
+  test('note sidebar preview bounds work for long multilingual content', () {
+    const short = Note('n', 'Title', '  first line\nsecond line  ', '');
+    expect(short.sidebarPreview, 'first line second line');
+
+    final long = Note('large', 'Title', 'æ🙂' * 100000, '');
+    expect(long.sidebarPreview.runes.length, 256);
+    expect(long.sidebarPreview, startsWith('æ🙂'));
+  });
   test('rejects cross-workspace data and ignores stale note actions', () async {
     final n = (await api.list()).single;
     expect(n.matches('gallery RELEASE'), isTrue);

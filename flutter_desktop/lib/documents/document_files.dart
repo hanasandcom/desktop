@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:collection';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -17,18 +19,39 @@ const _types = XTypeGroup(
 
 /// Source documents stay alive until their final page leaves the draft.
 class DocumentPage {
-  DocumentPage(this.name, this.source, this.index, {this.sourceFolder});
+  DocumentPage(this.name, this.source, this.index,
+      {this.sourceFolder, @visibleForTesting this.thumbnailRenderer});
   final Uri? sourceFolder;
+  @visibleForTesting
+  final Future<Uint8List?> Function()? thumbnailRenderer;
 
   final String name;
   final PdfDocument source;
   final int index;
   int turns = 0;
+  bool _thumbnailReleased = false;
 
   PdfPage get original => source.pages[index];
   PdfPage get output => original.rotatedBy(PdfPageRotation.values[turns]);
 
-  Future<ui.Image?> thumbnail() => _render(440);
+  Future<Uint8List?> thumbnailBytes() =>
+      _DocumentThumbnailCache.read(this, _renderThumbnailBytes);
+
+  Future<Uint8List?> _renderThumbnailBytes() async {
+    final renderer = thumbnailRenderer;
+    if (renderer != null) return renderer();
+    final image = await _render(440);
+    if (image == null) return null;
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) return null;
+      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    } finally {
+      image.dispose();
+    }
+  }
+
+  void releaseThumbnail() => _DocumentThumbnailCache.release(this);
 
   Future<ui.Image?> preview() => _render(2400);
 
@@ -40,6 +63,52 @@ class DocumentPage {
       fullHeight: math.max(1.0, page.height * scale),
       backgroundColor: 0xffffffff,
     );
+  }
+}
+
+/// Keep small rendered previews across lazy-grid remounts without allowing a
+/// long document to retain an unbounded number of decoded PDF page images.
+class _DocumentThumbnailCache {
+  static const _maxBytes = 16 * 1024 * 1024;
+  static final _items = LinkedHashMap<DocumentPage, Uint8List>();
+  static final _pending = <DocumentPage, Future<Uint8List?>>{};
+  static int _bytes = 0;
+
+  static Future<Uint8List?> read(
+      DocumentPage page, Future<Uint8List?> Function() render) async {
+    if (page._thumbnailReleased) return null;
+    final cached = _items.remove(page);
+    if (cached != null) {
+      _items[page] = cached;
+      return cached;
+    }
+    final existing = _pending[page];
+    if (existing != null) return existing;
+
+    final future = render();
+    _pending[page] = future;
+    try {
+      final bytes = await future;
+      if (bytes != null &&
+          !page._thumbnailReleased &&
+          bytes.lengthInBytes <= _maxBytes) {
+        _items[page] = bytes;
+        _bytes += bytes.lengthInBytes;
+        while (_bytes > _maxBytes && _items.isNotEmpty) {
+          final oldest = _items.keys.first;
+          _bytes -= _items.remove(oldest)!.lengthInBytes;
+        }
+      }
+      return page._thumbnailReleased ? null : bytes;
+    } finally {
+      if (identical(_pending[page], future)) _pending.remove(page);
+    }
+  }
+
+  static void release(DocumentPage page) {
+    page._thumbnailReleased = true;
+    final bytes = _items.remove(page);
+    if (bytes != null) _bytes -= bytes.lengthInBytes;
   }
 }
 
@@ -113,7 +182,11 @@ Future<List<DocumentPage>> readDocument(XFile file) async {
 }
 
 Future<void> releaseDocuments(Iterable<DocumentPage> pages) async {
-  final sources = pages.map((page) => page.source).toSet();
+  final releasedPages = pages.toList();
+  for (final page in releasedPages) {
+    page.releaseThumbnail();
+  }
+  final sources = releasedPages.map((page) => page.source).toSet();
   await Future.wait(sources.map((source) => source.dispose()));
 }
 

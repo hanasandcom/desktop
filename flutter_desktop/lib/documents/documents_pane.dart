@@ -1,6 +1,7 @@
 import '../desktop_icon.dart';
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:ui' as ui;
 
@@ -199,6 +200,7 @@ class _DocumentsPaneState extends State<DocumentsPane> {
 
   void _remove(DocumentPage page) {
     setState(() => _pages.remove(page));
+    page.releaseThumbnail();
     if (!_pages.any((other) => identical(other.source, page.source))) {
       unawaited(page.source.dispose());
     }
@@ -413,6 +415,7 @@ class _Thumbnail extends StatefulWidget {
 
 class _ThumbnailState extends State<_Thumbnail> {
   ui.Image? _image;
+  Uint8List? _bytes;
   bool _loaded = false;
 
   @override
@@ -422,10 +425,24 @@ class _ThumbnailState extends State<_Thumbnail> {
   }
 
   Future<void> _render() async {
+    if (!widget.full) {
+      Uint8List? bytes;
+      try {
+        bytes = await widget.page.thumbnailBytes();
+      } catch (_) {
+        // A page with an unavailable preview can still be exported.
+      }
+      if (!mounted) return;
+      setState(() {
+        _loaded = true;
+        _bytes = bytes;
+      });
+      return;
+    }
+
     ui.Image? image;
     try {
-      image =
-          await (widget.full ? widget.page.preview() : widget.page.thumbnail());
+      image = await widget.page.preview();
     } catch (_) {
       // A page with an unavailable preview can still be exported.
     }
@@ -449,6 +466,9 @@ class _ThumbnailState extends State<_Thumbnail> {
   Widget build(BuildContext context) {
     if (!_loaded)
       return const Center(child: CircularProgressIndicator.adaptive());
+    if (_bytes != null) {
+      return Image.memory(_bytes!, fit: BoxFit.contain, cacheWidth: 440);
+    }
     if (_image == null) return Center(child: Text(widget.unavailable));
     return RawImage(image: _image, fit: BoxFit.contain);
   }

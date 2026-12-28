@@ -313,7 +313,7 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
                                     else if (date != null)
                                       MaterialLocalizations.of(context)
                                           .formatShortDate(date),
-                                    n.content.trim().replaceAll('\n', ' ')
+                                    n.sidebarPreview
                                   ].join(' · '),
                                   style: TextStyle(
                                       fontSize: 10,

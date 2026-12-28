@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -20,11 +22,11 @@ class _Source extends Fake implements PdfDocument {
 }
 
 class _Page extends DocumentPage {
-  _Page(super.name, super.source, super.index, {super.sourceFolder});
+  _Page(String name, PdfDocument source, int index, {Uri? sourceFolder})
+      : super(name, source, index,
+            sourceFolder: sourceFolder, thumbnailRenderer: () async => null);
   @override
   Future<ui.Image?> preview() async => null;
-  @override
-  Future<ui.Image?> thumbnail() async => null;
 }
 
 Widget _app(DocumentsPane pane, {String language = 'en', bool active = true}) =>
@@ -48,6 +50,62 @@ void main() {
     final pdf = await imageToPdf(bytes);
     expect(ascii.decode(pdf.take(5).toList()), '%PDF-');
     expect(latin1.decode(pdf), contains('%%EOF'));
+  });
+
+  test('document thumbnails reuse one rendered image and release with pages',
+      () async {
+    final source = _Source();
+    var renders = 0;
+    final bytes = Uint8List.fromList([1, 2, 3]);
+    final page = DocumentPage('one.pdf', source, 0, thumbnailRenderer: () async {
+      renders++;
+      return bytes;
+    });
+
+    expect(await page.thumbnailBytes(), same(bytes));
+    expect(await page.thumbnailBytes(), same(bytes));
+    expect(renders, 1);
+
+    await releaseDocuments([page]);
+    expect(await page.thumbnailBytes(), isNull);
+    expect(source.releases, 1);
+  });
+
+  test('concurrent requests share one document thumbnail render', () async {
+    final source = _Source();
+    final render = Completer<Uint8List?>();
+    var renders = 0;
+    final page = DocumentPage('one.pdf', source, 0, thumbnailRenderer: () {
+      renders++;
+      return render.future;
+    });
+    final first = page.thumbnailBytes();
+    final second = page.thumbnailBytes();
+    expect(renders, 1);
+    final bytes = Uint8List.fromList([4, 5, 6]);
+    render.complete(bytes);
+    expect(await first, same(bytes));
+    expect(await second, same(bytes));
+    await releaseDocuments([page]);
+  });
+
+  test('document thumbnail bytes stay within the shared cache budget',
+      () async {
+    final source = _Source();
+    final renders = [0, 0, 0];
+    final pages = List.generate(
+        3,
+        (index) => DocumentPage('page-$index.pdf', source, index,
+            thumbnailRenderer: () async {
+          renders[index]++;
+          return Uint8List(6 * 1024 * 1024);
+        }));
+    for (final page in pages) {
+      await page.thumbnailBytes();
+    }
+    await pages.first.thumbnailBytes();
+    expect(renders, [2, 1, 1]);
+    await releaseDocuments(pages);
   });
 
   testWidgets(
