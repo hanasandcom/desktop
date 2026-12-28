@@ -211,6 +211,13 @@ void main() {
         find.descendant(of: sidebar, matching: find.text(label));
     expect(sidebarText('Updates'), findsOneWidget,
         reason: 'Swift keeps primary destinations outside category groups');
+    final toolsGroup = find.byKey(const ValueKey('sidebar-group-tools'));
+    expect(toolsGroup, findsOneWidget);
+    expect(
+      tester.getTopLeft(sidebarText('IDE')).dy,
+      greaterThan(tester.getTopLeft(toolsGroup).dy),
+      reason: 'Swift places IDE inside the Tools disclosure group',
+    );
     for (final group in ['Tools', 'Files', 'Servers', 'Shortcuts']) {
       expect(sidebarText(group), findsOneWidget,
           reason: '$group should remain in the shared Swift sidebar');
