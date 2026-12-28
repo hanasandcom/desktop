@@ -155,7 +155,7 @@ class _HistoryRowState extends State<_HistoryRow> {
                                                       'Archive',
                                                       'Arkiver',
                                                       'Archivar'))),
-                                            ]))))
+                                            ])))))
                 ]))));
   }
 }
