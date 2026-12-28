@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,7 +8,10 @@ import 'package:hanasand_desktop/main.dart';
 // Keep these points synchronized with scripts/profile-scroll-linux.sh.
 void main() {
   for (final (route, point) in [
-    ('top-mail', const Offset(180, 440)),
+    if (Platform.environment['HANASAND_SCROLL_PROBE'] == 'gallery-library')
+      ('top-gallery', const Offset(720, 440))
+    else
+      ('top-mail', const Offset(180, 440)),
     ('chat-history-scrolled', const Offset(180, 440)),
     ('vm-inventory', const Offset(620, 440)),
     ('chat-vm-targets', const Offset(620, 500)),
@@ -30,7 +34,8 @@ void main() {
       final before = {
         for (final position in positions) position: position.pixels
       };
-      await tester.dragFrom(point, const Offset(0, -150));
+      await tester.dragFrom(
+          point, Offset(0, route == "top-gallery" ? 150 : -150));
       await tester.pump();
       expect(before.entries.any((e) => (e.key.pixels - e.value).abs() >= 50),
           isTrue);

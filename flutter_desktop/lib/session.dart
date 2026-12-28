@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:math';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jose/jose.dart';
@@ -595,6 +596,13 @@ class DesktopSession {
     return _request(path, query, null);
   }
 
+  // Only the isolated profiler loads media. Normal empty-state captures
+  // and all authenticated sessions retain their existing behavior.
+  static final _galleryProbe =
+      const bool.fromEnvironment('HANASAND_VISUAL_REVIEW') &&
+          const bool.fromEnvironment('HANASAND_SCROLL_FRAME_METRICS') &&
+          Platform.environment['HANASAND_SCROLL_PROBE'] == 'gallery-library';
+
   Object? _visualReviewResponse(String path, Map<String, String> query) {
     if (path == 'user/$userId') {
       return {'id': userId, 'name': 'Visual Review'};
@@ -652,6 +660,20 @@ class DesktopSession {
     if (path == 'logs/errors') return const {'errors': []};
     if (path == 'cases/monitoring') return const {'items': []};
     if (path == 'notes') return const [];
+    if (_galleryProbe && path == 'files/user/$userId') {
+      final start = int.parse(query['offset']!);
+      final end = min(240, start + int.parse(query['limit']!));
+      return [
+        for (int i = start; i < end; i++)
+          {
+            'id': 'scroll-photo-$i',
+            'type': 'image/jpeg',
+            'owner': userId,
+            'name': 'Photo $i.jpg',
+            'photo_taken_at': DateTime.utc(2026, 10, 23 - i).toIso8601String(),
+          }
+      ];
+    }
     if (path == 'albums' ||
         path == 'files/trash' ||
         path.startsWith('files/user/')) return const [];
@@ -858,6 +880,18 @@ class DesktopSession {
       bool cdn = false]) {
     final method = verb ?? (body == null ? 'GET' : 'POST');
     if (_visualReview) {
+      if (_galleryProbe &&
+          method == 'GET' &&
+          binary &&
+          cdn &&
+          query['variant'] == 'thumbnail' &&
+          RegExp(r'^files/scroll-photo-[0-9]{1,3}$').hasMatch(path)) {
+        const covers = ['city', 'project', 'abstract'];
+        final index = int.parse(path.split('-').last);
+        return rootBundle
+            .load('assets/articles/${covers[index % covers.length]}.jpg')
+            .then((data) => Uint8List.sublistView(data));
+      }
       if (method != 'GET' || binary) throw const SessionFailure(403);
       return Future.value(_visualReviewResponse(path, query));
     }

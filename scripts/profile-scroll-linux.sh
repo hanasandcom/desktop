@@ -97,6 +97,8 @@ profile_target() {
 # position or cached state from one surface to another.
 profile_target navigation-sidebar top-mail 180 440 5
 profile_target chat-history-sidebar chat-history-scrolled 180 440 5
+# Library starts at the newest row at the bottom, so scroll up.
+profile_target gallery-library top-gallery 720 440 4
 profile_target vm-inventory vm-inventory 620 440 5
 profile_target chat-vm-results chat-vm-targets 620 500 5
 

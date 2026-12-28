@@ -90,6 +90,8 @@ jobs:
         run: |
           flutter test --no-pub --dart-define=HANASAND_VISUAL_REVIEW=true \
             --dart-define=HANASAND_SCROLL_FRAME_METRICS=true test/scroll_probe.dart
+          HANASAND_SCROLL_PROBE=gallery-library flutter test --no-pub --dart-define=HANASAND_VISUAL_REVIEW=true \
+            --dart-define=HANASAND_SCROLL_FRAME_METRICS=true test/scroll_probe.dart --plain-name top-gallery
       - name: Measure native scroll frame timings
         working-directory: flutter_desktop
         timeout-minutes: 5
