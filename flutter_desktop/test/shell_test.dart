@@ -82,6 +82,7 @@ void main() {
     routes.addAll(Destination.visualReviewRoutes.entries.where((entry) =>
         entry.key.startsWith('gallery-') ||
         entry.key == 'mail-sent' ||
+        entry.key.startsWith('contact') ||
         entry.key.startsWith('faq-') ||
         entry.key.startsWith('policy-')));
 
@@ -94,6 +95,12 @@ void main() {
       expect(find.byType(DesktopSidebar), findsOneWidget,
           reason: '${entry.key} must open inside the desktop shell');
       final fixtureLabel = switch (entry.key) {
+        'contact' ||
+        'contact-ready' ||
+        'contact-sending' ||
+        'contact-error' ||
+        'contact-received' =>
+          'Contact us',
         'top-help' => 'What is a threat actor?',
         'faq-alerts' => 'What counts as a company exposure alert?',
         'faq-empty' => 'No matching answers',

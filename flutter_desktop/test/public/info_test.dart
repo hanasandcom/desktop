@@ -59,6 +59,31 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('No activity found'), findsOneWidget);
   });
+  testWidgets('Contact preserves the draft across the Swift column breakpoint',
+      (t) async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.binding.setSurfaceSize(const Size(1080, 752));
+    await t.pumpWidget(mount(const HelpPane(initialRoute: '/faq')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Ask a different question'));
+    await t.pumpAndSettle();
+    final title = find.text('Contact us');
+    final fields = find.byType(TextFormField);
+    expect(t.getTopLeft(fields.first).dx,
+        greaterThan(t.getTopLeft(title).dx + 210));
+    await t.enterText(fields.first, 'Example');
+    for (final width in [320.0, 644.0, 1512.0]) {
+      await t.binding.setSurfaceSize(Size(width, 752));
+      await t.pumpAndSettle();
+      expect(find.text('Example'), findsOneWidget);
+      if (width == 320) {
+        expect(t.getTopLeft(fields.first).dy,
+            greaterThan(t.getBottomLeft(title).dy));
+      }
+      expect(t.takeException(), isNull);
+    }
+  });
   testWidgets('Contact validates and retries identical text once per key',
       (t) async {
     final keys = <String>[];
@@ -68,6 +93,7 @@ void main() {
       return 'T123';
     })));
     Future<void> send() async {
+      await t.pumpAndSettle();
       await t.tap(find.text('Send request'));
       await t.pumpAndSettle();
     }
@@ -77,9 +103,13 @@ void main() {
     final fields = find.byType(TextFormField);
     await t.enterText(fields.at(0), 'Sample');
     await t.enterText(fields.at(1), 'qa@example.org');
-    await t.enterText(fields.at(3), 'Question');
+    await t.enterText(fields.at(3), 'Four');
     await t.enterText(fields.at(4), 'A test message for support.');
     await send();
+    expect(keys, isEmpty);
+    await t.enterText(fields.at(3), 'Question');
+    await send();
+    expect(find.text('Unable to send the request right now.'), findsOneWidget);
     await send();
     expect(keys.length, 2);
     expect(keys.first, keys.last);

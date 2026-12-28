@@ -171,6 +171,19 @@ def main() -> int:
                 common = current.keys() & fingerprints[other].keys()
                 if len(common) >= 3 and all(current[k] == fingerprints[other][k] for k in common):
                     raise ValueError(f"Identical capture sets for {name} and {other} in {root}")
+            for family in (
+                ("contact", "contact-ready", "contact-sending", "contact-error", "contact-received"),
+                ("top-help", "faq-alerts", "faq-empty"),
+                ("policy-privacy", "policy-cookies", "policy-security", "policy-terms"),
+            ):
+                seen = {}
+                for state in family:
+                    if state not in current:
+                        continue
+                    digest = current[state]
+                    if digest in seen:
+                        raise ValueError(f"{name} repeated {seen[digest]} for {state} in {root}")
+                    seen[digest] = state
             if "mail-sent" in current and current["mail-sent"] == current.get("top-mail"):
                 raise ValueError(f"{name} did not leave Inbox for Sent in {root}")
             if "top-gallery" in current:

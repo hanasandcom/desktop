@@ -16,13 +16,14 @@ class MatrixTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.pdf = self.root / "test.pdf"
-        self.states = ["top-gallery", "gallery-images", "gallery-videos", "top-mail", "mail-sent"]
+        self.states = ["top-gallery", "gallery-images", "gallery-videos", "top-mail", "mail-sent",
+                       "contact", "contact-ready", "contact-sending", "contact-error", "contact-received"]
         for index, directory in enumerate(("macos/swift", "macos/flutter-macos", "linux", "windows")):
             target = self.root / directory
             target.mkdir(parents=True)
             scale = 2 if index < 2 else 1
             for n, state in enumerate(self.states):
-                with Image.new("RGB", (400 * scale, 280 * scale), (index * 40, n * 40, 100)) as sample:
+                with Image.new("RGB", (400 * scale, 280 * scale), (index * 40, n * 20, 100)) as sample:
                     sample.save(target / f"{state}.png")
             (self.root / directory.split("/")[0] / "manifest.json").write_text(json.dumps({
                 "states": self.states, "logical_window_size": {"width": 400, "height": 280}
@@ -60,6 +61,11 @@ class MatrixTests(unittest.TestCase):
         path = self.root / "macos/swift"
         (path / "mail-sent.png").write_bytes((path / "top-mail.png").read_bytes())
         self.assemble("did not leave Inbox")
+
+    def test_receipt_still_showing_error(self):
+        path = self.root / "macos/flutter-macos"
+        (path / "contact-received.png").write_bytes((path / "contact-error.png").read_bytes())
+        self.assemble("repeated contact-error for contact-received")
 
     def test_duplicate_platform(self):
         for file in (self.root / "linux").glob("*.png"):

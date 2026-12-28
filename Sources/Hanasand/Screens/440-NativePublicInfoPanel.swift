@@ -110,6 +110,20 @@ struct NativePublicInfoPanel: View {
         self.homeActivityViewModel = homeActivityViewModel
         self.cookieSettingsDefaults = cookieSettingsDefaults
         #if DEBUG
+        if page.kind == .contact, let route = CommandLine.arguments.first(where: { $0.hasPrefix("--hanasand-review-route=contact-") }) {
+            _contactName = State(initialValue: "Visual Review")
+            _contactEmail = State(initialValue: "review@example.invalid")
+            _contactCompany = State(initialValue: "Example")
+            _contactSubject = State(initialValue: "Monitoring options")
+            _contactMessage = State(initialValue: "How can I configure alerts for my team?")
+            _isSubmitting = State(initialValue: route.hasSuffix("-sending"))
+            if route.hasSuffix("-error") {
+                _contactError = State(initialValue: "Unable to send the request right now.")
+            } else if route.hasSuffix("-received") {
+                _contactStatus = State(initialValue: "We received your request and will reply by email.")
+                _contactTicket = State(initialValue: "T123")
+            }
+        }
         if page.kind == .faq, let route = CommandLine.arguments.first(where: { $0.hasPrefix("--hanasand-review-route=") }) {
             _faqFeedback = State(initialValue: [:])
             if route.hasSuffix("=faq-alerts") {
@@ -1148,7 +1162,7 @@ struct NativePublicInfoPanel: View {
     }
 
     @MainActor private func submitContactRequest() async {
-        guard contactFormIsValid, !isSubmitting else { return }
+        guard contactFormIsValid, !isSubmitting, !model.isVisualFixture else { return }
         isSubmitting = true
         contactError = ""
         contactStatus = ""

@@ -1175,9 +1175,15 @@ class _DesktopShellState extends State<DesktopShell> {
                                         Destination.help => HelpPane(
                                             reviewState:
                                                 widget.visualReviewRoute,
-                                            initialRoute: HelpPane.reviewPages[
-                                                    widget.visualReviewRoute] ??
-                                                '/faq'),
+                                            initialRoute: widget
+                                                        .visualReviewRoute
+                                                        ?.split('-')
+                                                        .first ==
+                                                    'contact'
+                                                ? '/contact'
+                                                : HelpPane.reviewPages[widget
+                                                        .visualReviewRoute] ??
+                                                    '/faq'),
                                         Destination.activity =>
                                           const ActivityPane(),
                                         Destination.apiReference =>

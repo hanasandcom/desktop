@@ -86,6 +86,12 @@ class _HelpPaneState extends State<HelpPane> {
     final pages = (helpData['pages'] as List).cast<Map>();
     final page = selected;
     final route = page?['route'];
+    if (page != null && route == '/contact') {
+      return ContactPage(
+          page: page,
+          reviewState: widget.reviewState,
+          onBack: () => show(null));
+    }
     if (page != null && route == '/faq') {
       return _Faq(
           page: page,
@@ -163,7 +169,6 @@ class _HelpPaneState extends State<HelpPane> {
                               for (final b in section['bullets']) '•  $b'
                             ].join('\n\n'))
                           ],
-                          if (route == '/contact') const ContactForm(),
                           if (route == '/cookie-settings')
                             SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
