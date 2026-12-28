@@ -227,8 +227,12 @@ struct VMsNativePanel: View {
                 }
             } else {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-                    ForEach(nativeVMPage(filtered, limit: inventoryLimit)) { vm in vmCard(vm) }
+                    ForEach(nativeVMPage(filtered, limit: inventoryLimit)) { vm in vmCard(vm).id(vm.name) }
                 }
+                #if DEBUG
+                .preference(key: ReviewGridTarget.self, value:
+                    model.isVisualFixture && model.visualFixtureScrolledVMInventory ? "codex-mouiy4" : nil)
+                #endif
                 if inventoryLimit < filtered.count {
                     ActionButton(title: "Show more loaded VMs", icon: "ellipsis") { inventoryLimit += 30 }
                 }

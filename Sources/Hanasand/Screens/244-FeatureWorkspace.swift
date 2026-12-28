@@ -57,6 +57,12 @@ struct FeatureWorkspace<Content: View>: View {
             }
         }
         .background(theme.background)
+        #if DEBUG
+        // The inventory arrives after the enclosing workspace has appeared.
+        .onPreferenceChange(ReviewGridTarget.self) { target in
+            if let target { DispatchQueue.main.async { proxy.scrollTo(target, anchor: .top) } }
+        }
+        #endif
         .onChange(of: initialScrollTarget, initial: true) { _, target in
             guard let target else { return }
             DispatchQueue.main.async { proxy.scrollTo(target, anchor: .top) }
@@ -64,3 +70,12 @@ struct FeatureWorkspace<Content: View>: View {
         }
     }
 }
+
+#if DEBUG
+struct ReviewGridTarget: PreferenceKey {
+    static let defaultValue: String? = nil
+    static func reduce(value: inout String?, nextValue: () -> String?) {
+        value = nextValue() ?? value
+    }
+}
+#endif
