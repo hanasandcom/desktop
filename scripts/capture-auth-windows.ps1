@@ -19,6 +19,7 @@ using System;
 using System.Runtime.InteropServices;
 public static class AuthCaptureNative {
   [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+  [StructLayout(LayoutKind.Sequential)] public struct Point { public int X, Y; }
   [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] public struct DevMode {
     [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string DeviceName;
     public short SpecVersion, DriverVersion, Size, DriverExtra;
@@ -37,6 +38,7 @@ public static class AuthCaptureNative {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int ChangeDisplaySettings(ref DevMode mode, int flags);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll", SetLastError=true)] public static extern bool GetCursorPos(out Point point);
   [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
   public static void Tap(byte key) { keybd_event(key, 0, 0, UIntPtr.Zero); keybd_event(key, 0, 2, UIntPtr.Zero); }
@@ -181,7 +183,18 @@ function Send-Wheel([System.Diagnostics.Process]$Process, [int]$X, [int]$Y, [int
   $rect = [AuthCaptureNative+Rect]::new()
   if (![AuthCaptureNative]::GetWindowRect($Process.MainWindowHandle, [ref]$rect)) { throw 'Could not read window bounds for wheel input' }
   [AuthCaptureNative]::SetForegroundWindow($Process.MainWindowHandle) | Out-Null
-  [AuthCaptureNative]::SetCursorPos($rect.Left + $X, $rect.Top + $Y) | Out-Null
+  $targetX = $rect.Left + $X
+  $targetY = $rect.Top + $Y
+  if (![AuthCaptureNative]::SetCursorPos($targetX, $targetY)) {
+    throw "Could not move pointer to wheel target: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+  }
+  Start-Sleep -Milliseconds 120
+  $cursor = [AuthCaptureNative+Point]::new()
+  if (![AuthCaptureNative]::GetCursorPos([ref]$cursor) -or
+      $cursor.X -ne $targetX -or $cursor.Y -ne $targetY) {
+    throw "Wheel pointer missed target: expected ${targetX},${targetY}; got $($cursor.X),$($cursor.Y)"
+  }
+  Write-Host ("NATIVE_WHEEL_TARGET screen={0},{1} window={2}" -f $cursor.X, $cursor.Y, $Process.MainWindowHandle)
   $wheelData = [BitConverter]::ToUInt32([BitConverter]::GetBytes($Delta), 0)
   for ($index = 0; $index -lt $Count; $index++) {
     [AuthCaptureNative]::mouse_event(0x0800, 0, 0, $wheelData, [UIntPtr]::Zero)
