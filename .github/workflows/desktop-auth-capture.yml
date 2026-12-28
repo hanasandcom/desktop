@@ -70,13 +70,20 @@ jobs:
         working-directory: flutter_desktop
         run: |
           flutter pub get --enforce-lockfile
-          flutter build linux --release --no-pub --dart-define=HANASAND_VISUAL_REVIEW=true
+          flutter build linux --release --no-pub \
+            --dart-define=HANASAND_VISUAL_REVIEW=true \
+            --dart-define=HANASAND_SCROLL_FRAME_METRICS=true
       - name: Capture native desktop review states
         working-directory: flutter_desktop
         run: |
           mkdir -p "$RUNNER_TEMP/auth-captures/1080x752/linux" "$RUNNER_TEMP/auth-captures/1512x948/linux"
           XDG_CONFIG_HOME="$(mktemp -d)" LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x1200x24" dbus-run-session -- bash ../scripts/capture-auth-linux.sh "$RUNNER_TEMP/auth-captures/1080x752/linux" 1080 752
           XDG_CONFIG_HOME="$(mktemp -d)" LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x1200x24" dbus-run-session -- bash ../scripts/capture-auth-linux.sh "$RUNNER_TEMP/auth-captures/1512x948/linux" 1512 948
+      - name: Measure native scroll frame timings
+        working-directory: flutter_desktop
+        timeout-minutes: 5
+        run: |
+          XDG_CONFIG_HOME="$(mktemp -d)" LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x1200x24" dbus-run-session -- bash ../scripts/profile-scroll-linux.sh "$RUNNER_TEMP/auth-captures/scroll-metrics"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -21,6 +21,7 @@ import 'inventory/vm_console.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:app_links/app_links.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'documents/documents_pane.dart';
@@ -54,7 +55,22 @@ part 'explore.dart';
 const version = '0.1.176';
 const languages = {'en': 'English', 'es': 'Español', 'nb': 'Norsk'};
 const _visualReviewBuild = bool.fromEnvironment('HANASAND_VISUAL_REVIEW');
+const _scrollFrameMetrics =
+    bool.fromEnvironment('HANASAND_SCROLL_FRAME_METRICS');
 final palettes = DesktopTheme.palettes;
+
+void _startScrollFrameMetrics() {
+  if (!_scrollFrameMetrics) return;
+  SchedulerBinding.instance.addTimingsCallback((frames) {
+    for (final frame in frames) {
+      stdout.writeln(
+        'SCROLL_METRIC_FRAME build_us=${frame.buildDuration.inMicroseconds} '
+        'raster_us=${frame.rasterDuration.inMicroseconds} '
+        'total_us=${frame.totalSpan.inMicroseconds}',
+      );
+    }
+  });
+}
 
 String? resolveVisualReviewRoute({
   required bool enabled,
@@ -75,6 +91,7 @@ String? resolveVisualReviewRoute({
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  _startScrollFrameMetrics();
   await DesktopIcon.prepare();
   final visualReviewRoute = resolveVisualReviewRoute(
     enabled: _visualReviewBuild,
