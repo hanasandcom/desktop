@@ -314,7 +314,7 @@ void main() {
     expect(sidebarText('Service status'), findsOneWidget);
     await tester.tap(find.byTooltip('Chat'));
     await tester.pumpAndSettle();
-    expect(find.byType(DesktopShell), findsNothing,
+    expect(find.byType(DesktopSidebar), findsNothing,
         reason: 'a protected destination returns to standalone sign in');
     expect(find.text('Sign in'), findsOneWidget);
   });
