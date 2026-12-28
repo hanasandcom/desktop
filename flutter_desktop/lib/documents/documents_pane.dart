@@ -1,7 +1,6 @@
 import '../desktop_icon.dart';
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:ui' as ui;
 
