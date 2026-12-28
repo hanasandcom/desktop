@@ -204,17 +204,21 @@ activate_auth_button() {
   # frames as signup. Verify a unique next-state label before saving the frame.
   activate_and_size "${pid}"
   if [[ "${owner}:${name}" == "Swift Hanasand:Sign in" ]]; then
-    # The Swift form's focused username field does not expose a stable tab
-    # order in the hosted runner. Click the measured 1080×752 button center
-    # and verify the local empty-credentials validation on the rendered page.
-    local origin="" origin_x="" origin_y=""
-    origin="$(window_origin "${pid}")"
-    read -r origin_x origin_y <<<"${origin}"
-    [[ -n "${origin_x}" && -n "${origin_y}" ]] || {
-      echo "Could not read the live Mac window origin for ${owner}" >&2
-      return 1
-    }
-    "${CLICK_POINT_HELPER}" "$((origin_x + 540))" "$((origin_y + 417))"
+    # Swift's username field is focused on appear. Its documented submit
+    # sequence advances to password, then requests sign-in; keyboard events
+    # avoid stale coordinate assumptions when the card's vertical layout moves.
+    osascript - "${pid}" <<'OSA'
+on run argv
+  set targetPID to (item 1 of argv) as integer
+  tell application "System Events"
+    set targetProcess to first application process whose unix id is targetPID
+    set frontmost of targetProcess to true
+    key code 36
+    delay 0.15
+    key code 36
+  end tell
+end run
+OSA
     wait_for_visible_text "${pid}" "Enter username and password."
     return 0
   fi
