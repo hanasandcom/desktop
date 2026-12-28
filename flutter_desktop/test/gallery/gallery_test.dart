@@ -54,6 +54,33 @@ Widget _app(_Session session, {String lang = 'en'}) => MaterialApp(
     );
 
 void main() {
+  testWidgets('Library keeps actions visible beside both desktop sidebars',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(816, 690);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    for (final lang in ['en', 'nb', 'es']) {
+      await tester.pumpWidget(_app(_Session((_) async => []), lang: lang));
+      await tester.pumpAndSettle();
+      expect(
+          find.text({
+            'en': 'No albums yet',
+            'nb': 'Ingen album ennå',
+            'es': 'Aún no hay álbumes'
+          }[lang]!),
+          findsOneWidget);
+      expect(
+          find.text({'en': 'Upload', 'nb': 'Last opp', 'es': 'Subir'}[lang]!),
+          findsOneWidget);
+      expect(
+          find.text(
+              {'en': 'Refresh', 'nb': 'Oppdater', 'es': 'Actualizar'}[lang]!),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('Library separates upload order from image and video filters',
       (t) async {
     final session = _Session((_) async => []);

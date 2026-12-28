@@ -64,6 +64,7 @@ class _LibraryViewState extends State<_LibraryView> {
   bool _trash = false, _writing = false, _albumError = false;
   GalleryPhoto? _confirm;
   GalleryAlbum? _album;
+  bool _albumsLoaded = false;
   List<GalleryAlbum> _albums = [];
   List<String> _months = [];
   String _month = '';
@@ -136,6 +137,7 @@ class _LibraryViewState extends State<_LibraryView> {
       final albums = await _library.albums();
       if (!mounted || request != _albumVersion) return;
       setState(() {
+        _albumsLoaded = true;
         _albums = albums;
         for (final a in albums) {
           if (a.id == _album?.id &&
@@ -398,6 +400,13 @@ class _LibraryViewState extends State<_LibraryView> {
       heading(_tr('Collections', 'Samlinger', 'Colecciones')),
       for (final f in filters.skip(2)) entry(f.label, f.icon, f.active, f.open),
       heading(_tr('Albums', 'Album', 'Álbumes')),
+      if (_albumsLoaded && !_albumError && _albums.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          child: Text(
+              _tr('No albums yet', 'Ingen album ennå', 'Aún no hay álbumes'),
+              style: TextStyle(fontSize: 12, color: theme.textTertiary)),
+        ),
     ];
     return ListView.separated(
         primary: false,
@@ -464,7 +473,13 @@ class _LibraryViewState extends State<_LibraryView> {
   Widget _toolbar(bool wide) => LayoutBuilder(builder: (_, bounds) {
         final theme = DesktopTheme.of(context);
         final full = wide &&
-            bounds.maxWidth >= 700 &&
+            // At the 1080pt reference width both sidebars leave 595pt.
+            // Leave extra space for the month picker and scaled labels.
+            bounds.maxWidth >=
+                (_album == null &&
+                        MediaQuery.textScalerOf(context).scale(13) <= 13
+                    ? 575
+                    : 700) &&
             MediaQuery.textScalerOf(context).scale(13) <= 16;
         final title = _filters.first.active
             ? _tr('Library', 'Bibliotek', 'Biblioteca')
