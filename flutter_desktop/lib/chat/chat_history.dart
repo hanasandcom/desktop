@@ -18,7 +18,20 @@ class _HistoryRow extends StatefulWidget {
 
 class _HistoryRowState extends State<_HistoryRow> {
   final menu = GlobalKey<PopupMenuButtonState<HistoryAction>>();
-  bool hover = false, focused = false;
+  final _revealMenu = ValueNotifier<bool>(false);
+  bool _hovered = false, _focused = false;
+
+  void _updateMenuVisibility() {
+    final visible = _hovered || _focused;
+    if (_revealMenu.value != visible) _revealMenu.value = visible;
+  }
+
+  @override
+  void dispose() {
+    _revealMenu.dispose();
+    super.dispose();
+  }
+
   String _preview(ChatLine line) {
     final snippet = String.fromCharCodes(line.content.runes.take(512));
     if (line.user) return snippet.trim().replaceAll(RegExp(r'\s+'), ' ');
@@ -44,11 +57,24 @@ class _HistoryRowState extends State<_HistoryRow> {
     final label =
         context.copy('Chat actions', 'Samtalevalg', 'Acciones del chat');
     return Focus(
-        onFocusChange: (v) => setState(() => focused = v),
+        onFocusChange: (v) {
+          _focused = v;
+          _updateMenuVisibility();
+        },
         canRequestFocus: false,
         child: MouseRegion(
-            onEnter: (_) => setState(() => hover = true),
-            onExit: (_) => setState(() => hover = false),
+            // Scrolling moves different rows under the stationary pointer.
+            // Keep hover changes local to the action affordance instead of
+            // rebuilding the row title and parsing its preview on every
+            // pointer enter/exit.
+            onEnter: (_) {
+              _hovered = true;
+              _updateMenuVisibility();
+            },
+            onExit: (_) {
+              _hovered = false;
+              _updateMenuVisibility();
+            },
             child: GestureDetector(
                 onSecondaryTap: widget.edit == null
                     ? null
@@ -85,42 +111,51 @@ class _HistoryRowState extends State<_HistoryRow> {
                   if (widget.edit != null)
                     Positioned(
                         right: 0,
-                        child: Opacity(
-                            opacity: hover ||
-                                    focused ||
-                                    MediaQuery.of(context).accessibleNavigation
-                                ? 1
-                                : 0,
-                            alwaysIncludeSemantics: true,
-                            child: Material(
-                                color: widget.selected
-                                    ? colors.surfaceContainer
-                                    : colors.surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(12),
-                                child: PopupMenuButton<HistoryAction>(
-                                    key: menu,
-                                    tooltip: label,
-                                    icon: const DesktopIcon(Icons.more_horiz),
-                                    onSelected: widget.edit,
-                                    itemBuilder: (ctx) => [
-                                          PopupMenuItem(
-                                              value: HistoryAction.rename,
-                                              child: Text(ctx.copy(
-                                                  'Rename',
-                                                  'Gi nytt navn',
-                                                  'Cambiar nombre'))),
-                                          PopupMenuItem(
-                                              value: HistoryAction.pin,
-                                              child: Text(thread.pinned
-                                                  ? ctx.copy('Unpin', 'Løsne',
-                                                      'Desfijar')
-                                                  : ctx.copy(
-                                                      'Pin', 'Fest', 'Fijar'))),
-                                          PopupMenuItem(
-                                              value: HistoryAction.archive,
-                                              child: Text(ctx.copy('Archive',
-                                                  'Arkiver', 'Archivar'))),
-                                        ]))))
+                        child: ValueListenableBuilder<bool>(
+                            valueListenable: _revealMenu,
+                            builder: (context, revealed, _) => Opacity(
+                                opacity: revealed ||
+                                        MediaQuery.of(context)
+                                            .accessibleNavigation
+                                    ? 1
+                                    : 0,
+                                alwaysIncludeSemantics: true,
+                                child: Material(
+                                    color: widget.selected
+                                        ? colors.surfaceContainer
+                                        : colors.surfaceContainerLow,
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: PopupMenuButton<HistoryAction>(
+                                        key: menu,
+                                        tooltip: label,
+                                        icon: const DesktopIcon(
+                                            Icons.more_horiz),
+                                        onSelected: widget.edit,
+                                        itemBuilder: (ctx) => [
+                                              PopupMenuItem(
+                                                  value: HistoryAction.rename,
+                                                  child: Text(ctx.copy(
+                                                      'Rename',
+                                                      'Gi nytt navn',
+                                                      'Cambiar nombre'))),
+                                              PopupMenuItem(
+                                                  value: HistoryAction.pin,
+                                                  child: Text(thread.pinned
+                                                      ? ctx.copy(
+                                                          'Unpin',
+                                                          'Løsne',
+                                                          'Desfijar')
+                                                      : ctx.copy(
+                                                          'Pin',
+                                                          'Fest',
+                                                          'Fijar'))),
+                                              PopupMenuItem(
+                                                  value: HistoryAction.archive,
+                                                  child: Text(ctx.copy(
+                                                      'Archive',
+                                                      'Arkiver',
+                                                      'Archivar'))),
+                                            ]))))
                 ]))));
   }
 }

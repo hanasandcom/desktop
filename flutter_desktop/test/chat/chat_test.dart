@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart';
 import 'package:hanasand_desktop/main.dart';
 import 'package:hanasand_desktop/inventory/vm_inventory.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1117,6 +1118,35 @@ void main() {
     await store.reload();
     expect(store.selected, isNull);
     expect(store.draft.text, 'unsent new chat');
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('hovering chat history only rebuilds its action affordance',
+      (t) async {
+    final session = _Session();
+    final store = ChatStore.of(session);
+    for (var index = 0; index < 8; index++) {
+      final thread = ChatThread('thread-$index', 'Thread $index');
+      store.threads[thread.id] = thread;
+    }
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(body: ChatHistory(session: session))));
+    await t.pumpAndSettle();
+
+    final title = find.text('Thread 0');
+    final originalTitle = t.widget<Text>(title);
+    final menu = find.ancestor(
+        of: find.byTooltip('Chat actions').first,
+        matching: find.byType(Opacity)).first;
+    expect(t.widget<Opacity>(menu).opacity, 0);
+
+    await t.sendEventToBinding(
+        PointerEnterEvent(position: t.getCenter(title)));
+    await t.pump();
+
+    expect(t.widget<Opacity>(menu).opacity, 1);
+    expect(identical(t.widget<Text>(title), originalTitle), isTrue,
+        reason: 'pointer movement should not rebuild row text or previews');
     await t.pumpWidget(const SizedBox());
   });
 
