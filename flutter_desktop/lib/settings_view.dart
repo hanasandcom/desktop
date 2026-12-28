@@ -67,63 +67,50 @@ class _SignedInSettings extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(context.tr('Settings', 'Innstillinger', 'Ajustes'),
-                          style: font(24, FontWeight.w700)),
-                      const SizedBox(height: 14),
                       panel(
                           context.tr('Account', 'Konto', 'Cuenta'),
-                          Column(children: [
-                            Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                    color: t.field,
-                                    borderRadius: BorderRadius.circular(12)),
-                                child: Row(children: [
-                                  DesktopIcon(Icons.verified,
-                                      color: t.success, size: 17),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                      child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                        Text(
-                                            context.tr('Session active',
-                                                'Aktiv økt', 'Sesión activa'),
-                                            style: font(13, FontWeight.bold)),
-                                        const SizedBox(height: 3),
-                                        Text(session.userId,
-                                            style: font(12, FontWeight.w600,
-                                                t.textSecondary))
-                                      ]))
+                          Row(children: [
+                            DesktopIcon(Icons.verified,
+                                color: t.success, size: 17),
+                            const SizedBox(width: 10),
+                            Expanded(
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                  Text(
+                                      context.tr('Session active', 'Aktiv økt',
+                                          'Sesión activa'),
+                                      style: font(13, FontWeight.bold)),
+                                  const SizedBox(height: 3),
+                                  Text(session.userId,
+                                      style: font(
+                                          12, FontWeight.w600, t.textSecondary))
                                 ])),
-                            const SizedBox(height: 10),
-                            Align(
-                                alignment: Alignment.centerRight,
-                                child: TextButton.icon(
-                                    onPressed: logout,
-                                    style: TextButton.styleFrom(
-                                        backgroundColor:
-                                            t.danger.withValues(alpha: .12),
-                                        foregroundColor: t.danger,
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 13),
-                                        minimumSize: const Size(0, 34),
-                                        visualDensity: VisualDensity.standard,
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                        textStyle:
-                                            font(13, FontWeight.w600, t.danger),
-                                        side: BorderSide(
-                                            color: t.danger
-                                                .withValues(alpha: .25))),
-                                    icon: DesktopIcon(Icons.logout,
-                                        color: t.danger, size: 16),
-                                    label: Text(
-                                        context.tr('Log out', 'Logg ut',
-                                            'Cerrar sesión'),
-                                        style:
-                                            font(13, FontWeight.w600, t.danger))))
+                            const SizedBox(width: 10),
+                            TextButton.icon(
+                                onPressed: logout,
+                                style: TextButton.styleFrom(
+                                    backgroundColor:
+                                        t.danger.withValues(alpha: .12),
+                                    foregroundColor: t.danger,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 13),
+                                    minimumSize: const Size(0, 34),
+                                    visualDensity: VisualDensity.standard,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    textStyle:
+                                        font(13, FontWeight.w600, t.danger),
+                                    side: BorderSide(
+                                        color:
+                                            t.danger.withValues(alpha: .25))),
+                                icon: DesktopIcon(Icons.logout,
+                                    color: t.danger, size: 16),
+                                label: Text(
+                                    context.tr(
+                                        'Log out', 'Logg ut', 'Cerrar sesión'),
+                                    style: font(13, FontWeight.w600, t.danger)))
                           ])),
                       const SizedBox(height: 14),
                       panel(

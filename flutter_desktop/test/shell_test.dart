@@ -742,6 +742,11 @@ void main() {
             body: StatefulBuilder(
                 builder: (_, update) => Preferences('Light', (_, __) {},
                     current, (value) => update(() => current = value))))));
+    expect(
+        (tester.getCenter(find.text('Log out')).dy -
+                tester.getCenter(find.text('Session active')).dy)
+            .abs(),
+        lessThan(14));
     await tester.tap(find.text('Log out'));
     await tester.pump();
     expect(current, isNull);

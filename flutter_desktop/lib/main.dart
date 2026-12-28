@@ -270,12 +270,14 @@ class _DesktopShellState extends State<DesktopShell> {
       // Route captures use the in-memory visual session only. It cannot read
       // or write a real account, while session-backed destinations still open
       // their normal signed-in layout.
+      // Only explicit public deep links are anonymous. Swift captures the
+      // dashboard versions of these same pages with its fixture account.
       browsingPublicPages = const {
-        Destination.sharedAlbum,
-        Destination.cdnFile,
-        Destination.help,
-        Destination.status,
-      }.contains(reviewPage);
+        'shared-album',
+        'file-preview',
+        'help',
+        'service-status',
+      }.contains(widget.visualReviewRoute);
       if (browsingPublicPages) {
         session = null;
       } else {
