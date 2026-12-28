@@ -35,7 +35,8 @@ start_app() {
       review_route="${arg#--hanasand-review-route=}"
     fi
   done
-  HANASAND_REVIEW_ROUTE="${review_route}" "${APP}" "$@" >/dev/null 2>&1 &
+  local app_log="${OUT}/${review_route:-signed-out}-application.log"
+  HANASAND_REVIEW_ROUTE="${review_route}" "${APP}" "$@" >"${app_log}" 2>&1 &
   APP_PID="$!"
   for _ in $(seq 1 100); do
     WINDOW_ID="$(wmctrl -lp | awk 'tolower($0) ~ /hanasand/ {print $1; exit}')"

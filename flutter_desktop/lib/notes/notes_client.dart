@@ -88,15 +88,17 @@ class NotesClient {
 // Serialize changes across remounts so a late write cannot restore a cleared draft.
 class NoteDrafts {
   NoteDrafts(DesktopSession session,
-      {this.storage = const FlutterSecureStorage()})
+      {this.storage = const FlutterSecureStorage(), this.memoryOnly = false})
       : key = 'notes.v1.${sha256.convert(utf8.encode(jsonEncode([
               session.userId,
               session.organization
             ])))}';
   final String key;
   final FlutterSecureStorage storage;
+  final bool memoryOnly;
   static final _pending = <String, Future<void>>{};
   Future<Map<String, Note>> read() async {
+    if (memoryOnly) return {};
     await _pending[key];
     final data = await storage.read(key: key);
     if (data == null) return {};
@@ -112,6 +114,7 @@ class NoteDrafts {
   }
 
   Future<void> write(Iterable<Note> notes) {
+    if (memoryOnly) return Future<void>.value();
     final data = jsonEncode([
       for (final n in notes)
         {

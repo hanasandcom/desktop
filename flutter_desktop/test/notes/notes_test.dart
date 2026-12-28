@@ -10,6 +10,8 @@ class NotesFixture extends Fake implements DesktopSession {
   @override
   final String userId = 'demo';
   @override
+  bool get isVisualReview => false;
+  @override
   String organization = 'alpha';
   int writes = 0;
   bool denied = false;
@@ -79,6 +81,13 @@ void main() {
     store.write(rows);
     await store.write([]);
     expect(await store.read(), isEmpty);
+  });
+  test('visual review drafts stay memory-only', () async {
+    final review = DesktopSession.visualReview();
+    final store = NoteDrafts(review, memoryOnly: true);
+    await store.write([const Note('', 'Synthetic', 'Local only', '')]);
+    expect(await store.read(), isEmpty);
+    expect(await NoteDrafts(review).read(), isEmpty);
   });
   testWidgets(
       'a denied refresh and inactive tabs cannot show old workspace text',

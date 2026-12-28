@@ -28,7 +28,8 @@ class _WorkspaceNotes extends StatefulWidget {
 class _NotesPaneState extends State<_WorkspaceNotes> {
   late final client = NotesClient(
       widget.session, () => mounted && TickerMode.valuesOf(context).enabled);
-  late final store = NoteDrafts(widget.session);
+  late final store =
+      NoteDrafts(widget.session, memoryOnly: widget.session.isVisualReview);
   final title = TextEditingController(),
       body = TextEditingController(),
       query = TextEditingController();
