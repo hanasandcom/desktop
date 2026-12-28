@@ -197,6 +197,8 @@ class _ChatTargetsState extends State<ChatTargets> {
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
+                          letterSpacing: 0,
+                          height: 1.2,
                           color: palette.text,
                         ),
                     maxLines: 1,
@@ -209,7 +211,9 @@ class _ChatTargetsState extends State<ChatTargets> {
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
-                          color: palette.textMuted,
+                          letterSpacing: 0,
+                          height: 1.2,
+                          color: palette.textSoft,
                         ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis),
