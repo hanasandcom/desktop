@@ -11,9 +11,35 @@ wmctrl -m
 for width in 1280 860 1340; do
   build/linux/x64/release/bundle/hanasand_desktop &
   app=$!
-  id=$(timeout 25 xdotool search --sync --all --onlyvisible --pid "$app" --name '^Hanasand$' | head -1)
-  sleep 0.5
-  geometry=$(xdotool getwindowgeometry --shell "$id")
+  # Flutter can briefly expose a native host window while replacing its
+  # initial surface. Pick only a live, visible Hanasand window owned by this
+  # process, and require the same geometry twice before driving it.
+  id=''
+  previous_id=''
+  previous_geometry=''
+  for attempt in {1..100}; do
+    candidates=$(xdotool search --onlyvisible --pid "$app" --name '^Hanasand$' 2>/dev/null || true)
+    for candidate in $candidates; do
+      name=$(xdotool getwindowname "$candidate" 2>/dev/null || true)
+      pid=$(xdotool getwindowpid "$candidate" 2>/dev/null || true)
+      geometry=$(xdotool getwindowgeometry --shell "$candidate" 2>/dev/null || true)
+      if [[ "$name" != 'Hanasand' || "$pid" != "$app" || -z "$geometry" ]]; then
+        continue
+      fi
+      if [[ "$candidate" == "$previous_id" && "$geometry" == "$previous_geometry" ]]; then
+        id=$candidate
+        break 2
+      fi
+      previous_id=$candidate
+      previous_geometry=$geometry
+    done
+    sleep 0.1
+  done
+  if [[ -z "$id" ]]; then
+    echo "Could not find a stable Hanasand window for process $app" >&2
+    wmctrl -lpG || true
+    exit 1
+  fi
   echo "$geometry"
   grep -qx "WIDTH=$width" <<< "$geometry"
   grep -qx "HEIGHT=720" <<< "$geometry"
