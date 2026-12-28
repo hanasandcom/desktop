@@ -204,7 +204,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                     'Read only', 'Skrivebeskyttet', 'Solo lectura'))
               else
                 Padding(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
                     child: ChatComposer(
                         store: store, autofocus: widget.autofocus)),
             ],
@@ -387,20 +387,16 @@ class ChatComposer extends StatelessWidget {
             foregroundColor: theme.commandPanel,
             disabledForegroundColor: theme.commandPanel)
         .copyWith(iconColor: WidgetStatePropertyAll(theme.commandPanel));
-    final hint = store.session.isVisualReview
+    final offline = !store.connected || store.session.isVisualReview;
+    final hint = store.canQueue
         ? context.copy(
-            'Waiting for a model', 'Venter på modell', 'Esperando un modelo')
-        : !store.connected
-            ? context.copy('Connecting…', 'Kobler til…', 'Conectando…')
-            : !store.ready
-                ? context.copy('Waiting for a model', 'Venter på modell',
-                    'Esperando un modelo')
-                : store.canQueue
-                    ? context.copy(
-                        'Queue a follow-up',
-                        'Legg et oppfølgingsspørsmål i kø',
-                        'Añadir una pregunta a la cola')
-                    : context.copy('Ask AI', 'Spør KI', 'Preguntar a la IA');
+            'Schedule a follow-up while Hanasand AI keeps working...',
+            'Legg en oppfølging i kø mens Hanasand AI jobber ...',
+            'Programa un mensaje mientras Hanasand AI sigue trabajando...')
+        : context.copy(
+            'Ask Hanasand AI to build, inspect, debug, scaffold, or ship something...',
+            'Be Hanasand AI om å bygge, undersøke, feilsøke, opprette eller publisere noe ...',
+            'Pide a Hanasand AI que cree, revise, depure, prepare o publique algo...');
     return ValueListenableBuilder(
         valueListenable: store.draft,
         builder: (context, draft, _) {
@@ -408,109 +404,184 @@ class ChatComposer extends StatelessWidget {
               (!store.busy || store.canQueue) &&
               !store.preparingImages &&
               (draft.text.trim().isNotEmpty || store.uploads.isNotEmpty);
-          return Column(mainAxisSize: MainAxisSize.min, children: [
-            if (store.queue.isNotEmpty)
-              TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: 1),
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 160),
-                  curve: Curves.easeOut,
-                  builder: (context, opacity, child) =>
-                      Opacity(opacity: opacity, child: child),
-                  child: _QueueTray(store)),
-            if (store.imageError)
-              Text(context.copy(
-                  'Check the images and try again. Up to 25 images, 20 MB total.',
-                  'Kontroller bildene og prøv igjen. Maks 25 bilder, 20 MB totalt.',
-                  'Revisa las imágenes. Máximo 25 imágenes y 20 MB en total.')),
-            if (store.uploads.isNotEmpty)
-              SizedBox(
-                  height: 68,
-                  child: ListView(scrollDirection: Axis.horizontal, children: [
-                    for (final file in store.uploads)
-                      Padding(
-                          padding: const EdgeInsets.all(3),
-                          child: Stack(children: [
-                            SizedBox.square(
-                                dimension: 62,
-                                child: PrivatePreview(file.preview,
-                                    key: ObjectKey(file.preview))),
-                            Positioned(
-                                top: 0,
-                                right: 0,
-                                child: IconButton.filledTonal(
-                                    tooltip: context.copy(
-                                        'Remove', 'Fjern', 'Quitar'),
-                                    onPressed: () => store.removeImage(file),
-                                    icon: const DesktopIcon(Icons.close,
-                                        size: 15))),
-                          ]))
-                  ])),
-            TextField(
-                controller: store.draft,
-                autofocus: autofocus,
-                minLines: 1,
-                maxLines: 6,
-                maxLength: 16384,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) {
-                  if (canSend) store.send();
-                },
-                decoration: InputDecoration(
-                  counterText: '',
-                  hintText: hint,
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                  prefixIcon: store.preparingImages
-                      ? const Center(
-                          widthFactor: 1,
-                          child: SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2)))
-                      : IconButton(
-                          tooltip: context.copy('Attach images',
-                              'Legg ved bilder', 'Adjuntar imágenes'),
-                          icon: const DesktopIcon(
-                              Icons.add_photo_alternate_outlined,
-                              style: SymbolStyle.upload,
-                              size: 18),
-                          onPressed: store.busy || store.uploads.length >= 25
-                              ? null
-                              : store.pickImages),
-                  suffixIcon: Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 10,
-                          children: [
-                            if (store.pending != null)
-                              IconButton(
-                                  style: action(),
-                                  tooltip:
-                                      context.copy('Stop', 'Stopp', 'Detener'),
-                                  icon: DesktopIcon(Icons.pause_rounded,
-                                      color: theme.commandPanel,
-                                      style: SymbolStyle.command,
-                                      size: 18),
-                                  onPressed: store.stop),
-                            IconButton(
-                                style: action(),
-                                tooltip: store.canQueue
-                                    ? context.copy('Queue follow-up',
-                                        'Legg i kø', 'Añadir a la cola')
-                                    : context.copy('Send', 'Send', 'Enviar'),
-                                icon: DesktopIcon(
-                                    store.canQueue
-                                        ? Icons.subdirectory_arrow_right
-                                        : Icons.arrow_upward,
-                                    color: theme.commandPanel,
-                                    style: SymbolStyle.command,
-                                    size: 18),
-                                onPressed: canSend ? store.send : null)
-                          ])),
-                ))
-          ]);
+          return ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: ClipRSuperellipse(
+                  borderRadius: BorderRadius.circular(22),
+                  child: ColoredBox(
+                      color: theme.commandPanel,
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        if (offline)
+                          Container(
+                              height: 34,
+                              alignment: Alignment.centerRight,
+                              color: theme.commandBar,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 18),
+                              child: Text(
+                                  context.copy(
+                                      'Offline', 'Frakoblet', 'Sin conexión'),
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: theme.textTertiary))),
+                        if (store.queue.isNotEmpty)
+                          TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 0, end: 1),
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 160),
+                              curve: Curves.easeOut,
+                              builder: (context, opacity, child) =>
+                                  Opacity(opacity: opacity, child: child),
+                              child: _QueueTray(store)),
+                        Padding(
+                            padding: const EdgeInsets.fromLTRB(18, 26, 18, 22),
+                            child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 12,
+                                children: [
+                                  if (store.imageError)
+                                    Text(context.copy(
+                                        'Check the images and try again. Up to 25 images, 20 MB total.',
+                                        'Kontroller bildene og prøv igjen. Maks 25 bilder, 20 MB totalt.',
+                                        'Revisa las imágenes. Máximo 25 imágenes y 20 MB en total.')),
+                                  if (store.uploads.isNotEmpty)
+                                    SizedBox(
+                                        height: 68,
+                                        child: ListView(
+                                            scrollDirection: Axis.horizontal,
+                                            children: [
+                                              for (final file in store.uploads)
+                                                Padding(
+                                                    padding:
+                                                        const EdgeInsets.all(3),
+                                                    child: Stack(children: [
+                                                      SizedBox.square(
+                                                          dimension: 62,
+                                                          child: PrivatePreview(
+                                                              file.preview,
+                                                              key: ObjectKey(file
+                                                                  .preview))),
+                                                      Positioned(
+                                                          top: 0,
+                                                          right: 0,
+                                                          child: IconButton.filledTonal(
+                                                              tooltip: context
+                                                                  .copy(
+                                                                      'Remove',
+                                                                      'Fjern',
+                                                                      'Quitar'),
+                                                              onPressed: () =>
+                                                                  store
+                                                                      .removeImage(
+                                                                          file),
+                                                              icon:
+                                                                  const DesktopIcon(
+                                                                      Icons
+                                                                          .close,
+                                                                      size:
+                                                                          15))),
+                                                    ]))
+                                            ])),
+                                  TextField(
+                                      controller: store.draft,
+                                      autofocus: autofocus,
+                                      minLines: 2,
+                                      maxLines: 5,
+                                      style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                          color: theme.text),
+                                      maxLength: 16384,
+                                      textInputAction: TextInputAction.send,
+                                      onSubmitted: (_) {
+                                        if (canSend) store.send();
+                                      },
+                                      decoration: InputDecoration(
+                                        counterText: '',
+                                        hintText: hint,
+                                        hintMaxLines: 2,
+                                        hintStyle: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w500,
+                                            color: theme.textTertiary),
+                                        isCollapsed: true,
+                                        filled: false,
+                                        contentPadding: EdgeInsets.zero,
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                      )),
+                                  Row(children: [
+                                    store.preparingImages
+                                        ? const Center(
+                                            widthFactor: 1,
+                                            child: SizedBox.square(
+                                                dimension: 18,
+                                                child: CircularProgressIndicator(
+                                                    strokeWidth: 2)))
+                                        : IconButton(
+                                            style: IconButton.styleFrom(
+                                                fixedSize:
+                                                    const Size.square(32),
+                                                minimumSize:
+                                                    const Size.square(32),
+                                                padding: EdgeInsets.zero,
+                                                tapTargetSize: MaterialTapTargetSize
+                                                    .shrinkWrap),
+                                            tooltip: context.copy(
+                                                'Attach images',
+                                                'Legg ved bilder',
+                                                'Adjuntar imágenes'),
+                                            icon: const DesktopIcon(
+                                                Icons
+                                                    .add_photo_alternate_outlined,
+                                                style: SymbolStyle.upload,
+                                                size: 18),
+                                            onPressed: store.busy ||
+                                                    store.uploads.length >= 25
+                                                ? null
+                                                : store.pickImages),
+                                    const Spacer(),
+                                    Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        spacing: 10,
+                                        children: [
+                                          if (store.pending != null)
+                                            IconButton(
+                                                style: action(),
+                                                tooltip: context.copy(
+                                                    'Stop', 'Stopp', 'Detener'),
+                                                icon: DesktopIcon(
+                                                    Icons.pause_rounded,
+                                                    color: theme.commandPanel,
+                                                    style: SymbolStyle.command,
+                                                    size: 18),
+                                                onPressed: store.stop),
+                                          IconButton(
+                                              style: action(),
+                                              tooltip: store.canQueue
+                                                  ? context.copy(
+                                                      'Queue follow-up',
+                                                      'Legg i kø',
+                                                      'Añadir a la cola')
+                                                  : context.copy(
+                                                      'Send', 'Send', 'Enviar'),
+                                              icon: DesktopIcon(
+                                                  store.canQueue
+                                                      ? Icons
+                                                          .subdirectory_arrow_right
+                                                      : Icons.arrow_upward,
+                                                  color: theme.commandPanel,
+                                                  style: SymbolStyle.command,
+                                                  size: 18),
+                                              onPressed:
+                                                  canSend ? store.send : null)
+                                        ])
+                                  ]),
+                                ]))
+                      ]))));
         });
   }
 }

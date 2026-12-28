@@ -26,7 +26,12 @@ void main() {
 
     expect(find.text('Connecting…'), findsNothing,
         reason: 'visual fixtures must show a stable offline status');
-    expect(find.text('Waiting for a model'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
+    final prompt = find.byType(TextField).last;
+    expect(tester.widget<TextField>(prompt).minLines, 2);
+    expect(tester.widget<TextField>(prompt).maxLines, 5);
+    expect(tester.getTopLeft(find.byTooltip('Attach images')).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(prompt).dy));
     expect(find.text('which vms do I have access to?'), findsOneWidget);
     expect(
         find.text(
