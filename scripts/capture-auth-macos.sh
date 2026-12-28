@@ -134,18 +134,22 @@ unlink "$DISPLAY_READY"
 rmdir "${DISPLAY_READY%/*}"
 
 cat >"${OUT_DIR}/find-window.swift" <<'SWIFT'
+import AppKit
 import CoreGraphics
 import Foundation
 
 let pid = Int(CommandLine.arguments.dropFirst().first ?? "")
+if CommandLine.arguments.last == "--activate", let pid, let target = pid_t(exactly: pid) {
+    _ = NSRunningApplication(processIdentifier: target)?.activate(options: [])
+}
 let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
 let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
 let matches = windows.compactMap { window -> (Int, Int, Int, Int, Int, Int)? in
     guard let id = window[kCGWindowNumber as String] as? Int,
           let process = window[kCGWindowOwnerPID as String] as? Int,
           let bounds = window[kCGWindowBounds as String] as? [String: Any],
-          let x = bounds["X"] as? Int,
-          let y = bounds["Y"] as? Int,
+          let x = (bounds["X"] as? NSNumber)?.intValue,
+          let y = (bounds["Y"] as? NSNumber)?.intValue,
           let width = bounds["Width"] as? Int,
           let height = bounds["Height"] as? Int,
           width > 300, height > 250 else { return nil }
@@ -378,10 +382,14 @@ activate_auth_button() {
 capture_state() {
   local owner="$1" pid="$2" path="$3"
   local id="" attempt="" capture_error="${path%.png}.capture-error.txt"
-  for _ in $(seq 1 40); do
+  for attempt in $(seq 1 100); do
     if ! kill -0 "${pid}" 2>/dev/null; then
       echo "${owner} exited before a window appeared" >&2
       return 1
+    fi
+    # A directly launched Swift binary can stay behind the active Space.
+    if [[ "$attempt" == 8 || "$attempt" == 40 ]]; then
+      "${WINDOW_ID_HELPER}" "$pid" --activate >/dev/null
     fi
     id="$(window_id "$pid" || true)"
     [[ -n "${id}" ]] && break
