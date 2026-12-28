@@ -163,13 +163,13 @@ void main() {
               .widget<TextField>(find.byKey(const ValueKey('login-identifier')))
               .style
               ?.fontSize,
-          10);
+          9);
       expect(
           tester
               .widget<TextField>(find.byKey(const ValueKey('login-password')))
               .style
               ?.fontSize,
-          10);
+          9);
       expect(tester.getSize(userDecoration).height, 54);
       expect(password.left, user.left);
       expect(submit.left, user.left);
