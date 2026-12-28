@@ -27,11 +27,15 @@ if command == "set" {
         exit(1)
     }
     print("\(original.pixelWidth) \(original.pixelHeight) \(Int(original.width)) \(Int(original.height)) \(original.refreshRate)")
-    if original.width >= 1100 && original.height >= 800 { exit(0) }
-    let candidates = modes.filter { $0.width >= 1100 && $0.height >= 800 }
+    // A mode passing the old 1100×800 threshold still let the hosted runner
+    // clamp our requested 1080×752 review window to 984×667. Require a larger
+    // backing mode so the requested window fits with room for its 40-point
+    // origin, then let capture_state verify the actual screenshot dimensions.
+    if original.pixelWidth >= 1280 && original.pixelHeight >= 1024 { exit(0) }
+    let candidates = modes.filter { $0.pixelWidth >= 1280 && $0.pixelHeight >= 1024 }
         .sorted { ($0.width * $0.height) < ($1.width * $1.height) }
     guard let target = candidates.first else {
-        fputs("Mac runner has no display mode at least 1100x800 points\n", stderr)
+        fputs("Mac runner has no display mode at least 1280x1024 backing pixels\n", stderr)
         exit(1)
     }
     guard CGDisplaySetDisplayMode(display, target, nil) == .success else {
