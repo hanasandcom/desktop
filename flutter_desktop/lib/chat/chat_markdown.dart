@@ -1,6 +1,5 @@
 import 'dart:collection';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 
 /// Text-only chat formatting. No URL handlers, HTML interpreter, or media loads.
@@ -15,9 +14,8 @@ class ChatMarkdown extends StatelessWidget {
   // scroll builds while bounding retained transcript memory.
   static const _maxCachedEntries = 48;
   static const _maxCachedCodeUnits = 750000;
-  static final _rendered = LinkedHashMap<(String, ColorScheme), Widget>();
+  static final _rendered = LinkedHashMap<(String, Color, Color), Widget>();
   static int _cachedCodeUnits = 0;
-  @visibleForTesting
   static int _parseCount = 0;
   @visibleForTesting
   static int get debugParseCount => _parseCount;
@@ -30,7 +28,8 @@ class ChatMarkdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final key = (content, colors);
+    final key =
+        (content, colors.surfaceContainerHighest, colors.outlineVariant);
     final hit = _rendered.remove(key);
     if (hit != null) {
       _rendered[key] = hit;
