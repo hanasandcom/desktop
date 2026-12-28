@@ -418,8 +418,24 @@ class _DesktopShellState extends State<DesktopShell> {
             color: style.textSecondary),
         tooltip: context.tr('Sidebar', 'Sidepanel', 'Barra lateral'),
         onPressed: () => setState(() => wide = !wide));
+    void openFromSidebar(Destination page) {
+      if (available(page)) {
+        select(page);
+        return;
+      }
+      // Swift keeps the complete destination catalog in its sidebar while
+      // signed out. Protected pages lead back to the standalone sign-in view
+      // instead of disappearing from the navigation hierarchy.
+      if (s == null) {
+        setState(() {
+          browsingPublicPages = false;
+          current = Destination.settings;
+        });
+      }
+    }
+
     Widget destination(Destination page) {
-      final item = labels[page]!;
+      final item = labels[page] ?? (page.icon, page.title(context));
       final account = page == Destination.settings;
       final selected = current == page;
       return Padding(
@@ -432,7 +448,7 @@ class _DesktopShellState extends State<DesktopShell> {
                   color: selected ? style.sidebarSelected : Colors.transparent,
                   borderRadius: BorderRadius.circular(8),
                   child: InkWell(
-                      onTap: () => select(page),
+                      onTap: () => openFromSidebar(page),
                       child: SizedBox(
                           height: 30,
                           child: Row(
@@ -474,8 +490,16 @@ class _DesktopShellState extends State<DesktopShell> {
       // recreated on each shell rebuild before the scrollable could lazily
       // lay them out.
       WidgetBuilder row(Destination page) => (_) => destination(page);
-      final items = Destination.matches(labels.keys, expanded ? filter : '')
-        ..remove(Destination.settings);
+      // SidebarCatalog in Swift retains its full primary row set and category
+      // catalog while signed out. Keep protected destinations visible here;
+      // selecting one returns to sign in through openFromSidebar above.
+      final sidebarPages = Destination.values
+          .where((page) => page != Destination.settings)
+          .toList(growable: false);
+      final items = Destination.matches(
+        sidebarPages,
+        expanded ? filter : '',
+      )..remove(Destination.settings);
       // Public destinations stay in the same category groups before and after
       // sign-in, matching SidebarCatalog. Search results remain flat so a
       // matching route is immediately reachable.
@@ -510,12 +534,12 @@ class _DesktopShellState extends State<DesktopShell> {
                             for (final page
                                 in entry.value.$2.where(items.contains))
                               MenuItemButton(
-                                onPressed: () => select(page),
+                                onPressed: () => openFromSidebar(page),
                                 child: Row(children: [
-                                  DesktopIcon(labels[page]!.$1,
+                                  DesktopIcon(page.icon,
                                       size: 16, color: style.textSecondary),
                                   const SizedBox(width: 9),
-                                  Text(labels[page]!.$2),
+                                  Text(page.title(context)),
                                 ]),
                               ),
                           ],
@@ -769,7 +793,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                       onSubmitted: (query) {
                                         if (query.trim().isEmpty) return;
                                         final matches = Destination.matches(
-                                            labels.keys, query)
+                                        Destination.values, query)
                                           ..remove(Destination.settings);
                                         if (matches.isEmpty) return;
                                         sidebarQuery.clear();

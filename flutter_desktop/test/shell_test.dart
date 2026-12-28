@@ -209,8 +209,17 @@ void main() {
     final sidebar = find.byType(DesktopSidebar);
     Finder sidebarText(String label) =>
         find.descendant(of: sidebar, matching: find.text(label));
-    expect(sidebarText('Updates'), findsOneWidget,
-        reason: 'Swift keeps primary destinations outside category groups');
+    for (final label in [
+      'Chat',
+      'Mail',
+      'Images',
+      'Infrastructure',
+      'Workspace',
+      'Updates',
+    ]) {
+      expect(sidebarText(label), findsOneWidget,
+          reason: 'Swift keeps $label in the primary sidebar while signed out');
+    }
     final toolsGroup = find.byKey(const ValueKey('sidebar-group-tools'));
     expect(toolsGroup, findsOneWidget);
     expect(
@@ -305,6 +314,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Service status'), findsOneWidget);
     expect(sidebarText('Service status'), findsOneWidget);
+    await tester.tap(find.byTooltip('Chat'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DesktopShell), findsNothing,
+        reason: 'a protected destination returns to standalone sign in');
+    expect(find.text('Sign in'), findsOneWidget);
   });
 
   testWidgets('Windows header actions stay clear of native caption buttons',
