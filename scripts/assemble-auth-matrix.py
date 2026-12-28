@@ -15,7 +15,6 @@ from pathlib import Path
 from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps
 
 
-PLATFORMS = ("swift", "macOS", "Linux", "Windows")
 PADDING = 24
 HEADER_HEIGHT = 58
 BACKGROUND = (16, 17, 16)
@@ -110,14 +109,27 @@ def main() -> int:
     pages: list[Image.Image] = []
     panel_size = expected_size
     roots = (
-        root / "macos" / "swift",
-        root / "macos" / "flutter-macos",
-        root / "linux",
-        root / "windows",
+        ("swift", root / "macos" / "swift"),
+        ("macOS", root / "macos" / "flutter-macos"),
+        ("Linux", root / "linux"),
+        ("Windows", root / "windows"),
     )
 
     for state in states:
-        images = [contain(folder / f"{state}.png", panel_size) for folder in roots]
+        images: list[tuple[Image.Image | None, str | None]] = []
+        not_applicable = mac_manifest.get("not_applicable", {})
+        for platform, folder in roots:
+            reason = None
+            if isinstance(not_applicable, dict):
+                platform_states = not_applicable.get(platform)
+                if isinstance(platform_states, dict):
+                    value = platform_states.get(state)
+                    if isinstance(value, str) and value:
+                        reason = value
+            images.append((
+                None if reason else contain(folder / f"{state}.png", panel_size),
+                reason,
+            ))
         page_width = PADDING * 5 + panel_size[0] * 4
         page_height = PADDING * 2 + HEADER_HEIGHT + panel_size[1]
         page = Image.new("RGB", (page_width, page_height), BACKGROUND)
@@ -128,12 +140,31 @@ def main() -> int:
         if isinstance(note, str) and note:
             draw.text((PADDING, 42), note, font=small, fill=MUTED)
         y = PADDING + HEADER_HEIGHT
-        for index, (name, folder) in enumerate(zip(PLATFORMS, roots)):
+        for index, (name, _) in enumerate(roots):
             x = PADDING + index * (panel_size[0] + PADDING)
             draw.text((x + 4, PADDING), name, font=small, fill=MUTED)
-            image = images[index]
+            image, reason = images[index]
             panel = Image.new("RGB", panel_size, PANEL_BACKGROUND)
-            panel.paste(image, (0, 0))
+            if image is None:
+                assert reason is not None
+                message = "Not present in this Swift state\n\n" + reason
+                panel_draw = ImageDraw.Draw(panel)
+                bounds = panel_draw.multiline_textbbox(
+                    (0, 0), message, font=small, spacing=8, align="center"
+                )
+                text_width = bounds[2] - bounds[0]
+                text_height = bounds[3] - bounds[1]
+                panel_draw.multiline_text(
+                    ((panel_size[0] - text_width) / 2,
+                     (panel_size[1] - text_height) / 2),
+                    message,
+                    font=small,
+                    fill=MUTED,
+                    spacing=8,
+                    align="center",
+                )
+            else:
+                panel.paste(image, (0, 0))
             page.paste(panel, (x, y))
         pages.append(page)
 

@@ -9,6 +9,15 @@ mkdir -p "${OUT_DIR}/swift" "${OUT_DIR}/flutter-macos"
 WINDOW_ID_HELPER="${OUT_DIR}/find-window"
 CLICK_POINT_HELPER="${OUT_DIR}/click-point"
 OCR_HELPER="${OUT_DIR}/read-screen-text"
+CAPTURE_PID=""
+
+cleanup_capture_process() {
+  if [[ "${CAPTURE_PID}" =~ ^[0-9]+$ ]]; then
+    kill "${CAPTURE_PID}" >/dev/null 2>&1 || true
+    wait "${CAPTURE_PID}" >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup_capture_process EXIT INT TERM
 
 cat >"${OUT_DIR}/find-window.swift" <<'SWIFT'
 import CoreGraphics
@@ -195,22 +204,18 @@ activate_auth_button() {
   # frames as signup. Verify a unique next-state label before saving the frame.
   activate_and_size "${pid}"
   if [[ "${owner}:${name}" == "Swift Hanasand:Sign in" ]]; then
-    # HanasandLoginGate focuses username on appear. The stable native tab order
-    # is username, password, primary Sign in. Avoid a guessed point that can
-    # move when the standalone Swift card is vertically centered at this size.
-    osascript - "${pid}" <<'OSA'
-on run argv
-  set targetPID to (item 1 of argv) as integer
-  tell application "System Events"
-    set targetProcess to first application process whose unix id is targetPID
-    set frontmost of targetProcess to true
-    key code 48
-    key code 48
-    key code 36
-  end tell
-end run
-OSA
-    wait_for_visible_text "${pid}" "Enter username and password"
+    # The Swift form's focused username field does not expose a stable tab
+    # order in the hosted runner. Click the measured 1080×752 button center
+    # and verify the local empty-credentials validation on the rendered page.
+    local origin="" origin_x="" origin_y=""
+    origin="$(window_origin "${pid}")"
+    read -r origin_x origin_y <<<"${origin}"
+    [[ -n "${origin_x}" && -n "${origin_y}" ]] || {
+      echo "Could not read the live Mac window origin for ${owner}" >&2
+      return 1
+    }
+    "${CLICK_POINT_HELPER}" "$((origin_x + 540))" "$((origin_y + 417))"
+    wait_for_visible_text "${pid}" "Enter username and password."
     return 0
   fi
   case "${owner}:${name}" in
@@ -346,22 +351,23 @@ capture_three_states() {
   pid="${CAPTURE_PID}"
   capture_checked "${owner}" "${pid}" "${out}/sign-in.png" "${log}"
   local origin="" origin_x="" origin_y="" menu_text=""
-  origin="$(window_origin "${pid}")"
-  read -r origin_x origin_y <<<"${origin}"
-  [[ -n "${origin_x}" && -n "${origin_y}" ]] || { echo "Could not read ${owner} window origin for language popup" >&2; return 1; }
-  "${CLICK_POINT_HELPER}" "$((origin_x + 540))" "$((origin_y + 692))"
-  sleep 0.35
-  capture_checked "${owner}" "${pid}" "${out}/language-menu.png" "${log}"
   if [[ "${owner}" == "Flutter macOS" ]]; then
+    origin="$(window_origin "${pid}")"
+    read -r origin_x origin_y <<<"${origin}"
+    [[ -n "${origin_x}" && -n "${origin_y}" ]] || { echo "Could not read ${owner} window origin for language popup" >&2; return 1; }
+    "${CLICK_POINT_HELPER}" "$((origin_x + 540))" "$((origin_y + 692))"
+    sleep 0.35
+    capture_checked "${owner}" "${pid}" "${out}/language-menu.png" "${log}"
     menu_text="$("${OCR_HELPER}" "${out}/language-menu.png" 2>/dev/null || true)"
     for label in English Español Norsk; do
       [[ "${menu_text}" == *"${label}"* ]] || { echo "Flutter language popup is missing ${label}: ${menu_text}" >&2; return 1; }
     done
+    # Dismiss without selecting a language so later states use the same locale.
+    osascript -e 'tell application "System Events" to key code 53' >/dev/null
+    sleep 0.15
+  else
+    echo "Swift signed-out flow has no language popup; PDF matrix will mark this state not applicable."
   fi
-  # Dismiss the popup without selecting a language. The same coordinates land
-  # on Español on Flutter and would make later state captures incomparable.
-  osascript -e 'tell application "System Events" to key code 53' >/dev/null
-  sleep 0.15
   # Click the named primary action; an empty form only shows local validation.
   activate_auth_button "${pid}" "${owner}" "Sign in"
   sleep 0.5
@@ -456,10 +462,11 @@ cat >"${OUT_DIR}/manifest.json" <<JSON
   "capture_surface": "native application window",
   "logical_window_size": {"width": 1080, "height": 752},
   "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "shared-album", "file-preview", "help", "service-status", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
+  "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen."}},
   "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
   "images": [
     "swift/sign-in.png", "flutter-macos/sign-in.png",
-    "swift/language-menu.png", "flutter-macos/language-menu.png",
+    "flutter-macos/language-menu.png",
     "swift/sign-in-empty-error.png", "flutter-macos/sign-in-empty-error.png",
     "swift/sign-up.png", "flutter-macos/sign-up.png",
     "swift/recovery-code.png", "flutter-macos/recovery-code.png",
