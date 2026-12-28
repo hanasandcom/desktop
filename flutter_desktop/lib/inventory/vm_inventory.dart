@@ -629,7 +629,7 @@ class _MachineRow extends StatelessWidget {
         ),
         child: ExpansionTile(
           initiallyExpanded: expand,
-          tilePadding: const EdgeInsets.symmetric(horizontal: 10),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
           backgroundColor: Colors.transparent,
           collapsedBackgroundColor: Colors.transparent,
           shape: const RoundedRectangleBorder(
@@ -653,22 +653,38 @@ class _MachineRow extends StatelessWidget {
               ),
             ],
           ),
-          title: Wrap(
-            spacing: 7,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          title: Row(
             children: [
-              Text(
-                m.name,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: palette.text,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  m.name,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: palette.text,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
-              if (m.cpu.isNotEmpty) _ResourceBadge('${m.cpu} CPU'),
-              if (m.memory.isNotEmpty) _ResourceBadge(m.memory),
+              if (m.cpu.isNotEmpty) ...[
+                const SizedBox(width: 7),
+                _ResourceBadge('${m.cpu} CPU'),
+              ],
+              if (m.memory.isNotEmpty) ...[
+                const SizedBox(width: 7),
+                _ResourceBadge(m.memory),
+              ],
+            ],
+          ),
+          subtitle: Row(
+            children: [
+              Expanded(
+                child: _MachineMeta(
+                  machine: m,
+                  sample: sample,
+                  color: palette.textMuted,
+                ),
+              ),
               if (openConsole != null)
                 circleAction(
                   tooltip: context.tr(
@@ -729,11 +745,6 @@ class _MachineRow extends StatelessWidget {
                   ],
                 ),
             ],
-          ),
-          subtitle: _MachineMeta(
-            machine: m,
-            sample: sample,
-            color: palette.textMuted,
           ),
           children: [
             if (read != null &&

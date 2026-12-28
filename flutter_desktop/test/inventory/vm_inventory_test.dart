@@ -83,6 +83,11 @@ void main() {
     expect(find.text('1GB'), findsNWidgets(5));
     expect(find.byTooltip('Start Node 00'), findsOneWidget);
     expect(
+      tester.getCenter(find.byTooltip('Start Node 00')).dx,
+      greaterThan(tester.getCenter(find.text('1GB').first).dx),
+      reason: 'Power controls should trail the two-line VM summary.',
+    );
+    expect(
       tester.widget<Scrollbar>(find.byType(Scrollbar)).thumbVisibility,
       isTrue,
     );
