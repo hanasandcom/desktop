@@ -22,7 +22,11 @@ struct MailNativePanel: View {
 
     @Environment(\.scenePhase) var scenePhase
     @State var searchText = ""
+    #if DEBUG
+    @State var showSearch = CommandLine.arguments.contains("--hanasand-review-route=mail-search")
+    #else
     @State var showSearch = false
+    #endif
     @State var confirmDiscard = false
     @State var sendError = ""
     @State var showAccountSetup = false

@@ -84,7 +84,7 @@ extension _MailActions on _MailboxState {
                       children: [
                         DesktopIcon(Icons.folder_outlined,
                             style: SymbolStyle.sidebar,
-                            size: 15,
+                            size: _mailSymbolSide,
                             color: DesktopTheme.of(context).accent),
                         DesktopIcon(Icons.keyboard_arrow_down_rounded,
                             size: 10, color: DesktopTheme.of(context).accent)

@@ -141,6 +141,8 @@ enum Destination {
     'mail-unread': mail,
     'mail-starred': mail,
     'mail-selected': mail,
+    'mail-multiselect': mail,
+    'mail-search': mail,
     'top-shared-album': sharedAlbum,
     'top-file-preview': cdnFile,
     'top-gallery': gallery,

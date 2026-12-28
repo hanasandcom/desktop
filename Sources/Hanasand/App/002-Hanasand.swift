@@ -68,6 +68,8 @@ struct Hanasand: App {
             "mail-unread": .mail,
             "mail-starred": .mail,
             "mail-selected": .mail,
+            "mail-multiselect": .mail,
+            "mail-search": .mail,
             "top-gallery": .images,
             "gallery-recent": .images,
             "gallery-favorites": .images,
@@ -112,6 +114,9 @@ struct Hanasand: App {
                   "messages":\#(sent ? "[]" : messages),"accessibleAccounts":[],"filters":[],"nextCursor":""
                 }
                 """#, path: "/mail")
+                if argument.hasSuffix("=mail-multiselect") {
+                    fixture.selectedMailMessageIDs = ["review-message-1", "review-message-2"]
+                }
                 if argument.hasSuffix("=mail-selected") { fixture.selectedMailMessageIDs = ["review-message-1"] }
             }
             if section == .command {

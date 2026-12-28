@@ -171,6 +171,13 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     super.initState();
     if (widget.reviewRoute == 'mail-selected')
       _selected.add('review-message-1');
+    if (widget.reviewRoute == 'mail-multiselect') {
+      _selected.addAll(['review-message-1', 'review-message-2']);
+    }
+    if (widget.reviewRoute == 'mail-search') {
+      _showSearch = true;
+      _searchFocus.requestFocus();
+    }
     _filter = switch (widget.reviewRoute) {
       'mail-unread' => _Filter.unread,
       'mail-starred' => _Filter.starred,
@@ -824,12 +831,17 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     });
   }
 
+  // MainFlutterWindow.swift draws 15r SF Symbols onto an 18pt canvas.
+  // Keep the native bitmap at its original scale inside the 24pt target.
+  double get _mailSymbolSide =>
+      Theme.of(context).platform == TargetPlatform.macOS ? 18 : 15;
+
   Widget _folderMenu() => PopupMenuButton<(bool, String)>(
-        child: const SizedBox.square(
+        child: SizedBox.square(
             dimension: 24,
             child: Center(
                 child: DesktopIcon(Icons.view_sidebar_outlined,
-                    style: SymbolStyle.sidebar, size: 15))),
+                    style: SymbolStyle.sidebar, size: _mailSymbolSide))),
         tooltip: tr('Mailboxes', 'Postkasser', 'Buzones'),
         enabled: !_writing && (_folders.isNotEmpty || _accounts.isNotEmpty),
         itemBuilder: (context) => [
@@ -891,7 +903,8 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
           child: IconButton(
               tooltip: label,
               padding: EdgeInsets.zero,
-              icon: DesktopIcon(icon, style: SymbolStyle.sidebar, size: 15),
+              icon: DesktopIcon(icon,
+                  style: SymbolStyle.sidebar, size: _mailSymbolSide),
               onPressed: action));
 
   Widget _selectionActions(List<_Json> visible) {
@@ -1048,8 +1061,10 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                         _showReminders = true;
                       })),
           _mailIcon(
-              _showSearch ? Icons.search_off : Icons.search,
-              tr('Search mail', 'Søk i e-post', 'Buscar correo'),
+              Icons.search,
+              _showSearch
+                  ? tr('Close search', 'Lukk søk', 'Cerrar búsqueda')
+                  : tr('Search mail', 'Søk i e-post', 'Buscar correo'),
               _folder.isEmpty || _writing ? null : _toggleSearch),
           _mailIcon(
               Icons.edit_square,
@@ -1070,7 +1085,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                 dimension: 24,
                 child: Center(
                     child: DesktopIcon(Icons.more_horiz_rounded,
-                        size: 15,
+                        size: _mailSymbolSide,
                         style: SymbolStyle.sidebar,
                         color: DesktopTheme.of(context).accent))),
           ),
@@ -1123,6 +1138,8 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                   fontSize: 13,
+                                  height: 16 / 13,
+                                  letterSpacing: 0,
                                   fontWeight: unread
                                       ? FontWeight.bold
                                       : FontWeight.w500))),
@@ -1146,6 +1163,8 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             fontSize: 11,
+                            height: 13 / 11,
+                            letterSpacing: 0,
                             color: DesktopTheme.of(context).textMuted))),
               ]),
           Text(_subject(row),
@@ -1153,12 +1172,18 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                   fontSize: 13,
+                  height: 16 / 13,
+                  letterSpacing: 0,
                   fontWeight: unread ? FontWeight.w600 : FontWeight.normal)),
           if (_field(row, 'preview').isNotEmpty)
             Text(_field(row, 'preview'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: theme.textMuted)),
+                style: TextStyle(
+                    fontSize: 12,
+                    height: 15 / 12,
+                    letterSpacing: 0,
+                    color: theme.textMuted)),
         ]);
     return Material(
         key: ValueKey(id),
@@ -1199,7 +1224,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                                       ? Icons.check_box
                                       : Icons.check_box_outline_blank,
                                   style: SymbolStyle.sidebar,
-                                  size: 15,
+                                  size: _mailSymbolSide,
                                   color: checked
                                       ? theme.accent
                                       : theme.textTertiary),

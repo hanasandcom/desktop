@@ -28,6 +28,17 @@ class Mixed extends MailFixture {
 }
 
 void main() {
+  testWidgets(
+      'Three-line Mail rows follow the Swift 66pt pitch including divider',
+      (t) async {
+    await t.pumpWidget(inbox(Mixed()));
+    await t.pumpAndSettle();
+    final first = t.getTopLeft(find.text('First demo'));
+    final second = t.getTopLeft(find.text('Second demo'));
+    expect(second.dy - first.dy, closeTo(66, 0.5));
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('uniform and mixed selections show applicable actions',
       (t) async {
     await t.pumpWidget(inbox(Mixed(), width: 320));

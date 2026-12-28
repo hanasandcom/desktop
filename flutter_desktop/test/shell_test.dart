@@ -95,6 +95,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(DesktopSidebar), findsOneWidget,
           reason: '${entry.key} must open inside the desktop shell');
+      if (entry.key == 'mail-multiselect') {
+        expect(find.byTooltip('Deselect message'), findsNWidgets(2));
+        expect(find.byTooltip('Select message'), findsNothing);
+        expect(find.byTooltip('Clear selection'), findsOneWidget);
+      }
+      if (entry.key == 'mail-search') {
+        expect(find.byTooltip('Close search'), findsOneWidget);
+        expect(find.text('Search mail'), findsOneWidget);
+        expect(find.text('Welcome to Hanasand'), findsOneWidget);
+      }
       if (entry.key == 'mail-selected') {
         expect(find.byTooltip('Deselect message'), findsOneWidget);
         expect(find.byTooltip('Select message'), findsOneWidget);
