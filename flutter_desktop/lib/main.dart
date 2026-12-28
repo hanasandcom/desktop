@@ -879,13 +879,12 @@ class _DesktopShellState extends State<DesktopShell> {
                                 final rows = navigationRows();
                                 return ListView.builder(
                                   padding: EdgeInsets.zero,
-                                  // Keep the offscreen build-ahead small. The
-                                  // sidebar is short, and eagerly laying out
-                                  // several rows ahead adds work during wheel
-                                  // and trackpad scrolling without helping
-                                  // navigation reach its next item.
+                                  // Prepare several lightweight navigation
+                                  // rows ahead so a fast wheel/trackpad scroll
+                                  // does not have to build each row at the
+                                  // moment it enters the viewport.
                                   scrollCacheExtent:
-                                      ScrollCacheExtent.pixels(96),
+                                      ScrollCacheExtent.pixels(250),
                                   itemCount: rows.length,
                                   itemBuilder: (context, index) =>
                                       rows[index](context),

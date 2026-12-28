@@ -191,11 +191,11 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                     : ListView.builder(
                         key: ValueKey(store.selected?.id),
                         reverse: true,
-                        // Transcript rows can contain large Markdown replies.
-                        // Avoid parsing several replies far offscreen while
-                        // the user scrolls; retain a short lookahead for
-                        // natural wheel and trackpad movement.
-                        scrollCacheExtent: ScrollCacheExtent.pixels(120),
+                        // Transcript rows can contain Markdown replies. Keep
+                        // two viewports of lookahead to prepare the next rows
+                        // before a fast desktop wheel/trackpad scroll reaches
+                        // them without eagerly laying out the whole thread.
+                        scrollCacheExtent: ScrollCacheExtent.pixels(240),
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 10),
                         itemCount: lines.length,
