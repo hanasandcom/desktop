@@ -171,6 +171,27 @@ void main() {
   });
 
   testWidgets(
+      'automatically fills a tall viewport without a load-more action',
+      (tester) async {
+    tester.view.physicalSize = const Size(1920, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final session = _Session(
+        (offset) async => offset == 0
+            ? List.generate(60, _photo)
+            : [_photo(60)]);
+    await tester.pumpWidget(_app(session));
+    await tester.pumpAndSettle();
+
+    expect(session.pages.map((page) => page['offset']), ['0', '60']);
+    expect(find.textContaining('Load older photos'), findsNothing);
+    expect(find.textContaining('Load more photos'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
       'inline thumbnail opens original with keyboard navigation and Escape',
       (tester) async {
     final session = _Session((_) async => [_photo(0), _photo(1)]);
