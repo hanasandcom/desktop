@@ -34,17 +34,21 @@ void main() {
     expect(await session.getJson('notes'), isEmpty);
     expect(await session.getCdnJson('albums'), isEmpty);
     final galleryPage = await session.getCdnJson(
-        'files/user/${session.userId}',
-        query: const {'offset': '0', 'limit': '60', 'media': 'images'}) as List;
+      'files/user/${session.userId}',
+      query: const {'offset': '0', 'limit': '60', 'media': 'images'},
+    ) as List;
     expect(galleryPage, hasLength(60));
     expect((galleryPage.first as Map)['id'], 'review-photo-000');
     final galleryTail = await session.getCdnJson(
-        'files/user/${session.userId}',
-        query: const {'offset': '60', 'limit': '60', 'media': 'images'}) as List;
+      'files/user/${session.userId}',
+      query: const {'offset': '60', 'limit': '60', 'media': 'images'},
+    ) as List;
     expect(galleryTail, hasLength(1));
     expect((galleryTail.single as Map)['id'], 'review-photo-060');
-    final reviewThumbnail = await session.getCdnBytes('files/review-photo-000',
-        query: const {'variant': 'thumbnail'});
+    final reviewThumbnail = await session.getCdnBytes(
+      'files/review-photo-000',
+      query: const {'variant': 'thumbnail'},
+    );
     expect(reviewThumbnail, isNotEmpty);
     expect(await session.getJson('logs/search'),
         {'rows': [], 'next_cursor': null});
