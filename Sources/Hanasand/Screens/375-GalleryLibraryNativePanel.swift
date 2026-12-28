@@ -4,7 +4,11 @@ import SwiftUI
 struct GalleryLibraryNativePanel: View {
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
+    #if DEBUG
+    @State private var search = CommandLine.arguments.contains("--hanasand-review-route=gallery-search-empty") ? "mountains" : ""
+    #else
     @State private var search = ""
+    #endif
     #if DEBUG
     @State private var collection: String = {
         for filter in ["recent", "favorites", "images", "videos", "trash"] {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hanasand_desktop/desktop_icon.dart';
 import 'package:hanasand_desktop/gallery/gallery_image.dart';
 import 'package:hanasand_desktop/gallery/gallery_library.dart';
 import 'package:hanasand_desktop/gallery/gallery_pane.dart';
@@ -87,6 +88,10 @@ void main() {
     await t.pumpWidget(_app(session));
     await t.pumpAndSettle();
     expect(find.text('All photos'), findsOneWidget);
+    final tray = find.byWidgetPredicate(
+        (w) => w is DesktopIcon && w.style == SymbolStyle.nativeEmpty);
+    expect(t.getSize(tray), const Size.square(16));
+    expect(DesktopIcon.requests, contains('16black:tray'));
     expect(t.getTopLeft(find.text('No photos yet')).dy, lessThan(160));
     expect(session.pages.single.containsKey('media'), isFalse);
     for (final label in ['Recent', 'Images', 'Videos', 'All photos']) {

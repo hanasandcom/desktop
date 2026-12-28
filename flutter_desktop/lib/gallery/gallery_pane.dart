@@ -95,6 +95,9 @@ class _LibraryViewState extends State<_LibraryView> {
     _images = widget.reviewRoute == 'gallery-images';
     _videos = widget.reviewRoute == 'gallery-videos';
     _trash = widget.reviewRoute == 'gallery-trash';
+    if (widget.reviewRoute == 'gallery-search-empty') {
+      _input.text = _search = 'mountains';
+    }
     _scroll.addListener(_checkOlder);
   }
 
@@ -761,8 +764,11 @@ class _LibraryViewState extends State<_LibraryView> {
                           color: theme.accentSoft,
                           shape: RoundedSuperellipseBorder(
                               borderRadius: BorderRadius.circular(14))),
+                      alignment: Alignment.center,
                       child: DesktopIcon(Icons.inbox_outlined,
-                          size: 16, color: theme.accent)),
+                          style: SymbolStyle.nativeEmpty,
+                          size: 16,
+                          color: theme.accent)),
                   const SizedBox(width: 12),
                   Expanded(
                       child: Text(message,

@@ -492,7 +492,9 @@ launch_app() {
     return 1
   fi
   shift 2
-  HANASAND_REVIEW_ROUTE="${review_route}" "${app_bin}" "$@" --windowed "--review-window=${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" >"${log}" 2>&1 &
+  # Match the English review baseline even on a Norwegian release Mac.
+  # These preferences apply only to the launched reference process.
+  HANASAND_REVIEW_ROUTE="${review_route}" "${app_bin}" "$@" -AppleLocale en_US -AppleLanguages '(en)' --windowed "--review-window=${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" >"${log}" 2>&1 &
   CAPTURE_PID="$!"
 }
 
@@ -614,7 +616,7 @@ capture_three_states "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift"
 capture_three_states "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos"
 for item in \
   'top-chat|Chat' 'top-mail|Welcome to Hanasand' 'mail-sent|No messages' 'top-shared-album|Album' \
-  'top-file-preview|File preview' 'top-gallery|No photos yet' 'gallery-recent|Recent' 'gallery-favorites|No favorites yet' 'gallery-images|No images yet' 'gallery-videos|No videos yet' 'gallery-trash|Trash is empty' \
+  'top-file-preview|File preview' 'top-gallery|No photos yet' 'gallery-recent|Recent' 'gallery-favorites|No favorites yet' 'gallery-images|No images yet' 'gallery-videos|No videos yet' 'gallery-trash|Trash is empty' 'gallery-search-empty|No matching photos' \
   'top-infra|Infrastructure' 'top-workspace|Workspace' \
   'top-updates|Updates' 'top-control|Control' 'top-explore|Explore' \
   'top-team|Team' 'top-org-settings|Organization Settings' \
@@ -669,7 +671,7 @@ cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": ${CAPTURE_WIDTH}, "height": ${CAPTURE_HEIGHT}},
-  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "mail-sent", "top-shared-album", "top-file-preview", "top-gallery", "gallery-recent", "gallery-favorites", "gallery-images", "gallery-videos", "gallery-trash", "top-infra", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "faq-alerts", "faq-empty", "contact", "contact-ready", "contact-sending", "contact-error", "contact-received", "policy-privacy", "policy-terms", "policy-cookies", "policy-security", "top-activity", "top-api-reference", "top-status", "top-settings", "chat-history-scrolled", "shared-album", "file-preview", "help", "service-status", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
+  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "mail-sent", "top-shared-album", "top-file-preview", "top-gallery", "gallery-recent", "gallery-favorites", "gallery-images", "gallery-videos", "gallery-trash", "gallery-search-empty", "top-infra", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "faq-alerts", "faq-empty", "contact", "contact-ready", "contact-sending", "contact-error", "contact-received", "policy-privacy", "policy-terms", "policy-cookies", "policy-security", "top-activity", "top-api-reference", "top-status", "top-settings", "chat-history-scrolled", "shared-album", "file-preview", "help", "service-status", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
   "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen."}},
   "state_notes": {"chat-history-scrolled": "Thirty deterministic local review conversations; sidebar is initialized at a later scroll offset to exercise history virtualization and scrolling. No account or conversation request was made.", "language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
   "images": [

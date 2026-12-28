@@ -116,6 +116,7 @@ void main() {
         'gallery-images' => 'No images yet',
         'gallery-videos' => 'No videos yet',
         'gallery-trash' => 'Trash is empty',
+        'gallery-search-empty' => 'No matching photos',
         'top-workspace' => 'Personal',
         'top-support' => 'No support conversations',
         'top-logs' => 'No events',

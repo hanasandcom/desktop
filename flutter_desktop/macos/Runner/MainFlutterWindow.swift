@@ -290,6 +290,7 @@ func desktopSymbol(_ key: String) -> Data? {
   case "13b": (pointSize,weight) = (13,.bold)
   case "13s": (pointSize,weight) = (13,.semibold)
   case "22m": (pointSize,weight) = (22,.medium)
+  case "16black": (pointSize,weight) = (16,.black)
   case "16m": (pointSize,weight) = (16,.medium)
   case "11b": (pointSize,weight) = (11,.bold)
   case "10s": (pointSize,weight) = (10,.semibold)

@@ -144,6 +144,7 @@ enum Destination {
     'gallery-images': gallery,
     'gallery-videos': gallery,
     'gallery-trash': gallery,
+    'gallery-search-empty': gallery,
     'top-infra': infra,
     'top-workspace': workspace,
     'top-updates': updates,

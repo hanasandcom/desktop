@@ -99,6 +99,21 @@ const _states = <String, (String, String, String)>{
   ),
 };
 
+// Keep the stored, sanitized stream in wire order. Sort the projected rows
+// only, so a locale change cannot change the identity of a saved target.
+String _targetSortKey(String name, String language) {
+  final lower = name.toLowerCase();
+  if (const {'nb', 'nn', 'no'}.contains(language)) {
+    // Norwegian alphabet ends in æ, ø, å. The traditional aa sorts with å.
+    return lower
+        .replaceAll('aa', 'å')
+        .replaceAll('æ', '{')
+        .replaceAll('ø', '|')
+        .replaceAll('å', '}');
+  }
+  return lower;
+}
+
 class ChatTargets extends StatefulWidget {
   const ChatTargets(this.targets,
       {super.key,
@@ -130,7 +145,17 @@ class _ChatTargetsState extends State<ChatTargets> {
 
   @override
   Widget build(BuildContext context) {
+    final language = Localizations.localeOf(context).languageCode;
     final rows = safeTargets(widget.targets);
+    final keys = {
+      for (final row in rows)
+        row: _targetSortKey(row['name'] as String, language)
+    };
+    rows.sort((a, b) {
+      final byName = keys[a]!.compareTo(keys[b]!);
+      if (byName != 0) return byName;
+      return (a['id'] as String).compareTo(b['id'] as String);
+    });
     if (rows.isEmpty) return const SizedBox.shrink();
     final rowExtent =
         math.max(58.0, MediaQuery.textScalerOf(context).scale(13) * 1.35 + 28);
