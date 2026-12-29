@@ -735,7 +735,7 @@ launch_app() {
       done < <(ps -axo pid=,command= | awk -v path="${app_bin}" \
         'index($0, path) && index($0, "--hanasand-review-route=") { print $1 }')
     fi
-    if [[ "${review_route}" == "sidebar-wheel" || "${review_route}" == "sidebar-help-wheel" || "${review_route}" == "history-wheel" || "${review_route}" == "top-help" || "${review_route}" == "gallery-wheel" ]]; then
+    if [[ "${review_route}" == "sidebar-wheel" || "${review_route}" == "sidebar-help-wheel" || "${review_route}" == "history-wheel" || "${review_route}" == "top-help" || "${review_route}" == "gallery-wheel" || "${review_route}" == "vm-inventory-scrolled" ]]; then
       scroll_log_path="${out}/${review_route}-scroll-timings.log"
       : >"${scroll_log_path}"
     fi
