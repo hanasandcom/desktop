@@ -234,7 +234,9 @@ for surface in sidebar-wheel sidebar-help-wheel history-wheel; do
     exit 1
   }
   printf 'NATIVE_WHEEL_SCROLL_PASS surface=%s platform=linux changed_pixels=%s\n' "${surface}" "${changed}"
-  wheel_window_point 150 420 5 3
+  # Reverse direction for the warm pass. The first burst can reach the end
+  # of a short sidebar even though the initial view showed scroll overflow.
+  wheel_window_point 150 420 4 3
   sleep 1.5
   capture "${surface}-warm"
   warm_changed="$(compare -metric AE -crop "${sidebar_width}x${sidebar_height}+0+90" \
@@ -251,9 +253,6 @@ done
 start_app "--hanasand-review-route=top-help"
 sleep 0.7
 capture content-wheel-before
-# The first gesture reaches the older-page boundary in this 61-photo fixture.
-# Use the opposite direction for the warm pass so it measures live scrolling,
-# not a correctly stationary list at its end.
 wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5 3
 sleep 1.5
 capture content-wheel
@@ -267,7 +266,9 @@ awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 500) }' || {
   exit 1
 }
 printf 'NATIVE_WHEEL_SCROLL_PASS surface=content platform=linux changed_pixels=%s\n' "${changed}"
-wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5 3
+# Reverse direction for the warm pass to guarantee live movement after the
+# first gesture, even when it reached a scroll boundary.
+wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 4 3
 sleep 1.5
 capture content-wheel-warm
 warm_changed="$(compare -metric AE -crop "${content_width}x${content_height}+${content_left}+90" \
@@ -296,9 +297,8 @@ awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 500) }' || {
   exit 1
 }
 printf 'NATIVE_WHEEL_SCROLL_PASS surface=gallery platform=linux changed_pixels=%s\n' "${changed}"
-# The first gesture reaches the older-page boundary in this 61-photo fixture.
-# Use the opposite direction for the warm pass so it measures live scrolling,
-# not a correctly stationary list at its end.
+# Reverse direction for the warm pass so it measures live scrolling, not a
+# correctly stationary list at the edge reached by the first burst.
 wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 4 3
 sleep 1.5
 capture gallery-wheel-warm

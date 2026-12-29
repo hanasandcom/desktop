@@ -674,9 +674,8 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
         final name = text(client['name']).trim();
         if (name.isEmpty) continue;
         final model = client['model'];
-        final status = model is Map
-            ? text(model['status']).trim().toLowerCase()
-            : '';
+        final status =
+            model is Map ? text(model['status']).trim().toLowerCase() : '';
         // Match AIConnectedClient.readyForRuntime in Swift. A client that is
         // still starting, failed, or unavailable must never win auto-select
         // just because its last reported throughput was high.

@@ -336,7 +336,8 @@ try {
       Send-Wheel $process 150 420 -Count 3
       Save-Window $process $surface
       Test-RegionChanged (Join-Path $OutputDirectory "$surface-before.png") (Join-Path $OutputDirectory "$surface.png") $surface 0 90 ([Math]::Min(360, $Width)) ([Math]::Max(1, $Height - 180))
-      Send-Wheel $process 150 420 -Count 3
+      # Reverse for the warm pass; the first burst may reach the list edge.
+      Send-Wheel $process 150 420 -Count 3 -Delta 120
       Save-Window $process "$surface-warm"
       Test-RegionChanged (Join-Path $OutputDirectory "$surface.png") (Join-Path $OutputDirectory "$surface-warm.png") "$surface warm repeat" 0 90 ([Math]::Min(360, $Width)) ([Math]::Max(1, $Height - 180))
       Write-Host "NATIVE_WARM_WHEEL_SCROLL_PASS surface=$surface platform=windows"
@@ -351,7 +352,7 @@ try {
     Send-Wheel $process ([int]($Width * 2 / 3)) ([int]($Height / 2)) -Count 3
     Save-Window $process 'content-wheel'
     Test-RegionChanged (Join-Path $OutputDirectory 'content-wheel-before.png') (Join-Path $OutputDirectory 'content-wheel.png') 'content-wheel' 360 90 ([Math]::Max(1, $Width - 360)) ([Math]::Max(1, $Height - 180))
-    Send-Wheel $process ([int]($Width * 2 / 3)) ([int]($Height / 2)) -Count 3
+    Send-Wheel $process ([int]($Width * 2 / 3)) ([int]($Height / 2)) -Count 3 -Delta 120
     Save-Window $process 'content-wheel-warm'
     Test-RegionChanged (Join-Path $OutputDirectory 'content-wheel.png') (Join-Path $OutputDirectory 'content-wheel-warm.png') 'content-wheel warm repeat' 360 90 ([Math]::Max(1, $Width - 360)) ([Math]::Max(1, $Height - 180))
     Write-Host 'NATIVE_WARM_WHEEL_SCROLL_PASS surface=content platform=windows'
