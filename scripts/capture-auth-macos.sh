@@ -993,7 +993,9 @@ capture_native_wheel_state() {
   sleep 1.5
   capture_checked "${owner}" "${pid}" "${after}" "${log}"
   local crop_x=0 crop_width="$((CAPTURE_WIDTH < 360 ? CAPTURE_WIDTH : 360))"
-  if [[ "${state}" == "content-wheel" ]]; then
+  if [[ "${state}" == "content-wheel" ||
+        "${state}" == "vm-inventory-scrolled" ||
+        "${state}" == "chat-vm-targets-scrolled" ]]; then
     crop_x=360
     crop_width="$((CAPTURE_WIDTH - crop_x))"
   fi
