@@ -226,6 +226,9 @@ struct SubscriptionNativePanel: View {
 
     private func allowancesCard(_ data: AccountSubscriptionEnvelope) -> some View {
         NativeGroupPanel(title: "Allowances", subtitle: "Usage reported by the billing service", fillsAvailableWidth: true) {
+            if let analytics = URL(string: "https://hanasand.com/subscription?view=analytics") {
+                Link("Usage analytics ↗", destination: analytics)
+            }
             if data.quotas.isEmpty {
                 Text("Allowances were not reported.")
                     .font(.system(size: 13))
