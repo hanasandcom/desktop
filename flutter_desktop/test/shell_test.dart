@@ -327,20 +327,24 @@ void main() {
           matching: find.byType(InputDecorator));
       final submit = tester.getRect(find.byType(FilledButton));
       expect(user.width, 408);
-      expect(user.height, 54);
+      expect(user.height, 48);
+      final editable = tester.element(find.descendant(
+          of: find.byType(TextField).first,
+          matching: find.byType(EditableText)));
+      expect(InputDecorator.containerOf(editable)!.size.height, 48);
       expect(
           tester
               .widget<TextField>(find.byKey(const ValueKey('login-identifier')))
               .style
               ?.fontSize,
-          9);
+          12);
       expect(
           tester
               .widget<TextField>(find.byKey(const ValueKey('login-password')))
               .style
               ?.fontSize,
-          9);
-      expect(tester.getSize(userDecoration).height, 54);
+          12);
+      expect(tester.getSize(userDecoration).height, 48);
       expect(password.left, user.left);
       expect(submit.left, user.left);
       expect(submit.right, user.right);
@@ -663,7 +667,7 @@ void main() {
     expect(card.width, 448);
     expect(
         tester.widget<TextField>(find.byType(TextField).first).style?.fontSize,
-        10);
+        12);
     // Widget tests use different font metrics from the packaged native app;
     // exact card alignment is verified from the persisted platform captures.
     expect(card.top, greaterThan(0));
@@ -707,7 +711,10 @@ void main() {
     expect(inputFocus(password).hasFocus, isTrue);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.text('Enter username and password.'), findsOneWidget);
+    final validation = find.text('Enter username and password.');
+    expect(validation, findsOneWidget);
+    expect(tester.getBottomLeft(validation).dy,
+        lessThan(tester.getTopLeft(find.byTooltip('Create an account')).dy));
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Continue with SSO'), findsOneWidget);
     expect(inputFocus(password).hasFocus, isTrue);
@@ -732,7 +739,7 @@ void main() {
     expect(find.widgetWithText(TextField, 'demo'), findsOneWidget);
     expect(
         tester.widget<TextField>(find.byType(TextField).first).style?.fontSize,
-        10);
+        12);
     final codeInput = find.byKey(const ValueKey('recovery-code'));
     expect(codeInput, findsOneWidget);
     expect(tester.widget<TextField>(codeInput).enabled, isTrue);
@@ -790,14 +797,14 @@ void main() {
     expect(focusedSignup.borderSide.width, 4);
     expect(signupFields.first.focusNode!.hasFocus, isTrue);
     for (final field in signupFields) {
-      expect(tester.getSize(find.byWidget(field)).height, 54);
+      expect(tester.getSize(find.byWidget(field)).height, 48);
       expect(
           tester
               .getSize(find.descendant(
                   of: find.byWidget(field),
                   matching: find.byType(InputDecorator)))
               .height,
-          54);
+          48);
     }
     expect(find.byKey(const ValueKey('login-password')), findsNothing);
     final create = find.widgetWithText(OutlinedButton, 'Create account');

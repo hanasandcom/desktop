@@ -10,11 +10,13 @@ class _Session extends Fake implements DesktopSession {
   final requests = <Map<String, String>>[];
   bool denied = false;
   bool many = false;
+  Map<String, dynamic>? page;
   final slow = Completer<Object?>();
   @override
   Future<Object?> getJson(String path,
       {Map<String, String> query = const {}}) async {
     requests.add(query);
+    if (page != null) return page;
     if (denied) throw const SessionFailure(403);
     if (query['search'] == 'slow') return slow.future;
     if (path == 'logs/errors')
@@ -55,6 +57,24 @@ void main() {
       home: Scaffold(
           body:
               TickerMode(enabled: visible, child: LogPane(session: session))));
+  testWidgets('invalid log pages offer retry instead of reporting no events',
+      (t) async {
+    session.page = {
+      'rows': [
+        {'normalized': {}}
+      ]
+    };
+    await t.pumpWidget(view());
+    await t.pumpAndSettle();
+    expect(find.text('No events'), findsNothing);
+    session.page = {'rows': [], 'next_cursor': 1};
+    await t.tap(find.textContaining('Retry'));
+    await t.pumpAndSettle();
+    session.page = {'rows': []};
+    await t.tap(find.textContaining('Retry'));
+    await t.pumpAndSettle();
+    expect(find.text('No events'), findsOneWidget);
+  });
   testWidgets('other workspaces cannot read internal events', (t) async {
     session.organization = 'personal';
     await t.pumpWidget(view());

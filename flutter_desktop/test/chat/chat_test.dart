@@ -184,6 +184,75 @@ Future<_Session> signIn(WidgetTester t, double width,
 
 void main() {
   testWidgets(
+      'gateway updates do not replace a ready model with a preparing or failed client',
+      (t) async {
+    final session = await signIn(t, 860);
+    final socket = session.sockets.single;
+    final store = ChatStore.of(session);
+    ChatJson client(String name, String status, int speed) => {
+          'name': name,
+          'model': {'status': status, 'tps': speed}
+        };
+    socket.emit({
+      'type': 'snapshot',
+      'availability': {'state': 'ready'},
+      'clients': [
+        client('working', 'generating', 7),
+        client('warming', 'preparing', 99)
+      ]
+    });
+    socket.emit({
+      'type': 'update',
+      'availability': {'state': 'ready'},
+      'client': client('slow', 'idle', 1)
+    });
+    socket.emit({
+      'type': 'update',
+      'availability': {'state': 'ready'},
+      'client': client('warming', 'error', 200)
+    });
+    await t.pump();
+    expect(store.ready, isTrue);
+    store.draft.text = 'Check status';
+    await store.send();
+    expect(socket.sent.last['clientName'], 'working');
+    await store.stop();
+    await t.pump();
+  });
+
+  testWidgets(
+      'empty and restarting model snapshots disable sending and recover without reauthentication',
+      (t) async {
+    final session = await signIn(t, 860);
+    final socket = session.sockets.single;
+    final store = ChatStore.of(session);
+    for (final state in ['unavailable', 'starting']) {
+      socket.emit({
+        'type': 'snapshot',
+        'availability': {'state': state},
+        'clients': []
+      });
+      await t.pumpAndSettle();
+      expect(store.connected, isTrue);
+      expect(store.ready, isFalse);
+      expect(
+          find.text(
+              state == 'starting' ? 'Starting model…' : 'No model available'),
+          findsOneWidget);
+    }
+    socket.emit({
+      'type': 'update',
+      'client': {
+        'name': 'online',
+        'model': {'status': 'idle'}
+      },
+      'availability': {'state': 'ready'}
+    });
+    await t.pumpAndSettle();
+    expect(store.ready, isTrue);
+  });
+
+  testWidgets(
       'streaming chat stays on progress state until the native final state',
       (t) async {
     final session = await signIn(t, 860);
@@ -212,12 +281,7 @@ void main() {
       'toolState': 'completed',
       'toolProgressLabel': 'Checked VMs',
       'toolTargets': [
-        {
-          'type': 'vm',
-          'id': 'vm-1',
-          'name': 'Build VM',
-          'state': 'running'
-        }
+        {'type': 'vm', 'id': 'vm-1', 'name': 'Build VM', 'state': 'running'}
       ]
     });
     await t.pump(const Duration(milliseconds: 40));
@@ -1163,15 +1227,17 @@ void main() {
       final thread = ChatThread('thread-$index', 'Thread $index');
       store.threads[thread.id] = thread;
     }
-    await t.pumpWidget(MaterialApp(
-        home: Scaffold(body: ChatHistory(session: session))));
+    await t.pumpWidget(
+        MaterialApp(home: Scaffold(body: ChatHistory(session: session))));
     await t.pumpAndSettle();
 
     final title = find.text('Thread 0');
     final originalTitle = t.widget<Text>(title);
-    final menu = find.ancestor(
-        of: find.byTooltip('Chat actions').first,
-        matching: find.byType(Opacity)).first;
+    final menu = find
+        .ancestor(
+            of: find.byTooltip('Chat actions').first,
+            matching: find.byType(Opacity))
+        .first;
     expect(t.widget<Opacity>(menu).opacity, 0);
 
     final pointer = await t.createGesture(kind: PointerDeviceKind.mouse);
@@ -1186,7 +1252,8 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets('chat history scroll keeps hover menus quiet until scrolling ends',
+  testWidgets(
+      'chat history scroll keeps hover menus quiet until scrolling ends',
       (t) async {
     final session = _Session();
     final store = ChatStore.of(session);
@@ -1196,9 +1263,8 @@ void main() {
     }
     await t.pumpWidget(MaterialApp(
         home: Scaffold(
-            body: SizedBox(
-                height: 220,
-                child: ChatHistory(session: session)))));
+            body:
+                SizedBox(height: 220, child: ChatHistory(session: session)))));
     await t.pumpAndSettle();
 
     final firstRow = find.text('Scroll thread 0');
@@ -1208,9 +1274,13 @@ void main() {
     await pointer.moveTo(pointerPosition);
     await t.pump();
     expect(
-        t.widget<Opacity>(find.ancestor(
-            of: find.byTooltip('Chat actions').first,
-            matching: find.byType(Opacity)).first).opacity,
+        t
+            .widget<Opacity>(find
+                .ancestor(
+                    of: find.byTooltip('Chat actions').first,
+                    matching: find.byType(Opacity))
+                .first)
+            .opacity,
         1);
 
     await t.sendEventToBinding(PointerScrollEvent(
@@ -1218,7 +1288,8 @@ void main() {
     await t.pump(const Duration(milliseconds: 40));
     final menuOpacity = find.ancestor(
         of: find.byTooltip('Chat actions'), matching: find.byType(Opacity));
-    expect(t.widgetList<Opacity>(menuOpacity).every((menu) => menu.opacity == 0),
+    expect(
+        t.widgetList<Opacity>(menuOpacity).every((menu) => menu.opacity == 0),
         isTrue);
     await t.pump(const Duration(milliseconds: 100));
     expect(t.widgetList<Opacity>(menuOpacity).any((menu) => menu.opacity == 1),

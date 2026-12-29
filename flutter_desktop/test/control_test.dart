@@ -7,6 +7,55 @@ import 'package:hanasand_desktop/status.dart';
 import 'package:hanasand_desktop/destinations.dart';
 
 void main() {
+  test('Control derives health from visible checks and monitoring availability',
+      () {
+    final checks = [
+      for (final name in ['API', 'Website', 'Authentication'])
+        <String, dynamic>{
+          'service': 'core',
+          'check_name': name,
+          'status': 'down'
+        }
+    ];
+    final data = {'checks': checks, 'overall': 'up'};
+    expect(ServiceReport.parse(data).overall, 'down');
+    checks.removeLast();
+    expect(ServiceReport.parse(data).overall, 'degraded');
+    checks.singleWhere((r) => r['check_name'] == 'API')['status'] = 'up';
+    checks.removeLast();
+    expect(ServiceReport.parse(data).overall, 'up');
+    expect(ServiceReport.parse({...data, 'monitoring': 'unavailable'}).overall,
+        'unknown');
+    checks.clear();
+    expect(ServiceReport.parse(data).overall, 'unknown');
+  });
+
+  test('public service pairs survive check, history and incident filtering',
+      () {
+    final published = [
+      for (final (group, name) in [
+        ('infrastructure', 'Regions'),
+        ('repositories', 'Repositories'),
+        ('virtual-machines', 'Virtual Machines'),
+      ])
+        <String, dynamic>{'service': group, 'check_name': name, 'status': 'up'}
+    ];
+    final rows = [
+      ...published,
+      {...published.first, 'check_name': 'Host storage'},
+      {...published.last, 'service': 'core'},
+      {...published.first, 'message': 'worker abc12345'},
+    ];
+    final report = ServiceReport.parse({
+      'checks': rows,
+      'history': rows,
+      'incidents': rows,
+    });
+    expect(report.checks, published);
+    expect(report.history, published);
+    expect(report.incidents, unorderedEquals(published));
+  });
+
   testWidgets(
       'Control respects scope, requires folder selection, and recovers after failed service reads',
       (t) async {

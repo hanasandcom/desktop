@@ -26,7 +26,7 @@ void main() {
 
     expect(find.text('Connecting…'), findsNothing,
         reason: 'visual fixtures must show a stable offline status');
-    expect(find.text('Waiting for a model'), findsOneWidget);
+    expect(find.text('Offline preview'), findsOneWidget);
     expect(find.text('which vms do I have access to?'), findsOneWidget);
     expect(
         find.text(

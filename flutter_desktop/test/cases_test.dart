@@ -10,6 +10,7 @@ class CaseFixture extends Fake implements DesktopSession {
   final String organization;
   CaseFixture([this.organization = 'personal']);
   bool allowed = true, foreign = false, timeout = false;
+  bool malformed = false;
   final queries = <Map<String, String>>[];
   final writes = <Row>[];
   @override
@@ -55,6 +56,7 @@ class CaseFixture extends Fake implements DesktopSession {
         'eventSnapshot': '2026-12-26T11:55:00Z',
         'eventTotal': 51,
         'events': [
+          if (malformed) null,
           {
             'id': 'recent',
             'message': 'Service unavailable',
@@ -107,6 +109,15 @@ void main() {
     return f;
   }
 
+  testWidgets('malformed check history is not silently truncated', (t) async {
+    final f = CaseFixture()..malformed = true;
+    await t.pumpWidget(
+        MaterialApp(home: Scaffold(body: MonitoringCases(session: f))));
+    await t.pumpAndSettle();
+    await selectCase(t, find.text('HA-123 · Checkout'));
+    expect(find.text('Reload cases'), findsOneWidget);
+    expect(f.writes, isEmpty);
+  });
   testWidgets('cross organization response fails closed', (t) async {
     await open(t, foreign: true);
     expect(find.text('HA-123 · Checkout'), findsNothing);

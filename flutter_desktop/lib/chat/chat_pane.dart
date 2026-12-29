@@ -392,19 +392,26 @@ class ChatComposer extends StatelessWidget {
             disabledForegroundColor: theme.commandPanel)
         .copyWith(iconColor: WidgetStatePropertyAll(theme.commandPanel));
     final hint = store.session.isVisualReview
-        ? context.copy(
-            'Waiting for a model', 'Venter på modell', 'Esperando un modelo')
+        ? context.copy('Offline preview', 'Frakoblet forhåndsvisning',
+            'Vista previa sin conexión')
         : !store.connected
             ? context.copy('Connecting…', 'Kobler til…', 'Conectando…')
-            : !store.ready
-                ? context.copy('Waiting for a model', 'Venter på modell',
-                    'Esperando un modelo')
-                : store.canQueue
-                    ? context.copy(
-                        'Queue a follow-up',
-                        'Legg et oppfølgingsspørsmål i kø',
-                        'Añadir una pregunta a la cola')
-                    : context.copy('Ask AI', 'Spør KI', 'Preguntar a la IA');
+            : store.modelUnavailable
+                ? context.copy('No model available',
+                    'Ingen modell tilgjengelig', 'No hay modelos disponibles')
+                : store.modelStarting
+                    ? context.copy('Starting model…', 'Starter modell…',
+                        'Iniciando modelo…')
+                    : !store.ready
+                        ? context.copy('Waiting for a model',
+                            'Venter på modell', 'Esperando un modelo')
+                        : store.canQueue
+                            ? context.copy(
+                                'Queue a follow-up',
+                                'Legg et oppfølgingsspørsmål i kø',
+                                'Añadir una pregunta a la cola')
+                            : context.copy(
+                                'Ask AI', 'Spør KI', 'Preguntar a la IA');
     return ValueListenableBuilder(
         valueListenable: store.draft,
         builder: (context, draft, _) {

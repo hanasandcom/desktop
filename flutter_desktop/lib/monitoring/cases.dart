@@ -149,6 +149,17 @@ class _CasesState extends State<MonitoringCases> with WidgetsBindingObserver {
         DateTime.tryParse('${row["eventSnapshot"]}') == null ||
         snapshot != null && snapshot != row['eventSnapshot'])
       throw const FormatException();
+    final events = row['events'] as List;
+    if (row['eventTotal'] < 0 || events.length > 50) {
+      throw const FormatException();
+    }
+    for (final event in events) {
+      if (event is! _Row) throw const FormatException();
+      final eventId = event['id'];
+      if (eventId is! int && (eventId is! String || eventId.trim().isEmpty)) {
+        throw const FormatException();
+      }
+    }
     return row;
   }
 

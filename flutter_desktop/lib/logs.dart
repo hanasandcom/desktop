@@ -1,5 +1,6 @@
 import 'desktop_icon.dart';
 import 'dart:async';
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'destinations.dart';
 import 'session.dart';
@@ -141,12 +142,27 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
       if (request != generation) return;
       final data = (response as Map)[errors ? 'errors' : 'rows'] as List;
       final page = <String, Map>{};
-      for (final row in data.whereType<Map>()) {
+      // Validate before replacing the last good page. A malformed response
+      // must not look like an empty feed or the end of pagination.
+      for (final row in data) {
+        if (row is! Map || (!errors && row['normalized'] is! Map)) {
+          throw const FormatException();
+        }
         final id = row['id'];
-        if (id == null) continue;
-        page["${row['source'] ?? ''}:$id"] = row;
+        if (id is! int && (id is! String || id.trim().isEmpty)) {
+          throw const FormatException();
+        }
+        final key = "${row['source'] ?? ''}:$id";
+        if (page.containsKey(key)) throw const FormatException();
+        page[key] = row;
       }
       final next = response['next_cursor'];
+      if (next != null &&
+          (next is! String ||
+              utf8.encode(next).length > 2048 ||
+              RegExp(r'[\x00-\x1f\x7f]').hasMatch(next))) {
+        throw const FormatException();
+      }
       // Revalidate access on return without displacing a reader in history.
       if (background &&
           rows.isNotEmpty &&

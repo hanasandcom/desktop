@@ -110,7 +110,7 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: color));
     return SizedBox(
-      height: 54,
+      height: 48,
       child: TextField(
         key: ValueKey(secret ? 'login-password' : 'login-identifier'),
         controller: controller,
@@ -127,19 +127,19 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
               }
             : null,
         style: TextStyle(
-            color: theme.text, fontSize: 9, fontWeight: FontWeight.w500),
+            color: theme.text, fontSize: 12, fontWeight: FontWeight.w500),
         decoration: InputDecoration(
           hintText: label,
           hintStyle: TextStyle(
               color: theme.textSecondary,
-              fontSize: 9,
+              fontSize: 12,
               fontWeight: FontWeight.w500),
           filled: true,
           fillColor: theme.field,
-          isDense: true,
-          constraints: const BoxConstraints(minHeight: 54),
+          isDense: false,
+          constraints: const BoxConstraints(minHeight: 48),
           contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           enabledBorder: border(theme.divider),
           disabledBorder: border(theme.divider),
           focusedBorder: border(theme.textSecondary.withValues(alpha: .82)),
@@ -304,6 +304,17 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
                                               'Continuar con SSO'),
                                           () => state.startOAuth(
                                               NativeOAuthProvider.sso)),
+                                      if (state.issue case final issue?) ...[
+                                        const SizedBox(height: 12),
+                                        Semantics(
+                                            liveRegion: true,
+                                            child: Text(issue,
+                                                style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: state.signInNotice
+                                                        ? theme.textSecondary
+                                                        : theme.danger))),
+                                      ],
                                       const SizedBox(height: 16),
                                       Wrap(
                                           alignment: WrapAlignment.spaceBetween,
@@ -342,16 +353,6 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
                                                         'Glemt passord?',
                                                         '¿Olvidaste la contraseña?'))),
                                           ]),
-                                      if (state.issue case final issue?) ...[
-                                        const SizedBox(height: 12),
-                                        Semantics(
-                                            liveRegion: true,
-                                            child: Text(issue,
-                                                style: TextStyle(
-                                                    color: state.signInNotice
-                                                        ? theme.textSecondary
-                                                        : theme.danger))),
-                                      ],
                                       if (state.oauthPending) ...[
                                         const SizedBox(height: 4),
                                         Align(
@@ -483,7 +484,7 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide(color: color, width: width));
     return SizedBox(
-      height: 54,
+      height: 48,
       child: TextField(
         controller: controller,
         focusNode: focusNode,
@@ -508,19 +509,19 @@ Widget _signUpPage(BuildContext context, _PreferencesState state) {
         onSubmitted: secret || numeric ? (_) => state.createAccount() : null,
         onChanged: (_) => state.signupFieldChanged(),
         style: TextStyle(
-            color: theme.text, fontSize: 10, fontWeight: FontWeight.w500),
+            color: theme.text, fontSize: 12, fontWeight: FontWeight.w500),
         decoration: InputDecoration(
           hintText: label,
           hintStyle: TextStyle(
               color: theme.textSecondary,
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: FontWeight.w500),
           filled: true,
           fillColor: theme.field,
-          isDense: true,
-          constraints: const BoxConstraints(minHeight: 54),
+          isDense: false,
+          constraints: const BoxConstraints(minHeight: 48),
           contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           enabledBorder: border(theme.divider),
           disabledBorder: border(theme.divider),
           focusedBorder: border(const Color(0xFF23769D), width: 4),

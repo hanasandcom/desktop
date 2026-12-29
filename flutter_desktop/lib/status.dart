@@ -48,17 +48,27 @@ const _checkNames = <String>{
 
 typedef RowData = Map<String, dynamic>;
 
+bool _publicCheck(RowData row) {
+  final service = row['service'], name = row['check_name'];
+  if (service is! String || name is! String) return false;
+  final group = service.trim().toLowerCase();
+  final check = name.trim().toLowerCase();
+  // Only admit the published pairs, never arbitrary host or worker checks.
+  return (_services.contains(group) && _checkNames.contains(check)) ||
+      const {
+        ('infrastructure', 'regions'),
+        ('repositories', 'repositories'),
+        ('virtual-machines', 'virtual machines'),
+      }.contains((group, check));
+}
+
 List<RowData> publicChecks(Object? response) {
   if (response is! RowData || response['checks'] is! List) {
     throw const FormatException('Missing status checks');
   }
   return (response['checks'] as List)
       .whereType<RowData>()
-      .where((row) =>
-          _services.contains(row['service']?.toString().trim().toLowerCase()) &&
-          _checkNames
-              .contains(row['check_name']?.toString().trim().toLowerCase()) &&
-          safeStatus(row))
+      .where((row) => _publicCheck(row) && safeStatus(row))
       .toList();
 }
 
@@ -93,6 +103,29 @@ bool safeStatus(RowData row) {
 
 String day(DateTime d) => d.toUtc().toIso8601String().substring(0, 10);
 
+// Mirror PublicStatusSuite.overall in 303-PublicStatus.swift. A retained
+// snapshot can carry a healthy aggregate while its monitor is unavailable.
+String _overall(List<RowData> checks, Object? monitoring) {
+  if (monitoring == 'unavailable' || checks.isEmpty) return 'unknown';
+  final down = <String>{};
+  var degraded = false, up = false;
+  for (final row in checks) {
+    switch ((row['status'] as String).toLowerCase()) {
+      case 'down':
+        down.add((row['check_name'] as String).trim().toLowerCase());
+      case 'degraded':
+        degraded = true;
+      case 'up':
+        up = true;
+    }
+  }
+  if ((down.contains('api') || down.contains('api health')) &&
+      (down.contains('website') || down.contains('public website')) &&
+      down.contains('authentication')) return 'down';
+  if (degraded || down.isNotEmpty) return 'degraded';
+  return up ? 'up' : 'unknown';
+}
+
 class ServiceReport {
   ServiceReport(this.checks, this.history, this.incidents,
       {this.overall, this.verified});
@@ -100,13 +133,17 @@ class ServiceReport {
   final List<RowData> checks, history, incidents;
   factory ServiceReport.parse(RowData data) {
     List<RowData> rows(String key) => publicChecks({'checks': data[key] ?? []});
+    final checks = publicChecks(data);
     return ServiceReport(
-        publicChecks(data),
+        checks,
         rows('history'),
         rows('incidents')
           ..sort(
               (a, b) => '${b["started_at"]}'.compareTo('${a["started_at"]}')),
-        overall: data['overall'] is String ? data['overall'] : null,
+        overall:
+            data['overall'] is String || data['monitoring'] == 'unavailable'
+                ? _overall(checks, data['monitoring'])
+                : null,
         verified: data['last_verified_at'] is String
             ? DateTime.tryParse(data['last_verified_at'])
                 ?.toUtc()

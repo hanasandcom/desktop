@@ -10,7 +10,12 @@ class TemporaryFailure extends MailFixture {
   Future<Object?> getJson(String path,
       {Map<String, String> query = const {}}) async {
     final data = await super.getJson(path, query: query) as Json;
-    if (issue == 'degraded')
+    if (issue == 'malformed')
+      return {
+        ...data,
+        'messages': [<String, dynamic>{}]
+      };
+    if (issue == 'empty' || issue == 'admin' || issue == 'degraded')
       return {
         ...data,
         'selectedMailboxId': null,
@@ -18,7 +23,8 @@ class TemporaryFailure extends MailFixture {
         'messages': [],
         'health': {
           'checks': [
-            {'id': 'mail-overview-timeout'}
+            if (issue != 'empty')
+              {'id': issue == 'admin' ? 'mail-admin' : 'mail-overview-timeout'}
           ]
         }
       };
@@ -28,6 +34,18 @@ class TemporaryFailure extends MailFixture {
 }
 
 void main() {
+  for (final issue in ['empty', 'admin', 'malformed']) {
+    testWidgets('distinguishes mailbox response: $issue', (t) async {
+      final f = TemporaryFailure()..issue = issue;
+      await t.pumpWidget(inbox(f));
+      await t.pumpAndSettle();
+      expect(find.text('No messages'), findsNothing);
+      expect(find.text('No mail folders'),
+          issue == 'empty' ? findsOneWidget : findsNothing);
+      expect(find.text('Could not load mail. Retry'),
+          issue == 'empty' ? findsNothing : findsOneWidget);
+    });
+  }
   for (final failure in [
     'degraded',
     TimeoutException('simulated'),

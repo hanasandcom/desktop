@@ -67,7 +67,7 @@ void main() {
         ]);
     final page = await GalleryLibrary(session).page(0, '', recent: true);
     expect(session.pages.single['sort'], 'uploaded');
-    expect(session.pages.single.containsKey('media'), isFalse);
+    expect(session.pages.single['media'], 'all');
     expect(page.photos.first.date?.year, 2026);
     expect(page.photos.last.image, isFalse);
     expect(page.photos.length, 2);

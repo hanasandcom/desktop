@@ -153,6 +153,10 @@ class ChatStore extends ChangeNotifier {
   bool _ended = false, _authenticated = false, _connecting = false;
   int _users = 0, _generation = 0, _revision = 0;
   String _model = '';
+  final _availableModels = <String, num>{};
+  String _availability = '';
+  bool get modelUnavailable => _availability == 'unavailable';
+  bool get modelStarting => _availability == 'starting';
   WebSocket? _socket;
   Timer? _retry, _deadline, _handshake, _deltaNotification;
   Future<void> _writes = Future.value();
@@ -539,6 +543,8 @@ class ChatStore extends ChangeNotifier {
     _handshake?.cancel();
     _authenticated = false;
     _model = '';
+    _availableModels.clear();
+    _availability = '';
     _socket?.close();
     _socket = null;
   }
@@ -570,20 +576,41 @@ class ChatStore extends ChangeNotifier {
       return;
     }
     if (type == 'snapshot' || type == 'update') {
-      if (type == 'snapshot') _model = '';
+      // The gateway sends a complete roster before auth_ok, followed by
+      // single-client updates. Only a snapshot replaces the entire roster.
+      final wasReady = ready;
+      final previous = _availability;
+      if (type == 'snapshot') _availableModels.clear();
       final clients =
           type == 'snapshot' ? rows(event['clients']) : rows([event['client']]);
-      num best = -1;
       for (final client in clients) {
-        final name = text(client['name']);
-        final rate = client['model'] is Map ? client['model']['tps'] : null;
-        final speed = rate is num ? rate : 0;
-        if (name.isNotEmpty && speed > best) {
-          _model = name;
-          best = speed;
+        final name = text(client['name']).trim();
+        if (name.isEmpty) continue;
+        final model = client['model'];
+        final status = model is Map ? model['status'] : null;
+        // Same exclusions as the gateway's modelAvailability.ts.
+        if (status == 'preparing' || status == 'error') {
+          _availableModels.remove(name);
+          continue;
+        }
+        final rate = model is Map ? model['tps'] : null;
+        _availableModels[name] =
+            rate is num && rate.isFinite && rate > 0 ? rate : 0;
+      }
+      final availability = event['availability'];
+      _availability = availability is Map ? text(availability['state']) : '';
+      _model = '';
+      if (!modelStarting && !modelUnavailable) {
+        num best = -1;
+        for (final entry in _availableModels.entries) {
+          if (entry.value > best) {
+            best = entry.value;
+            _model = entry.key;
+          }
         }
       }
-      notifyListeners();
+      // Throughput updates alone must not rebuild the conversation.
+      if (wasReady != ready || previous != _availability) notifyListeners();
       return;
     }
     if (!_authenticated) return;

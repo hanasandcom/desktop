@@ -118,14 +118,14 @@ class _RecoveryPageState extends State<_RecoveryPage> {
         hintText: label,
         hintStyle: TextStyle(
             color: theme.textSecondary,
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: FontWeight.w500),
-        isDense: true,
+        isDense: false,
         filled: true,
         fillColor: theme.field,
-        constraints: const BoxConstraints(minHeight: 54),
+        constraints: const BoxConstraints(minHeight: 48),
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         enabledBorder: border(theme.divider),
         disabledBorder: border(theme.divider),
         focusedBorder: border(theme.textSecondary));
@@ -221,7 +221,7 @@ class _RecoveryPageState extends State<_RecoveryPage> {
                                                 'Vi sender en engangskode for å fortsette.',
                                                 'Te enviaremos un código de un solo uso.'),
                                             style: TextStyle(
-                                                fontSize: 10,
+                                                fontSize: 12,
                                                 color: theme.textSoft)),
                                         const SizedBox(height: 13),
                                         Row(children: [
@@ -232,7 +232,7 @@ class _RecoveryPageState extends State<_RecoveryPage> {
                                             autocorrect: false,
                                             style: TextStyle(
                                                 color: theme.text,
-                                                fontSize: 10,
+                                                fontSize: 12,
                                                 fontWeight: FontWeight.w500),
                                             decoration: input(tr('Username',
                                                 'Brukernavn', 'Usuario')),
@@ -263,7 +263,7 @@ class _RecoveryPageState extends State<_RecoveryPage> {
                                             obscureText: true,
                                             style: TextStyle(
                                                 color: theme.text,
-                                                fontSize: 10,
+                                                fontSize: 12,
                                                 fontWeight: FontWeight.w500),
                                             textInputAction:
                                                 TextInputAction.next,

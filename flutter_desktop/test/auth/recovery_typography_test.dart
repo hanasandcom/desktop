@@ -13,17 +13,23 @@ void main() {
     await tester.pumpAndSettle();
 
     final usernameField = find.byType(TextField).first;
-    expect(tester.getSize(usernameField).height, 54);
-    expect(tester.widget<TextField>(usernameField).style?.fontSize, 10);
+    expect(tester.getSize(usernameField).height, 48);
+    expect(tester.widget<TextField>(usernameField).style?.fontSize, 12);
     expect(
         tester
             .getSize(find.descendant(
                 of: usernameField, matching: find.byType(InputDecorator)))
             .height,
-        54);
+        48);
 
     final sendCode = find.widgetWithText(OutlinedButton, 'Send code');
     expect(tester.getSize(sendCode).height, 40);
+    final editable = tester.element(find.descendant(
+        of: usernameField, matching: find.byType(EditableText)));
+    final box = InputDecorator.containerOf(editable)!;
+    expect(box.size.height, 48);
+    expect(box.localToGlobal(box.size.center(Offset.zero)).dy,
+        closeTo(tester.getCenter(sendCode).dy, .5));
 
     await tester.enterText(find.byKey(const ValueKey('recovery-code')), '12');
     await tester.pump();

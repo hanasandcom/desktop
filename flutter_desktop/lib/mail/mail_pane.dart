@@ -338,13 +338,28 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         throw const SessionFailure(504);
       }
       _validate(data, page: page);
+      final messages = data['messages'] as List;
+      if (messages.any((row) => row is! _Json || _field(row, 'id').isEmpty)) {
+        throw const FormatException('Invalid mail summary');
+      }
       if (!page) {
         final account = _field(data, 'mailboxUser');
         final folder = _field(data, 'selectedMailboxId');
         final folders = _rows(data['mailboxes']);
+        // overviewData.emptyMailboxOverview has no default folder. A degraded
+        // overview can look identical, but carries a service failure check.
+        final health = data['health'];
+        final noFolders = data['mailboxes'] is List &&
+            (data['mailboxes'] as List).isEmpty &&
+            data.containsKey('selectedMailboxId') &&
+            data['selectedMailboxId'] == null &&
+            messages.isEmpty &&
+            messageId == null &&
+            !(health is _Json &&
+                _rows(health['checks']).any((c) => c['id'] == 'mail-admin'));
         if (account.isEmpty ||
-            folder.isEmpty ||
-            !folders.any((f) => f['id'] == folder)) {
+            !noFolders &&
+                (folder.isEmpty || !folders.any((f) => f['id'] == folder))) {
           throw const FormatException('Mailbox unavailable');
         }
         _account = account;
@@ -354,9 +369,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         _canSend = data['actor'] is Map && data['actor']['canSend'] == true;
       }
       final next = _field(data, 'nextCursor');
-      final incoming = _rows(data['messages'])
-          .where((row) => _field(row, 'id').isNotEmpty)
-          .map((row) => Map<String, dynamic>.of(row));
+      final incoming = messages.cast<_Json>().map(Map<String, dynamic>.of);
       final seen = <String>{};
       final retainOlder = quiet && _messages.isNotEmpty && _paged;
       _messages = [
@@ -1183,11 +1196,14 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                               child: DesktopIcon(Icons.inbox_outlined,
                                   size: 18, style: SymbolStyle.mailEmpty)),
                           Text(
-                              _query.isEmpty && _filter == _Filter.all
-                                  ? tr('No messages', 'Ingen meldinger',
-                                      'Sin mensajes')
-                                  : tr('No matching mail', 'Ingen treff',
-                                      'Sin resultados'),
+                              _folder.isEmpty && _folders.isEmpty
+                                  ? tr('No mail folders', 'Ingen e-postmapper',
+                                      'Sin carpetas de correo')
+                                  : _query.isEmpty && _filter == _Filter.all
+                                      ? tr('No messages', 'Ingen meldinger',
+                                          'Sin mensajes')
+                                      : tr('No matching mail', 'Ingen treff',
+                                          'Sin resultados'),
                               style: TextStyle(
                                   fontSize: 13,
                                   letterSpacing: 0,

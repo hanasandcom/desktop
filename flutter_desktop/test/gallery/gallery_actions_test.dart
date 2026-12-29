@@ -13,6 +13,8 @@ class Cdn extends Fake implements DesktopSession {
   String owner = 'me', role = 'owner';
   bool active = true, created = false;
   final writes = <String>[];
+  String? requestedMedia;
+  List<Map<String, String>> items = [];
   Map get row => {
         'id': 'one',
         'name': 'Coast',
@@ -25,12 +27,13 @@ class Cdn extends Fake implements DesktopSession {
   Future<Object?> getCdnJson(String path,
       {Map<String, String> query = const {}}) async {
     if (path == 'albums') return [if (created) row];
+    if (path == 'albums/one') requestedMedia = query['media'];
     if (path == 'albums/one')
       return {
         ...row,
-        'items': [],
+        'items': items,
         'timeline': [],
-        'total': 0,
+        'total': items.length,
         'offset': 0,
         'limit': 60,
         'month': ''
@@ -71,6 +74,17 @@ void main() {
     cdn = Cdn();
     actions = GalleryActions(cdn, () => cdn.active);
     album = GalleryAlbum.decode(cdn.row, 'me');
+  });
+  test('album loads both photos and videos in CDN order', () async {
+    cdn.items = [
+      {'owner': 'me', 'id': 'pic', 'type': 'image/png'},
+      {'owner': 'other', 'id': 'clip', 'type': 'video/mp4'},
+    ];
+    final page = await GalleryLibrary(cdn).page(0, '', album: album);
+    expect(cdn.requestedMedia, 'all');
+    expect(page.photos.map((item) => item.image), [true, false]);
+    expect(page.photos.last.canFavorite, isFalse);
+    expect(page.more, isFalse);
   });
   test('album creation validates the returned owner', () async {
     expect(await actions.saveName(' Coast '), 'one');

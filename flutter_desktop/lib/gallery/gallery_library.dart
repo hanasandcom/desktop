@@ -152,12 +152,18 @@ class GalleryLibrary {
         : trash
             ? 'files/trash'
             : 'files/user/$owner';
+    final allMedia = mixed || recent || (album != null && !videos);
     final result = await session.getCdnJson(path, query: {
       'limit': '$pageSize',
       'offset': '$offset',
       'search': search.trim(),
       if (recent) 'sort': 'uploaded',
-      if (!trash && !mixed && !recent) 'media': videos ? 'videos' : 'images',
+      if (!trash)
+        'media': allMedia
+            ? 'all'
+            : videos
+                ? 'videos'
+                : 'images',
       if (favorites) 'favorites': 'true',
       if (month.isNotEmpty) 'month': month,
     });
@@ -186,7 +192,6 @@ class GalleryLibrary {
     }
     if (items is! List || items.length > pageSize)
       throw const FormatException();
-    final allMedia = mixed || recent;
     bool video(Object? row) =>
         row is Map &&
         row['type'] is String &&
