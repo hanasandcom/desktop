@@ -15,6 +15,12 @@ flutter test --no-pub
 
 The native PDF round-trip test needs a built PDFium library. Set `PDFIUM_PATH` to its absolute path before testing. On Linux, build with `flutter build linux --release --no-pub` and use `build/native_assets/linux/libpdfium.so`. For Windows, see [Store preparation](docs/windows-store.md). Build artifacts with test identities are for verification only.
 
+## Shared chat drafts on macOS
+
+Sign in with the same account on each device and open the same chat, or open a new chat on both devices. Unsent text and attachments sync automatically. An open chat checks for updates every two seconds. Draft sync never submits a prompt or runs a command.
+
+If another device edits an older copy, the Mac keeps your pending changes locally and displays a warning. Editing again replaces the other device’s draft. The Mac supports sending images in the main chat. For other file types, finish on web or mobile, or remove the files before sending.
+
 ## Run the macOS app
 
 From the repository root:

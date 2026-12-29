@@ -92,7 +92,7 @@ struct AIChatAttachment: Identifiable, Equatable, Decodable, Sendable {
     }
 }
 
-struct AIChatImageDraft: Identifiable, Equatable, Sendable {
+struct AIChatImageDraft: Identifiable, Equatable, Sendable, Codable {
     let id: String
     let url: URL
     let name: String

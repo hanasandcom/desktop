@@ -31,7 +31,7 @@ extension DesktopAgentModel {
                 id: UUID().uuidString.lowercased(),
                 url: url,
                 name: String(url.lastPathComponent.prefix(240)),
-                type: "image/jpeg"
+                type: type.preferredMIMEType ?? "image/jpeg"
             ))
             totalBytes += size
         }

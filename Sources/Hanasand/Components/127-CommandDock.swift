@@ -34,6 +34,9 @@ struct CommandDock: View {
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 22))
             }
 
+            if !model.aiDraft.warning.isEmpty {
+                Text(model.aiDraft.warning).font(.caption).foregroundStyle(.orange)
+            }
             if !model.promptQueue.isEmpty {
                 scheduledTray
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -42,8 +45,11 @@ struct CommandDock: View {
             VStack(spacing: 12) {
                 if !model.aiPromptImages.isEmpty {
                     imageDraftStrip
+                    if model.aiPromptImages.contains(where: { !$0.type.hasPrefix("image/") }) {
+                        Text("Send non-image attachments on web or mobile, or remove them to send here.").font(.caption)
+                    }
                 }
-                TextField(LocalizedStringKey(promptPlaceholder), text: $model.prompt, axis: .vertical)
+                TextField(LocalizedStringKey(promptPlaceholder), text: Binding(get: { model.aiDraft.text }, set: { model.aiDraft.text = $0 }), axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(theme.text)
@@ -189,7 +195,7 @@ struct CommandDock: View {
     }
 
     var canSubmit: Bool {
-        !model.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !model.aiPromptImages.isEmpty
+        !model.aiDraft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !model.aiPromptImages.isEmpty
     }
 
     private var imageDraftStrip: some View {

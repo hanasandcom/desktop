@@ -39,6 +39,8 @@ struct AIWorkspace: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .background(theme.background)
+        .onAppear { model.openChatDraft() }
+        .task(id: ObjectIdentifier(model.aiDraft)) { await model.aiDraft.watch() }
         .task {
             guard !model.isVisualFixture else { return }
             await model.loadAIPage()
@@ -77,7 +79,7 @@ struct AIWorkspace: View {
 
     var composer: some View {
         HStack(spacing: 10) {
-            TextField("Ask Hanasand AI to build, inspect, debug, scaffold, or ship something...", text: $model.prompt, axis: .vertical)
+            TextField("Ask Hanasand AI to build, inspect, debug, scaffold, or ship something...", text: Binding(get: { model.aiDraft.text }, set: { model.aiDraft.text = $0 }), axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.system(size: 15, weight: .regular))
                 .foregroundStyle(theme.text)
@@ -98,7 +100,7 @@ struct AIWorkspace: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .buttonStyle(.plain)
-            .disabled(model.isRunning || model.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(model.isRunning || model.aiDraft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding(.horizontal, 16)
         .frame(maxWidth: 980, minHeight: 56, alignment: .center)

@@ -14,7 +14,7 @@ struct DesktopAIWorkspaceNativePanel: View {
     @State private var search = ""
     @State private var showArchived = false
     @State private var titleDraft = ""
-    @State private var composer = ""
+    @State private var draft = DesktopChatDraft()
     @State private var selectedProvider = "hanasand"
     @State private var showingDeleteConfirmation = false
     @State private var deploymentVMName = ""
@@ -58,6 +58,11 @@ struct DesktopAIWorkspaceNativePanel: View {
                                      shareFileID: shareFileID, shareFilePath: shareFilePath,
                                      createShareConversation: createShareConversation)
             await workspace.refresh(settings: desktopModel.settings)
+        }
+        .task(id: [workspace.selectedConversationID ?? "", desktopModel.draftGeneration.uuidString]) {
+            guard let id = workspace.selectedConversationID else { draft = DesktopChatDraft(); return }
+            draft = desktopModel.chatDraft(for: id)
+            await draft.watch()
         }
         .onChange(of: workspace.selectedConversationID) { _, _ in
             titleDraft = workspace.selectedConversation?.title ?? ""
@@ -368,8 +373,12 @@ struct DesktopAIWorkspaceNativePanel: View {
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 5)
                 }
             }
+            if !draft.warning.isEmpty { NativeNotice(message: draft.warning) }
+            if !draft.files.isEmpty {
+                NativeNotice(message: "This draft has attachments. Open the main chat to review or remove them before sending.")
+            }
             HStack(alignment: .bottom, spacing: 8) {
-                TextField(selectedProvider == "chatgpt" ? "Ask ChatGPT" : "Ask Hanasand AI", text: $composer, axis: .vertical)
+                TextField(selectedProvider == "chatgpt" ? "Ask ChatGPT" : "Ask Hanasand AI", text: Binding(get: { draft.text }, set: { draft.text = $0 }), axis: .vertical)
                     .textFieldStyle(.roundedBorder).lineLimit(1...5)
                     .onSubmit { submit() }
                     .disabled(!conversation.canWrite || workspace.isSending || workspace.isSubmittingChatGPT
@@ -378,7 +387,7 @@ struct DesktopAIWorkspaceNativePanel: View {
                     Label(isProviderWorking ? "Working" : "Send", systemImage: "arrow.up.circle.fill")
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(!conversation.canWrite || isProviderWorking || composer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                .disabled(!conversation.canWrite || isProviderWorking || !draft.files.isEmpty || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     || (selectedProvider == "chatgpt" && (!workspace.canUseChatGPT || !workspace.chatGPTHistoryReady || workspace.chatGPTSubmissionUncertain)))
             }
             .padding(12)
@@ -589,14 +598,17 @@ struct DesktopAIWorkspaceNativePanel: View {
     }
 
     private func submit() {
-        let text = composer
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        composer = ""
+        let session = draft
+        let text = session.text
+        guard !isProviderWorking, session.files.isEmpty, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let provider = selectedProvider
+        let id = workspace.selectedConversationID
         Task {
-            let sent = selectedProvider == "chatgpt"
+            guard id == workspace.selectedConversationID, session === draft, !isProviderWorking else { return }
+            let sent = provider == "chatgpt"
                 ? await workspace.sendChatGPTPrompt(text)
                 : await workspace.sendPrompt(text)
-            if !sent { composer = text }
+            if sent, session.text == text, session.files.isEmpty { session.text = "" }
         }
     }
 

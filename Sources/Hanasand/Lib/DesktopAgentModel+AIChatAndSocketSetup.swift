@@ -165,7 +165,7 @@ extension DesktopAgentModel {
     }
 
     func submitAIChatPrompt() {
-        submitAIChatPrompt(prompt)
+        submitAIChatPrompt(aiDraft.text, fromComposer: true)
     }
 
     func submitAppParityTrainingPrompt() {
@@ -176,30 +176,34 @@ extension DesktopAgentModel {
         submitAIChatPrompt(DesktopAITraining.desktopUIAuditPrompt, maxTokens: 850, temperature: 0.2)
     }
 
-    func submitAIChatPrompt(_ rawPrompt: String, maxTokens: Int = 900, temperature: Double = 0.7) {
+    func submitAIChatPrompt(_ rawPrompt: String, fromComposer: Bool = false, maxTokens: Int = 900, temperature: Double = 0.7) {
         let trimmed = rawPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        let selectedImages = aiPromptImages
+        let selectedImages = fromComposer ? aiPromptImages : []
+        if selectedImages.contains(where: { !$0.type.hasPrefix("image/") }) {
+            aiSummary = "This draft contains files that require the web or mobile app to send. Remove them to send here."
+            return
+        }
         guard !trimmed.isEmpty || !selectedImages.isEmpty else { return }
-        if !selectedImages.isEmpty, (isRunning || isAIRateLimited || !aiSocketConnected || aiSocketTask == nil) {
+        if !selectedImages.isEmpty, (isRunning || isAIRateLimited || !aiSocketConnected || aiSocketTask == nil || aiClients.isEmpty) {
             aiSummary = "Connect to a live model before sending images. Your selected images are still attached."
             return
         }
         if isAIRateLimited {
             schedulePrompt(trimmed)
-            if rawPrompt == prompt {
-                prompt = ""
+            if fromComposer {
+                aiDraft.text = ""
             }
             return
         }
         if isRunning {
             schedulePrompt(trimmed)
-            if rawPrompt == prompt {
-                prompt = ""
+            if fromComposer {
+                aiDraft.text = ""
             }
             return
         }
-        if rawPrompt == prompt {
-            prompt = ""
+        if fromComposer {
+            aiDraft.text = ""
         }
 
         if selectedImages.isEmpty, handleLocalAIBrowserCommand(trimmed) {
@@ -419,7 +423,7 @@ extension DesktopAgentModel {
                     self.failActiveAIResponse("The request was interrupted. Check the conversation before retrying.")
                 }
             } catch {
-                if !selectedImages.isEmpty {
+                if !selectedImages.isEmpty, self.selectedAIWorkspaceConversationID == conversationId {
                     await self.sendAIImageSlotNotice(conversationID: conversationId, messageID: userMessage.id, count: 0)
                     self.aiPromptImages.insert(contentsOf: selectedImages.filter { !uploadedDraftIDs.contains($0.id) }, at: 0)
                     if let index = self.aiMessages.firstIndex(where: { $0.id == userMessage.id }) {
