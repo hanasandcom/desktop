@@ -407,6 +407,23 @@ void main() {
     final session = await signIn(t, 860);
     final socket = session.sockets.single;
     final store = ChatStore.of(session);
+    socket.emit({
+      'type': 'snapshot',
+      'availability': {'state': 'unavailable'},
+      'clients': [
+        {
+          'name': 'failed-model',
+          'model': {'status': 'error'}
+        }
+      ]
+    });
+    await t.pumpAndSettle();
+    expect(store.connected, isTrue);
+    expect(store.ready, isFalse);
+    expect(store.modelUnavailable, isTrue);
+    expect(
+        t.widget<TextField>(find.byType(TextField).last).decoration?.hintText,
+        'Model unavailable');
     for (final state in ['unavailable', 'starting']) {
       socket.emit({
         'type': 'snapshot',
@@ -418,7 +435,7 @@ void main() {
       expect(store.ready, isFalse);
       final composer = t.widget<TextField>(find.byType(TextField).last);
       expect(composer.decoration?.hintText,
-          state == 'starting' ? 'Starting model…' : 'Ask Hanasand AI');
+          state == 'starting' ? 'Starting model…' : 'Model unavailable');
     }
     socket.emit({
       'type': 'update',

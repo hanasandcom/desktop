@@ -398,8 +398,8 @@ class ChatComposer extends StatelessWidget {
             ? context.copy('Ask Hanasand AI', 'Spør Hanasand AI',
                 'Preguntar a Hanasand AI')
             : store.modelUnavailable
-                ? context.copy('Ask Hanasand AI', 'Spør Hanasand AI',
-                    'Preguntar a Hanasand AI')
+                ? context.copy('Model unavailable', 'Modell utilgjengelig',
+                    'Modelo no disponible')
                 : store.modelStarting
                     ? context.copy('Starting model…', 'Starter modell…',
                         'Iniciando modelo…')
