@@ -363,13 +363,23 @@ try {
   try {
     Save-Window $process 'gallery-wheel-before'
     $galleryX = [int]($Width * 2 / 3); $galleryY = [int]($Height / 2)
-    Send-Wheel $process $galleryX $galleryY -Count 3
+    $galleryDelta = -120
+    Send-Wheel $process $galleryX $galleryY -Delta $galleryDelta -Count 3
     Save-Window $process 'gallery-wheel'
-    Test-RegionChanged (Join-Path $OutputDirectory 'gallery-wheel-before.png') (Join-Path $OutputDirectory 'gallery-wheel.png') 'gallery-wheel' 360 90 ([Math]::Max(1, $Width - 360)) ([Math]::Max(1, $Height - 180))
+    try {
+      Test-RegionChanged (Join-Path $OutputDirectory 'gallery-wheel-before.png') (Join-Path $OutputDirectory 'gallery-wheel.png') 'gallery-wheel' 360 90 ([Math]::Max(1, $Width - 360)) ([Math]::Max(1, $Height - 180))
+    } catch {
+      # Reverse if the initial offset is already on this platform's wheel edge.
+      $galleryDelta = 120
+      Send-Wheel $process $galleryX $galleryY -Delta $galleryDelta -Count 3
+      Save-Window $process 'gallery-wheel'
+      Test-RegionChanged (Join-Path $OutputDirectory 'gallery-wheel-before.png') (Join-Path $OutputDirectory 'gallery-wheel.png') 'gallery-wheel' 360 90 ([Math]::Max(1, $Width - 360)) ([Math]::Max(1, $Height - 180))
+    }
+    Write-Host ("NATIVE_WHEEL_DIRECTION surface=gallery platform=windows delta={0}" -f $galleryDelta)
     Write-Host 'NATIVE_WHEEL_SCROLL_PASS surface=gallery platform=windows'
-    # The first gesture reaches the older-page boundary in the local 61-photo
-    # fixture. Reverse for the warm pass to test movement away from that edge.
-    Send-Wheel $process $galleryX $galleryY -Delta 120 -Count 3
+    # Reverse the direction that actually moved, so the warm pass stays away
+    # from whichever end the first burst reached.
+    Send-Wheel $process $galleryX $galleryY -Delta (-$galleryDelta) -Count 3
     Save-Window $process 'gallery-wheel-warm'
     Test-RegionChanged (Join-Path $OutputDirectory 'gallery-wheel.png') (Join-Path $OutputDirectory 'gallery-wheel-warm.png') 'gallery-wheel warm repeat' 360 90 ([Math]::Max(1, $Width - 360)) ([Math]::Max(1, $Height - 180))
     Write-Host 'NATIVE_WARM_WHEEL_SCROLL_PASS surface=gallery platform=windows direction=reverse'
