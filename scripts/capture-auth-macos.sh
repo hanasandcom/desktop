@@ -878,6 +878,14 @@ capture_public_route() {
   if [[ "${owner}" == "Flutter macOS" ]]; then
     "${ACTIVATE_HELPER}" "${pid}" >/dev/null 2>&1
     wait_for_rendered_window "${pid}"
+    # A visible window at the expected size is not proof that LaunchServices
+    # applied the requested review route. Verify rendered page text before
+    # sending wheel input, or a stale signed-out window can masquerade as a
+    # successfully scrolled Gallery capture.
+    wait_for_visible_text "${pid}" "${expected}" || {
+      echo "${owner} did not open ${state}; expected rendered text: ${expected}" >&2
+      return 1
+    }
   else
     activate_and_size "${pid}"
     wait_for_visible_text "${pid}" "${expected}"
