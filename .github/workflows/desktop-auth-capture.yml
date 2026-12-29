@@ -72,14 +72,14 @@ jobs:
           echo 'CODE_SIGNING_ALLOWED = NO' > "$RUNNER_TEMP/compile-only.xcconfig"
           XCODE_XCCONFIG_FILE="$RUNNER_TEMP/compile-only.xcconfig" \
             flutter build macos --release --no-pub --dart-define=HANASAND_VISUAL_REVIEW=true
-      - name: Capture native desktop review states
-        run: |
-          bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/1080x752" 1080 752
-          bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/1512x948" 1512 948
       - name: Measure native macOS scroll frame pacing
         run: |
           HANASAND_SCROLL_PERF_ONLY=1 bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/scroll-performance/1080x752" 1080 752
           HANASAND_SCROLL_PERF_ONLY=1 bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/scroll-performance/1512x948" 1512 948
+      - name: Capture native desktop review states
+        run: |
+          bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/1080x752" 1080 752
+          bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/1512x948" 1512 948
       - uses: actions/upload-artifact@v4
         if: always()
         with:
