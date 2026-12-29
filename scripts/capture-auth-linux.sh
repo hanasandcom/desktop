@@ -222,7 +222,7 @@ for surface in sidebar-wheel sidebar-help-wheel history-wheel; do
   start_app "--hanasand-review-route=${surface}"
   sleep 0.7
   capture "${surface}-before"
-  wheel_window_point 150 420 5
+  wheel_window_point 150 420 5 3
   sleep 1.5
   capture "${surface}"
   sidebar_width="$(( WIDTH < 360 ? WIDTH : 360 ))"
@@ -234,7 +234,7 @@ for surface in sidebar-wheel sidebar-help-wheel history-wheel; do
     exit 1
   }
   printf 'NATIVE_WHEEL_SCROLL_PASS surface=%s platform=linux changed_pixels=%s\n' "${surface}" "${changed}"
-  wheel_window_point 150 420 5
+  wheel_window_point 150 420 5 3
   sleep 1.5
   capture "${surface}-warm"
   warm_changed="$(compare -metric AE -crop "${sidebar_width}x${sidebar_height}+0+90" \
@@ -251,7 +251,7 @@ done
 start_app "--hanasand-review-route=top-help"
 sleep 0.7
 capture content-wheel-before
-wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5
+wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5 3
 sleep 1.5
 capture content-wheel
 content_left=360
@@ -264,7 +264,7 @@ awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 500) }' || {
   exit 1
 }
 printf 'NATIVE_WHEEL_SCROLL_PASS surface=content platform=linux changed_pixels=%s\n' "${changed}"
-wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5
+wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5 3
 sleep 1.5
 capture content-wheel-warm
 warm_changed="$(compare -metric AE -crop "${content_width}x${content_height}+${content_left}+90" \
@@ -280,7 +280,7 @@ stop_app
 start_app "--hanasand-review-route=gallery-wheel"
 sleep 0.7
 capture gallery-wheel-before
-wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5
+wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5 3
 sleep 1.5
 capture gallery-wheel
 content_left=360
@@ -293,7 +293,7 @@ awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 500) }' || {
   exit 1
 }
 printf 'NATIVE_WHEEL_SCROLL_PASS surface=gallery platform=linux changed_pixels=%s\n' "${changed}"
-wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5
+wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5 3
 sleep 1.5
 capture gallery-wheel-warm
 warm_changed="$(compare -metric AE -crop "${content_width}x${content_height}+${content_left}+90" \

@@ -972,7 +972,8 @@ capture_public_route() {
 capture_native_wheel_state() {
   local app_bin="$1" owner="$2" out="$3" state="$4" route="$5" expected="$6"
   local log="${out}/${state}-application.log" pid="" origin="" origin_x="" origin_y=""
-  local x="" y="" before="${out}/${state}-before.png" after="${out}/${state}.png" changed=""
+  local x="" y="" before="${out}/${state}-before.png" after="${out}/${state}.png"
+  local warm="${out}/${state}-warm.png" changed="" warm_changed=""
   : >"${log}"
   launch_app "${app_bin}" "${log}" "--hanasand-review-route=${route}" || return 1
   pid="${CAPTURE_PID}"
@@ -1001,7 +1002,7 @@ capture_native_wheel_state() {
     x=$((CAPTURE_WIDTH * 2 / 3))
     y=$((CAPTURE_HEIGHT / 2))
   fi
-  "${WHEEL_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))" -12 12
+  "${WHEEL_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))" -12 3
   sleep 1.5
   capture_checked "${owner}" "${pid}" "${after}" "${log}"
   local crop_x=0 crop_width="$((CAPTURE_WIDTH < 360 ? CAPTURE_WIDTH : 360))"
@@ -1027,6 +1028,17 @@ capture_native_wheel_state() {
   }
   printf 'NATIVE_WHEEL_SCROLL_PASS surface=%s platform=%s changed_pixels=%s\n' \
     "${state}" "${owner}" "${changed}"
+  "${WHEEL_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))" -12 3
+  sleep 1.5
+  capture_checked "${owner}" "${pid}" "${warm}" "${log}"
+  warm_changed="$(changed_pixels "${after}" "${warm}" "${crop_x}" 90 \
+    "${crop_width}" "$((CAPTURE_HEIGHT - 180))" 2>/dev/null || true)"
+  [[ "${warm_changed}" =~ ^[0-9]+$ ]] && (( warm_changed > 500 )) || {
+    echo "Warm native wheel input did not visibly move ${state} on ${owner} (changed pixels: ${warm_changed})" >&2
+    return 1
+  }
+  printf 'NATIVE_WARM_WHEEL_SCROLL_PASS surface=%s platform=%s changed_pixels=%s\n' \
+    "${state}" "${owner}" "${warm_changed}"
   if [[ "${owner}" == "Flutter macOS" ]]; then
     local timing="" timing_log="${out}/${route}-scroll-timings.log"
     timing="$(grep 'VISUAL_SCROLL_FRAME_TIMINGS ' "${timing_log}" | tail -n 1 || true)"
