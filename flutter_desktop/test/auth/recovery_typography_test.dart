@@ -14,7 +14,7 @@ void main() {
 
     final usernameField = find.byType(TextField).first;
     expect(tester.getSize(usernameField).height, 48);
-    expect(tester.widget<TextField>(usernameField).style?.fontSize, 12);
+    expect(tester.widget<TextField>(usernameField).style?.fontSize, 10);
     expect(
         tester
             .getSize(find.descendant(

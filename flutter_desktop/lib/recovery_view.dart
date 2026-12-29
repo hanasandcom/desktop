@@ -118,7 +118,7 @@ class _RecoveryPageState extends State<_RecoveryPage> {
         hintText: label,
         hintStyle: TextStyle(
             color: theme.textSecondary,
-            fontSize: 12,
+            fontSize: 10,
             fontWeight: FontWeight.w500),
         isDense: false,
         filled: true,
@@ -232,7 +232,7 @@ class _RecoveryPageState extends State<_RecoveryPage> {
                                             autocorrect: false,
                                             style: TextStyle(
                                                 color: theme.text,
-                                                fontSize: 12,
+                                                fontSize: 10,
                                                 fontWeight: FontWeight.w500),
                                             decoration: input(tr('Username',
                                                 'Brukernavn', 'Usuario')),
@@ -263,7 +263,7 @@ class _RecoveryPageState extends State<_RecoveryPage> {
                                             obscureText: true,
                                             style: TextStyle(
                                                 color: theme.text,
-                                                fontSize: 12,
+                                                fontSize: 10,
                                                 fontWeight: FontWeight.w500),
                                             textInputAction:
                                                 TextInputAction.next,
@@ -278,7 +278,7 @@ class _RecoveryPageState extends State<_RecoveryPage> {
                                             obscureText: true,
                                             style: TextStyle(
                                                 color: theme.text,
-                                                fontSize: 12,
+                                                fontSize: 10,
                                                 fontWeight: FontWeight.w500),
                                             decoration: input(tr(
                                                 'Confirm new password',
