@@ -42,7 +42,16 @@ final class DesktopAgentModel: ObservableObject {
     }
 
     @Published var settings: HanasandDesktopSettings {
-        didSet { if !isVisualFixture { saveSettings() } }
+        didSet {
+            if !isVisualFixture { saveSettings() }
+            if oldValue.userID != settings.userID || oldValue.authToken != settings.authToken ||
+                oldValue.apiBaseURL != settings.apiBaseURL || oldValue.impersonationToken != settings.impersonationToken ||
+                oldValue.impersonatingUserID != settings.impersonatingUserID {
+                draftGeneration = UUID()
+                draftSessions.removeAll()
+                openChatDraft()
+            }
+        }
     }
 
     var selectedLanguage: DesktopLanguage {
@@ -76,12 +85,37 @@ final class DesktopAgentModel: ObservableObject {
     @Published var pendingApproval: ControlApproval?; @Published var updateStatus = AppUpdateStatus.idle; @Published var updateManifest: AppUpdateManifest?; @Published var updateHistory: [AppUpdateRelease] = []; @Published var stagedUpdatePath: String?
 
     @Published var backgroundInstalledUpdateVersion = ""; @Published var mailSummary = "Ready to load inbox"; @Published var aiSummary = "Ready to connect"; @Published var aiMessages: [AIChatMessage] = []
-    @Published var aiPromptImages: [AIChatImageDraft] = []
+    @Published var aiDraft = DesktopChatDraft()
+    @Published var draftGeneration = UUID()
+    var aiPromptImages: [AIChatImageDraft] {
+        get { aiDraft.files }
+        set { aiDraft.files = newValue }
+    }
+    private var draftSessions: [String: DesktopChatDraft] = [:]
+
+    func chatDraft(for id: String?) -> DesktopChatDraft {
+        guard !isVisualFixture, (try? DesktopAIWorkspaceClient(settings: settings)) != nil else {
+            return DesktopChatDraft()
+        }
+        let key = DesktopChatDraft.scope(settings: settings, conversation: id)
+        if let draft = draftSessions[key] { return draft }
+        let draft = DesktopChatDraft(settings: settings, conversation: id)
+        draftSessions[key] = draft
+        return draft
+    }
+
+    func openChatDraft() {
+        guard !isVisualFixture else { return }
+        let draft = chatDraft(for: selectedAIWorkspaceConversationID)
+        if draft !== aiDraft { aiDraft = draft }
+    }
     @Published var aiImagePreviews: [String: [Int: String]] = [:]
     @Published var aiBrowserPreviews: [String: [AILiveBrowserPreview]] = [:]
     var aiBrowserLastPointerSentAt: [String: Date] = [:]
     @Published var aiWorkspaceConversations: [DesktopAIConversation] = []
-    @Published var selectedAIWorkspaceConversationID: String?
+    @Published var selectedAIWorkspaceConversationID: String? {
+        didSet { if oldValue != selectedAIWorkspaceConversationID { openChatDraft() } }
+    }
     @Published var isLoadingAIWorkspaceConversations = false
     @Published var aiWorkspaceConversationsError = ""
     var aiWorkspaceConversationLoadID = UUID()

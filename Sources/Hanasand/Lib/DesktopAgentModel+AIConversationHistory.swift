@@ -84,7 +84,6 @@ extension DesktopAgentModel {
         aiMessages = []
         aiTrace = []
         pendingIDEEdit = nil
-        prompt = ""
     }
 
     func persistAIWorkspacePrompt(conversationID: String, title: String, userMessage: AIChatMessage, assistantMessage: AIChatMessage) async {

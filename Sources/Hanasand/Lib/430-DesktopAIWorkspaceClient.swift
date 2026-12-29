@@ -574,6 +574,18 @@ struct DesktopAIWorkspaceClient {
         return text
     }
 
+    func draftRequest<T: Decodable>(_ chat: String, query: [URLQueryItem] = [],
+                                     body: [String: DesktopAIJSONValue]? = nil) async throws -> T {
+        guard chat.range(of: #"^[A-Za-z0-9_-]{1,128}$"#, options: .regularExpression) != nil else {
+            throw ClientError.invalidIdentifier
+        }
+        let endpoint = baseURL.appendingAPIPath("ai/conversations/\(chat)/draft")
+        var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false)
+        if !query.isEmpty { components?.queryItems = query }
+        guard let url = components?.url else { throw ClientError.invalidBaseURL }
+        return try await request(url: url, method: body == nil ? "GET" : "PUT", body: body)
+    }
+
     private func requestWithQuery<T: Decodable>(_ path: String, query: [URLQueryItem]) async throws -> T {
         guard !path.hasPrefix("/"), !path.split(separator: "/").contains("..") else { throw ClientError.invalidIdentifier }
         var components = URLComponents(url: baseURL.appendingAPIPath(path), resolvingAgainstBaseURL: false)

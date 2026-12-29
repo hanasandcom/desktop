@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../gallery/gallery_library.dart';
 import 'chat_images.dart';
+import 'shared_draft.dart';
 import 'chat_power.dart';
 
 import '../session.dart';
@@ -20,7 +21,71 @@ class FollowUp {
 
 // The shortcut and main pane share one connection per authenticated session.
 class ChatStore extends ChangeNotifier {
-  ChatStore._(this.session);
+  ChatStore._(this.session) {
+    draft.addListener(_draftChanged);
+  }
+  final _sync = <String, SharedDraft>{};
+  final _warnings = <String, DraftWarning>{};
+  bool _sendingDraft = false;
+  String get _key => selected?.id ?? '';
+  DraftWarning? get draftWarning => _warnings[_key];
+  bool get unsupportedDraft =>
+      uploads.any((f) => !f.sendable) ||
+      uploads.length > 25 ||
+      uploads.fold<int>(0, (n, f) => n + f.jpeg.length) > imageBudget;
+
+  SharedDraft _shared(String key) => _sync.putIfAbsent(key, () {
+        final chat = key.isEmpty ? 'new' : key;
+        return SharedDraft(
+            (query, body) => session.draftRequest(chat, query, body),
+            DraftCache(session.userId, chat), (text, files) {
+          if (_ended || _key == key && _sendingDraft) return;
+          _drafts[key] = text;
+          _uploads[key] = files;
+          if (_key == key) {
+            if (draft.text != text) draft.text = text;
+            notifyListeners();
+          }
+        }, (warning) {
+          if (_ended || _warnings[key] == warning) return;
+          if (warning == null) {
+            _warnings.remove(key);
+          } else {
+            _warnings[key] = warning;
+          }
+          if (_key == key) notifyListeners();
+        });
+      });
+
+  void _draftChanged({bool filesChanged = false}) {
+    if (session.isVisualReview ||
+        _ended ||
+        _sendingDraft ||
+        (_drafts[_key] ?? '') == draft.text && !filesChanged) return;
+    _drafts[_key] = draft.text;
+    _shared(_key).edit(draft.text, uploads);
+  }
+
+  void _startDraft() {
+    if (!_ended && _users > 0 && selected?.writable != false)
+      _shared(_key).activate();
+  }
+
+  void _finishDraft(String key, {required bool sent}) {
+    if (!_sendingDraft) return;
+    _sendingDraft = false;
+    if (sent && key != _key) {
+      _drafts.remove(key);
+      _shared(key).edit('', [], explicit: false);
+      _shared(key).pause();
+    }
+    _drafts[_key] = draft.text;
+    if (!sent || key == _key || draft.text.isNotEmpty || uploads.isNotEmpty) {
+      _shared(_key).edit(draft.text, uploads, explicit: false);
+    }
+    _startDraft();
+  }
+
   static const _appParityPrimer = '''
 You are running inside the Hanasand Desktop app, not a standalone script. If the user asks for website-to-app parity, native app work, Hanasand desktop app work, or share functionality, first ground yourself in this repository:
 - Read README.md and Package.swift.
@@ -81,6 +146,10 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
     final store = _stores[session];
     _stores[session] = null;
     if (store == null) return;
+    for (final shared in store._sync.values) {
+      shared.close();
+    }
+    store.draft.removeListener(store._draftChanged);
     store._clearSlots();
     store._uploads.clear();
     store._queues.clear();
@@ -303,7 +372,10 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
     if (_users == 1 && !_ended) {
       scheduleMicrotask(() {
         if (!_needed) return;
-        if (!session.isVisualReview) _connect();
+        if (!session.isVisualReview) {
+          _connect();
+          _startDraft();
+        }
         _watchObserver();
         if (pending == null) reload();
       });
@@ -312,6 +384,7 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
 
   void detach() {
     _users--;
+    if (_users == 0) _sync[_key]?.pause();
     scheduleMicrotask(() {
       if (!_needed) _disconnect();
     });
@@ -409,12 +482,16 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
         if (current == null) {
           _queues.remove(selected!.id);
           _drafts[selected!.id] = draft.text;
-          draft.text = _drafts[''] ?? '';
+          _sync[_key]?.pause();
         }
         for (final id in _browsers.keys.map((key) => key.$1).toSet()) {
           if (current?.lines[id]?.pending != true) _clearBrowsers(id);
         }
         selected = current;
+        if (current == null) {
+          draft.text = _drafts[''] ?? '';
+          _startDraft();
+        }
       }
       _watchObserver();
       loadFailed = false;
@@ -436,7 +513,9 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
     _clearSlots();
     imageError = false;
     _drafts[selected?.id ?? ''] = draft.text;
+    _sync[_key]?.pause();
     selected = thread;
+    _startDraft();
     draft.text = _drafts[thread?.id ?? ''] ?? '';
     _buffers.clear();
     _watchObserver();
@@ -972,6 +1051,7 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
           throw const FormatException();
         }
         target.add(image);
+        _draftChanged(filesChanged: true);
         remaining -= image.inputBytes;
         notifyListeners();
       }
@@ -985,6 +1065,7 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
 
   void removeImage(ChatUpload image) {
     uploads.remove(image);
+    _draftChanged(filesChanged: true);
     imageError = false;
     notifyListeners();
   }
@@ -1060,6 +1141,7 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
         busy ||
         selected?.writable == false ||
         preparingImages ||
+        (queued == null && unsupportedDraft) ||
         (prompt.isEmpty && batch.isEmpty) ||
         prompt.length > 16384) return;
     // The Swift app uses the authenticated HTTP AI endpoint when no live
@@ -1078,6 +1160,7 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
     final answer = ChatLine(freshId(), false, '',
         now.add(const Duration(milliseconds: 1)).toIso8601String(),
         pending: true);
+    final draftKey = _key;
     final creating = selected == null;
     final thread = selected ??
         ChatThread(
@@ -1089,6 +1172,8 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
         .where((m) => !m.pending && !m.failed && m.content.isNotEmpty)
         .toList();
     if (queued == null) {
+      _sendingDraft = true;
+      _sync[draftKey]?.pause();
       uploads.clear();
       imageError = false;
     }
@@ -1118,6 +1203,7 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
         pending = null;
         if (draft.text.isEmpty) draft.text = prompt;
         uploads.addAll(batch);
+        _finishDraft(draftKey, sent: false);
         notifyListeners();
       };
     }
@@ -1169,6 +1255,7 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
         imageError = true;
         uploads.addAll(batch);
       }
+      _finishDraft(draftKey, sent: false);
       if (!_needed) _disconnect();
       notifyListeners();
       return;
@@ -1200,6 +1287,7 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
           ..pending = false
           ..failed =
               responseState == 'connecting' || responseState == 'retryable';
+        if (answer.failed) draft.text = prompt;
         pending = null;
         try {
           await session.putJson(_path(thread), answer.toJson());
@@ -1215,6 +1303,7 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
               : 'Hanasand AI could not respond. Check your connection and try again.'
           ..pending = false
           ..failed = true;
+        draft.text = prompt;
         pending = null;
         try {
           await session.putJson(_path(thread), answer.toJson());
@@ -1222,10 +1311,12 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
           saveFailed = true;
         }
       }
+      _finishDraft(draftKey, sent: !answer.failed);
       if (!_ended) notifyListeners();
       return;
     }
     if (_ended || pending != answer) return;
+    _finishDraft(draftKey, sent: true);
     if (!ready) {
       _lost(_generation);
       return;

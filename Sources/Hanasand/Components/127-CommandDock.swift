@@ -20,7 +20,7 @@ struct CommandDock: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if (!model.aiSocketConnected || model.aiClients.isEmpty) {
+            if (!model.aiSocketConnected || model.aiClients.readyForRuntime.isEmpty) {
                 HStack(spacing: 0) {
                     Spacer()
                     Text("Restarting… Messages will queue.")
@@ -34,6 +34,9 @@ struct CommandDock: View {
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 22))
             }
 
+            if !model.aiDraft.warning.isEmpty {
+                Text(model.aiDraft.warning).font(.caption).foregroundStyle(.orange)
+            }
             if !model.currentPromptQueue.isEmpty {
                 scheduledTray
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -42,8 +45,11 @@ struct CommandDock: View {
             VStack(spacing: 12) {
                 if !model.aiPromptImages.isEmpty {
                     imageDraftStrip
+                    if model.aiPromptImages.contains(where: { !$0.type.hasPrefix("image/") }) {
+                        Text("Send non-image attachments on web or mobile, or remove them to send here.").font(.caption)
+                    }
                 }
-                TextField(LocalizedStringKey(promptPlaceholder), text: $model.prompt, axis: .vertical)
+                TextField(LocalizedStringKey(promptPlaceholder), text: Binding(get: { model.aiDraft.text }, set: { model.aiDraft.text = $0 }), axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(theme.text)
@@ -61,10 +67,10 @@ struct CommandDock: View {
             .frame(maxWidth: 760)
             .background(theme.commandPanel)
             .clipShape(UnevenRoundedRectangle(
-                topLeadingRadius: (!model.aiSocketConnected || model.aiClients.isEmpty) || !model.currentPromptQueue.isEmpty ? 0 : 22,
+                topLeadingRadius: (!model.aiSocketConnected || model.aiClients.readyForRuntime.isEmpty) || !model.currentPromptQueue.isEmpty ? 0 : 22,
                 bottomLeadingRadius: 22,
                 bottomTrailingRadius: 22,
-                topTrailingRadius: (!model.aiSocketConnected || model.aiClients.isEmpty) || !model.currentPromptQueue.isEmpty ? 0 : 22,
+                topTrailingRadius: (!model.aiSocketConnected || model.aiClients.readyForRuntime.isEmpty) || !model.currentPromptQueue.isEmpty ? 0 : 22,
                 style: .continuous
             ))
             .animation(.easeOut(duration: 0.16), value: model.currentPromptQueue.count)
@@ -139,10 +145,10 @@ struct CommandDock: View {
                 .frame(height: 1)
         }
         .clipShape(UnevenRoundedRectangle(
-            topLeadingRadius: (!model.aiSocketConnected || model.aiClients.isEmpty) ? 0 : 22,
+            topLeadingRadius: (!model.aiSocketConnected || model.aiClients.readyForRuntime.isEmpty) ? 0 : 22,
             bottomLeadingRadius: 0,
             bottomTrailingRadius: 0,
-            topTrailingRadius: (!model.aiSocketConnected || model.aiClients.isEmpty) ? 0 : 22,
+            topTrailingRadius: (!model.aiSocketConnected || model.aiClients.readyForRuntime.isEmpty) ? 0 : 22,
             style: .continuous
         ))
     }
@@ -189,7 +195,7 @@ struct CommandDock: View {
     }
 
     var canSubmit: Bool {
-        !model.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !model.aiPromptImages.isEmpty
+        !model.aiDraft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !model.aiPromptImages.isEmpty
     }
 
     private var imageDraftStrip: some View {

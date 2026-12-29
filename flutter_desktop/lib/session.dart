@@ -874,6 +874,11 @@ class DesktopSession {
     return _request(path, const {}, body, null, 'PUT');
   }
 
+  Future<Object?> draftRequest(
+          String chat, Map<String, String> query, Map<String, dynamic>? body) =>
+      _request('ai/conversations/$chat/draft', query, body, null,
+          body == null ? 'GET' : 'PUT');
+
   Future<Uint8List> getBytes(String path,
           {Map<String, String> query = const {}}) async =>
       await _request(path, query, null, null, 'GET', true) as Uint8List;

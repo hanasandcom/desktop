@@ -1,6 +1,20 @@
 name: Partial native desktop screenshot matrix
 on:
-  # Capture a complete review only on request, against the selected revision.
+  push:
+    branches:
+      - parity-integration
+    paths:
+      - '.github/workflows/desktop-auth-capture.yml'
+      - 'scripts/capture-auth-*'
+      - 'scripts/assemble-auth-matrix.py'
+      - 'Sources/**'
+      - 'Tests/**'
+      - 'Package.swift'
+      - 'Package.resolved'
+      - 'flutter_desktop/lib/**'
+      - 'flutter_desktop/test/**'
+      - 'flutter_desktop/assets/**'
+      - 'flutter_desktop/pubspec.*'
   workflow_dispatch:
 permissions:
   contents: read

@@ -18,6 +18,7 @@ on:
       - 'Tests/**'
       - 'Package.swift'
       - 'Package.resolved'
+      - 'Sources/Hanasand/Resources/**'
   workflow_dispatch:
 permissions:
   contents: read
