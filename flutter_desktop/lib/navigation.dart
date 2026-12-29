@@ -23,6 +23,7 @@ class CommandPalette extends StatefulWidget {
       this.openMail,
       this.openLogs,
       this.openHosts,
+      this.openVMs,
       this.openArticle,
       this.openFile,
       required this.select});
@@ -32,6 +33,7 @@ class CommandPalette extends StatefulWidget {
   final ValueChanged<LogFeed>? openLogs;
   final ValueChanged<FileIntent>? openFile;
   final VoidCallback? openHosts;
+  final VoidCallback? openVMs;
   final ValueChanged<String>? openArticle;
   final ValueChanged<Map<String, dynamic>>? openMail;
   @override
@@ -78,6 +80,11 @@ class _CommandPaletteState extends State<CommandPalette> {
             article != null &&
             widget.openArticle != null) {
           widget.openArticle!(article);
+        } else if (options[i] == Destination.infra &&
+            const {'vm', 'vms', 'virtual machines', 'dashboard/vms'}
+                .contains(q) &&
+            widget.openVMs != null) {
+          widget.openVMs!();
         } else if (options[i] == Destination.infra &&
             const {'hosts', 'system/hosts'}.contains(q) &&
             widget.openHosts != null) {

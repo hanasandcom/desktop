@@ -8,6 +8,8 @@ class Machine {
       this.address,
       this.host,
       this.owner,
+      this.createdBy,
+      this.accessUsers,
       this.organization,
       this.cpu,
       this.memory,
@@ -22,6 +24,8 @@ class Machine {
       this.alwaysPremium,
       this.alwaysEnabled);
   final String? organizationId;
+  final String? createdBy;
+  final List<String> accessUsers;
   final String standby;
   final bool failoverPremium, failoverEnabled, alwaysPremium, alwaysEnabled;
   bool get canSwitch =>
@@ -53,6 +57,15 @@ class Machine {
         _ => MachineFilter.other,
       };
 
+  String get ownerLabel => owner.isNotEmpty
+      ? owner
+      : createdBy?.isNotEmpty == true
+          ? createdBy!
+          : 'Unknown owner';
+
+  String get accessLabel =>
+      accessUsers.isNotEmpty ? accessUsers.join(', ') : ownerLabel;
+
   bool matches(String query, MachineFilter filter) {
     if (filter != MachineFilter.all && state != filter) return false;
     final haystack = [
@@ -61,6 +74,8 @@ class Machine {
       address,
       host,
       owner,
+      createdBy ?? '',
+      ...accessUsers,
       organization,
       system,
       status
@@ -80,6 +95,19 @@ class Machine {
         throw const FormatException('Invalid machine');
       if (row['deleted_at'] != null && row['delete_after'] == null) continue;
       String field(String key) => row[key]?.toString().trim() ?? '';
+      final rawAccessUsers = row['access_users'];
+      if (rawAccessUsers != null && rawAccessUsers is! List) {
+        throw const FormatException('Invalid VM access users');
+      }
+      final userRows = rawAccessUsers as List? ?? const [];
+      if (userRows.any((user) => user is! String)) {
+        throw const FormatException('Invalid VM access users');
+      }
+      final accessUsers = userRows
+          .cast<String>()
+          .map((user) => user.trim())
+          .where((user) => user.isNotEmpty)
+          .toList(growable: false);
       final id = field('name');
       if (id.isEmpty) throw const FormatException('Missing machine name');
       final validId = RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$').hasMatch(id);
@@ -99,6 +127,8 @@ class Machine {
           field('device_eth0_ipv4_address'),
           field('primary_host'),
           field('owner'),
+          field('created_by'),
+          accessUsers,
           field('organization_name'),
           field('limits_cpu'),
           field('limits_memory'),

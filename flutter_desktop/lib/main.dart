@@ -32,6 +32,7 @@ import 'chat/chat_vm.dart';
 import 'chat/chat_store.dart';
 import 'chat/chat_data.dart';
 import 'inventory/vm_inventory.dart';
+import 'inventory/infrastructure_pane.dart';
 import 'inventory/vm_services.dart';
 import 'mail/mail_pane.dart';
 import 'releases/updates.dart';
@@ -327,6 +328,7 @@ class _DesktopShellState extends State<DesktopShell> {
   int hostRequest = 0;
   String? vmTargetID;
   int vmTargetRequest = 0;
+  bool vmInventoryMode = false;
   // Swift's Sidebar starts with every secondary group collapsed, then reveals
   // the selected route's group. Keep that same initial navigation density.
   final collapsed = <String>{
@@ -460,7 +462,7 @@ class _DesktopShellState extends State<DesktopShell> {
   void openVMFromChat(String id) {
     vmTargetID = id;
     vmTargetRequest++;
-    select(Destination.infra);
+    select(Destination.infra, showVmInventory: true);
   }
 
   DesktopSession? session;
@@ -474,8 +476,9 @@ class _DesktopShellState extends State<DesktopShell> {
           (session!.organization.isNotEmpty &&
               session!.organization != 'personal')) &&
       (page != Destination.logs || session?.organization == logsOrganization);
-  void select(Destination next) => setState(() {
+  void select(Destination next, {bool showVmInventory = false}) => setState(() {
         if (!available(next)) return;
+        vmInventoryMode = next == Destination.infra && showVmInventory;
         // A public deep link can arrive while the app is still showing the
         // standalone sign-in card. Move into the shared public shell before
         // selecting it so albums, file previews, Help, and status all retain
@@ -825,7 +828,14 @@ class _DesktopShellState extends State<DesktopShell> {
                             s != session ||
                             !available(Destination.infra)) return;
                         hostRequest++;
-                        select(Destination.infra);
+                        select(Destination.infra, showVmInventory: true);
+                      },
+                      openVMs: () {
+                        Navigator.pop(dialogContext);
+                        if (s == null ||
+                            s != session ||
+                            !available(Destination.infra)) return;
+                        select(Destination.infra, showVmInventory: true);
                       },
                       openLogs: (feed) {
                         Navigator.pop(dialogContext);
@@ -1312,36 +1322,60 @@ class _DesktopShellState extends State<DesktopShell> {
                                             session: s!),
                                         Destination.cases => MonitoringCases(
                                             key: ValueKey(scope), session: s!),
-                                        Destination.infra => VmInventory(
-                                            initialScrollOffset:
-                                                widget.visualReviewRoute ==
+                                        Destination.infra =>
+                                          (_visualReviewBuild &&
+                                                      const {
+                                                        'vm-inventory',
                                                         'vm-inventory-scrolled'
-                                                    ? 5 * 90.0
-                                                    : 0,
-                                            hostRequest: hostRequest,
-                                            targetID: vmTargetID,
-                                            targetRequest: vmTargetRequest,
-                                            key: ValueKey(scope),
-                                            changes:
-                                                ChatVmActions.of(s!).revision,
-                                            load: () => s.getJson('vms'),
-                                            authorizeCreation:
-                                                s.authorizeVmCreation,
-                                            userId: s.userId,
-                                            organization: s.organization,
-                                            get: s.getJson,
-                                            post: s.postJson,
-                                            put: s.putJson,
-                                            hostConsole: s.openHostConsole,
-                                            updates: (host) => s.getJson(
-                                                'system/updates',
-                                                query: {'host': host}),
-                                            console: ConsoleTransport(
-                                                s.openVmConsole,
-                                                s.vmConsoleTicket),
-                                            services: ServiceControls(
-                                                s.postJson, s.deleteJson),
-                                            remove: s.deleteWithBody),
+                                                      }.contains(widget
+                                                          .visualReviewRoute) ||
+                                                  vmInventoryMode)
+                                              ? VmInventory(
+                                                  initialScrollOffset: widget
+                                                              .visualReviewRoute ==
+                                                          'vm-inventory-scrolled'
+                                                      ? 5 * 90.0
+                                                      : 0,
+                                                  hostRequest: hostRequest,
+                                                  targetID: vmTargetID,
+                                                  targetRequest:
+                                                      vmTargetRequest,
+                                                  key: ValueKey(scope),
+                                                  changes: ChatVmActions.of(s!)
+                                                      .revision,
+                                                  load: () => s.getJson('vms'),
+                                                  authorizeCreation:
+                                                      s.authorizeVmCreation,
+                                                  userId: s.userId,
+                                                  organization: s.organization,
+                                                  get: s.getJson,
+                                                  post: s.postJson,
+                                                  put: s.putJson,
+                                                  hostConsole:
+                                                      s.openHostConsole,
+                                                  updates: (host) => s.getJson(
+                                                      'system/updates',
+                                                      query: {'host': host}),
+                                                  console: ConsoleTransport(
+                                                      s.openVmConsole,
+                                                      s.vmConsoleTicket),
+                                                  services: ServiceControls(
+                                                      s.postJson, s.deleteJson),
+                                                  remove: s.deleteWithBody,
+                                                )
+                                              : InfrastructurePane(
+                                                  key: ValueKey(scope),
+                                                  read: s!.getJson,
+                                                  post: s.postJson,
+                                                  put: s.putJson,
+                                                  services: ServiceControls(
+                                                      s.postJson, s.deleteJson),
+                                                  console: ConsoleTransport(
+                                                      s.openVmConsole,
+                                                      s.vmConsoleTicket),
+                                                  hostConsole:
+                                                      s.openHostConsole,
+                                                ),
                                       })
                         ]))
                   ]))

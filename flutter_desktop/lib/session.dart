@@ -731,6 +731,38 @@ class DesktopSession {
         'permissions': const {'canEdit': false, 'editableFields': []},
       };
     }
+    if (path == 'host-overview') {
+      return {
+        'hosts': [
+          {
+            'id': 'inspur',
+            'name': 'Inspur',
+            'address': 'inspur.example.invalid',
+            'username': 'visual-review',
+            'status': 'online',
+            'hostname': 'review-host-01',
+            'operatingSystem': 'Ubuntu 24.04 LTS',
+          },
+          {
+            'id': 'ovh',
+            'name': 'OVH',
+            'address': 'ovh.example.invalid',
+            'username': 'visual-review',
+            'status': 'offline',
+            'hostname': 'review-host-02',
+            'operatingSystem': 'Ubuntu 24.04 LTS',
+          },
+        ],
+        'users': [
+          {
+            'id': 'visual-review-user',
+            'name': 'Visual Review',
+            'username': 'review',
+            'keyCount': 2,
+          }
+        ],
+      };
+    }
     if (path == 'vms') {
       return [
         for (var i = 0; i < _visualReviewVmNames.length; i++)
@@ -743,6 +775,7 @@ class DesktopSession {
             'organization_name': 'Hanasand',
             'limits_cpu': i == 8 ? '2' : '1',
             'limits_memory': i == 3 ? '8 GiB' : '1 GiB',
+            'access_users': ['eirikhanasand'],
             'config_image_os': i == 8 ? 'PureDarwin' : 'Ubuntu',
             'config_image_version': i == 8 ? '24.04' : '24.04 LTS',
             'device_eth0_ipv4_address': i == 8 ? '192.0.2.122' : 'Not reported',

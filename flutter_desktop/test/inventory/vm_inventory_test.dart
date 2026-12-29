@@ -24,6 +24,27 @@ void main() {
     expect(rows.first.matches('id1', MachineFilter.stopped), isFalse);
     expect(() => Machine.parse({'error': 'Forbidden'}), throwsFormatException);
   });
+  test('preserves Swift dashboard owner and access-user fields', () {
+    final machine = Machine.parse([
+      {
+        'name': 'bakery',
+        'created_by': 'creator',
+        'access_users': ['eirik', 'luna'],
+      }
+    ]).single;
+    expect(machine.ownerLabel, 'creator');
+    expect(machine.accessLabel, 'eirik, luna');
+    expect(machine.matches('luna', MachineFilter.all), isTrue);
+    expect(
+      () => Machine.parse([
+        {
+          'name': 'bad',
+          'access_users': [3]
+        }
+      ]),
+      throwsFormatException,
+    );
+  });
   testWidgets('Search, status and workspace isolation', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
