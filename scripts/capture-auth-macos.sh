@@ -718,7 +718,7 @@ launch_app() {
   # its real PID through System Events; keep the Swift reference on direct exec.
   if [[ "${app_bin}" == *.app/Contents/MacOS/* ]]; then
     local bundle="${app_bin%%.app/Contents/MacOS/*}.app" bundle_id="" app_pid=""
-    local scroll_log_path=""
+    local scroll_log_path="${HANASAND_WHEEL_LOG:-}"
     if [[ -n "${review_route}" ]]; then
       # LaunchServices can reuse a prior review-only instance despite `-n`.
       # Stop only processes running this exact binary with an explicit review
@@ -734,10 +734,6 @@ launch_app() {
         done
       done < <(ps -axo pid=,command= | awk -v path="${app_bin}" \
         'index($0, path) && index($0, "--hanasand-review-route=") { print $1 }')
-    fi
-    if [[ "${review_route}" == "sidebar-wheel" || "${review_route}" == "sidebar-help-wheel" || "${review_route}" == "history-wheel" || "${review_route}" == "top-help" || "${review_route}" == "gallery-wheel" || "${review_route}" == "vm-inventory-scrolled" ]]; then
-      scroll_log_path="${out}/${review_route}-scroll-timings.log"
-      : >"${scroll_log_path}"
     fi
     # LaunchServices does not reliably forward `open --env` values to the
     # application process. The Flutter review build also accepts this path as
@@ -979,7 +975,13 @@ capture_native_wheel_state() {
   local x="" y="" before="${out}/${state}-before.png" after="${out}/${state}.png"
   local warm="${out}/${state}-warm.png" changed="" warm_changed=""
   : >"${log}"
-  launch_app "${app_bin}" "${log}" "--hanasand-review-route=${route}" || return 1
+  # The wheel state can differ from its launch route (e.g. VM inventory).
+  # Use one path for both the app and the check, including new wheel states.
+  local timing_log="${out}/${route}-scroll-timings.log"
+  if [[ "${owner}" == "Flutter macOS" ]]; then
+    : >"${timing_log}"
+  fi
+  HANASAND_WHEEL_LOG="${timing_log}" launch_app "${app_bin}" "${log}" "--hanasand-review-route=${route}" || return 1
   pid="${CAPTURE_PID}"
   if [[ "${owner}" == "Flutter macOS" ]]; then
     "${ACTIVATE_HELPER}" "${pid}" >/dev/null 2>&1
@@ -1046,7 +1048,7 @@ capture_native_wheel_state() {
   printf 'NATIVE_WARM_WHEEL_SCROLL_PASS surface=%s platform=%s direction=reverse changed_pixels=%s\n' \
     "${state}" "${owner}" "${warm_changed}"
   if [[ "${owner}" == "Flutter macOS" ]]; then
-    local timing="" timing_log="${out}/${route}-scroll-timings.log"
+    local timing=""
     timing="$(grep 'VISUAL_SCROLL_FRAME_TIMINGS ' "${timing_log}" | tail -n 1 || true)"
     [[ -n "${timing}" ]] || {
       echo "Scroll timing probe did not record frames for ${state} (${timing_log})" >&2
@@ -1108,7 +1110,7 @@ if [[ "${HANASAND_SCROLL_ONLY:-0}" == "1" ]]; then
       app_out="${OUT_DIR}/flutter-macos"
     fi
     capture_native_wheel_state "${app_bin}" "${owner}" "${app_out}" content-wheel top-help Help
-    capture_native_wheel_state "${app_bin}" "${owner}" sidebar-wheel sidebar-wheel Infrastructure
+    capture_native_wheel_state "${app_bin}" "${owner}" "${app_out}" sidebar-wheel sidebar-wheel Infrastructure
   done
   exit 0
 fi

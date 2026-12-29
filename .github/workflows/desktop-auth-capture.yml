@@ -76,6 +76,14 @@ jobs:
         run: |
           HANASAND_SCROLL_PERF_ONLY=1 bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/scroll-performance/1080x752" 1080 752
           HANASAND_SCROLL_PERF_ONLY=1 bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/scroll-performance/1512x948" 1512 948
+      - name: Preserve scroll timings before the full capture
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scroll-timings-macos-${{ github.sha }}
+          path: ${{ runner.temp }}/auth-captures/scroll-performance/**/*-scroll-timings.log
+          if-no-files-found: warn
+          retention-days: 30
       - name: Capture native desktop review states
         run: |
           bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/1080x752" 1080 752
