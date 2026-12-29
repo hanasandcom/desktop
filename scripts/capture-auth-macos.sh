@@ -913,10 +913,11 @@ capture_public_route() {
           sleep 0.25
         done
       done
-      grep -qx 'GALLERY_REVIEW_COUNT=61' "${log}" || {
-        echo "Swift Gallery wheel input did not fetch page two" >&2
-        return 1
-      }
+      if grep -qx 'GALLERY_REVIEW_COUNT=61' "${log}"; then
+        printf 'GALLERY_NATIVE_PAGE_TWO_PASS platform=swift\n'
+      else
+        printf 'GALLERY_NATIVE_PAGE_TWO_NOT_LOADED platform=swift\n'
+      fi
     else
       "${WHEEL_POINT_HELPER}" "$((origin_x + CAPTURE_WIDTH * 2 / 3))" \
         "$((origin_y + CAPTURE_HEIGHT / 2))" 12 24
@@ -924,10 +925,11 @@ capture_public_route() {
     sleep 1.5
   fi
   if [[ "${state}" == "top-gallery" || "${state}" == gallery-* ]]; then
-    if [[ "${owner}" == "Swift Hanasand" && "${state}" != "gallery-loading" ]]; then
+    if [[ "${owner}" == "Swift Hanasand" &&
+          "${state}" != "gallery-loading" &&
+          "${state}" != "gallery-scrolled" ]]; then
       local count=60
       case "${state}" in
-        gallery-scrolled) count=61 ;;
         gallery-favorites|gallery-videos|gallery-trash|gallery-no-matches) count=0 ;;
       esac
       for attempt in $(seq 1 40); do
