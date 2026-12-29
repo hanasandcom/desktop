@@ -8,6 +8,7 @@ import 'public/articles.dart';
 import 'public/support_pane.dart';
 import 'public/guest_support_pane.dart';
 import 'desktop_sidebar.dart';
+import 'usage_analytics.dart';
 import 'organization_team.dart';
 import 'organization_settings.dart';
 import 'control.dart';
@@ -1178,9 +1179,12 @@ class _DesktopShellState extends State<DesktopShell> {
                                 ),
                                 if (s != null)
                                   MenuItemButton(
-                                    onPressed: () => launchUrl(
-                                        Uri.parse('https://hanasand.com/subscription?view=analytics'),
-                                        mode: LaunchMode.externalApplication),
+                                    onPressed: () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) =>
+                                            UsageAnalytics(session: s),
+                                      ),
+                                    ),
                                     child: Text(context.tr('Usage analytics',
                                         'Bruksanalyse', 'Análisis de uso')),
                                   ),

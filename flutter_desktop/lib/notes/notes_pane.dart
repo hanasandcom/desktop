@@ -238,6 +238,22 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
               icon: const DesktopIcon(Icons.history, size: 16),
               onSelected: (n) => _select(n),
               itemBuilder: (_) => [
+                    PopupMenuItem<Note>(
+                      enabled: false,
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(context.tr('Note analytics', 'Notatanalyse',
+                                'Análisis de notas')),
+                            Text(
+                                '${context.tr("Notes", "Notater", "Notas")} · ${remote.length}'),
+                            Text(_wordCount()),
+                            if (current.updated.isNotEmpty)
+                              Text(
+                                  '${context.tr("Updated", "Oppdatert", "Actualizado")} · ${MaterialLocalizations.of(context).formatMediumDate(DateTime.parse(current.updated).toLocal())}'),
+                          ]),
+                    ),
+                    const PopupMenuDivider(),
                     for (final n in _recent())
                       PopupMenuItem(
                           value: n,
@@ -326,12 +342,16 @@ class _NotesPaneState extends State<_WorkspaceNotes> {
     ]);
   }
 
-  Widget _editor(bool narrow) {
-    final dirty = drafts.containsKey(current.id);
+  String _wordCount() {
     final count = RegExp(r'\S+').allMatches(body.text).length;
-    final words = count == 1
+    return count == 1
         ? context.tr('1 word', '1 ord', '1 palabra')
         : context.tr('$count words', '$count ord', '$count palabras');
+  }
+
+  Widget _editor(bool narrow) {
+    final dirty = drafts.containsKey(current.id);
+    final words = _wordCount();
     final canSave = !busy &&
         dirty &&
         (title.text.trim().isNotEmpty || body.text.trim().isNotEmpty);

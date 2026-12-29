@@ -57,6 +57,34 @@ void main() {
       home: Scaffold(
           body:
               TickerMode(enabled: visible, child: LogPane(session: session))));
+  testWidgets('log analytics refreshes while open and stops on dismissal',
+      (t) async {
+    await t.pumpWidget(view());
+    await t.pumpAndSettle();
+    session.page = {
+      'current': {
+        'pps': 245,
+        'eps': 13,
+        'historical_eps': 2,
+        'npps': 0.8,
+        'remaining': 54
+      },
+      'history': [
+        for (int i = 0; i < 288; i++)
+          {'sampled_at': 'sample-$i', 'pps': i, 'eps': 5, 'npps': 0.2}
+      ]
+    };
+    await t.tap(find.byTooltip('Log analytics'));
+    await t.pumpAndSettle();
+    expect(find.text('245'), findsOneWidget);
+    final before = session.requests.length;
+    await t.pump(const Duration(seconds: 6));
+    expect(session.requests.length, before + 1);
+    await t.tap(find.byType(CloseButton));
+    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 6));
+    expect(session.requests.length, before + 1);
+  });
   testWidgets('invalid log pages offer retry instead of reporting no events',
       (t) async {
     session.page = {

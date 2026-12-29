@@ -1,3 +1,4 @@
+import 'activity_bars.dart';
 import 'desktop_icon.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -265,6 +266,15 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
                                 'Søk i logger', 'Buscar registros')))),
                     const SizedBox(width: 8),
                     IconButton(
+                        tooltip: context.tr('Log analytics', 'Logganalyse',
+                            'Análisis de registros'),
+                        onPressed: () => showDialog<void>(
+                            context: context,
+                            builder: (_) => _LogMetrics(widget.session)),
+                        style: style.button,
+                        icon: DesktopIcon(Icons.bar_chart,
+                            size: 17, color: style.muted)),
+                    IconButton(
                         tooltip: MaterialLocalizations.of(context)
                             .refreshIndicatorSemanticLabel,
                         onPressed: busy ? null : () => load(),
@@ -401,5 +411,103 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
                                       ]))));
                     })))
     ]);
+  }
+}
+
+class _LogMetrics extends StatefulWidget {
+  const _LogMetrics(this.session);
+  final DesktopSession session;
+  @override
+  State<_LogMetrics> createState() => _LogMetricsState();
+}
+
+class _LogMetricsState extends State<_LogMetrics> {
+  Timer? timer;
+  Map? metrics;
+  bool failed = false;
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    try {
+      final result = await widget.session.getJson('logs/metrics');
+      if (!mounted) return;
+      if (result is! Map ||
+          result['current'] is! Map ||
+          result['history'] is! List) throw const FormatException();
+      setState(() {
+        metrics = result;
+        failed = false;
+      });
+      timer = Timer(const Duration(seconds: 5), load);
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          failed = true;
+          metrics = null;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = metrics?['current'] as Map?;
+    final points =
+        (metrics?['history'] as List? ?? []).whereType<Map>().toList();
+    final fields = {
+      'pps': 'PPS',
+      'eps': 'EPS',
+      'historical_eps': 'Historical EPS',
+      'npps': 'NPPS',
+      'remaining': context.tr('Remaining', 'Gjenstår', 'Pendientes')
+    };
+    return AlertDialog(
+        scrollable: true,
+        title: Row(children: [
+          Expanded(
+              child: Text(context.tr(
+                  'Log analytics', 'Logganalyse', 'Análisis de registros'))),
+          const CloseButton()
+        ]),
+        content: SizedBox(
+            width: 480,
+            child: failed
+                ? TextButton(
+                    onPressed: () {
+                      setState(() => failed = false);
+                      load();
+                    },
+                    child: Text(context.tr(
+                        'Metrics unavailable. Retry',
+                        'Utilgjengelig. Prøv igjen',
+                        'No disponible. Reintentar')))
+                : current == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : Column(mainAxisSize: MainAxisSize.min, children: [
+                        for (final field in fields.entries) ...[
+                          Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Row(children: [
+                                Expanded(child: Text(field.value)),
+                                Text('${current[field.key] ?? "—"}')
+                              ])),
+                          if (points.isNotEmpty &&
+                              const ['eps', 'pps', 'npps']
+                                  .contains(field.key) &&
+                              points.every((p) => p[field.key] is num))
+                            ActivityBars(
+                                [for (final p in points) '${p["sampled_at"]}'],
+                                [for (final p in points) p[field.key] as num]),
+                        ]
+                      ])));
   }
 }

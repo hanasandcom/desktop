@@ -131,6 +131,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Recent notes'));
     await t.pumpAndSettle();
+    expect(find.text('Note analytics'), findsOneWidget);
+    expect(find.textContaining('Notes · '), findsOneWidget);
     await t.tap(find.text('Release checklist').last);
     await t.pumpAndSettle();
     expect(find.text('6 words'), findsOneWidget);
