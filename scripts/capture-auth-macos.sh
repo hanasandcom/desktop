@@ -1111,13 +1111,17 @@ done
 for owner in swift flutter-macos; do
   app_bin="${SWIFT_BIN}"
   app_out="${OUT_DIR}/swift"
+  owner_name="Swift Hanasand"
   if [[ "${owner}" == "flutter-macos" ]]; then
     app_bin="${FLUTTER_APP}/Contents/MacOS/hanasand_desktop"
     app_out="${OUT_DIR}/flutter-macos"
+    owner_name="Flutter macOS"
   fi
-  capture_native_wheel_state "${app_bin}" \
-    "$( [[ "${owner}" == "swift" ]] && printf 'Swift Hanasand' || printf 'Flutter macOS' )" \
+  capture_native_wheel_state "${app_bin}" "${owner_name}" \
     "${app_out}" vm-inventory-scrolled vm-inventory aaSylh
+  capture_native_wheel_state "${app_bin}" "${owner_name}" \
+    "${app_out}" chat-vm-targets-scrolled chat-vm-targets \
+    'which vms do I have access to?'
 done
 
 for app in swift flutter-macos; do
