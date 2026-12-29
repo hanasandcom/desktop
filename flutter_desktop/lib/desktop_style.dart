@@ -85,3 +85,35 @@ Widget desktopGroup(BuildContext context, String title, Widget body) {
             body
           ])));
 }
+
+// 158-NativeEmptyState.swift
+Widget desktopEmptyState(BuildContext context, String title, String message) {
+  final theme = DesktopTheme.of(context);
+  return desktopGroup(
+      context,
+      title,
+      Row(children: [
+        Container(
+            width: 38,
+            height: 38,
+            decoration: ShapeDecoration(
+                color: theme.accentSoft,
+                shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(14))),
+            child: Center(
+                child: DesktopIcon(Icons.inbox_outlined,
+                    style: SymbolStyle.emptyState,
+                    size: 16,
+                    color: theme.accent))),
+        const SizedBox(width: 12),
+        Expanded(
+            child: Text(message,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: theme.textSecondary,
+                    letterSpacing: 0)))
+      ]));
+}

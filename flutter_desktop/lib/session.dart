@@ -654,7 +654,11 @@ class DesktopSession {
     if (path == 'cases/monitoring') return const {'items': []};
     if (path == 'notes') return const [];
     if (path == 'albums') return const [];
+    if (path == 'files/trash') return const [];
     if (path == 'files/user/$userId') {
+      if (query['media'] == 'videos' ||
+          query['favorites'] == 'true' ||
+          (query['search'] ?? '').isNotEmpty) return const [];
       final offset = int.tryParse(query['offset'] ?? '0');
       final limit = int.tryParse(query['limit'] ?? '60');
       if (offset == null || offset < 0 || limit != 60 || offset > 60) {

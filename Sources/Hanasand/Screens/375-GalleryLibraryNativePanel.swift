@@ -75,8 +75,19 @@ private struct GalleryLibraryJumpControls: View {
 struct GalleryLibraryNativePanel: View {
     @EnvironmentObject private var model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
+#if DEBUG
+    private static var reviewCollection: String {
+        let prefix = "--hanasand-review-route=gallery-"
+        guard let route = CommandLine.arguments.first(where: { $0.hasPrefix(prefix) }) else { return "all" }
+        let name = String(route.dropFirst(prefix.count))
+        return ["recent", "images", "favorites", "videos", "trash"].contains(name) ? name : "all"
+    }
+    @State private var search = CommandLine.arguments.contains("--hanasand-review-route=gallery-no-matches") ? "fjord" : ""
+    @State private var collection = GalleryLibraryNativePanel.reviewCollection
+#else
     @State private var search = ""
     @State private var collection = "all"
+#endif
     @State private var selectedMonth = ""
     @State private var albumTimeline: [GalleryAlbumMonth] = []
     @State private var albums: [GalleryAlbum] = []
@@ -798,7 +809,11 @@ struct GalleryLibraryNativePanel: View {
             let page: GalleryLibraryPage
             if model.isVisualFixture {
 #if DEBUG
-                page = Self.reviewPage(offset: requestedOffset)
+                if favoritesOnly || videosOnly || trashOnly || !search.isEmpty {
+                    page = GalleryLibraryPage(items: [], nextOffset: 0, hasMore: false)
+                } else {
+                    page = Self.reviewPage(offset: requestedOffset)
+                }
 #else
                 return
 #endif

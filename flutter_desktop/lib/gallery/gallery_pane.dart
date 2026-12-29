@@ -27,9 +27,11 @@ class GalleryPane extends StatelessWidget {
       {super.key,
       required this.session,
       this.preferences,
+      this.reviewRoute,
       this.reviewScrollToOlder = false});
   final DesktopSession session;
   final SharedPreferences? preferences;
+  final String? reviewRoute;
   final bool reviewScrollToOlder;
 
   @override
@@ -37,6 +39,7 @@ class GalleryPane extends StatelessWidget {
       key: ObjectKey(session),
       session: session,
       preferences: preferences,
+      reviewRoute: reviewRoute,
       reviewScrollToOlder: reviewScrollToOlder);
 }
 
@@ -45,9 +48,11 @@ class _LibraryView extends StatefulWidget {
       {super.key,
       required this.session,
       required this.preferences,
+      required this.reviewRoute,
       required this.reviewScrollToOlder});
   final DesktopSession session;
   final SharedPreferences? preferences;
+  final String? reviewRoute;
   final bool reviewScrollToOlder;
 
   @override
@@ -108,6 +113,16 @@ class _LibraryViewState extends State<_LibraryView> {
   @override
   void initState() {
     super.initState();
+    if (widget.reviewRoute != null && widget.session.isVisualReview) {
+      _favorites = widget.reviewRoute == 'gallery-favorites';
+      _videos = widget.reviewRoute == 'gallery-videos';
+      _images = widget.reviewRoute == 'gallery-images';
+      _recent = widget.reviewRoute == 'gallery-recent';
+      _trash = widget.reviewRoute == 'gallery-trash';
+      if (widget.reviewRoute == 'gallery-no-matches') {
+        _input.text = _search = 'fjord';
+      }
+    }
     _scroll.addListener(_checkOlder);
   }
 
@@ -333,7 +348,7 @@ class _LibraryViewState extends State<_LibraryView> {
               : _videos
                   ? _tr('Videos', 'Videoer', 'Vídeos')
                   : _recent
-                      ? _tr('Recent', 'Nylig', 'Recientes')
+                      ? _tr('Recent', 'Nylige', 'Recientes')
                       : _images
                           ? _tr('Images', 'Bilder', 'Imágenes')
                           : _tr('Library', 'Bibliotek', 'Biblioteca'));
@@ -406,7 +421,7 @@ class _LibraryViewState extends State<_LibraryView> {
                       _album == null,
                   () => _open());
             case 2:
-              return entry(_tr('Recent', 'Nylig', 'Recientes'), Icons.schedule,
+              return entry(_tr('Recent', 'Nylige', 'Recientes'), Icons.schedule,
                   _recent, () => _open(recent: true));
             case 3:
               return section(_tr('Collections', 'Samlinger', 'Colecciones'));
@@ -436,7 +451,8 @@ class _LibraryViewState extends State<_LibraryView> {
             }, create: true);
           if (i > 9 + _albums.length)
             return entry(
-                _tr('Retry albums', 'Last album på nytt', 'Reintentar álbumes'),
+                _tr('Retry albums', 'Last inn album på nytt',
+                    'Volver a cargar álbumes'),
                 Icons.refresh,
                 false,
                 _loadAlbums);
@@ -477,7 +493,7 @@ class _LibraryViewState extends State<_LibraryView> {
               value: -1,
               child: Text(_tr('All photos', 'Alle bilder', 'Todas las fotos'))),
           PopupMenuItem(
-              value: -6, child: Text(_tr('Recent', 'Nylig', 'Recientes'))),
+              value: -6, child: Text(_tr('Recent', 'Nylige', 'Recientes'))),
           PopupMenuItem(
               value: -7, child: Text(_tr('Images', 'Bilder', 'Imágenes'))),
           PopupMenuItem(
@@ -490,8 +506,8 @@ class _LibraryViewState extends State<_LibraryView> {
           if (_albumError)
             PopupMenuItem(
                 value: -4,
-                child: Text(_tr('Retry albums', 'Last album på nytt',
-                    'Reintentar álbumes'))),
+                child: Text(_tr('Retry albums', 'Last inn album på nytt',
+                    'Volver a cargar álbumes'))),
           if (_albums.isNotEmpty) const PopupMenuDivider(),
           for (final album in _albums)
             PopupMenuItem(value: album, child: Text(album.name)),
@@ -627,7 +643,9 @@ class _LibraryViewState extends State<_LibraryView> {
             if (showLabels) ...[
               const SizedBox(width: 10),
               action(
-                  _fetching ? _tr('Loading…', 'Laster…', 'Cargando…') : refresh,
+                  _fetching
+                      ? _tr('Loading…', 'Laster …', 'Cargando…')
+                      : refresh,
                   Icons.refresh,
                   canReload ? reload : null),
             ],
@@ -647,25 +665,48 @@ class _LibraryViewState extends State<_LibraryView> {
       if (_failed) return _retry();
       if (!_initialized || _fetching)
         return const Center(child: CircularProgressIndicator.adaptive());
-      if (_trash)
-        return Center(
-            child: Text(_search.isEmpty
-                ? _tr('Trash is empty', 'Papirkurven er tom',
-                    'La papelera está vacía')
-                : _tr('No matching files', 'Ingen filer funnet',
-                    'No se encontraron archivos')));
-      return Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-        DesktopIcon(Icons.photo_outlined,
-            size: 32, color: DesktopTheme.of(context).textTertiary),
-        const SizedBox(height: 10),
-        Text(_videos
-            ? _tr('No videos', 'Ingen videoer', 'Sin vídeos')
-            : _search.isEmpty && !_favorites && _month.isEmpty
-                ? _tr('No photos', 'Ingen bilder', 'Sin fotos')
-                : _tr('No matching photos', 'Ingen bilder funnet',
-                    'No hay fotos coincidentes'))
-      ]));
+      final title = switch (true) {
+        _ when _album != null => _tr('No photos in this album',
+            'Ingen bilder i dette albumet', 'No hay fotos en este álbum'),
+        _ when _favorites => _tr('No favorites yet', 'Ingen favoritter ennå',
+            'Aún no hay favoritos'),
+        _ when _videos =>
+          _tr('No videos yet', 'Ingen videoer ennå', 'Aún no hay vídeos'),
+        _ when _images =>
+          _tr('No images yet', 'Ingen bilder ennå', 'Aún no hay imágenes'),
+        _ when _trash =>
+          _tr('Trash is empty', 'Papirkurven er tom', 'La papelera está vacía'),
+        _ when _search.isEmpty =>
+          _tr('No photos yet', 'Ingen bilder ennå', 'Aún no hay fotos'),
+        _ => _tr('No matching photos', 'Ingen bildetreff',
+            'No hay fotos coincidentes'),
+      };
+      final message = switch (true) {
+        _ when _album != null => _tr(
+            'This album has no photos matching your search.',
+            'Ingen bilder i albumet samsvarer med søket.',
+            'Ninguna foto del álbum coincide con tu búsqueda.'),
+        _ when _favorites => _tr(
+            'Mark files as favorites to find them here.',
+            'Merk filer som favoritter for å finne dem her.',
+            'Marca archivos como favoritos para encontrarlos aquí.'),
+        _ when _trash => _tr(
+            'Deleted files will appear here until they expire.',
+            'Slettede filer vises her til de utløper.',
+            'Los archivos eliminados aparecerán aquí hasta que caduquen.'),
+        _ when _search.isEmpty => _tr(
+            'Upload photos to start your private library.',
+            'Last opp bilder for å starte det private biblioteket.',
+            'Sube fotos para empezar tu biblioteca privada.'),
+        _ => _tr(
+            'Try another search or choose a different collection.',
+            'Prøv et annet søk eller velg en annen samling.',
+            'Prueba otra búsqueda o elige otra colección.'),
+      };
+      return SingleChildScrollView(
+          reverse: true,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 33),
+          child: desktopEmptyState(context, title, message));
     }
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: (_) {
@@ -762,7 +803,7 @@ class _LibraryViewState extends State<_LibraryView> {
             child: Text(
               group.key == null
                   ? _tr('Recently added', 'Nylig lagt til',
-                      'Añadidas recientemente')
+                      'Añadidos recientemente')
                   : MaterialLocalizations.of(context)
                       .formatMonthYear(group.key!),
               style: TextStyle(

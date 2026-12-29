@@ -15,6 +15,7 @@ enum SymbolStyle {
   resultTargetControl('16m'),
   expand('14r'),
   mailEmpty('title2'),
+  emptyState('16black'),
   editorFile('11b'),
   editorClose('9b'),
   usage('10s'),
@@ -196,7 +197,7 @@ class DesktopIcon extends StatelessWidget {
   static Set<String> get requests => {
         ...symbols.values,
         '14r:sidebar.left',
-        'title2:tray',
+        'title2:tray', '16black:tray',
         '13b:terminal', '13b:exclamationmark.triangle',
         '13s:desktopcomputer', '13s:server.rack',
         '16m:terminal', '16m:server.rack', '16m:play', '16m:stop',

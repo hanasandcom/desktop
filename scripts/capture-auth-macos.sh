@@ -620,10 +620,13 @@ capture_public_route() {
   launch_app "${app_bin}" "${log}" "$@" || return 1
   local pid="${CAPTURE_PID}"
   wait_for_visible_text "${pid}" "${expected}"
-  if [[ "${state}" == "top-gallery" || "${state}" == "gallery-scrolled" ]]; then
+  if [[ "${state}" == "top-gallery" || "${state}" == gallery-* ]]; then
     if [[ "${owner}" == "Swift Hanasand" ]]; then
       local count=60
-      if [[ "${state}" == "gallery-scrolled" ]]; then count=61; fi
+      case "${state}" in
+        gallery-scrolled) count=61 ;;
+        gallery-favorites|gallery-videos|gallery-trash|gallery-no-matches) count=0 ;;
+      esac
       for attempt in $(seq 1 40); do
         if grep -qx "GALLERY_REVIEW_COUNT=${count}" "${log}"; then break; fi
         sleep 0.25
@@ -713,6 +716,7 @@ capture_three_states "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter m
 for item in \
   'top-chat|Chat' 'top-mail|Mail' 'top-shared-album|Album' \
   'top-file-preview|File preview' 'top-gallery|Images' 'gallery-scrolled|Images' \
+  'gallery-recent|Recent' 'gallery-images|Images' 'gallery-favorites|No favorites yet' 'gallery-videos|No videos yet' 'gallery-trash|Trash is empty' 'gallery-no-matches|No matching photos' \
   'top-infra|Infrastructure' 'top-workspace|Workspace' \
   'top-updates|Updates' 'top-control|Control' 'top-explore|Explore' \
   'top-team|Team' 'top-org-settings|Organization Settings' \
@@ -797,7 +801,7 @@ cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": ${CAPTURE_WIDTH}, "height": ${CAPTURE_HEIGHT}},
-  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "gallery-scrolled", "top-infra", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-settings", "shared-album", "file-preview", "help", "service-status", "sidebar-wheel", "content-wheel", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
+  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "gallery-scrolled", "gallery-recent", "gallery-images", "gallery-favorites", "gallery-videos", "gallery-trash", "gallery-no-matches", "top-infra", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-settings", "shared-album", "file-preview", "help", "service-status", "sidebar-wheel", "content-wheel", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
   "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen."${SWIFT_SIDEBAR_NOT_APPLICABLE}}},
   "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "sidebar-wheel": "The Flutter visual fixture expands every sidebar category to force overflow before wheel input; Swift uses the real collapsed sidebar and is marked not applicable if its content fits.", "content-wheel": "Native wheel events over the long Help page; pixel changes are checked in page content.", "gallery-scrolled": "Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
   "images": [

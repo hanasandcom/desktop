@@ -67,6 +67,35 @@ void main() {
         Destination.status);
   });
 
+  testWidgets(
+      'Gallery fixture routes open real collections and distinct empty states',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1080, 752));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    for (final entry in const {
+      'gallery-favorites': 'No favorites yet',
+      'gallery-videos': 'No videos yet',
+      'gallery-trash': 'Trash is empty',
+      'gallery-no-matches': 'No matching photos',
+      'gallery-recent': 'Recent',
+      'gallery-images': 'Images',
+    }.entries) {
+      await tester.pumpWidget(DesktopApp(preferences,
+          key: ValueKey(entry.key), visualReviewRoute: entry.key));
+      await tester.pumpAndSettle();
+      final matches = find.text(entry.value);
+      if (entry.key == 'gallery-recent' || entry.key == 'gallery-images') {
+        expect(matches.evaluate().length, greaterThanOrEqualTo(2));
+        expect(find.text('No photos yet'), findsNothing);
+      } else {
+        expect(matches, findsOneWidget, reason: entry.key);
+      }
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('every top-level review route renders in the shared shell',
       (tester) async {
     tester.view.devicePixelRatio = 1;

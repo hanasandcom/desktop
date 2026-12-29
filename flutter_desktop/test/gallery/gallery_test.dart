@@ -331,11 +331,11 @@ void main() {
     old.complete([_photo(1)]);
     await tester.pumpAndSettle();
     expect(first.files, isEmpty);
-    expect(find.text('Ingen bilder'), findsOneWidget);
+    expect(find.text('Ingen bilder ennå'), findsOneWidget);
     expect(find.byType(GalleryImage), findsNothing);
     await tester.pumpWidget(_app(other, lang: 'es'));
     await tester.pumpAndSettle();
-    expect(find.text('Sin fotos'), findsOneWidget);
+    expect(find.text('Aún no hay fotos'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'nieve');
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
