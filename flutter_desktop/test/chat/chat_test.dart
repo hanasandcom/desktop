@@ -192,13 +192,17 @@ Future<_Session> signIn(WidgetTester t, double width,
 }
 
 void main() {
-  testWidgets('AI composer text matches the Swift 15 point control',
-      (tester) async {
+  testWidgets('AI composer text matches the Swift CommandDock', (tester) async {
     final session = _Session();
     await _connect(tester, session);
     final field = tester.widget<TextField>(find.byType(TextField).last);
-    expect(field.style?.fontSize, 15);
-    expect(field.decoration?.hintStyle?.fontSize, 15);
+    expect(field.style?.fontSize, 14);
+    expect(field.style?.fontWeight, FontWeight.w500);
+    expect(field.minLines, 2);
+    expect(field.maxLines, 5);
+    expect(tester.getTopLeft(find.byTooltip('Send')).dy,
+        greaterThan(tester.getBottomLeft(find.byType(TextField).last).dy));
+    expect(field.decoration?.hintStyle?.fontSize, 14);
     await tester.pumpWidget(const SizedBox());
   });
 

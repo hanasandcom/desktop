@@ -207,9 +207,11 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                     'Read only', 'Skrivebeskyttet', 'Solo lectura'))
               else
                 Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: ChatComposer(
-                        store: store, autofocus: widget.autofocus)),
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: ChatComposer(
+                            store: store, autofocus: widget.autofocus))),
             ],
           ]);
         });
@@ -385,8 +387,8 @@ class ChatComposer extends StatelessWidget {
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             shape: const CircleBorder(),
             backgroundColor: theme.text,
-            disabledBackgroundColor:
-                theme.textSoft.withValues(alpha: theme.textSoft.a * .45),
+            disabledBackgroundColor: theme.textTertiary
+                .withValues(alpha: theme.textTertiary.a * .45),
             foregroundColor: theme.commandPanel,
             disabledForegroundColor: theme.commandPanel)
         .copyWith(iconColor: WidgetStatePropertyAll(theme.commandPanel));
@@ -407,11 +409,13 @@ class ChatComposer extends StatelessWidget {
                             'Preguntar a Hanasand AI')
                         : store.canQueue
                             ? context.copy(
-                                'Queue a follow-up',
-                                'Legg et oppfølgingsspørsmål i kø',
-                                'Añadir una pregunta a la cola')
+                                'Schedule a follow-up while Hanasand AI keeps working...',
+                                'Legg en oppfølging i kø mens Hanasand AI jobber ...',
+                                'Programa un mensaje mientras Hanasand AI sigue trabajando...')
                             : context.copy(
-                                'Ask AI', 'Spør KI', 'Preguntar a la IA');
+                                'Ask Hanasand AI to build, inspect, debug, scaffold, or ship something...',
+                                'Be Hanasand AI om å bygge, undersøke, feilsøke, opprette eller publisere noe ...',
+                                'Pide a Hanasand AI que cree, revise, depure, prepare o publique algo...');
     return ValueListenableBuilder(
         valueListenable: store.draft,
         builder: (context, draft, _) {
@@ -492,71 +496,102 @@ class ChatComposer extends StatelessWidget {
                                         size: 15))),
                           ]))
                   ])),
-            TextField(
-                controller: store.draft,
-                autofocus: autofocus,
-                minLines: 1,
-                maxLines: 6,
-                maxLength: 16384,
-                style: const TextStyle(fontSize: 15),
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) {
-                  if (canSend) store.send();
-                },
-                decoration: InputDecoration(
-                  counterText: '',
-                  hintText: hint,
-                  hintStyle: const TextStyle(fontSize: 15),
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                  prefixIcon: store.preparingImages
-                      ? const Center(
-                          widthFactor: 1,
-                          child: SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2)))
-                      : IconButton(
-                          tooltip: context.copy('Attach images',
-                              'Legg ved bilder', 'Adjuntar imágenes'),
-                          icon: const DesktopIcon(
-                              Icons.add_photo_alternate_outlined,
-                              style: SymbolStyle.upload,
-                              size: 18),
-                          onPressed: store.busy || store.uploads.length >= 25
-                              ? null
-                              : store.pickImages),
-                  suffixIcon: Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 10,
-                          children: [
-                            if (store.pending != null)
-                              IconButton(
-                                  style: action(),
-                                  tooltip:
-                                      context.copy('Stop', 'Stopp', 'Detener'),
-                                  icon: DesktopIcon(Icons.pause_rounded,
-                                      color: theme.commandPanel,
-                                      style: SymbolStyle.command,
-                                      size: 18),
-                                  onPressed: store.stop),
-                            IconButton(
-                                style: action(),
-                                tooltip: store.canQueue
-                                    ? context.copy('Queue follow-up',
-                                        'Legg i kø', 'Añadir a la cola')
-                                    : context.copy('Send', 'Send', 'Enviar'),
-                                icon: DesktopIcon(
-                                    store.canQueue
-                                        ? Icons.subdirectory_arrow_right
-                                        : Icons.arrow_upward,
-                                    color: theme.commandPanel,
-                                    style: SymbolStyle.command,
-                                    size: 18),
-                                onPressed: canSend ? store.send : null)
-                          ])),
-                ))
+            Container(
+                padding: const EdgeInsets.fromLTRB(18, 26, 18, 22),
+                decoration: ShapeDecoration(
+                    color: theme.commandPanel,
+                    shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(store.queue.isEmpty ? 22 : 0),
+                            bottom: const Radius.circular(22)))),
+                child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 12,
+                    children: [
+                      TextField(
+                          controller: store.draft,
+                          autofocus: autofocus,
+                          minLines: 2,
+                          maxLines: 5,
+                          maxLength: 16384,
+                          style: TextStyle(
+                              fontSize: 14,
+                              height: 17 / 14,
+                              letterSpacing: 0,
+                              fontWeight: FontWeight.w500,
+                              color: theme.text),
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: (_) {
+                            if (canSend) store.send();
+                          },
+                          decoration: InputDecoration(
+                              counterText: '',
+                              hintText: hint,
+                              hintStyle: TextStyle(
+                                  fontSize: 14,
+                                  height: 17 / 14,
+                                  letterSpacing: 0,
+                                  fontWeight: FontWeight.w500,
+                                  color: theme.textTertiary),
+                              hintMaxLines: 2,
+                              isCollapsed: true,
+                              filled: false,
+                              contentPadding: EdgeInsets.zero,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none)),
+                      Row(spacing: 10, children: [
+                        store.preparingImages
+                            ? const Center(
+                                widthFactor: 1,
+                                child: SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2)))
+                            : IconButton(
+                                style: IconButton.styleFrom(
+                                    fixedSize: const Size.square(32),
+                                    minimumSize: const Size.square(32),
+                                    padding: EdgeInsets.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    foregroundColor: theme.textSecondary),
+                                tooltip: context.copy('Attach images',
+                                    'Legg ved bilder', 'Adjuntar imágenes'),
+                                icon: const DesktopIcon(
+                                    Icons.add_photo_alternate_outlined,
+                                    style: SymbolStyle.upload,
+                                    size: 17),
+                                onPressed:
+                                    store.busy || store.uploads.length >= 25
+                                        ? null
+                                        : store.pickImages),
+                        const Spacer(),
+                        if (store.pending != null)
+                          IconButton(
+                              style: action(),
+                              tooltip: context.copy('Stop', 'Stopp', 'Detener'),
+                              icon: DesktopIcon(Icons.pause_rounded,
+                                  color: theme.commandPanel,
+                                  style: SymbolStyle.command,
+                                  size: 16),
+                              onPressed: store.stop),
+                        IconButton(
+                            style: action(),
+                            tooltip: store.canQueue
+                                ? context.copy('Queue follow-up', 'Legg i kø',
+                                    'Añadir a la cola')
+                                : context.copy('Send', 'Send', 'Enviar'),
+                            icon: DesktopIcon(
+                                store.canQueue
+                                    ? Icons.subdirectory_arrow_right
+                                    : Icons.arrow_upward,
+                                color: theme.commandPanel,
+                                style: SymbolStyle.command,
+                                size: 16),
+                            onPressed: canSend ? store.send : null)
+                      ]),
+                    ]))
           ]);
         });
   }
