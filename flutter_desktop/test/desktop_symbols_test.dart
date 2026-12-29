@@ -32,6 +32,11 @@ void main() {
       }
     }
     expect(DesktopIcon.requests.length, lessThanOrEqualTo(280));
+    expect(DesktopIcon.symbols[Icons.arrow_upward_rounded], 'arrow.up');
+    expect(DesktopIcon.symbols[Icons.arrow_downward], 'arrow.down');
+    expect(DesktopIcon.symbols[Icons.arrow_upward], 'paperplane.fill');
+    expect(
+        DesktopIcon.requests, containsAll(['17m:arrow.up', '17m:arrow.down']));
     expect(DesktopIcon.requests, contains('13s:desktopcomputer'));
     expect(DesktopIcon.requests, contains('13s:server.rack'));
     for (final symbol in ['terminal', 'server.rack', 'play', 'stop']) {

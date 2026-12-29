@@ -61,6 +61,7 @@ class _LibraryView extends StatefulWidget {
 
 class _LibraryViewState extends State<_LibraryView> {
   late final _library = GalleryLibrary(widget.session);
+  final _jumps = ValueNotifier((oldest: false, newest: false));
   final _scroll = ScrollController(keepScrollOffset: false);
   final _input = TextEditingController();
   final _photos = <GalleryPhoto>[];
@@ -149,15 +150,24 @@ class _LibraryViewState extends State<_LibraryView> {
     _debounce?.cancel();
     _input.dispose();
     _scroll.dispose();
+    _jumps.dispose();
     _library.dispose();
     super.dispose();
   }
 
   void _checkOlder() {
-    if (!_active || _failed || !_hasMore || _fetching || !_scroll.hasClients)
-      return;
+    if (!_active || !_scroll.hasClients) return;
     final position = _scroll.position;
-    if (position.hasContentDimensions && position.extentAfter < 300) _load();
+    if (!position.hasContentDimensions) return;
+    // Swift 375, GalleryLibraryScrollTracker. This list starts at the newest end.
+    final distance = position.extentBefore;
+    _jumps.value = (
+      oldest: position.extentAfter > 1 && distance >= 2200,
+      newest: distance >= 1100,
+    );
+    if (!_failed && _hasMore && !_fetching && position.extentAfter < 300) {
+      _load();
+    }
   }
 
   Future<void> _loadAlbums() async {
@@ -669,6 +679,48 @@ class _LibraryViewState extends State<_LibraryView> {
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 33),
       child: desktopEmptyState(context, title, message));
 
+  void _jumpToEnd(bool oldest) {
+    if (!_scroll.hasClients) return;
+    final target = oldest
+        ? _scroll.position.maxScrollExtent
+        : _scroll.position.minScrollExtent;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(target);
+    } else {
+      _scroll.animateTo(target,
+          duration: const Duration(milliseconds: 250), curve: Curves.easeInOut);
+    }
+  }
+
+  Widget _jumpButton(bool oldest) {
+    final theme = DesktopTheme.of(context);
+    final label = oldest
+        ? _tr('Go to oldest photos', 'Gå til de eldste bildene',
+            'Ir a las fotos más antiguas')
+        : _tr('Go to newest photos', 'Gå til de nyeste bildene',
+            'Ir a las fotos más recientes');
+    return IconButton(
+      tooltip: label,
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(42),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+        shape: const CircleBorder(),
+        side: BorderSide(color: theme.divider),
+        backgroundColor:
+            theme.cardRaised.withValues(alpha: theme.cardRaised.a * .96),
+        foregroundColor: theme.text,
+      ),
+      onPressed: () => _jumpToEnd(oldest),
+      icon: DesktopIcon(
+          oldest ? Icons.arrow_upward_rounded : Icons.arrow_downward,
+          size: 17,
+          style: SymbolStyle.galleryJump,
+          color: theme.text),
+    );
+  }
+
   Widget _grid() {
     if (_photos.isEmpty) {
       if (_failed) return _retry();
@@ -729,31 +781,47 @@ class _LibraryViewState extends State<_LibraryView> {
         });
         return false;
       },
-      child: LayoutBuilder(builder: (context, bounds) {
-        // Swift 375-GalleryLibraryNativePanel uses adaptive 190pt columns.
-        final columns = ((bounds.maxWidth - 36 + 12) / 202).floor();
-        return CustomScrollView(
-          controller: _scroll,
-          reverse: true,
-          slivers: [
-            if (_trash)
-              SliverPadding(
-                padding: const EdgeInsets.all(8),
-                sliver: SliverList.builder(
-                  itemCount: _photos.length,
-                  itemBuilder: (_, i) => _trashRow(_photos[i]),
-                ),
-              )
-            else
-              _monthRows(columns < 1 ? 1 : columns),
-            if (_failed)
-              SliverToBoxAdapter(child: _retry())
-            else if (_fetching)
-              const SliverToBoxAdapter(
-                  child: LinearProgressIndicator(minHeight: 2)),
-          ],
-        );
-      }),
+      child: Stack(fit: StackFit.expand, children: [
+        LayoutBuilder(builder: (context, bounds) {
+          // Swift 375-GalleryLibraryNativePanel uses adaptive 190pt columns.
+          final columns = ((bounds.maxWidth - 36 + 12) / 202).floor();
+          return CustomScrollView(
+            controller: _scroll,
+            reverse: true,
+            slivers: [
+              if (_trash)
+                SliverPadding(
+                  padding: const EdgeInsets.all(8),
+                  sliver: SliverList.builder(
+                    itemCount: _photos.length,
+                    itemBuilder: (_, i) => _trashRow(_photos[i]),
+                  ),
+                )
+              else
+                _monthRows(columns < 1 ? 1 : columns),
+              if (_failed)
+                SliverToBoxAdapter(child: _retry())
+              else if (_fetching)
+                const SliverToBoxAdapter(
+                    child: LinearProgressIndicator(minHeight: 2)),
+            ],
+          );
+        }),
+        Positioned(
+            right: 16,
+            bottom: 16,
+            child: ValueListenableBuilder(
+              valueListenable: _jumps,
+              builder: (_, buttons, __) =>
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                if (buttons.oldest) ...[
+                  _jumpButton(true),
+                  const SizedBox(height: 8)
+                ],
+                if (buttons.newest) _jumpButton(false),
+              ]),
+            )),
+      ]),
     );
   }
 

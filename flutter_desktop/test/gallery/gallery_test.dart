@@ -262,6 +262,81 @@ void main() {
     expect(session.files.last, 'files/photo-60');
   });
 
+  testWidgets(
+      'Swift Gallery jumps use reversed distances and independent controls',
+      (tester) async {
+    final session = _Session((_) async => List.generate(55, _photo));
+    await tester.pumpWidget(_app(session));
+    await tester.pumpAndSettle();
+    final view = find.byType(CustomScrollView);
+    final controller = tester.widget<CustomScrollView>(view).controller!;
+    final oldest = find.byTooltip('Go to oldest photos');
+    final newest = find.byTooltip('Go to newest photos');
+    controller.jumpTo(1099);
+    await tester.pumpAndSettle();
+    expect(newest, findsNothing);
+    controller.jumpTo(1100);
+    await tester.pumpAndSettle();
+    expect(newest, findsOneWidget);
+    expect(oldest, findsNothing);
+    controller.jumpTo(2200);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(oldest), const Size.square(42));
+    final bounds = tester.getRect(view);
+    final down = tester.getRect(newest);
+    expect(bounds.right - down.right, 16);
+    expect(bounds.bottom - down.bottom, 16);
+    expect(down.top - tester.getRect(oldest).bottom, 8);
+    await tester.tap(oldest);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 125));
+    expect(controller.offset, greaterThan(2200));
+    await tester.pumpAndSettle();
+    expect(controller.position.extentAfter, lessThanOrEqualTo(1));
+    expect(oldest, findsNothing);
+    await tester.tap(newest);
+    await tester.pumpAndSettle();
+    expect(controller.offset, 0);
+    expect(newest, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reduced motion jumps across month headers without animation',
+      (tester) async {
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(
+        tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final session = _Session((_) async => [
+          for (var i = 0; i < 55; i++)
+            {
+              ..._photo(i),
+              'uploaded_at': DateTime.utc(2026, 11, 30)
+                  .subtract(Duration(days: 3 * i))
+                  .toIso8601String()
+            }
+        ]);
+    await tester.pumpWidget(_app(session));
+    await tester.pumpAndSettle();
+    final controller = tester
+        .widget<CustomScrollView>(find.byType(CustomScrollView))
+        .controller!;
+    controller.jumpTo(2350);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Go to oldest photos'));
+    expect(controller.position.isScrollingNotifier.value, isFalse);
+    await tester.pumpAndSettle();
+    expect(controller.position.extentAfter, lessThanOrEqualTo(1));
+    Finder tile(String id) => find.byWidgetPredicate(
+        (widget) => widget is GalleryImage && widget.photo?.id == id);
+    final viewport = tester.getRect(find.byType(CustomScrollView));
+    expect(viewport.contains(tester.getCenter(tile('photo-54'))), isTrue);
+    await tester.tap(find.byTooltip('Go to newest photos'));
+    expect(controller.offset, 0);
+    await tester.pumpAndSettle();
+    expect(viewport.contains(tester.getCenter(tile('photo-0'))), isTrue);
+  });
+
   testWidgets('scrolling upward loads older pages without duplicates',
       (tester) async {
     final session = _Session((offset) async =>

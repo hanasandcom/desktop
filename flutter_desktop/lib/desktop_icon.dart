@@ -24,6 +24,7 @@ enum SymbolStyle {
   tab('14m'),
   disclosure('10m'),
   upload('17m'),
+  galleryJump('17m'),
   command('12m'),
   queue('12s');
 
@@ -95,6 +96,7 @@ class DesktopIcon extends StatelessWidget {
     Icons.archive_outlined: 'archivebox',
     Icons.arrow_back: 'arrow.left',
     Icons.arrow_downward: 'arrow.down',
+    Icons.arrow_upward_rounded: 'arrow.up',
     Icons.arrow_forward: 'arrow.right',
     Icons.arrow_outward: 'arrow.up.right',
     Icons.arrow_upward: 'paperplane.fill',
@@ -261,6 +263,8 @@ class DesktopIcon extends StatelessWidget {
         '10m:chevron.right',
         '10m:chevron.down',
         '17m:photo.badge.plus',
+        '17m:arrow.up',
+        '17m:arrow.down',
         for (final symbol in [
           'paperplane.fill',
           'arrow.turn.down.right',
@@ -284,9 +288,15 @@ class DesktopIcon extends StatelessWidget {
       return;
     }
     try {
-      final data = await const MethodChannel('com.hanasand.desktop/symbols')
-          .invokeMapMethod<String, Uint8List>('render', requests.toList());
-      if (data != null) _images.addAll(data);
+      // The native renderer accepts at most 256 names per call.
+      const channel = MethodChannel('com.hanasand.desktop/symbols');
+      final names = requests.toList();
+      for (var start = 0; start < names.length; start += 256) {
+        final batch = names.skip(start).take(256).toList();
+        final data =
+            await channel.invokeMapMethod<String, Uint8List>('render', batch);
+        if (data != null) _images.addAll(data);
+      }
       final missing = requests.difference(_images.keys.toSet());
       if (missing.isNotEmpty)
         debugPrint(
