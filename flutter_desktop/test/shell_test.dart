@@ -1,3 +1,4 @@
+import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:hanasand_desktop/documents/documents_pane.dart';
 import 'dart:async';
@@ -115,6 +116,94 @@ void main() {
     expect(find.text('Conversation 1'), findsNothing);
     expect(find.text('New chat'), findsWidgets);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'plain sidebar rows keep keyboard activation without hover animation',
+      (tester) async {
+    int taps = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SidebarAction(
+      onTap: () => taps++,
+      selected: true,
+      child: const SizedBox(width: 180, height: 30, child: Text('Images')),
+    ))));
+    final row = find.text('Images');
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(400, 300));
+    addTearDown(mouse.removePointer);
+    await tester.pumpAndSettle();
+    await mouse.moveTo(tester.getCenter(row));
+    await tester.pump();
+    expect(tester.binding.transientCallbackCount, 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(taps, 2);
+    await tester.tap(row);
+    expect(taps, 3);
+  });
+
+  testWidgets('empty sidebar search clears back to the expanded navigation',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1080, 752));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+        DesktopApp(preferences, visualReviewRoute: 'sidebar-wheel'));
+    await tester.pumpAndSettle();
+    final field = find
+        .descendant(
+            of: find.byType(DesktopSidebar), matching: find.byType(TextField))
+        .first;
+    await tester.enterText(field, 'zzzz_no_such_tool_42');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching tools'), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear search').first);
+    await tester.pumpAndSettle();
+    expect(find.text('No matching tools'), findsNothing);
+    expect(find.byKey(const ValueKey('sidebar-group-tools')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'sidebar review states filter destinations and keep the Help control scrollable',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1512, 948));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    for (final name in [
+      'sidebar-search-empty',
+      'sidebar-search-mail',
+      'sidebar-help-wheel'
+    ]) {
+      await tester.pumpWidget(DesktopApp(preferences,
+          key: ValueKey(name), visualReviewRoute: name));
+      await tester.pumpAndSettle();
+      final sidebar = find.byType(DesktopSidebar).first;
+      Finder inside(Finder child) =>
+          find.descendant(of: sidebar, matching: child);
+      if (name == 'sidebar-help-wheel') {
+        expect(find.byType(HelpPane), findsOneWidget);
+        final scroll = tester.state<ScrollableState>(inside(
+                find.byWidgetPredicate((w) =>
+                    w is Scrollable && w.axisDirection == AxisDirection.down))
+            .first);
+        expect(scroll.position.maxScrollExtent, greaterThan(0));
+      } else {
+        expect(inside(find.byTooltip('Clear search')), findsOneWidget);
+        expect(
+            inside(find.text(
+                name == 'sidebar-search-mail' ? 'Mail' : 'No matching tools')),
+            findsOneWidget);
+        expect(inside(find.text('Images')), findsNothing);
+      }
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('every top-level review route renders in the shared shell',

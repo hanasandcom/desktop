@@ -179,6 +179,9 @@ guard let source = CGEventSource(stateID: .combinedSessionState),
     fputs("could not create mouse events\n", stderr)
     exit(1)
 }
+CGEvent(mouseEventSource: source, mouseType: .mouseMoved,
+        mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
+Thread.sleep(forTimeInterval: 0.12)
 down.post(tap: .cghidEventTap)
 Thread.sleep(forTimeInterval: 0.08)
 up.post(tap: .cghidEventTap)
@@ -219,8 +222,8 @@ cat >"${OUT_DIR}/read-screen-text.swift" <<'SWIFT'
 import Foundation
 import Vision
 
-guard CommandLine.arguments.count == 2 else {
-    fputs("usage: read-screen-text <image>\n", stderr)
+guard [2, 5].contains(CommandLine.arguments.count) else {
+    fputs("usage: read-screen-text <image> [link width height]\n", stderr)
     exit(2)
 }
 let url = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -229,6 +232,19 @@ request.recognitionLevel = .accurate
 request.usesLanguageCorrection = false
 do {
     try VNImageRequestHandler(url: url).perform([request])
+    if CommandLine.arguments.count == 5 {
+        let target = CommandLine.arguments[2].lowercased()
+        guard let width = Double(CommandLine.arguments[3]),
+              let height = Double(CommandLine.arguments[4]) else { exit(2) }
+        let observations = request.results ?? []
+        let labels = observations.compactMap { $0.topCandidates(1).first?.string.lowercased() }
+        // Only operate on the initial sign-in page, never a newly opened form.
+        guard labels.contains("sign in"), labels.contains("password") else { exit(1) }
+        let matches = observations.filter { $0.topCandidates(1).first?.string.lowercased() == target }
+        guard matches.count == 1, let box = matches.first?.boundingBox else { exit(1) }
+        print(Int((Double(box.midX) * width).rounded()), Int(((1 - Double(box.midY)) * height).rounded()))
+        exit(0)
+    }
     let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
     print(lines.joined(separator: " "))
 } catch {
@@ -291,7 +307,9 @@ on run argv
   set expectedText to item 2 of argv
   tell application "System Events"
     set targetProcess to first application process whose unix id is targetPID
-    repeat 35 times
+    -- A full accessibility tree walk can take seconds. Use the existing
+    -- rendered-text check promptly when the label is missing.
+    repeat 3 times
       if exists window 1 of targetProcess then
         try
           set candidates to entire contents of window 1 of targetProcess
@@ -393,6 +411,10 @@ activate_auth_button() {
     echo "Could not read the live Mac window origin for ${owner}" >&2
     return 1
   }
+  local link_image="${OUT_DIR}/auth-link-${pid}.png" measured=""
+  # Give the freshly created window a chance to accept clicks. Use Vision
+  # only if the first activation leaves the sign-in controls visible.
+  sleep 0.35
   echo "Clicking ${owner} ${name} at window bounds ${origin_x},${origin_y} and local point ${x},${y}"
   "${CLICK_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))"
   # Flutter renders the local empty-credential notice, but its macOS semantics
@@ -401,6 +423,19 @@ activate_auth_button() {
   if [[ "${owner}:${name}" == "Flutter macOS:Sign in" ]]; then
     sleep 0.5
     return 0
+  fi
+  if [[ "${name}" != "Sign in" ]]; then
+    sleep 0.9
+    if wait_for_visible_text "${pid}" "${expected}"; then return 0; fi
+    capture_state "${owner}" "${pid}" "${link_image}"
+    if measured="$("${OCR_HELPER}" "${link_image}" "${name}" "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}")"; then
+      read -r x y <<<"${measured}"
+      origin="$(window_origin "${pid}")"
+      read -r origin_x origin_y <<<"${origin}"
+      echo "Sign-in link still visible; retrying ${name} at ${x},${y}"
+      "${CLICK_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))"
+    fi
+    rm -f "${link_image}"
   fi
   wait_for_visible_text "${pid}" "${expected}"
 }
@@ -490,7 +525,7 @@ launch_app() {
   if [[ "${app_bin}" == *.app/Contents/MacOS/* ]]; then
     local bundle="${app_bin%%.app/Contents/MacOS/*}.app" bundle_id="" app_pid=""
     local scroll_log_path=""
-    if [[ "${review_route}" == "sidebar-wheel" || "${review_route}" == "history-wheel" || "${review_route}" == "top-help" ]]; then
+    if [[ "${review_route}" == "sidebar-wheel" || "${review_route}" == "sidebar-help-wheel" || "${review_route}" == "history-wheel" || "${review_route}" == "top-help" ]]; then
       scroll_log_path="${out}/${review_route}-scroll-timings.log"
       : >"${scroll_log_path}"
     fi
@@ -662,7 +697,7 @@ capture_native_wheel_state() {
     echo "Could not read live Mac window origin for wheel state ${state}" >&2
     return 1
   }
-  if [[ "${state}" == "sidebar-wheel" || "${state}" == "history-wheel" ]]; then
+  if [[ "${state}" == "sidebar-wheel" || "${state}" == "sidebar-help-wheel" || "${state}" == "history-wheel" ]]; then
     x=150
     y=420
   else
@@ -717,7 +752,7 @@ for item in \
   'top-chat|Chat' 'top-mail|Mail' 'top-shared-album|Album' \
   'top-file-preview|File preview' 'top-gallery|Images' 'gallery-scrolled|Images' \
   'gallery-recent|Recent' 'gallery-images|Images' 'gallery-favorites|No favorites yet' 'gallery-videos|No videos yet' 'gallery-trash|Trash is empty' 'gallery-no-matches|No matching photos' 'gallery-loading|Loading files' \
-  'top-infra|Infrastructure' 'top-workspace|Workspace' \
+  'top-infra|Infrastructure' 'sidebar-search-empty|No matching tools' 'sidebar-search-mail|Mail' 'top-workspace|Workspace' \
   'top-updates|Updates' 'top-control|Control' 'top-explore|Explore' \
   'top-team|Team' 'top-org-settings|Organization Settings' \
   'top-repositories|Repositories' 'top-projects|IDE' \
@@ -774,6 +809,9 @@ for item in \
     "${OUT_DIR}/flutter-macos" "${state}" "${flutter_route}" "${expected}"
 done
 
+# Performance control only. Same expanded navigation over Help instead of VMs.
+capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos" sidebar-help-wheel sidebar-help-wheel Help
+
 for owner in swift flutter-macos; do
   before="${OUT_DIR}/${owner}/vm-inventory.png"
   after="${OUT_DIR}/${owner}/vm-inventory-scrolled.png"
@@ -802,7 +840,7 @@ cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": ${CAPTURE_WIDTH}, "height": ${CAPTURE_HEIGHT}},
-  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "gallery-scrolled", "gallery-recent", "gallery-images", "gallery-favorites", "gallery-videos", "gallery-trash", "gallery-no-matches", "gallery-loading", "top-infra", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-settings", "shared-album", "file-preview", "help", "service-status", "sidebar-wheel", "history-wheel-before", "history-wheel", "content-wheel", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
+  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "gallery-scrolled", "gallery-recent", "gallery-images", "gallery-favorites", "gallery-videos", "gallery-trash", "gallery-no-matches", "gallery-loading", "top-infra", "sidebar-search-empty", "sidebar-search-mail", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-settings", "shared-album", "file-preview", "help", "service-status", "sidebar-wheel", "history-wheel-before", "history-wheel", "content-wheel", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
   "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen."${SWIFT_SIDEBAR_NOT_APPLICABLE}}},
   "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "sidebar-wheel": "The Flutter visual fixture expands every sidebar category to force overflow before wheel input; Swift uses the real collapsed sidebar and is marked not applicable if its content fits.", "content-wheel": "Native wheel events over the long Help page; pixel changes are checked in page content.", "gallery-scrolled": "Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
   "images": [

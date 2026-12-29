@@ -86,6 +86,16 @@ struct Sidebar: View {
             SidebarAccount()
         }
         .background(theme.sidebar)
+#if DEBUG
+        .onAppear {
+            guard model.isVisualFixture else { return }
+            if CommandLine.arguments.contains("--hanasand-review-route=sidebar-search-empty") {
+                search = "zzyzx"
+            } else if CommandLine.arguments.contains("--hanasand-review-route=sidebar-search-mail") {
+                search = "mail"
+            }
+        }
+#endif
         .onChange(of: model.selectedSection, initial: true) { _, section in
             if section == .command {
                 showsChats = true

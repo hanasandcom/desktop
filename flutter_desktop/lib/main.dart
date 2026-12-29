@@ -380,12 +380,13 @@ class _DesktopShellState extends State<DesktopShell> {
       // Route captures use the in-memory visual session only. It cannot read
       // or write a real account, while session-backed destinations still open
       // their normal signed-in layout.
-      browsingPublicPages = const {
-        Destination.sharedAlbum,
-        Destination.cdnFile,
-        Destination.help,
-        Destination.status,
-      }.contains(reviewPage);
+      browsingPublicPages = widget.visualReviewRoute != 'sidebar-help-wheel' &&
+          const {
+            Destination.sharedAlbum,
+            Destination.cdnFile,
+            Destination.help,
+            Destination.status,
+          }.contains(reviewPage);
       if (browsingPublicPages) {
         session = null;
       } else {
@@ -405,7 +406,12 @@ class _DesktopShellState extends State<DesktopShell> {
     for (final group in _groups.entries) {
       if (group.value.contains(current)) collapsed.remove(group.key);
     }
-    if (_visualReviewBuild && widget.visualReviewRoute == 'sidebar-wheel') {
+    if (widget.visualReviewRoute == 'sidebar-search-empty')
+      sidebarQuery.text = 'zzyzx';
+    if (widget.visualReviewRoute == 'sidebar-search-mail')
+      sidebarQuery.text = 'mail';
+    if (const {'sidebar-wheel', 'sidebar-help-wheel'}
+        .contains(widget.visualReviewRoute)) {
       // The native wheel check must scroll real sidebar content at every
       // viewport size. Expanding the review fixture makes the list overflow;
       // ordinary launches retain the user's normal disclosure state.
@@ -603,43 +609,41 @@ class _DesktopShellState extends State<DesktopShell> {
               horizontal: expanded ? 16 : 8, vertical: 1.5),
           child: Tooltip(
               message: item.$2,
-              child: Material(
-                  color: selected ? style.sidebarSelected : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
-                  child: InkWell(
-                      onTap: () => select(page),
-                      child: SizedBox(
-                          height: 30,
-                          child: Row(
-                              mainAxisAlignment: expanded
-                                  ? MainAxisAlignment.start
-                                  : MainAxisAlignment.center,
-                              children: [
-                                if (expanded) const SizedBox(width: 10),
-                                DesktopIcon(item.$1,
-                                    style: selected
-                                        ? SymbolStyle.selected
-                                        : SymbolStyle.sidebar,
-                                    size: 18,
-                                    color: selected && !account
-                                        ? colors.primary
-                                        : style.textSecondary),
-                                if (expanded) ...[
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                      child: Text(item.$2,
-                                          style: TextStyle(
-                                              fontSize: 13,
-                                              letterSpacing: 0,
-                                              fontWeight: selected
-                                                  ? FontWeight.w600
-                                                  : FontWeight.w400,
-                                              color: selected
-                                                  ? style.text
-                                                  : style.textMuted),
-                                          overflow: TextOverflow.ellipsis)),
-                                ]
-                              ]))))));
+              child: SidebarAction(
+                  selected: selected,
+                  onTap: () => select(page),
+                  child: SizedBox(
+                      height: 30,
+                      child: Row(
+                          mainAxisAlignment: expanded
+                              ? MainAxisAlignment.start
+                              : MainAxisAlignment.center,
+                          children: [
+                            if (expanded) const SizedBox(width: 10),
+                            DesktopIcon(item.$1,
+                                style: selected
+                                    ? SymbolStyle.selected
+                                    : SymbolStyle.sidebar,
+                                size: 18,
+                                color: selected && !account
+                                    ? colors.primary
+                                    : style.textSecondary),
+                            if (expanded) ...[
+                              const SizedBox(width: 10),
+                              Expanded(
+                                  child: Text(item.$2,
+                                      style: TextStyle(
+                                          fontSize: 13,
+                                          letterSpacing: 0,
+                                          fontWeight: selected
+                                              ? FontWeight.w600
+                                              : FontWeight.w400,
+                                          color: selected
+                                              ? style.text
+                                              : style.textMuted),
+                                      overflow: TextOverflow.ellipsis)),
+                            ]
+                          ])))));
     }
 
     List<WidgetBuilder> navigationRows() {
@@ -654,7 +658,22 @@ class _DesktopShellState extends State<DesktopShell> {
       // Public destinations stay in the same category groups before and after
       // sign-in, matching SidebarCatalog. Search results remain flat so a
       // matching route is immediately reachable.
-      if (filter.isNotEmpty) {
+      if (expanded && filter.trim().isNotEmpty) {
+        if (items.isEmpty) {
+          return [
+            (context) => Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                  child: Text(
+                      context.tr(
+                          'No matching tools',
+                          'Ingen samsvarende verktøy',
+                          'No hay herramientas coincidentes'),
+                      style:
+                          TextStyle(fontSize: 13, color: style.textSecondary)),
+                )
+          ];
+        }
         return items.map(row).toList();
       }
       final groups = {
@@ -730,7 +749,7 @@ class _DesktopShellState extends State<DesktopShell> {
                         collapsed.contains(entry.key)
                             ? 'Expandir'
                             : 'Contraer'),
-                    child: InkWell(
+                    child: SidebarAction(
                         onTap: () => setState(() {
                               if (!collapsed.remove(entry.key))
                                 collapsed.add(entry.key);
@@ -973,12 +992,30 @@ class _DesktopShellState extends State<DesktopShell> {
                                                       fontSize: 12,
                                                       color: style.textSoft),
                                               prefixIcon: Center(
-                                                  child: DesktopIcon(
-                                                      Icons.search,
+                                                  child: DesktopIcon(Icons.search,
                                                       size: 15,
                                                       color: style.textSoft)),
                                               prefixIconConstraints:
-                                                  const BoxConstraints.tightFor(width: 26, height: 30),
+                                                  const BoxConstraints.tightFor(
+                                                      width: 26, height: 30),
+                                              suffixIcon: filter.isEmpty
+                                                  ? null
+                                                  : IconButton(
+                                                      tooltip: context.tr(
+                                                          'Clear search',
+                                                          'Tøm søk',
+                                                          'Borrar búsqueda'),
+                                                      padding: EdgeInsets.zero,
+                                                      icon: DesktopIcon(
+                                                          Icons.clear,
+                                                          size: 14,
+                                                          color: style
+                                                              .textSecondary),
+                                                      onPressed: () => setState(
+                                                          sidebarQuery.clear),
+                                                    ),
+                                              suffixIconConstraints:
+                                                  const BoxConstraints.tightFor(width: 30, height: 30),
                                               filled: true,
                                               fillColor: style.surface,
                                               enabledBorder: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: DesktopStyle.radius)))))),

@@ -70,6 +70,8 @@ struct Hanasand: App {
             "gallery-no-matches": .images,
             "gallery-loading": .images,
             "top-infra": .server,
+            "sidebar-search-empty": .server,
+            "sidebar-search-mail": .server,
             "top-workspace": .browser,
             "top-updates": .updates,
             "top-control": .control,

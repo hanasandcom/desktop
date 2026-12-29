@@ -147,3 +147,63 @@ class _DesktopSidebarState extends State<DesktopSidebar>
             ])));
   }
 }
+
+// Swift 118 uses plain buttons. Moving a list beneath a stationary pointer
+// should not start an ink animation or create physical layers for each row.
+class SidebarAction extends StatefulWidget {
+  const SidebarAction(
+      {super.key, required this.onTap, required this.child, this.selected});
+  final VoidCallback onTap;
+  final Widget child;
+  final bool? selected;
+
+  @override
+  State<SidebarAction> createState() => _SidebarActionState();
+}
+
+class _SidebarActionState extends State<SidebarAction> {
+  bool focused = false;
+  bool pressed = false;
+
+  void _press(bool next) {
+    if (pressed != next) setState(() => pressed = next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DesktopTheme.of(context);
+    return Semantics(
+      button: true,
+      selected: widget.selected,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowFocusHighlight: (value) => setState(() => focused = value),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+            widget.onTap();
+            return null;
+          }),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => _press(true),
+          onTapCancel: () => _press(false),
+          onTapUp: (_) => _press(false),
+          onTap: widget.onTap,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: pressed
+                  ? theme.accentSoft
+                  : widget.selected == true
+                      ? theme.sidebarSelected
+                      : null,
+              borderRadius: BorderRadius.circular(8),
+              border: focused ? Border.all(color: theme.accent) : null,
+            ),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
