@@ -241,6 +241,10 @@ class _LibraryViewState extends State<_LibraryView> {
       _initialized = true;
       _failed = false;
     });
+    if (widget.reviewRoute == 'gallery-loading' &&
+        widget.session.isVisualReview) {
+      return;
+    }
     try {
       final result = await _library.page(start, _search,
           favorites: _favorites,
@@ -660,11 +664,24 @@ class _LibraryViewState extends State<_LibraryView> {
         ));
   }
 
+  Widget _libraryMessage(String title, String message) => SingleChildScrollView(
+      reverse: true,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 33),
+      child: desktopEmptyState(context, title, message));
+
   Widget _grid() {
     if (_photos.isEmpty) {
       if (_failed) return _retry();
-      if (!_initialized || _fetching)
-        return const Center(child: CircularProgressIndicator.adaptive());
+      if (!_initialized || _fetching) {
+        return _libraryMessage(
+          _tr('Loading files', 'Laster inn filer', 'Cargando archivos'),
+          _tr(
+            'Searching the signed-in account’s private CDN library.',
+            'Søker i det private CDN-biblioteket til den innloggede kontoen.',
+            'Buscando en la biblioteca CDN privada de la cuenta activa.',
+          ),
+        );
+      }
       final title = switch (true) {
         _ when _album != null => _tr('No photos in this album',
             'Ingen bilder i dette albumet', 'No hay fotos en este álbum'),
@@ -703,10 +720,7 @@ class _LibraryViewState extends State<_LibraryView> {
             'Prøv et annet søk eller velg en annen samling.',
             'Prueba otra búsqueda o elige otra colección.'),
       };
-      return SingleChildScrollView(
-          reverse: true,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 33),
-          child: desktopEmptyState(context, title, message));
+      return _libraryMessage(title, message);
     }
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: (_) {

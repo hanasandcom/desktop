@@ -68,6 +68,7 @@ struct Hanasand: App {
             "gallery-videos": .images,
             "gallery-trash": .images,
             "gallery-no-matches": .images,
+            "gallery-loading": .images,
             "top-infra": .server,
             "top-workspace": .browser,
             "top-updates": .updates,

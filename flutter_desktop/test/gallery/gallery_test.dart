@@ -327,10 +327,16 @@ void main() {
     final other = _Session((_) async => [], userId: 'second');
     await tester.pumpWidget(_app(first));
     await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Loading files'), findsOneWidget);
+    expect(find.text('Searching the signed-in account’s private CDN library.'),
+        findsOneWidget);
+    expect(find.text('No photos yet'), findsNothing);
     await tester.pumpWidget(_app(other, lang: 'nb'));
     old.complete([_photo(1)]);
     await tester.pumpAndSettle();
     expect(first.files, isEmpty);
+    expect(find.text('Loading files'), findsNothing);
     expect(find.text('Ingen bilder ennå'), findsOneWidget);
     expect(find.byType(GalleryImage), findsNothing);
     await tester.pumpWidget(_app(other, lang: 'es'));

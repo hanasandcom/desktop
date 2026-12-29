@@ -79,6 +79,7 @@ void main() {
       'gallery-videos': 'No videos yet',
       'gallery-trash': 'Trash is empty',
       'gallery-no-matches': 'No matching photos',
+      'gallery-loading': 'Loading files',
       'gallery-recent': 'Recent',
       'gallery-images': 'Images',
     }.entries) {

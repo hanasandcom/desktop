@@ -799,6 +799,11 @@ struct GalleryLibraryNativePanel: View {
     @MainActor private func loadPage(offset requestedOffset: Int, reset: Bool, request: UUID) async {
         guard request == activeRequest else { return }
         if reset { loading = true } else { loadingMore = true }
+#if DEBUG
+        if model.isVisualFixture, CommandLine.arguments.contains("--hanasand-review-route=gallery-loading") {
+            return
+        }
+#endif
         defer {
             if request == activeRequest {
                 loading = false
