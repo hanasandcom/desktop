@@ -39,6 +39,39 @@ private final class GalleryLibraryScrollTracker: ObservableObject {
     }
 }
 
+private struct GalleryTimelineScrollView<Content: View>: View {
+    let onOffsetChange: (CGFloat) -> Void
+    private let content: Content
+
+    init(onOffsetChange: @escaping (CGFloat) -> Void,
+         @ViewBuilder content: () -> Content) {
+        self.onOffsetChange = onOffsetChange
+        self.content = content()
+    }
+
+    @ViewBuilder var body: some View {
+        if #available(macOS 15.0, *) {
+            ScrollView(.vertical) {
+                content
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                -geometry.contentOffset.y
+            } action: { _, offset in
+                onOffsetChange(offset)
+            }
+        } else {
+            ScrollView(.vertical) {
+                content
+                    .onGeometryChange(for: CGFloat.self) { geometry in
+                        geometry.frame(in: .scrollView).minY
+                    } action: { offset in
+                        onOffsetChange(offset)
+                    }
+            }
+        }
+    }
+}
+
 private struct GalleryLibraryJumpControls: View {
     @ObservedObject var tracker: GalleryLibraryScrollTracker
     @Environment(\.desktopTheme) private var theme
@@ -272,12 +305,7 @@ struct GalleryLibraryNativePanel: View {
                         }
                         ScrollViewReader { galleryProxy in
                           ZStack(alignment: .bottomTrailing) {
-                            ScrollView(.vertical) {
-                            Color.clear.frame(height: 0)
-                                .background(GeometryReader { geometry in
-                                    Color.clear.preference(key: GalleryScrollOffsetPreferenceKey.self,
-                                                           value: geometry.frame(in: .named("galleryScroll")).minY)
-                                })
+                            GalleryTimelineScrollView(onOffsetChange: timelineMoved) {
                             LazyVStack(alignment: .leading, spacing: 14) {
                                 Color.clear.frame(height: 1).id("gallery-oldest-anchor")
                                 if loadingMore {
@@ -325,7 +353,6 @@ struct GalleryLibraryNativePanel: View {
                             }
                             .defaultScrollAnchor(.bottom)
                             .id(files.isEmpty)
-                            .coordinateSpace(name: "galleryScroll")
                             .background(GeometryReader { geometry in
                                 Color.clear.preference(key: GalleryViewportHeightPreferenceKey.self, value: geometry.size.height)
                             })
@@ -345,12 +372,6 @@ struct GalleryLibraryNativePanel: View {
                             )
                           }
                           .frame(maxWidth: .infinity, maxHeight: .infinity)
-                          .onPreferenceChange(GalleryScrollOffsetPreferenceKey.self) { newOffset in
-                            let oldOffset = galleryScrollTracker.offset
-                            galleryScrollTracker.update(offset: newOffset, content: galleryContentHeight, viewport: galleryViewportHeight)
-                            guard oldOffset < 0, newOffset > oldOffset, newOffset >= -100 else { return }
-                            loadMore()
-                          }
                           .onPreferenceChange(GalleryContentHeightPreferenceKey.self) { height in
                             galleryContentHeight = height
                             galleryScrollTracker.update(offset: galleryScrollTracker.offset, content: galleryContentHeight, viewport: galleryViewportHeight)
@@ -358,15 +379,6 @@ struct GalleryLibraryNativePanel: View {
                           .onPreferenceChange(GalleryViewportHeightPreferenceKey.self) { height in
                             galleryViewportHeight = height
                             galleryScrollTracker.update(offset: galleryScrollTracker.offset, content: galleryContentHeight, viewport: galleryViewportHeight)
-                          }
-                          .task(id: files.count) {
-#if DEBUG
-                            guard model.isVisualFixture, !files.isEmpty,
-                                  CommandLine.arguments.contains("--hanasand-review-route=gallery-scrolled") else { return }
-                            try? await Task.sleep(for: .milliseconds(150))
-                            guard !Task.isCancelled else { return }
-                            galleryProxy.scrollTo("gallery-oldest-anchor", anchor: .top)
-#endif
                           }
                           .task(id: shouldAutoLoadMore ? offset : nil) {
                             guard shouldAutoLoadMore else { return }
@@ -866,6 +878,13 @@ struct GalleryLibraryNativePanel: View {
         }
     }
 
+    @MainActor private func timelineMoved(_ newOffset: CGFloat) {
+        let oldOffset = galleryScrollTracker.offset
+        galleryScrollTracker.update(offset: newOffset, content: galleryContentHeight, viewport: galleryViewportHeight)
+        guard oldOffset < 0, newOffset > oldOffset, newOffset >= -100 else { return }
+        loadMore()
+    }
+
     @MainActor private func loadMore() {
         guard hasMore, !loading, !loadingMore else { return }
         loadingMore = true
@@ -1091,10 +1110,7 @@ private struct GalleryLibraryPreviewIdentity: Equatable {
     let attempt: Int
 }
 
-private struct GalleryScrollOffsetPreferenceKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
+
 
 private struct GalleryContentHeightPreferenceKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
