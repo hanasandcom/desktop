@@ -58,7 +58,7 @@ class SharedDraft {
       _closed = false;
   Timer? _timer, _save;
   Future<void> _writes = Future.value();
-  bool _localFailure = false;
+  bool _localFailure = false, _flushOnPause = false;
   bool get dirty => _dirty;
   final _references = Expando<ChatJson>();
 
@@ -70,7 +70,14 @@ class SharedDraft {
   void pause() {
     _active = false;
     _timer?.cancel();
-    if (_dirty) unawaited(sync());
+    if (_save?.isActive == true) _persist();
+    if (_dirty) {
+      if (_busy) {
+        _flushOnPause = true;
+      } else {
+        unawaited(sync());
+      }
+    }
   }
 
   void close() {
@@ -101,7 +108,7 @@ class SharedDraft {
 
   void _schedule(int delay) {
     _timer?.cancel();
-    if (!_closed && (_active || _dirty && _conflict == null)) {
+    if (!_closed && _active) {
       _timer = Timer(Duration(milliseconds: delay), sync);
     }
   }
@@ -251,11 +258,13 @@ class SharedDraft {
         warn(_localFailure ? DraftWarning.local : DraftWarning.offline);
     } finally {
       _busy = false;
-      _schedule(!_active
-          ? 30000
-          : _dirty
-              ? 1500
-              : 3500);
+      final flush = _flushOnPause;
+      _flushOnPause = false;
+      if (flush && _dirty && _conflict == null) {
+        unawaited(sync());
+      } else {
+        _schedule(_dirty ? 1500 : 3500);
+      }
     }
   }
 }
