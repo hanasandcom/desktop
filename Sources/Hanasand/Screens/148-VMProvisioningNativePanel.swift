@@ -12,6 +12,7 @@ struct VMProvisioningNativePanel: View {
     @State private var usesCustomResources = false
     @State private var customCPU = "2"
     @State private var customMemoryGiB = "4"
+    @State private var customDiskGiB = "40"
     @State private var services: Set<String> = []
     @State private var packageText = ""
     @State private var minecraftType = "PAPER"
@@ -38,7 +39,7 @@ struct VMProvisioningNativePanel: View {
 
     private var selectedResources: NativeVMResources {
         usesCustomResources
-            ? NativeVMProvisioningPolicy.customAllocation(cpu: customCPU, memoryGiB: customMemoryGiB)
+            ? NativeVMProvisioningPolicy.customAllocation(cpu: customCPU, memoryGiB: customMemoryGiB, diskGiB: customDiskGiB)
             : resources
     }
 
@@ -107,20 +108,18 @@ struct VMProvisioningNativePanel: View {
             if usesCustomResources {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), alignment: .leading)], alignment: .leading, spacing: 8) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("vCPU · 1–10").font(.caption).foregroundStyle(theme.textSecondary)
+                        Text("vCPU · 1–32").font(.caption).foregroundStyle(theme.textSecondary)
                         TextField("vCPU", text: $customCPU).textFieldStyle(.roundedBorder).frame(maxWidth: 220).disabled(!canSubmit)
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Memory · \(minimumMemoryGiB)–64 GiB").font(.caption).foregroundStyle(theme.textSecondary)
+                        Text("Memory · \(minimumMemoryGiB)–128 GiB").font(.caption).foregroundStyle(theme.textSecondary)
                         TextField("Memory in GiB", text: $customMemoryGiB).textFieldStyle(.roundedBorder).frame(maxWidth: 220).disabled(!canSubmit)
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Disk").font(.caption).foregroundStyle(theme.textSecondary)
-                        Text("40 GiB").font(.system(size: 13, weight: .medium)).frame(height: 28, alignment: .leading)
+                        Text("Disk · 20–1024 GiB").font(.caption).foregroundStyle(theme.textSecondary)
+                        TextField("Disk in GiB", text: $customDiskGiB).textFieldStyle(.roundedBorder).frame(maxWidth: 220).disabled(!canSubmit)
                     }
                 }
-                Text("Custom allocations use a fixed 40 GiB disk.")
-                    .font(.caption).foregroundStyle(theme.textTertiary).fixedSize(horizontal: false, vertical: true)
             }
             if let resourceError {
                 Text(resourceError).font(.caption).foregroundStyle(theme.danger).fixedSize(horizontal: false, vertical: true)

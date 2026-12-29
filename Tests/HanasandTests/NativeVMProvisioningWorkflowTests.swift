@@ -25,18 +25,19 @@ final class NativeVMProvisioningWorkflowTests: XCTestCase {
 
     func testCustomResourceAllocationsMatchWebsiteBoundsAndExistingMinimums() throws {
         let minimum = NativeVMProvisioningPolicy.customAllocation(cpu: "1", memoryGiB: "1")
-        let maximum = NativeVMProvisioningPolicy.customAllocation(cpu: "10", memoryGiB: "64")
+        let maximum = NativeVMProvisioningPolicy.customAllocation(cpu: "32", memoryGiB: "128", diskGiB: "1024")
         XCTAssertEqual(minimum, NativeVMResources(cpu: "1", memory: "1GiB", disk: "40GiB"))
+        XCTAssertEqual(maximum, NativeVMResources(cpu: "32", memory: "128GiB", disk: "1024GiB"))
         XCTAssertNoThrow(try NativeVMProvisioningPolicy.validated(.init(name: "fixture-vm", os: "ubuntu-24.04", resources: minimum, services: [])))
         XCTAssertNoThrow(try NativeVMProvisioningPolicy.validated(.init(name: "fixture-vm", os: "ubuntu-24.04", resources: maximum, services: [])))
         XCTAssertNoThrow(try NativeVMProvisioningPolicy.validated(.init(name: "fixture-vm", os: "ubuntu-24.04-desktop", resources: .init(cpu: "1", memory: "8GiB", disk: "40GiB"), services: [])))
 
         let invalidAllocations = [
             NativeVMResources(cpu: "0", memory: "4GiB", disk: "40GiB"),
-            NativeVMResources(cpu: "11", memory: "4GiB", disk: "40GiB"),
+            NativeVMResources(cpu: "33", memory: "4GiB", disk: "40GiB"),
             NativeVMResources(cpu: "2", memory: "0GiB", disk: "40GiB"),
-            NativeVMResources(cpu: "2", memory: "65GiB", disk: "40GiB"),
-            NativeVMResources(cpu: "3", memory: "4GiB", disk: "20GiB"),
+            NativeVMResources(cpu: "2", memory: "129GiB", disk: "40GiB"),
+            NativeVMResources(cpu: "3", memory: "4GiB", disk: "19GiB"),
         ]
         for allocation in invalidAllocations {
             XCTAssertThrowsError(try NativeVMProvisioningPolicy.validated(.init(name: "fixture-vm", os: "ubuntu-24.04", resources: allocation, services: [])))

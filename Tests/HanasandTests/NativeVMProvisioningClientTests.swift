@@ -137,13 +137,13 @@ final class NativeVMProvisioningClientTests: XCTestCase {
         let authorization = try await client.loadCreationAuthorization()
         let input = NativeVMCreateInput(
             name: "fixture-vm", os: "ubuntu-24.04",
-            resources: NativeVMResources(cpu: "10", memory: "64GiB", disk: "40GiB"), services: ["python"])
+            resources: NativeVMResources(cpu: "32", memory: "128GiB", disk: "1024GiB"), services: ["python"])
 
         _ = try await client.create(input, authorization: authorization)
 
         let request = try XCTUnwrap(requests.last)
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
-        XCTAssertEqual(body["resources"] as? [String: String], ["cpu": "10", "memory": "64GiB", "disk": "40GiB"])
+        XCTAssertEqual(body["resources"] as? [String: String], ["cpu": "32", "memory": "128GiB", "disk": "1024GiB"])
         XCTAssertEqual(requests.filter { $0.httpMethod == "POST" }.count, 1)
     }
 
@@ -154,7 +154,7 @@ final class NativeVMProvisioningClientTests: XCTestCase {
         }
         let input = NativeVMCreateInput(
             name: "fixture-vm", os: "ubuntu-24.04",
-            resources: NativeVMResources(cpu: "11", memory: "64GiB", disk: "40GiB"), services: [])
+            resources: NativeVMResources(cpu: "33", memory: "64GiB", disk: "40GiB"), services: [])
         let authorization = NativeVMProvisioningAuthorization(scope: "unused", capturedAt: Date(), organizationID: "personal")
 
         do {

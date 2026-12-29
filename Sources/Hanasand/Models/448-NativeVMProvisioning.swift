@@ -129,8 +129,8 @@ enum NativeVMProvisioningPolicy {
             || isValidCustomAllocation(resources, minimumMemoryGiB: 8)
     }
 
-    static func customAllocation(cpu: String, memoryGiB: String) -> NativeVMResources {
-        NativeVMResources(cpu: cpu, memory: "\(memoryGiB)GiB", disk: "40GiB")
+    static func customAllocation(cpu: String, memoryGiB: String, diskGiB: String = "40") -> NativeVMResources {
+        NativeVMResources(cpu: cpu, memory: "\(memoryGiB)GiB", disk: "\(diskGiB)GiB")
     }
 
     static func resourceValidationError(
@@ -145,10 +145,10 @@ enum NativeVMProvisioningPolicy {
             minecraftServerType: minecraftServerType, hasGeneratedProject: hasGeneratedProject)
         guard NativeVMProvisioningOptions.resourcePlans.contains(resources)
                 || isValidCustomAllocation(resources, minimumMemoryGiB: 1) else {
-            if resources.disk != "10GiB" && resources.disk != "20GiB" && resources.disk != "40GiB" {
-                return "Choose 1–10 vCPU and 1–64 GiB memory. Custom allocations use a 40 GiB disk."
-            }
-            return "Choose a supported preset or custom allocation (1–10 vCPU, 1–64 GiB, 40 GiB disk)."
+            return "Choose 1–32 vCPU, 1–128 GiB memory and 20–1024 GiB disk."
+        }
+        if os == "ubuntu-24.04-desktop", (Int(resources.disk.dropLast(3)) ?? 0) < 40 {
+            return "Ubuntu Desktop requires at least 40 GiB of disk."
         }
         guard let memory = Int(resources.memory.replacingOccurrences(of: "GiB", with: "")), memory >= minimumMemory else {
             switch minimumMemory {
@@ -222,10 +222,10 @@ enum NativeVMProvisioningPolicy {
     }
 
     private static func isValidCustomAllocation(_ resources: NativeVMResources, minimumMemoryGiB: Int) -> Bool {
-        resources.cpu.range(of: #"^(?:[1-9]|10)$"#, options: .regularExpression) != nil
-            && resources.memory.range(of: #"^(?:[1-9]|[1-5][0-9]|6[0-4])GiB$"#, options: .regularExpression) != nil
-            && resources.disk == "40GiB"
-            && (Int(resources.memory.replacingOccurrences(of: "GiB", with: "")) ?? 0) >= minimumMemoryGiB
+        guard let cpu = Int(resources.cpu), String(cpu) == resources.cpu,
+              let memory = Int(resources.memory.dropLast(3)), "\(memory)GiB" == resources.memory,
+              let disk = Int(resources.disk.dropLast(3)), "\(disk)GiB" == resources.disk else { return false }
+        return (1...32).contains(cpu) && (minimumMemoryGiB...128).contains(memory) && (20...1024).contains(disk)
     }
 
     static func minecraftAddonKey(_ serverType: String?) -> String? {
