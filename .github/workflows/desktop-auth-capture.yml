@@ -16,10 +16,14 @@ jobs:
         id: swift-toolchain
         shell: bash
         run: echo "version=$(xcodebuild -version | tr '\n' '-')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      # Cache only a matched debug reference and its SwiftPM resources.
+      # Save before the UI checks so a failed capture doesn't force recompilation.
+      - name: Restore matching Swift reference
+        id: reference
+        uses: actions/cache/restore@v4
         with:
-          path: .build
-          key: swiftpm-macos-15-intel-${{ steps.swift-toolchain.outputs.version }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          path: .review-reference
+          key: swift-reference-v1-${{ runner.arch }}-${{ steps.swift-toolchain.outputs.version }}-${{ hashFiles('Package.resolved', 'Package.swift', 'Sources/**') }}
       - name: Install pinned Flutter SDK
         shell: bash
         run: |
@@ -28,7 +32,25 @@ jobs:
           test "$(git -C "$sdk" rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
           echo "$sdk/bin" >> "$GITHUB_PATH"
       - name: Build the Swift reference app
-        run: swift build
+        if: steps.reference.outputs.cache-hit != 'true'
+        run: |
+          swift build
+          bin_dir=.build/debug
+          if [[ ! -x "$bin_dir/Hanasand" ]]; then bin_dir="$(swift build --show-bin-path)"; fi
+          mkdir -p .review-reference
+          cp -p "$bin_dir/Hanasand" .review-reference/
+          cp -R "$bin_dir"/*.bundle .review-reference/
+      - name: Save compiled Swift reference
+        if: steps.reference.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .review-reference
+          key: ${{ steps.reference.outputs.cache-primary-key }}
+      - name: Check reference app and resources
+        run: |
+          test -x .review-reference/Hanasand
+          test -d .review-reference/Hanasand_Hanasand.bundle
+          echo "HANASAND_SWIFT_BIN=$PWD/.review-reference/Hanasand" >> "$GITHUB_ENV"
       - name: Build Flutter macOS app
         working-directory: flutter_desktop
         run: |
