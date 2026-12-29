@@ -95,14 +95,55 @@ void main() {
     const question = 'What is a threat actor?';
     await t.enterText(find.byType(TextField), question);
     await t.pumpAndSettle();
-    await t.tap(find.text('Answers for security teams evaluating Hanasand.'));
+    expect(find.text('1 answers'), findsOneWidget);
+    expect(find.text('Was this useful?'), findsOneWidget);
+    await t.tap(find.text(question).last);
     await t.pumpAndSettle();
-    await t.tap(find.text(question));
+    expect(find.text('Was this useful?'), findsNothing);
+    await t.tap(find.text(question).last);
     await t.pumpAndSettle();
-    expect(find.text('Helpful?'), findsOneWidget);
+    await t.ensureVisible(find.byTooltip('Yes'));
+    await t.pumpAndSettle();
     await t.tap(find.byTooltip('Yes'));
     await t.pumpAndSettle();
     expect((await SharedPreferences.getInstance()).getBool('faq.$question'),
         isTrue);
+  });
+
+  testWidgets(
+      'FAQ opens directly, filters categories and preserves other help pages',
+      (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await t.pumpWidget(mount(const HelpPane()));
+    await t.pumpAndSettle();
+    expect(find.text('16 answers'), findsOneWidget);
+    expect(find.text('Was this useful?'), findsOneWidget);
+    await t.tap(find.widgetWithText(TextButton, 'Monitoring'));
+    await t.pumpAndSettle();
+    expect(find.text('What is a threat actor?'), findsNothing);
+    expect(find.text('Was this useful?'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'zzzzzz');
+    await t.pumpAndSettle();
+    expect(find.text('No matching answers'), findsOneWidget);
+    await t.tap(find.text('Refresh'));
+    await t.pumpAndSettle();
+    expect(find.text('16 answers'), findsOneWidget);
+    await t.tap(find.text('Back'));
+    await t.pumpAndSettle();
+    expect(find.text('Search help'), findsOneWidget);
+  });
+  testWidgets('Compact FAQ category chooser and contact return', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await t.binding.setSurfaceSize(const Size(320, 700));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(mount(const HelpPane()));
+    await t.pumpAndSettle();
+    expect(find.byType(DropdownButton<String>), findsOneWidget);
+    await t.tap(find.text('Ask a different question'));
+    await t.pumpAndSettle();
+    expect(find.byType(ContactForm), findsOneWidget);
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(find.text('16 answers'), findsOneWidget);
   });
 }

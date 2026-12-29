@@ -18,7 +18,11 @@ class HelpPane extends StatefulWidget {
 class _HelpPaneState extends State<HelpPane> {
   final search = TextEditingController();
   SharedPreferences? preferences;
-  Map? selected;
+  final pages = (helpData['pages'] as List).cast<Map>();
+  late Map? selected = pages.firstWhere((page) => page['route'] == '/faq');
+  final questions = (helpData['questions'] as List).cast<Map>();
+  late String? expanded = questions.first['question'];
+  String category = 'All';
   final scroll = ScrollController();
   @override
   void initState() {
@@ -35,7 +39,9 @@ class _HelpPaneState extends State<HelpPane> {
     super.dispose();
   }
 
+  bool fromFaq = false;
   void show(Map? page) {
+    fromFaq = selected?['route'] == '/faq' && page != null;
     setState(() {
       selected = page;
       search.clear();
@@ -66,10 +72,10 @@ class _HelpPaneState extends State<HelpPane> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = (helpData['pages'] as List).cast<Map>();
     final page = selected;
     final route = page?['route'];
     final q = search.text.trim().toLowerCase();
+    if (page != null && route == '/faq') return faqPage(page);
     final style = Theme.of(context).textTheme;
     return Column(children: [
       if (page != null)
@@ -77,10 +83,12 @@ class _HelpPaneState extends State<HelpPane> {
           IconButton(
               tooltip: tr('Back', 'Tilbake', 'Volver'),
               icon: const DesktopIcon(Icons.arrow_back, size: 16),
-              onPressed: () => show(null)),
+              onPressed: () => show(fromFaq
+                  ? pages.firstWhere((p) => p['route'] == '/faq')
+                  : null)),
           Expanded(child: Text(page['title'], style: style.titleMedium))
         ]),
-      if (page == null || route == '/faq' || route == '/reserved-usernames')
+      if (page == null || route == '/reserved-usernames')
         Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
@@ -163,9 +171,6 @@ class _HelpPaneState extends State<HelpPane> {
                                       ...plan['features']
                                     ].join('\n'))
                                   ]),
-                          if (route == '/faq')
-                            for (final faq in helpData['questions'])
-                              if (matches(faq, q)) question(faq),
                           for (final link in page['links'])
                             if (pages.any((p) => p['route'] == link['route']))
                               ListTile(
@@ -180,32 +185,286 @@ class _HelpPaneState extends State<HelpPane> {
     ]);
   }
 
+  // NativePublicInfoPanel.faqControls and faqCategorySelection.
+  List<Map> get filtered {
+    final q = search.text.trim().toLowerCase();
+    return questions
+        .where((item) =>
+            (category == 'All' || item['category'] == category) &&
+            '${item['question']} ${item['answer']}'.toLowerCase().contains(q))
+        .toList();
+  }
+
+  void filter({String? group}) {
+    setState(() {
+      if (group != null) category = group;
+      final items = filtered;
+      if (group != null || !items.any((item) => item['question'] == expanded)) {
+        expanded = items.isEmpty ? null : items.first['question'];
+      }
+    });
+  }
+
+  Widget faqPage(Map page) {
+    final theme = DesktopStyle(context).theme;
+    final items = filtered;
+    final categories = {
+      for (final item in questions) item['category'] as String
+    };
+    final groups = <String, List<Map>>{};
+    for (final item in items) {
+      (groups[item['category']] ??= []).add(item);
+    }
+    TextStyle label(double size) => TextStyle(
+        color: theme.text,
+        fontSize: size,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0);
+    Widget panel(List<Widget> children) => Container(
+        decoration: BoxDecoration(
+            color: theme.card,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: theme.divider)),
+        padding: const EdgeInsets.all(13),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: children));
+    Widget action(String title, IconData icon, VoidCallback onTap,
+            {bool pill = false}) =>
+        TextButton.icon(
+            onPressed: onTap,
+            style: TextButton.styleFrom(
+                visualDensity: VisualDensity.standard,
+                foregroundColor: theme.text,
+                backgroundColor: pill ? theme.cardRaised : theme.card,
+                minimumSize: Size(0, pill ? 34 : 30),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: EdgeInsets.symmetric(horizontal: pill ? 14 : 10),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(pill ? 18 : 8))),
+            icon: DesktopIcon(icon, size: 13),
+            label: Text(title, style: label(12)));
+    final answers =
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (final group in groups.entries) ...[
+        Text(group.key, style: label(22)),
+        const SizedBox(height: 12),
+        for (final item in group.value) ...[
+          question(item),
+          if (item != group.value.last)
+            Divider(height: 17, thickness: 1, color: theme.divider),
+        ],
+        const SizedBox(height: 24),
+      ]
+    ]);
+    final options = ['All', ...categories];
+    return Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1096),
+            child: ListView(
+                controller: scroll,
+                padding: const EdgeInsets.all(28),
+                children: [
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    action(tr('Back', 'Tilbake', 'Volver'), Icons.chevron_left,
+                        () => show(null)),
+                    action(
+                        tr('Refresh', 'Oppdater', 'Actualizar'), Icons.refresh,
+                        () {
+                      search.clear();
+                      filter(group: 'All');
+                      preferences?.reload().then((_) {
+                        if (mounted) setState(() {});
+                      });
+                    }),
+                  ]),
+                  const SizedBox(height: 14),
+                  panel([
+                    Text(page['eyebrow'],
+                        style: label(11).copyWith(color: theme.accent)),
+                    const SizedBox(height: 12),
+                    SelectableText(page['title'], style: label(24)),
+                    const SizedBox(height: 12),
+                    SelectableText(page['intro'],
+                        style: TextStyle(
+                            fontSize: 14, color: theme.textSecondary)),
+                    const SizedBox(height: 12),
+                    action(
+                        tr('Ask a different question',
+                            'Still et annet spørsmål', 'Haz otra pregunta'),
+                        Icons.arrow_forward,
+                        () => show(
+                            pages.firstWhere((p) => p['route'] == '/contact')),
+                        pill: true),
+                    const SizedBox(height: 12),
+                    TextField(
+                        controller: search,
+                        onChanged: (_) => filter(),
+                        style: const TextStyle(fontSize: 13),
+                        decoration: InputDecoration(
+                            isDense: true,
+                            filled: true,
+                            fillColor: theme.field,
+                            border: OutlineInputBorder(
+                                borderSide: BorderSide.none,
+                                borderRadius: BorderRadius.circular(6)),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            hintText: tr('Search questions', 'Søk i spørsmål',
+                                'Buscar preguntas'))),
+                  ]),
+                  const SizedBox(height: 14),
+                  panel([
+                    Text(
+                        tr('Frequently asked questions', 'Ofte stilte spørsmål',
+                            'Preguntas frecuentes'),
+                        style: label(16)),
+                    const SizedBox(height: 4),
+                    Text(
+                        '${items.length} ${tr("answers", "svar", "respuestas")}',
+                        style: label(12).copyWith(color: theme.textSecondary)),
+                    const SizedBox(height: 12),
+                    if (items.isEmpty) ...[
+                      Text(
+                          tr('No matching answers', 'Ingen treff',
+                              'Sin resultados'),
+                          style: label(14)),
+                      Text(tr(
+                          'Try a different search or category.',
+                          'Prøv et annet søk eller en annen kategori.',
+                          'Prueba otra búsqueda o categoría.')),
+                    ] else
+                      LayoutBuilder(builder: (context, box) {
+                        if (box.maxWidth < 588) {
+                          return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                DropdownButton<String>(
+                                    value: category,
+                                    items: [
+                                      for (final option in options)
+                                        DropdownMenuItem(
+                                            value: option, child: Text(option))
+                                    ],
+                                    onChanged: (value) => filter(group: value)),
+                                const SizedBox(height: 16),
+                                answers
+                              ]);
+                        }
+                        return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                  width: (box.maxWidth * .22)
+                                      .clamp(184.0, box.maxWidth - 404),
+                                  child: Column(children: [
+                                    for (final option in options)
+                                      Semantics(
+                                          selected: category == option,
+                                          child: Padding(
+                                              padding: const EdgeInsets.only(
+                                                  bottom: 2),
+                                              child: TextButton(
+                                                  onPressed: () =>
+                                                      filter(group: option),
+                                                  style: TextButton.styleFrom(
+                                                      visualDensity: VisualDensity
+                                                          .standard,
+                                                      alignment:
+                                                          Alignment.centerLeft,
+                                                      minimumSize:
+                                                          const Size.fromHeight(
+                                                              34),
+                                                      tapTargetSize:
+                                                          MaterialTapTargetSize
+                                                              .shrinkWrap,
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                              horizontal: 10),
+                                                      shape: RoundedRectangleBorder(
+                                                          borderRadius:
+                                                              BorderRadius.circular(7)),
+                                                      backgroundColor: category == option ? theme.cardRaised : Colors.transparent),
+                                                  child: Text(option, style: category == option ? label(13) : label(13).copyWith(color: theme.textSecondary, fontWeight: FontWeight.w500))))),
+                                  ])),
+                              const SizedBox(width: 24),
+                              Expanded(child: answers)
+                            ]);
+                      })
+                  ])
+                ])));
+  }
+
   Widget question(Map faq) {
-    final key = 'faq.${faq["question"]}';
-    return ExpansionTile(
-        key: ValueKey(key),
-        title: Text(faq['question']),
-        tilePadding: EdgeInsets.zero,
-        children: [
-          Align(
-              alignment: Alignment.centerLeft,
-              child: SelectableText(faq['answer'])),
-          Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text(tr('Helpful?', 'Nyttig?', '¿Útil?')),
-            for (final answer in [true, false])
-              IconButton(
-                  tooltip:
-                      answer ? tr('Yes', 'Ja', 'Sí') : tr('No', 'Nei', 'No'),
-                  isSelected: preferences?.getBool(key) == answer,
-                  onPressed: preferences == null
-                      ? null
-                      : () => preference(key, answer),
-                  icon: DesktopIcon(
-                      answer
-                          ? Icons.thumb_up_outlined
-                          : Icons.thumb_down_outlined,
-                      size: 16))
-          ])
-        ]);
+    final theme = DesktopStyle(context).theme;
+    final title = faq['question'] as String;
+    final key = 'faq.$title';
+    final open = expanded == title;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Semantics(
+          expanded: open,
+          button: true,
+          child: InkWell(
+              onTap: () => setState(() => expanded = open ? null : title),
+              child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(children: [
+                    DesktopIcon(open ? Icons.expand_more : Icons.chevron_right,
+                        size: 10, color: theme.text),
+                    const SizedBox(width: 4),
+                    Expanded(
+                        child: Text(title,
+                            style: TextStyle(
+                                color: theme.text,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600))),
+                  ])))),
+      if (open)
+        Padding(
+            padding: const EdgeInsets.only(left: 16, bottom: 5),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SelectableText(faq['answer'],
+                  style: TextStyle(fontSize: 12, color: theme.textSecondary)),
+              const SizedBox(height: 10),
+              Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                      color: theme.cardRaised,
+                      borderRadius: BorderRadius.circular(22)),
+                  child: Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                            tr('Was this useful?', 'Var dette nyttig?',
+                                '¿Te resultó útil?'),
+                            style: TextStyle(
+                                color: theme.textSecondary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600)),
+                        for (final answer in [true, false])
+                          IconButton(
+                              tooltip: answer
+                                  ? tr('Yes', 'Ja', 'Sí')
+                                  : tr('No', 'Nei', 'No'),
+                              isSelected: preferences?.getBool(key) == answer,
+                              constraints: const BoxConstraints.tightFor(
+                                  width: 28, height: 24),
+                              padding: EdgeInsets.zero,
+                              onPressed: preferences == null
+                                  ? null
+                                  : () => preference(key, answer),
+                              icon: DesktopIcon(
+                                  preferences?.getBool(key) == answer
+                                      ? Icons.check
+                                      : answer
+                                          ? Icons.thumb_up_outlined
+                                          : Icons.thumb_down_outlined,
+                                  size: 13)),
+                      ]))
+            ]))
+    ]);
   }
 }

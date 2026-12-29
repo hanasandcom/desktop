@@ -380,13 +380,14 @@ class _DesktopShellState extends State<DesktopShell> {
       // Route captures use the in-memory visual session only. It cannot read
       // or write a real account, while session-backed destinations still open
       // their normal signed-in layout.
-      browsingPublicPages = widget.visualReviewRoute != 'sidebar-help-wheel' &&
-          const {
-            Destination.sharedAlbum,
-            Destination.cdnFile,
-            Destination.help,
-            Destination.status,
-          }.contains(reviewPage);
+      // The top-level matrix uses the same signed-in fixture as Swift.
+      // Explicit public routes separately exercise the signed-out sidebar.
+      browsingPublicPages = const {
+        'shared-album',
+        'file-preview',
+        'help',
+        'service-status',
+      }.contains(widget.visualReviewRoute);
       if (browsingPublicPages) {
         session = null;
       } else {

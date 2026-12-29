@@ -260,6 +260,7 @@ void main() {
           hasLength(entry.key == 'top-gallery' ? 1 : 0));
       final fixtureLabel = switch (entry.key) {
         'top-mail' => 'Welcome to Hanasand',
+        'top-help' => 'Frequently asked questions',
         'top-workspace' => 'Personal',
         'top-support' => 'No support conversations',
         'top-logs' => 'No events',
