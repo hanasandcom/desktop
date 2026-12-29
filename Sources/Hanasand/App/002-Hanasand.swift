@@ -22,6 +22,8 @@ struct Hanasand: App {
         }) {
             let fixture = DesktopAgentModel(visualFixture: ())
             fixture.appearancePreference = .obsidian
+            fixture.settings.authToken = "visual-review-only"
+            fixture.settings.userID = "visual-review"
             fixture.selectedSection = .command
             fixture.visualFixtureScrolledAIResults = argument.hasSuffix("-scrolled")
             let names = [
