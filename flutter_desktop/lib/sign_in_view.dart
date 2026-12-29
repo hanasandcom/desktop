@@ -127,12 +127,12 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
               }
             : null,
         style: TextStyle(
-            color: theme.text, fontSize: 10, fontWeight: FontWeight.w500),
+            color: theme.text, fontSize: 14, fontWeight: FontWeight.w500),
         decoration: InputDecoration(
           hintText: label,
           hintStyle: TextStyle(
               color: theme.textSecondary,
-              fontSize: 10,
+              fontSize: 14,
               fontWeight: FontWeight.w500),
           filled: true,
           fillColor: theme.field,
@@ -315,7 +315,7 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
                                                         ? theme.textSecondary
                                                         : theme.danger))),
                                       ],
-                                      const SizedBox(height: 16),
+                                      const SizedBox(height: 8),
                                       Wrap(
                                           alignment: WrapAlignment.spaceBetween,
                                           children: [
@@ -328,6 +328,17 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
                                                     ? null
                                                     : () => state
                                                         .setSignupMode(true),
+                                                constraints:
+                                                    const BoxConstraints.tightFor(
+                                                  width: 32,
+                                                  height: 32,
+                                                ),
+                                                padding: EdgeInsets.zero,
+                                                visualDensity:
+                                                    VisualDensity.standard,
+                                                tapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap,
                                                 icon: DesktopIcon(
                                                     Icons.person_outline,
                                                     size: 16,
@@ -344,6 +355,17 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
                                                 onPressed: state.busy
                                                     ? null
                                                     : state.openRecovery,
+                                                constraints:
+                                                    const BoxConstraints.tightFor(
+                                                  width: 32,
+                                                  height: 32,
+                                                ),
+                                                padding: EdgeInsets.zero,
+                                                visualDensity:
+                                                    VisualDensity.standard,
+                                                tapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap,
                                                 icon: DesktopIcon(
                                                     Icons.lock_outline,
                                                     size: 16,

@@ -338,13 +338,13 @@ void main() {
               .widget<TextField>(find.byKey(const ValueKey('login-identifier')))
               .style
               ?.fontSize,
-          10);
+          14);
       expect(
           tester
               .widget<TextField>(find.byKey(const ValueKey('login-password')))
               .style
               ?.fontSize,
-          10);
+          14);
       expect(tester.getSize(userDecoration).height, 48);
       expect(password.left, user.left);
       expect(submit.left, user.left);
@@ -650,6 +650,9 @@ void main() {
     expect(card.width, 448);
     expect(card.top, greaterThan(0));
     expect(card.bottom, lessThan(752));
+    for (final tooltip in ['Create an account', 'Forgot password?']) {
+      expect(tester.getSize(find.byTooltip(tooltip)), const Size(32, 32));
+    }
   });
 
   testWidgets('Sign-up card stays in the visible signed-out layout',
@@ -668,7 +671,7 @@ void main() {
     expect(card.width, 448);
     expect(
         tester.widget<TextField>(find.byType(TextField).first).style?.fontSize,
-        10);
+        14);
     // Widget tests use different font metrics from the packaged native app;
     // exact card alignment is verified from the persisted platform captures.
     expect(card.top, greaterThan(0));
@@ -740,7 +743,7 @@ void main() {
     expect(find.widgetWithText(TextField, 'demo'), findsOneWidget);
     expect(
         tester.widget<TextField>(find.byType(TextField).first).style?.fontSize,
-        10);
+        14);
     final codeInput = find.byKey(const ValueKey('recovery-code'));
     expect(codeInput, findsOneWidget);
     expect(tester.widget<TextField>(codeInput).enabled, isTrue);
@@ -799,7 +802,7 @@ void main() {
     expect(signupFields.first.focusNode!.hasFocus, isTrue);
     for (final field in signupFields) {
       expect(tester.getSize(find.byWidget(field)).height, 48);
-      expect(field.style?.fontSize, 10);
+      expect(field.style?.fontSize, 14);
       expect(
           tester
               .getSize(find.descendant(
