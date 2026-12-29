@@ -12,13 +12,14 @@ import json
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageCms
+from reportlab.lib.utils import ImageReader, simpleSplit
+from reportlab.pdfgen.canvas import Canvas
 
 
 PADDING = 24
-HEADER_HEIGHT = 58
+HEADER_HEIGHT = 94
 BACKGROUND = (16, 17, 16)
-PANEL_BACKGROUND = (24, 25, 24)
 TEXT = (239, 241, 237)
 MUTED = (157, 160, 155)
 
@@ -29,18 +30,6 @@ def read_manifest(path: Path) -> dict:
     if not isinstance(value, dict) or not isinstance(value.get("states"), list):
         raise ValueError(f"Invalid capture manifest: {path}")
     return value
-
-
-def load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    candidates = (
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/System/Library/Fonts/Supplemental/Arial.ttf",
-        "C:/Windows/Fonts/arial.ttf",
-    )
-    for candidate in candidates:
-        if Path(candidate).is_file():
-            return ImageFont.truetype(candidate, size=size)
-    return ImageFont.load_default()
 
 
 def contain(path: Path, logical_size: tuple[int, int]) -> Image.Image:
@@ -71,7 +60,7 @@ def contain(path: Path, logical_size: tuple[int, int]) -> Image.Image:
         else:
             # Flutter's Linux and Windows capture APIs emit untagged sRGB PNGs.
             image = source.convert("RGB")
-    return ImageOps.contain(image, logical_size, method=Image.Resampling.LANCZOS)
+    return image
 
 
 def manifest_size(manifest: dict, path: Path) -> tuple[int, int]:
@@ -91,9 +80,10 @@ def main() -> int:
         )
     roots = [Path(value) for value in sys.argv[1:-1]]
     output = Path(sys.argv[-1])
-    font = load_font(28)
-    small = load_font(20)
-    pages: list[Image.Image] = []
+    output.parent.mkdir(parents=True, exist_ok=True)
+    pdf = Canvas(str(output), pageCompression=1)
+    pdf.setTitle("Desktop comparison · partial native capture matrix")
+    page_count = 0
     expected_states: list[str] | None = None
     for root in roots:
         mac_manifest = read_manifest(root / "macos" / "manifest.json")
@@ -104,6 +94,8 @@ def main() -> int:
             raise ValueError(f"Native capture state lists differ in {root}")
         if not states or any(not isinstance(state, str) or not state for state in states):
             raise ValueError(f"Capture manifest has no valid states in {root}: {states!r}")
+        if len(set(states)) != len(states):
+            raise ValueError(f"Duplicate capture states in {root}")
         if expected_states is None:
             expected_states = states
         elif states != expected_states:
@@ -139,52 +131,41 @@ def main() -> int:
                 ))
             page_width = PADDING * 5 + panel_size[0] * 4
             page_height = PADDING * 2 + HEADER_HEIGHT + panel_size[1]
-            page = Image.new("RGB", (page_width, page_height), BACKGROUND)
-            draw = ImageDraw.Draw(page)
-            draw.text(
-                (PADDING, 10),
-                f"Desktop comparison · captured state · {state} · {panel_size[0]}×{panel_size[1]}",
-                font=font,
-                fill=TEXT,
-            )
+            page_count += 1
+            pdf.setPageSize((page_width, page_height))
+            pdf.setFillColorRGB(*(v / 255 for v in BACKGROUND))
+            pdf.rect(0, 0, page_width, page_height, stroke=0, fill=1)
+            pdf.setFillColorRGB(*(v / 255 for v in TEXT))
+            pdf.setFont("Helvetica-Bold", 28)
+            pdf.drawString(PADDING, page_height - 34,
+                           f"{page_count:03}   {state}   ·   {panel_size[0]}×{panel_size[1]}")
+            pdf.bookmarkPage(f"page-{page_count}")
+            pdf.addOutlineEntry(f"{state} ({panel_size[0]}×{panel_size[1]})", f"page-{page_count}")
+            pdf.setFont("Helvetica", 20)
+            pdf.setFillColorRGB(*(v / 255 for v in MUTED))
             note = mac_manifest.get("state_notes", {}).get(state)
             if isinstance(note, str) and note:
-                draw.text((PADDING, 42), note, font=small, fill=MUTED)
-            y = PADDING + HEADER_HEIGHT
+                pdf.drawString(PADDING, page_height - 62, note)
             for index, (name, _) in enumerate(platform_roots):
                 x = PADDING + index * (panel_size[0] + PADDING)
-                draw.text((x + 4, PADDING), name, font=small, fill=MUTED)
+                pdf.drawString(x, PADDING + panel_size[1] + 12, name)
                 image, reason = images[index]
-                panel = Image.new("RGB", panel_size, PANEL_BACKGROUND)
                 if image is None:
                     assert reason is not None
-                    message = "Not present in this Swift state\n\n" + reason
-                    panel_draw = ImageDraw.Draw(panel)
-                    bounds = panel_draw.multiline_textbbox(
-                        (0, 0), message, font=small, spacing=8, align="center"
-                    )
-                    text_width = bounds[2] - bounds[0]
-                    text_height = bounds[3] - bounds[1]
-                    panel_draw.multiline_text(
-                        ((panel_size[0] - text_width) / 2,
-                         (panel_size[1] - text_height) / 2),
-                        message,
-                        font=small,
-                        fill=MUTED,
-                        spacing=8,
-                        align="center",
-                    )
+                    lines = simpleSplit(reason, "Helvetica", 20, panel_size[0] - 48)
+                    for line_number, line in enumerate(lines):
+                        pdf.drawCentredString(x + panel_size[0] / 2,
+                            PADDING + panel_size[1] / 2 - line_number * 26, line)
                 else:
-                    panel.paste(image, (0, 0))
-                page.paste(panel, (x, y))
-            pages.append(page)
-
-    output.parent.mkdir(parents=True, exist_ok=True)
-    pages[0].save(output, "PDF", resolution=120, save_all=True,
-                  append_images=pages[1:])
+                    # Embed native pixels losslessly, including 2x screenshots.
+                    pdf.drawImage(ImageReader(image), x, PADDING, *panel_size,
+                                  preserveAspectRatio=True)
+                    image.close()
+            pdf.showPage()
+    pdf.save()
     print(
         f"DESKTOP_MATRIX_PDF_OK captured_states={len(expected_states or [])} "
-        f"viewports={len(roots)} pages={len(pages)} output={output}"
+        f"viewports={len(roots)} pages={page_count} output={output}"
     )
     return 0
 

@@ -256,6 +256,10 @@ struct SubscriptionNativePanel: View {
     }
 
     private func refresh(checkoutReturn: SubscriptionCheckoutReturn? = nil) async {
+        if model.isVisualFixture {
+            data = try? JSONDecoder().decode(AccountSubscriptionEnvelope.self, from: Data(#"{"subscription":null,"entitlements":[],"quotas":[],"history":[]}"#.utf8))
+            return
+        }
         let currentRequestID = UUID()
         requestID = currentRequestID
         let requestedScope = scope
@@ -299,6 +303,7 @@ struct SubscriptionNativePanel: View {
 
     private func openBilling() async {
         guard !openingBilling, model.settings.impersonationToken.isEmpty, model.hasHanasandAuth else { return }
+        guard !model.isVisualFixture else { return }
         let currentRequestID = UUID()
         requestID = currentRequestID
         let requestedScope = scope
