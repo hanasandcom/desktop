@@ -1171,6 +1171,14 @@ class _DesktopShellState extends State<DesktopShell> {
                                 ),
                                 if (s != null)
                                   MenuItemButton(
+                                    onPressed: () => launchUrl(
+                                        Uri.parse('https://hanasand.com/subscription?view=analytics'),
+                                        mode: LaunchMode.externalApplication),
+                                    child: Text(context.tr('Usage analytics',
+                                        'Bruksanalyse', 'Análisis de uso')),
+                                  ),
+                                if (s != null)
+                                  MenuItemButton(
                                     onPressed: signOutFromShell,
                                     leadingIcon: const DesktopIcon(Icons.logout,
                                         size: 16),
