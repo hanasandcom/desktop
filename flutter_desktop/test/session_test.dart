@@ -32,6 +32,10 @@ void main() {
     expect(mail['messages'], hasLength(2));
     expect(mail['actor']['id'], session.userId);
     expect(await session.getJson('notes'), isEmpty);
+    final workspaceFiles =
+        await session.getJson('share/user/${session.userId}') as List;
+    expect(workspaceFiles, hasLength(1));
+    expect((workspaceFiles.single as Map)['alias'], 'review-workspace-note.md');
     expect(await session.getCdnJson('albums'), isEmpty);
     final galleryPage = await session.getCdnJson(
       'files/user/${session.userId}',

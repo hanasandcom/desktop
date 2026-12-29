@@ -678,6 +678,20 @@ class DesktopSession {
       ];
     }
     if (path.startsWith('projects/user/')) return const [];
+    if (path == 'share/user/$userId') {
+      return [
+        {
+          'id': 'review-workspace-note',
+          'alias': 'review-workspace-note.md',
+          'path': 'Notes/review-workspace-note.md',
+          'owner': userId,
+          'organization_id': null,
+          'timestamp': '2026-12-21T12:00:00.000Z',
+          'content': 'A deterministic local workspace share for visual review.',
+          'parent': '',
+        },
+      ];
+    }
     if (path == 'organizations/visual-review-org/members') {
       return {
         'organization': {
