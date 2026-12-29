@@ -21,6 +21,13 @@ class FollowUp {
 // The shortcut and main pane share one connection per authenticated session.
 class ChatStore extends ChangeNotifier {
   ChatStore._(this.session);
+  static const _appParityPrimer = '''
+You are running inside the Hanasand Desktop app, not a standalone script. If the user asks for website-to-app parity, native app work, Hanasand desktop app work, or share functionality, first ground yourself in this repository:
+- Read README.md and Package.swift.
+- Start from Sources/Hanasand/Hanasand.swift and trace the relevant native views, model methods, API helpers, and current authentication/session handling.
+- Trace the website implementation, API helpers, backend endpoints, native app footholds, auth/session handling, and existing tests before proposing or editing.
+- Prefer implementing in the real desktop and web surfaces the user uses, then verify through those surfaces. Do not ask the user to provide endpoint names or file paths that can be discovered locally.
+''';
   final DesktopSession session;
   double visualReviewTargetScrollOffset = 0;
   final historyChanges = ChangeNotifier();
@@ -1044,11 +1051,19 @@ class ChatStore extends ChangeNotifier {
     final batch = queued == null ? List.of(uploads) : <ChatUpload>[];
     if (_ended ||
         busy ||
-        !ready ||
         selected?.writable == false ||
         preparingImages ||
         (prompt.isEmpty && batch.isEmpty) ||
         prompt.length > 16384) return;
+    // The Swift app uses the authenticated HTTP AI endpoint when no live
+    // model is connected. That endpoint accepts text only; keep image picks
+    // intact until a model socket is available.
+    if (!ready && batch.isNotEmpty) {
+      imageError = true;
+      notifyListeners();
+      return;
+    }
+    if (!ready && session.isVisualReview) return;
     _handoff = null;
     final now = DateTime.now().toUtc();
     final user = ChatLine(freshId(), true, prompt, now.toIso8601String());
@@ -1149,6 +1164,56 @@ class ChatStore extends ChangeNotifier {
       }
       if (!_needed) _disconnect();
       notifyListeners();
+      return;
+    }
+    if (!ready) {
+      if (_ended || pending != answer) return;
+      try {
+        final previous = context.skip(
+          context.length > 7 ? context.length - 7 : 0,
+        );
+        final fallbackContext = [
+          _appParityPrimer.trim(),
+          ...previous.map(
+            (line) => '${line.user ? 'user' : 'assistant'}: ${line.content}',
+          ),
+          'user: $prompt',
+        ].join('\n\n');
+        final raw = await session.postJson('tools/ai', {
+          'prompt': prompt,
+          'context': fallbackContext,
+        });
+        if (_ended || pending != answer) return;
+        final payload = raw is Map ? raw : const <Object?, Object?>{};
+        final response = publicAnswer(
+            text(payload['message'] ?? payload['suggestion'] ?? payload['error']));
+        answer
+          ..content = response.isEmpty ? 'No response.' : response
+          ..pending = false
+          ..failed = false;
+        pending = null;
+        try {
+          await session.putJson(_path(thread), answer.toJson());
+          saveFailed = false;
+        } catch (_) {
+          saveFailed = true;
+        }
+      } catch (error) {
+        if (_ended || pending != answer) return;
+        answer
+          ..content = error is SessionFailure && error.status == 429
+              ? 'Hanasand AI is rate limited. Please try again shortly.'
+              : 'Hanasand AI could not respond. Check your connection and try again.'
+          ..pending = false
+          ..failed = true;
+        pending = null;
+        try {
+          await session.putJson(_path(thread), answer.toJson());
+        } catch (_) {
+          saveFailed = true;
+        }
+      }
+      if (!_ended) notifyListeners();
       return;
     }
     if (_ended || pending != answer) return;

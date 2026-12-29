@@ -395,16 +395,17 @@ class ChatComposer extends StatelessWidget {
         ? context.copy('Offline preview', 'Frakoblet forhåndsvisning',
             'Vista previa sin conexión')
         : !store.connected
-            ? context.copy('Connecting…', 'Kobler til…', 'Conectando…')
+            ? context.copy('Ask Hanasand AI', 'Spør Hanasand AI',
+                'Preguntar a Hanasand AI')
             : store.modelUnavailable
-                ? context.copy('No model available',
-                    'Ingen modell tilgjengelig', 'No hay modelos disponibles')
+                ? context.copy('Ask Hanasand AI', 'Spør Hanasand AI',
+                    'Preguntar a Hanasand AI')
                 : store.modelStarting
                     ? context.copy('Starting model…', 'Starter modell…',
                         'Iniciando modelo…')
                     : !store.ready
-                        ? context.copy('Waiting for a model',
-                            'Venter på modell', 'Esperando un modelo')
+                        ? context.copy('Ask Hanasand AI', 'Spør Hanasand AI',
+                            'Preguntar a Hanasand AI')
                         : store.canQueue
                             ? context.copy(
                                 'Queue a follow-up',
@@ -415,7 +416,8 @@ class ChatComposer extends StatelessWidget {
     return ValueListenableBuilder(
         valueListenable: store.draft,
         builder: (context, draft, _) {
-          final canSend = store.ready &&
+          final canSend = !store.session.isVisualReview &&
+              (store.ready || store.uploads.isEmpty) &&
               (!store.busy || store.canQueue) &&
               !store.preparingImages &&
               (draft.text.trim().isNotEmpty || store.uploads.isNotEmpty);
@@ -464,6 +466,7 @@ class ChatComposer extends StatelessWidget {
                 minLines: 1,
                 maxLines: 6,
                 maxLength: 16384,
+                style: const TextStyle(fontSize: 15),
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) {
                   if (canSend) store.send();
@@ -471,6 +474,7 @@ class ChatComposer extends StatelessWidget {
                 decoration: InputDecoration(
                   counterText: '',
                   hintText: hint,
+                  hintStyle: const TextStyle(fontSize: 15),
                   border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16)),
                   prefixIcon: store.preparingImages

@@ -48,6 +48,7 @@ class _Session extends Fake implements DesktopSession {
   final organization = 'personal';
   final sockets = <_Socket>[];
   final writes = <ChatJson>[];
+  final aiRequests = <ChatJson>[];
   final reads = <String>[];
   final uploads = <String>[];
   bool failUpload = false;
@@ -108,6 +109,10 @@ class _Session extends Fake implements DesktopSession {
   @override
   Future<Object?> postJson(String path, ChatJson body,
       {String? idempotencyKey}) async {
+    if (path == 'tools/ai') {
+      aiRequests.add(body);
+      return {'status': 'ok', 'message': 'HTTP fallback answer'};
+    }
     if (path.startsWith('vm/')) {
       vmWrites.add(path);
       return {};
@@ -183,6 +188,16 @@ Future<_Session> signIn(WidgetTester t, double width,
 }
 
 void main() {
+  testWidgets('AI composer text matches the Swift 15 point control',
+      (tester) async {
+    final session = _Session();
+    await _connect(tester, session);
+    final field = tester.widget<TextField>(find.byType(TextField).last);
+    expect(field.style?.fontSize, 15);
+    expect(field.decoration?.hintStyle?.fontSize, 15);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('chat history preserves more than 80 tool activities', () {
     final activities = [
       for (var index = 0; index < 120; index++)
@@ -249,6 +264,26 @@ void main() {
     expect(socket.sent.last['clientName'], 'working');
     await store.stop();
     await t.pump();
+  });
+
+  testWidgets(
+      'text chat uses the authenticated HTTP fallback without a live model',
+      (t) async {
+    final session = _Session();
+    await _connect(t, session);
+    final store = ChatStore.of(session);
+    expect(store.ready, isFalse);
+    store.draft.text = 'Check model connectivity';
+    final sendButton = t.widget<IconButton>(find.byTooltip('Send'));
+    expect(sendButton.onPressed, isNotNull);
+
+    await store.send();
+
+    expect(session.aiRequests, hasLength(1));
+    expect(session.aiRequests.single['prompt'], 'Check model connectivity');
+    expect(session.aiRequests.single['context'], isA<String>());
+    expect(store.selected!.lines.values.last.content, 'HTTP fallback answer');
+    expect(store.pending, isNull);
   });
 
   testWidgets('equal speed models use the same name tie-break as Swift',

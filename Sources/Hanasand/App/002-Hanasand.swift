@@ -86,6 +86,37 @@ struct Hanasand: App {
             fixture.appearancePreference = .obsidian
             fixture.settings.authToken = "visual-review-only"
             fixture.settings.userID = "visual-review"
+            if section == .mail {
+                // Mirror DesktopSession._visualReviewResponse. The normal Mail
+                // task intentionally never contacts the server in review mode.
+                let response = """
+                {
+                  "actor":{"id":"visual-review","canSend":true},
+                  "mailboxUser":"visual-review","mailboxAddress":"visual-review@example.invalid",
+                  "selectedMailboxId":"inbox","accessibleAccounts":[],"filters":[],"nextCursor":"",
+                  "mailboxes":[{"id":"inbox","name":"Inbox","role":"inbox"},{"id":"sent","name":"Sent","role":"sent"}],
+                  "messages":[
+                    {"id":"review-message-1","subject":"Welcome to Hanasand","preview":"A local visual review message.",
+                     "from":[{"email":"review@example.invalid","name":"Visual Review"}],
+                     "to":[{"email":"visual-review@example.invalid","name":"You"}],
+                     "isRead":false,"receivedAt":"2026-12-28T09:15:00Z"},
+                    {"id":"review-message-2","subject":"Desktop review notes","preview":"These messages are synthetic and stay on this device.",
+                     "from":[{"email":"team@example.invalid","name":"Hanasand Team"}],
+                     "to":[{"email":"visual-review@example.invalid","name":"You"}],
+                     "isRead":true,"receivedAt":"2026-12-27T15:40:00Z"}
+                  ]
+                }
+                """
+                do {
+                    fixture.mailOverview = try JSONDecoder().decode(MailOverviewEnvelope.self, from: Data(response.utf8))
+                    fixture.selectedMailboxID = "inbox"
+                    fixture.selectedMailAccountUser = "visual-review"
+                    fixture.selectedMailMessageID = fixture.mailOverview?.messages.first?.id ?? ""
+                    fixture.mailReaderVisible = false
+                } catch {
+                    preconditionFailure("Invalid local Mail review data: \(error)")
+                }
+            }
             if argument == "--hanasand-review-route=history-wheel" {
                 fixture.aiWorkspaceConversations = (0..<120).map { index in
                     var chat = DesktopAIConversation(id: "history-\(index)", ownerId: "visual-review",
