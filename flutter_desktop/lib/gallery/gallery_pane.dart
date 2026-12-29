@@ -66,6 +66,9 @@ class _LibraryViewState extends State<_LibraryView> {
   final _input = TextEditingController();
   final _photos = <GalleryPhoto>[];
   List<MapEntry<DateTime?, List<int>>>? _groups;
+  List<MapEntry<DateTime?, List<int>>>? _rowMapGroups;
+  List<int> _groupRowEnds = const [];
+  int _rowMapColumns = 0;
   final _seen = <String>{};
   int _offset = 0;
   int _version = 0, _scope = 0;
@@ -852,15 +855,48 @@ class _LibraryViewState extends State<_LibraryView> {
 
   Widget _monthRows(int columns) {
     final groups = _groups ??= _groupPhotos();
-    final rows = <WidgetBuilder>[];
-    for (final group in groups) {
-      final indices = group.value;
-      // The viewport grows upward. Reverse rows, keeping cells left to right.
-      for (var row = (indices.length - 1) ~/ columns; row >= 0; row--) {
-        final start = group.key == null
-            ? ((indices.length - 1) ~/ columns - row) * columns
-            : row * columns;
-        rows.add((context) => Padding(
+    // Keep the sliver lazy even when a library has many pages. Building a
+    // closure for every historical row on every pane rebuild made work grow
+    // with the full library. Cache just group boundaries and binary-search the
+    // visible row so scroll cost stays logarithmic in the number of months.
+    if (!identical(_rowMapGroups, groups) || _rowMapColumns != columns) {
+      _rowMapGroups = groups;
+      _rowMapColumns = columns;
+      var end = 0;
+      _groupRowEnds = [
+        for (final group in groups)
+          end += (group.value.length + columns - 1) ~/ columns + 1,
+      ];
+    }
+    final itemCount = _groupRowEnds.isEmpty ? 0 : _groupRowEnds.last;
+    return SliverPadding(
+      padding: const EdgeInsets.all(18),
+      sliver: SliverList.builder(
+        itemCount: itemCount,
+        itemBuilder: (context, index) {
+          var low = 0;
+          var high = _groupRowEnds.length;
+          while (low < high) {
+            final middle = (low + high) >> 1;
+            if (index < _groupRowEnds[middle]) {
+              high = middle;
+            } else {
+              low = middle + 1;
+            }
+          }
+          if (low >= groups.length) return const SizedBox.shrink();
+          final group = groups[low];
+          final indices = group.value;
+          final groupStart = low == 0 ? 0 : _groupRowEnds[low - 1];
+          final localIndex = index - groupStart;
+          final rowCount = (indices.length + columns - 1) ~/ columns;
+          if (localIndex < rowCount) {
+            // The viewport grows upward. Reverse rows, keeping cells left
+            // to right, matching the original native timeline ordering.
+            final row = rowCount - 1 - localIndex;
+            final start =
+                group.key == null ? localIndex * columns : row * columns;
+            return Padding(
               padding: const EdgeInsets.only(top: 12),
               child: SizedBox(
                 height: 184,
@@ -878,10 +914,10 @@ class _LibraryViewState extends State<_LibraryView> {
                   ],
                 ]),
               ),
-            ));
-      }
-      rows.add((context) => Padding(
-            padding: EdgeInsets.only(top: group == groups.last ? 8 : 22),
+            );
+          }
+          return Padding(
+            padding: EdgeInsets.only(top: low == groups.length - 1 ? 8 : 22),
             child: Text(
               group.key == null
                   ? _tr('Recently added', 'Nylig lagt til',
@@ -893,13 +929,9 @@ class _LibraryViewState extends State<_LibraryView> {
                   fontWeight: FontWeight.w600,
                   color: DesktopTheme.of(context).text),
             ),
-          ));
-    }
-    return SliverPadding(
-      padding: const EdgeInsets.all(18),
-      sliver: SliverList.builder(
-          itemCount: rows.length,
-          itemBuilder: (context, index) => rows[index](context)),
+          );
+        },
+      ),
     );
   }
 
