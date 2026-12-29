@@ -16,6 +16,7 @@ import 'chat_images.dart';
 import 'chat_power.dart';
 import 'chat_markdown.dart';
 import 'chat_store.dart';
+import 'shared_draft.dart';
 
 part 'chat_agents.dart';
 part 'chat_history.dart';
@@ -373,6 +374,7 @@ class ChatComposer extends StatelessWidget {
         valueListenable: store.draft,
         builder: (context, draft, _) {
           final canSend = store.ready &&
+              !store.unsupportedDraft &&
               (!store.busy || store.canQueue) &&
               !store.preparingImages &&
               (draft.text.trim().isNotEmpty || store.uploads.isNotEmpty);
@@ -387,6 +389,30 @@ class ChatComposer extends StatelessWidget {
                   builder: (context, opacity, child) =>
                       Opacity(opacity: opacity, child: child),
                   child: _QueueTray(store)),
+            if (store.draftWarning case final warning?)
+              Text(switch (warning) {
+                DraftWarning.conflict => context.copy(
+                    'Draft changed elsewhere. Edit again to replace it.',
+                    'Utkast endret på en annen enhet. Rediger igjen for å erstatte det.',
+                    'El borrador cambió en otro dispositivo. Edita de nuevo para reemplazarlo.'),
+                DraftWarning.offline => context.copy(
+                    'Draft sync pending. Retrying…',
+                    'Utkast venter på synkronisering. Prøver igjen…',
+                    'Sincronización pendiente. Reintentando…'),
+                DraftWarning.local => context.copy(
+                    'Cannot save locally. Keep this window open.',
+                    'Kan ikke lagre lokalt. Hold vinduet åpent.',
+                    'No se puede guardar localmente. Mantén la ventana abierta.'),
+                DraftWarning.tooLarge => context.copy(
+                    'Draft exceeds 100 MB. Open on another device.',
+                    'Utkastet er over 100 MB. Åpne på en annen enhet.',
+                    'El borrador supera los 100 MB. Ábrelo en otro dispositivo.'),
+              }),
+            if (store.unsupportedDraft)
+              Text(context.copy(
+                  'Send on another device or remove unsupported files. This desktop supports up to 25 images, 20 MB total.',
+                  'Send på en annen enhet eller fjern filer som ikke støttes. Maks 25 bilder, 20 MB totalt.',
+                  'Envía desde otro dispositivo o elimina archivos incompatibles. Máximo 25 imágenes y 20 MB en total.')),
             if (store.imageError)
               Text(context.copy(
                   'Check the images and try again. Up to 25 images, 20 MB total.',
@@ -402,8 +428,16 @@ class ChatComposer extends StatelessWidget {
                           child: Stack(children: [
                             SizedBox.square(
                                 dimension: 62,
-                                child: PrivatePreview(file.preview,
-                                    key: ObjectKey(file.preview))),
+                                child: !file.sendable
+                                    ? Tooltip(
+                                        message: file.name,
+                                        child: Center(
+                                            child: Text(file.name,
+                                                maxLines: 2,
+                                                overflow:
+                                                    TextOverflow.ellipsis)))
+                                    : PrivatePreview(file.preview,
+                                        key: ObjectKey(file.preview))),
                             Positioned(
                                 top: 0,
                                 right: 0,

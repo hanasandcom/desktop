@@ -56,6 +56,28 @@ class ChatUpload {
   final Uint8List jpeg, preview;
   final int inputBytes;
   String? uploadedId;
+  String draftType = 'image/jpeg';
+  Uint8List? _original;
+  Uint8List get draftBytes => _original ?? jpeg;
+  bool get sendable => jpeg.isNotEmpty;
+
+  static Future<ChatUpload> fromDraft(
+      String name, String type, Uint8List bytes) async {
+    if (type.startsWith('image/') && bytes.length <= imageBudget) {
+      try {
+        final upload = await prepare(
+            XFile.fromData(bytes, name: name, mimeType: type), imageBudget);
+        return upload
+          ..draftType = type
+          .._original = bytes;
+      } catch (_) {
+        /* Retain undecodable images as files rather than dropping them. */
+      }
+    }
+    return ChatUpload(name, Uint8List(0), Uint8List(0), bytes.length)
+      ..draftType = type
+      .._original = bytes;
+  }
 
   Map<String, dynamic> get file =>
       {'id': uploadedId!, 'name': name, 'type': 'image/jpeg'};

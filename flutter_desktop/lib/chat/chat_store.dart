@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../gallery/gallery_library.dart';
 import 'chat_images.dart';
+import 'shared_draft.dart';
 import 'chat_power.dart';
 
 import '../session.dart';
@@ -20,7 +21,70 @@ class FollowUp {
 
 // The shortcut and main pane share one connection per authenticated session.
 class ChatStore extends ChangeNotifier {
-  ChatStore._(this.session);
+  ChatStore._(this.session) {
+    draft.addListener(_draftChanged);
+  }
+  final _sync = <String, SharedDraft>{};
+  final _warnings = <String, DraftWarning>{};
+  bool _sendingDraft = false;
+  String get _key => selected?.id ?? '';
+  DraftWarning? get draftWarning => _warnings[_key];
+  bool get unsupportedDraft =>
+      uploads.any((f) => !f.sendable) ||
+      uploads.length > 25 ||
+      uploads.fold<int>(0, (n, f) => n + f.jpeg.length) > imageBudget;
+
+  SharedDraft _shared(String key) => _sync.putIfAbsent(key, () {
+        final chat = key.isEmpty ? 'new' : key;
+        return SharedDraft(
+            (query, body) => session.draftRequest(chat, query, body),
+            DraftCache(session.userId, chat), (text, files) {
+          if (_ended || _key == key && _sendingDraft) return;
+          _drafts[key] = text;
+          _uploads[key] = files;
+          if (_key == key) {
+            if (draft.text != text) draft.text = text;
+            notifyListeners();
+          }
+        }, (warning) {
+          if (_ended || _warnings[key] == warning) return;
+          if (warning == null) {
+            _warnings.remove(key);
+          } else {
+            _warnings[key] = warning;
+          }
+          if (_key == key) notifyListeners();
+        });
+      });
+
+  void _draftChanged({bool filesChanged = false}) {
+    if (_ended ||
+        _sendingDraft ||
+        (_drafts[_key] ?? '') == draft.text && !filesChanged) return;
+    _drafts[_key] = draft.text;
+    _shared(_key).edit(draft.text, uploads);
+  }
+
+  void _startDraft() {
+    if (!_ended && _users > 0 && selected?.writable != false)
+      _shared(_key).activate();
+  }
+
+  void _finishDraft(String key, {required bool sent}) {
+    if (!_sendingDraft) return;
+    _sendingDraft = false;
+    if (sent && key != _key) {
+      _drafts.remove(key);
+      _shared(key).edit('', [], explicit: false);
+      _shared(key).pause();
+    }
+    _drafts[_key] = draft.text;
+    if (!sent || key == _key || draft.text.isNotEmpty || uploads.isNotEmpty) {
+      _shared(_key).edit(draft.text, uploads, explicit: false);
+    }
+    _startDraft();
+  }
+
   final DesktopSession session;
   final powerRequests = PowerRequests();
   bool canRequestPower(String thread, String line, String host, String action) {
@@ -39,6 +103,10 @@ class ChatStore extends ChangeNotifier {
     final store = _stores[session];
     _stores[session] = null;
     if (store == null) return;
+    for (final shared in store._sync.values) {
+      shared.close();
+    }
+    store.draft.removeListener(store._draftChanged);
     store._clearSlots();
     store._uploads.clear();
     store._queues.clear();
@@ -237,6 +305,7 @@ class ChatStore extends ChangeNotifier {
       scheduleMicrotask(() {
         if (!_needed) return;
         _connect();
+        _startDraft();
         _watchObserver();
         if (pending == null) reload();
       });
@@ -245,6 +314,7 @@ class ChatStore extends ChangeNotifier {
 
   void detach() {
     _users--;
+    if (_users == 0) _sync[_key]?.pause();
     scheduleMicrotask(() {
       if (!_needed) _disconnect();
     });
@@ -339,12 +409,16 @@ class ChatStore extends ChangeNotifier {
         if (current == null) {
           _queues.remove(selected!.id);
           _drafts[selected!.id] = draft.text;
-          draft.text = _drafts[''] ?? '';
+          _sync[_key]?.pause();
         }
         for (final id in _browsers.keys.map((key) => key.$1).toSet()) {
           if (current?.lines[id]?.pending != true) _clearBrowsers(id);
         }
         selected = current;
+        if (current == null) {
+          draft.text = _drafts[''] ?? '';
+          _startDraft();
+        }
       }
       _watchObserver();
       loadFailed = false;
@@ -363,7 +437,9 @@ class ChatStore extends ChangeNotifier {
     _clearSlots();
     imageError = false;
     _drafts[selected?.id ?? ''] = draft.text;
+    _sync[_key]?.pause();
     selected = thread;
+    _startDraft();
     draft.text = _drafts[thread?.id ?? ''] ?? '';
     _buffers.clear();
     _watchObserver();
@@ -843,6 +919,7 @@ class ChatStore extends ChangeNotifier {
           throw const FormatException();
         }
         target.add(image);
+        _draftChanged(filesChanged: true);
         remaining -= image.inputBytes;
         notifyListeners();
       }
@@ -856,6 +933,7 @@ class ChatStore extends ChangeNotifier {
 
   void removeImage(ChatUpload image) {
     uploads.remove(image);
+    _draftChanged(filesChanged: true);
     imageError = false;
     notifyListeners();
   }
@@ -932,6 +1010,7 @@ class ChatStore extends ChangeNotifier {
         !ready ||
         selected?.writable == false ||
         preparingImages ||
+        (queued == null && unsupportedDraft) ||
         (prompt.isEmpty && batch.isEmpty) ||
         prompt.length > 16384) return;
     _handoff = null;
@@ -941,6 +1020,7 @@ class ChatStore extends ChangeNotifier {
     final answer = ChatLine(freshId(), false, '',
         now.add(const Duration(milliseconds: 1)).toIso8601String(),
         pending: true);
+    final draftKey = _key;
     final creating = selected == null;
     final thread = selected ??
         ChatThread(
@@ -952,6 +1032,8 @@ class ChatStore extends ChangeNotifier {
         .where((m) => !m.pending && !m.failed && m.content.isNotEmpty)
         .toList();
     if (queued == null) {
+      _sendingDraft = true;
+      _sync[draftKey]?.pause();
       uploads.clear();
       imageError = false;
     }
@@ -981,6 +1063,7 @@ class ChatStore extends ChangeNotifier {
         pending = null;
         if (draft.text.isEmpty) draft.text = prompt;
         uploads.addAll(batch);
+        _finishDraft(draftKey, sent: false);
         notifyListeners();
       };
     }
@@ -1032,11 +1115,13 @@ class ChatStore extends ChangeNotifier {
         imageError = true;
         uploads.addAll(batch);
       }
+      _finishDraft(draftKey, sent: false);
       if (!_needed) _disconnect();
       notifyListeners();
       return;
     }
     if (_ended || pending != answer) return;
+    _finishDraft(draftKey, sent: true);
     if (!ready) {
       _lost(_generation);
       return;

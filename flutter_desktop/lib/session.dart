@@ -553,6 +553,11 @@ class DesktopSession {
           {String? idempotencyKey}) =>
       _request(path, const {}, body, idempotencyKey);
 
+  Future<Object?> draftRequest(
+          String chat, Map<String, String> query, Map<String, dynamic>? body) =>
+      _request('ai/conversations/$chat/draft', query, body, null,
+          body == null ? 'GET' : 'PUT');
+
   Future<Object?> putJson(String path, Map<String, dynamic> body) =>
       _request(path, const {}, body, null, 'PUT');
 

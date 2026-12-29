@@ -30,7 +30,7 @@ Confirm all copy against the release candidate before submission.
 
 ## Current package facts
 
-- Flutter package version: `0.1.174+174`; the Store package version must have four numeric parts (`0.1.174.0`).
+- Flutter package version: `0.1.177+177`; the Store package version must have four numeric parts (`0.1.177.0`).
 - `packaging/build-msix.ps1` creates an x64 MSIX but defaults to `Example.HanasandDesktopTest` / `CN=Example Test Publisher`. That test identity is deliberately rejected for Store validation and is not uploadable as a Store package.
 - The Store package needs the exact `Identity Name`, publisher distinguished name, and publisher display name from the Product Identity page in the verified Partner Center account.
 - The manifest declares `runFullTrust` and `Microsoft.VCLibs.140.00.UWPDesktop`. Explain the full-trust requirement and verify the dependency/capability set with Windows App Certification Kit.
