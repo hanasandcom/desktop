@@ -183,14 +183,7 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
               Expanded(child: Builder(builder: (context) {
                 final lines = store.transcriptLines(store.selected);
                 return lines.isEmpty
-                    ? Center(
-                        child: Text(
-                            context.copy(
-                                'What can I help with?',
-                                'Hva kan jeg hjelpe med?',
-                                '¿En qué puedo ayudarte?'),
-                            style: Theme.of(context).textTheme.headlineSmall,
-                            textAlign: TextAlign.center))
+                    ? const _EmptyChat()
                     : ListView.builder(
                         key: ValueKey(store.selected?.id),
                         reverse: true,
@@ -615,5 +608,65 @@ class _ShimmerState extends State<_Shimmer>
               ]).createShader(Rect.fromLTWH(x, 0, width, rect.height));
             },
             child: child));
+  }
+}
+
+// Swift EmptyAIChatCard and Transcript. The composer occupies its own row.
+class _EmptyChat extends StatelessWidget {
+  const _EmptyChat();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DesktopTheme.of(context);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 52, 20, 0),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 420, maxWidth: 900),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 58,
+                height: 58,
+                alignment: Alignment.center,
+                decoration: ShapeDecoration(
+                  color: theme.card.withValues(alpha: theme.card.a * .82),
+                  shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(16)),
+                ),
+                child: DesktopIcon(Icons.work_outline,
+                    size: 25,
+                    style: SymbolStyle.chatEmpty,
+                    color: theme.textSecondary),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                  context.copy('What can I help you with?',
+                      'Hva kan jeg hjelpe deg med?', '¿En qué puedo ayudarte?'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w600,
+                      color: theme.text,
+                      letterSpacing: 0)),
+              const SizedBox(height: 8),
+              Text(
+                  context.copy(
+                      'Ask for a feature, a bug fix, or an app. Add context only when it helps.',
+                      'Be om en funksjon, en feilretting eller en app. Legg til kontekst ved behov.',
+                      'Pide una función, una corrección o una aplicación. Añade contexto si es útil.'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w400,
+                      color: theme.textTertiary,
+                      letterSpacing: 0)),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

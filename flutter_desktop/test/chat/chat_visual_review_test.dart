@@ -8,6 +8,19 @@ import 'package:hanasand_desktop/destinations.dart';
 import 'package:hanasand_desktop/session.dart';
 
 void main() {
+  testWidgets('new chat shows the Swift welcome card', (tester) async {
+    final session = DesktopSession.visualReview();
+    await tester.pumpWidget(MaterialApp(
+        home:
+            Scaffold(body: ChatPane(session: session, inlineHistory: false))));
+    await tester.pumpAndSettle();
+    final title = find.text('What can I help you with?');
+    final subtitle = find.textContaining('Ask for a feature, a bug fix');
+    expect(tester.widget<Text>(title).style?.fontSize, 24);
+    expect(tester.widget<Text>(subtitle).style?.fontSize, 15);
+    expect(tester.getTopLeft(subtitle).dy - tester.getBottomLeft(title).dy, 8);
+  });
+
   testWidgets('visual review loads a local chat result with five-row scrolling',
       (tester) async {
     final session = DesktopSession.visualReview();

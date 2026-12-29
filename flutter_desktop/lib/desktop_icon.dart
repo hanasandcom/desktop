@@ -14,6 +14,7 @@ enum SymbolStyle {
   resultTarget('13s'),
   resultTargetControl('16m'),
   expand('14r'),
+  chatEmpty('22m'),
   mailEmpty('title2'),
   emptyState('16black'),
   editorFile('11b'),
@@ -52,6 +53,7 @@ class DesktopIcon extends StatelessWidget {
     Icons.mail_outline: 'envelope',
     Icons.dns_outlined: 'server.rack',
     Icons.photo_library_outlined: 'photo.on.rectangle.angled',
+    Icons.work_outline: 'briefcase',
     Icons.workspaces_outline: 'rectangle.3.group',
     Icons.update: 'arrow.triangle.2.circlepath',
     Icons.code: 'curlybraces.square',
@@ -199,6 +201,7 @@ class DesktopIcon extends StatelessWidget {
   };
   static Set<String> get requests => {
         ...symbols.values,
+        '22m:briefcase',
         '14r:sidebar.left',
         'title2:tray', '16black:tray',
         '13b:terminal', '13b:exclamationmark.triangle',
