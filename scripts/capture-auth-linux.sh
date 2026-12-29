@@ -251,6 +251,9 @@ done
 start_app "--hanasand-review-route=top-help"
 sleep 0.7
 capture content-wheel-before
+# The first gesture reaches the older-page boundary in this 61-photo fixture.
+# Use the opposite direction for the warm pass so it measures live scrolling,
+# not a correctly stationary list at its end.
 wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5 3
 sleep 1.5
 capture content-wheel
@@ -293,7 +296,10 @@ awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 500) }' || {
   exit 1
 }
 printf 'NATIVE_WHEEL_SCROLL_PASS surface=gallery platform=linux changed_pixels=%s\n' "${changed}"
-wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5 3
+# The first gesture reaches the older-page boundary in this 61-photo fixture.
+# Use the opposite direction for the warm pass so it measures live scrolling,
+# not a correctly stationary list at its end.
+wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 4 3
 sleep 1.5
 capture gallery-wheel-warm
 warm_changed="$(compare -metric AE -crop "${content_width}x${content_height}+${content_left}+90" \
@@ -302,7 +308,7 @@ awk -v value="${warm_changed}" 'BEGIN { exit !((value + 0) > 500) }' || {
   echo "Warm Gallery wheel input did not move the photo timeline (changed pixels: ${warm_changed})" >&2
   exit 1
 }
-printf 'NATIVE_WARM_WHEEL_SCROLL_PASS surface=gallery platform=linux changed_pixels=%s\n' "${warm_changed}"
+printf 'NATIVE_WARM_WHEEL_SCROLL_PASS surface=gallery platform=linux direction=reverse changed_pixels=%s\n' "${warm_changed}"
 report_scroll_timings gallery-wheel
 stop_app
 

@@ -1028,7 +1028,13 @@ capture_native_wheel_state() {
   }
   printf 'NATIVE_WHEEL_SCROLL_PASS surface=%s platform=%s changed_pixels=%s\n' \
     "${state}" "${owner}" "${changed}"
-  "${WHEEL_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))" -12 3
+  if [[ "${state}" == "gallery-wheel" ]]; then
+    # Gallery begins at newest and the first burst reaches the older edge.
+    # Reverse the warm pass so a zero-movement boundary isn't misreported.
+    "${WHEEL_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))" 12 3
+  else
+    "${WHEEL_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))" -12 3
+  fi
   sleep 1.5
   capture_checked "${owner}" "${pid}" "${warm}" "${log}"
   warm_changed="$(changed_pixels "${after}" "${warm}" "${crop_x}" 90 \
@@ -1037,8 +1043,13 @@ capture_native_wheel_state() {
     echo "Warm native wheel input did not visibly move ${state} on ${owner} (changed pixels: ${warm_changed})" >&2
     return 1
   }
-  printf 'NATIVE_WARM_WHEEL_SCROLL_PASS surface=%s platform=%s changed_pixels=%s\n' \
-    "${state}" "${owner}" "${warm_changed}"
+  if [[ "${state}" == "gallery-wheel" ]]; then
+    printf 'NATIVE_WARM_WHEEL_SCROLL_PASS surface=%s platform=%s direction=reverse changed_pixels=%s\n' \
+      "${state}" "${owner}" "${warm_changed}"
+  else
+    printf 'NATIVE_WARM_WHEEL_SCROLL_PASS surface=%s platform=%s changed_pixels=%s\n' \
+      "${state}" "${owner}" "${warm_changed}"
+  fi
   if [[ "${owner}" == "Flutter macOS" ]]; then
     local timing="" timing_log="${out}/${route}-scroll-timings.log"
     timing="$(grep 'VISUAL_SCROLL_FRAME_TIMINGS ' "${timing_log}" | tail -n 1 || true)"
