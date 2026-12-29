@@ -272,6 +272,12 @@ void main() {
     final session = _Session();
     await _connect(t, session);
     final store = ChatStore.of(session);
+    session.sockets.single.emit({
+      'type': 'snapshot',
+      'availability': {'state': 'unavailable'},
+      'clients': []
+    });
+    await t.pump();
     expect(store.ready, isFalse);
     store.draft.text = 'Check model connectivity';
     final sendButton = t.widget<IconButton>(find.byTooltip('Send'));
@@ -317,7 +323,7 @@ void main() {
   });
 
   testWidgets(
-      'empty and restarting model snapshots disable sending and recover without reauthentication',
+      'empty and restarting model snapshots retain the HTTP fallback and recover without reauthentication',
       (t) async {
     final session = await signIn(t, 860);
     final socket = session.sockets.single;
@@ -331,10 +337,9 @@ void main() {
       await t.pumpAndSettle();
       expect(store.connected, isTrue);
       expect(store.ready, isFalse);
-      expect(
-          find.text(
-              state == 'starting' ? 'Starting model…' : 'No model available'),
-          findsOneWidget);
+      final composer = t.widget<TextField>(find.byType(TextField).last);
+      expect(composer.decoration?.hintText,
+          state == 'starting' ? 'Starting model…' : 'Ask Hanasand AI');
     }
     socket.emit({
       'type': 'update',
