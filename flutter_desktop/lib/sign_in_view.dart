@@ -127,12 +127,12 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
               }
             : null,
         style: TextStyle(
-            color: theme.text, fontSize: 14, fontWeight: FontWeight.w500),
+            color: theme.text, fontSize: 10, fontWeight: FontWeight.w500),
         decoration: InputDecoration(
           hintText: label,
           hintStyle: TextStyle(
               color: theme.textSecondary,
-              fontSize: 14,
+              fontSize: 10,
               fontWeight: FontWeight.w500),
           filled: true,
           fillColor: theme.field,

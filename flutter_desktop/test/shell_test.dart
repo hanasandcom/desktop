@@ -671,7 +671,7 @@ void main() {
     expect(card.width, 448);
     expect(
         tester.widget<TextField>(find.byType(TextField).first).style?.fontSize,
-        14);
+        10);
     // Widget tests use different font metrics from the packaged native app;
     // exact card alignment is verified from the persisted platform captures.
     expect(card.top, greaterThan(0));
@@ -743,7 +743,7 @@ void main() {
     expect(find.widgetWithText(TextField, 'demo'), findsOneWidget);
     expect(
         tester.widget<TextField>(find.byType(TextField).first).style?.fontSize,
-        14);
+        10);
     final codeInput = find.byKey(const ValueKey('recovery-code'));
     expect(codeInput, findsOneWidget);
     expect(tester.widget<TextField>(codeInput).enabled, isTrue);
@@ -802,7 +802,7 @@ void main() {
     expect(signupFields.first.focusNode!.hasFocus, isTrue);
     for (final field in signupFields) {
       expect(tester.getSize(find.byWidget(field)).height, 48);
-      expect(field.style?.fontSize, 14);
+      expect(field.style?.fontSize, 10);
       expect(
           tester
               .getSize(find.descendant(
