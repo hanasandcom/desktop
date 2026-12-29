@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, PointerHoverEvent, PointerScrollEvent;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hanasand_desktop/desktop_sidebar.dart';
 import 'package:hanasand_desktop/desktop_theme.dart';
@@ -78,5 +80,37 @@ void main() {
     expect(width(t), 68);
     await t.pumpWidget(fixture(true, reduce: true));
     expect(width(t), 269);
+  });
+
+  testWidgets('zero-delta wheel hover does not rebuild sidebar tooltips',
+      (t) async {
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SidebarTooltips(
+                child: ListView.builder(
+                    itemExtent: 32,
+                    itemCount: 60,
+                    itemBuilder: (_, i) =>
+                        Tooltip(message: 'Help $i', child: Text('Row $i')))))));
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(10, 80));
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(const Offset(10, 16));
+    await t.pumpAndSettle();
+    expect(find.text('Help 0'), findsOneWidget);
+
+    await t.sendEventToBinding(const PointerScrollEvent(
+        position: Offset(10, 16), scrollDelta: Offset(0, 128)));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Help '), findsNothing);
+
+    await t.sendEventToBinding(
+        const PointerHoverEvent(position: Offset(10, 16), delta: Offset.zero));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Help '), findsNothing);
+
+    await mouse.moveTo(const Offset(14, 18));
+    await t.pumpAndSettle();
+    expect(find.text('Help 4'), findsOneWidget);
   });
 }

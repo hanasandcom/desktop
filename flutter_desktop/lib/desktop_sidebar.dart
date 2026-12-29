@@ -223,8 +223,14 @@ class _SidebarTooltipsState extends State<SidebarTooltips> {
 
   @override
   Widget build(BuildContext context) => Listener(
-        onPointerHover: (_) {
-          if (!visible) setState(() => visible = true);
+        onPointerHover: (event) {
+          // MouseTracker sends a zero-delta hover when scrolling moves new
+          // rows under a stationary pointer. Treat only real pointer motion as
+          // deliberate hover; this avoids rebuilding the sidebar on wheel
+          // frames and keeps the tooltip from following the stationary cursor.
+          if (!visible && event.delta != Offset.zero) {
+            setState(() => visible = true);
+          }
         },
         child: NotificationListener<ScrollStartNotification>(
           onNotification: (notification) {
