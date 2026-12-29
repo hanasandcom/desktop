@@ -739,6 +739,9 @@ launch_app() {
       scroll_log_path="${out}/${review_route}-scroll-timings.log"
       : >"${scroll_log_path}"
     fi
+    # LaunchServices does not reliably forward `open --env` values to the
+    # application process. The Flutter review build also accepts this path as
+    # an argument, so pass it explicitly and make timing output deterministic.
     if ! bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
       "${bundle}/Contents/Info.plist" 2>>"${log}")"; then
       echo "Could not read CFBundleIdentifier from ${bundle}" >&2
@@ -753,7 +756,8 @@ launch_app() {
     if ! /usr/bin/open -na "${bundle}" \
       --env "HANASAND_REVIEW_ROUTE=${review_route}" \
       --env "HANASAND_REVIEW_SCROLL_LOG=${scroll_log_path}" \
-      --args --windowed "--hanasand-review-window-size=${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" "$@" >>"${log}" 2>&1; then
+      --args --windowed "--hanasand-review-window-size=${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" \
+      "--hanasand-review-scroll-log=${scroll_log_path}" "$@" >>"${log}" 2>&1; then
       echo "LaunchServices could not open ${bundle}" >&2
       cat "${log}" >&2
       return 1
