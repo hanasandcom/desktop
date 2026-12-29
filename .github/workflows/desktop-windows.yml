@@ -4,6 +4,20 @@ on:
     branches:
       - codex-lock-bootstrap
       - parity-integration
+    # Include Swift fixtures read by Flutter tests. Dispatch manually for CI-only edits.
+    paths:
+      - 'flutter_desktop/lib/**'
+      - 'flutter_desktop/test/**'
+      - 'flutter_desktop/tool/**'
+      - 'flutter_desktop/assets/**'
+      - 'flutter_desktop/pubspec.*'
+      - 'flutter_desktop/analysis_options.yaml'
+      - 'third_party/**'
+      - 'flutter_desktop/windows/**'
+      - 'flutter_desktop/packaging/**'
+      - 'Sources/Hanasand/Models/005-DesktopSection.swift'
+      - 'Sources/Hanasand/Theme/008-DesktopTheme.swift'
+      - 'Sources/Hanasand/Resources/**'
   workflow_dispatch:
 permissions:
   contents: read

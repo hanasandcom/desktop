@@ -1,19 +1,11 @@
 name: Partial native desktop screenshot matrix
 on:
-  push:
-    branches:
-      - codex-lock-bootstrap
-      - parity-integration
+  # Capture a complete review only on request, against the selected revision.
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   macos:
-    # Keep the active build and only the latest pending push per branch.
-    # A manual verification of a pinned revision remains independent.
-    concurrency:
-      group: ${{ github.workflow }}-mac-${{ github.event_name == 'push' && github.ref || github.run_id }}
-      cancel-in-progress: false
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
