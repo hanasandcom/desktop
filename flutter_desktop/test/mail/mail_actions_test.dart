@@ -21,13 +21,48 @@ class Mixed extends MailFixture {
       ...data,
       'messages': [
         message('a', 'First demo'),
-        {...message('b', 'Second demo'), 'isFlagged': true, 'isRead': true}
+        {
+          ...message('b', 'Second demo'),
+          'from': [
+            {'email': 'carol@example.invalid', 'name': 'Carol'}
+          ],
+          'isFlagged': true,
+          'isRead': true
+        }
       ]
     };
   }
 }
 
 void main() {
+  testWidgets(
+      'Desktop inbox shows addresses and switches local filters without writes',
+      (t) async {
+    final session = Mixed();
+    await t.pumpWidget(inbox(session));
+    await t.pumpAndSettle();
+    expect(find.text('Alex <alex@example.invalid>'), findsOneWidget);
+    expect(find.text('Carol <carol@example.invalid>'), findsOneWidget);
+    await click(t, find.text('Unread'));
+    expect(find.text('First demo'), findsOneWidget);
+    expect(find.text('Second demo'), findsNothing);
+    await click(t, find.text('Starred'));
+    expect(find.text('First demo'), findsNothing);
+    expect(find.text('Second demo'), findsOneWidget);
+    await click(t, find.text('All'));
+    expect(find.text('First demo'), findsOneWidget);
+    expect(find.text('Second demo'), findsOneWidget);
+    expect(session.posts, isEmpty);
+  });
+  testWidgets('Compact inbox keeps the filter menu', (t) async {
+    await t.pumpWidget(inbox(Mixed(), width: 320));
+    await t.pumpAndSettle();
+    await click(t, find.byTooltip('Filter'));
+    await click(t, find.text('Starred'));
+    expect(find.text('First demo'), findsNothing);
+    expect(find.text('Second demo'), findsOneWidget);
+  });
+
   testWidgets('uniform and mixed selections show applicable actions',
       (t) async {
     await t.pumpWidget(inbox(Mixed(), width: 320));

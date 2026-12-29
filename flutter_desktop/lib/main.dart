@@ -94,7 +94,8 @@ Future<void> main(List<String> arguments) async {
   );
   final visualReviewScrollLog = _visualReviewBuild
       ? (Platform.environment['HANASAND_REVIEW_SCROLL_LOG'] ??
-          resolveVisualReviewScrollLog(arguments))
+          resolveVisualReviewScrollLog(arguments) ??
+          '${Directory.systemTemp.path}/hanasand-scroll-timings-$pid.log')
       : null;
   runApp(DesktopApp(await SharedPreferences.getInstance(),
       visualReviewRoute: visualReviewRoute,

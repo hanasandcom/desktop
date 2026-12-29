@@ -878,7 +878,15 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
         },
       );
 
-  Widget _toolbar(List<_Json> visible) {
+  void _filterBy(_Filter value) {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() {
+      _filter = value;
+      _retainVisible();
+    });
+  }
+
+  Widget _toolbar(List<_Json> visible, double width) {
     final box = _folders.where((f) => f['id'] == _folder).firstOrNull;
     final label = box == null || box['role'] == 'inbox'
         ? tr('Inbox', 'Innboks', 'Recibidos')
@@ -925,35 +933,67 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     }
     return Row(children: [
       _folderMenu(),
-      Expanded(
-          child: Tooltip(
-              message: _account,
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium))),
-      PopupMenuButton<_Filter>(
-        tooltip: tr('Filter', 'Filtrer', 'Filtrar'),
-        icon: DesktopIcon(_filter == _Filter.all
-            ? Icons.filter_list
-            : _filter == _Filter.unread
-                ? Icons.mark_email_unread_outlined
-                : Icons.star),
-        onSelected: (value) {
-          if (_scroll.hasClients) _scroll.jumpTo(0);
-          setState(() {
-            _filter = value;
-            _retainVisible();
-          });
-        },
-        itemBuilder: (context) => [
-          for (final value in _Filter.values)
-            CheckedPopupMenuItem(
-                value: value,
-                checked: _filter == value,
-                child: Text(filters[value.index]))
-        ],
-      ),
+      if (width >= 560) ...[
+        ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: width * .25),
+            child: Tooltip(
+                message: _account,
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w600)))),
+        const SizedBox(width: 12),
+        DecoratedBox(
+            decoration: BoxDecoration(
+                color: DesktopTheme.of(context).cardRaised,
+                borderRadius: BorderRadius.circular(6)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              for (final value in _Filter.values)
+                Semantics(
+                    selected: _filter == value,
+                    child: TextButton(
+                        style: TextButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            visualDensity: VisualDensity.standard,
+                            minimumSize: const Size(46, 22),
+                            padding: const EdgeInsets.symmetric(horizontal: 9),
+                            foregroundColor: DesktopTheme.of(context).text,
+                            backgroundColor: _filter == value
+                                ? DesktopTheme.of(context).textTertiary
+                                : Colors.transparent,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(5))),
+                        onPressed: () => _filterBy(value),
+                        child: Text(filters[value.index],
+                            style: const TextStyle(fontSize: 12))))
+            ])),
+        const Spacer(),
+      ] else ...[
+        Expanded(
+            child: Tooltip(
+                message: _account,
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium))),
+        PopupMenuButton<_Filter>(
+          tooltip: tr('Filter', 'Filtrer', 'Filtrar'),
+          icon: DesktopIcon(_filter == _Filter.all
+              ? Icons.filter_list
+              : _filter == _Filter.unread
+                  ? Icons.mark_email_unread_outlined
+                  : Icons.star),
+          onSelected: _filterBy,
+          itemBuilder: (context) => [
+            for (final value in _Filter.values)
+              CheckedPopupMenuItem(
+                  value: value,
+                  checked: _filter == value,
+                  child: Text(filters[value.index]))
+          ],
+        ),
+      ],
       _icon(
           Icons.notifications_none,
           tr('Reminders', 'Påminnelser', 'Recordatorios'),
@@ -984,27 +1024,50 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
     final id = row['id'] as String;
     final unread = row['isRead'] != true;
     final starred = row['isFlagged'] == true;
-    final sender = _address(row, 'from', name: true);
+    final first = _rows(row['from']).firstOrNull;
+    final name = first == null ? '' : _field(first, 'name').trim();
+    final email = first == null ? '' : _field(first, 'email');
+    final sender = name.isEmpty
+        ? email
+        : email.isEmpty
+            ? name
+            : '$name <$email>';
+    final theme = DesktopTheme.of(context);
     final colors = Theme.of(context).colorScheme;
     final content =
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(
-            child: Text(sender.isEmpty ? '—' : sender,
+            child: Text(
+                sender.isEmpty
+                    ? tr('Unknown sender', 'Ukjent avsender',
+                        'Remitente desconocido')
+                    : sender,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
+                    fontSize: 13,
                     fontWeight: unread ? FontWeight.bold : FontWeight.w500))),
         if (row['hasAttachment'] == true)
           const Padding(
               padding: EdgeInsets.only(right: 6),
               child: DesktopIcon(Icons.attach_file, size: 14)),
-        Text(_stamp(row), style: Theme.of(context).textTheme.bodySmall),
+        if (starred)
+          Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: DesktopIcon(Icons.star, color: theme.accent, size: 13)),
+        ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 118),
+            child: Text(_stamp(row),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: theme.textSecondary))),
       ]),
       Text(_subject(row),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
+              fontSize: 13,
               fontWeight: unread ? FontWeight.w600 : FontWeight.normal)),
       if (_field(row, 'preview').isNotEmpty)
         Text(_field(row, 'preview'),
@@ -1042,22 +1105,26 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
                               value: _selected.contains(id),
                               onChanged: (_) => _select(id))
                           : IconButton(
-                              icon: DesktopIcon(
-                                  unread
-                                      ? Icons.circle
-                                      : Icons.radio_button_unchecked,
-                                  size: unread ? 9 : 12),
+                              icon: DesktopIcon(Icons.check_box_outline_blank,
+                                  size: 14, color: theme.textTertiary),
                               tooltip: tr('Select', 'Velg', 'Seleccionar'),
                               onPressed: () => _select(id))),
-                  Expanded(child: content),
-                  _icon(
-                      starred ? Icons.star : Icons.star_border,
-                      starred
-                          ? tr('Unstar', 'Fjern stjerne', 'Quitar estrella')
-                          : tr('Star', 'Merk med stjerne', 'Destacar'),
-                      _writing
-                          ? null
-                          : () => _act(starred ? 'unflag' : 'flag', [id])),
+                  Expanded(
+                      child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                        Padding(
+                            padding: const EdgeInsets.only(top: 5, right: 7),
+                            child: SizedBox.square(
+                                dimension: 7,
+                                child: unread
+                                    ? DecoratedBox(
+                                        decoration: BoxDecoration(
+                                            color: theme.accent,
+                                            shape: BoxShape.circle))
+                                    : null)),
+                        Expanded(child: content)
+                      ])),
                 ]))));
   }
 
@@ -1137,7 +1204,7 @@ class _MailboxState extends State<_Mailbox> with WidgetsBindingObserver {
   Widget _inbox() {
     final rows = _visibleRows;
     return Column(children: [
-      _toolbar(rows),
+      LayoutBuilder(builder: (_, box) => _toolbar(rows, box.maxWidth)),
       if (_showSearch)
         TextField(
           controller: _search,

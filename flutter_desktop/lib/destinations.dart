@@ -139,6 +139,7 @@ enum Destination {
     'top-file-preview': cdnFile,
     'top-gallery': gallery,
     'gallery-scrolled': gallery,
+    'gallery-wheel': gallery,
     'gallery-recent': gallery,
     'gallery-images': gallery,
     'gallery-favorites': gallery,

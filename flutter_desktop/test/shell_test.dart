@@ -67,6 +67,8 @@ void main() {
     expect(Destination.visualReviewDestination('help'), Destination.help);
     expect(Destination.visualReviewDestination('service-status'),
         Destination.status);
+    expect(Destination.visualReviewDestination('gallery-wheel'),
+        Destination.gallery);
   });
 
   testWidgets(
@@ -650,6 +652,10 @@ void main() {
     expect(card.width, 448);
     expect(card.top, greaterThan(0));
     expect(card.bottom, lessThan(752));
+    final identifier = tester
+        .widget<TextField>(find.byKey(const ValueKey('login-identifier')));
+    expect(identifier.style?.fontSize, 10);
+    expect(identifier.decoration?.hintStyle?.fontSize, 10);
     for (final tooltip in ['Create an account', 'Forgot password?']) {
       expect(tester.getSize(find.byTooltip(tooltip)), const Size(32, 32));
     }
