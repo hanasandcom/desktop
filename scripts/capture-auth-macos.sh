@@ -279,13 +279,22 @@ on run argv
   set originX to (item 4 of argv) as integer
   set originY to (item 5 of argv) as integer
   tell application "System Events"
-    set targetProcess to first application process whose unix id is targetPID
+    -- LaunchServices and direct Swift launches both return a PID before
+    -- System Events has registered the process and its first window.
+    set ready to false
+    repeat 50 times
+      try
+        set targetProcess to first application process whose unix id is targetPID
+        if exists window 1 of targetProcess then
+          set ready to true
+          exit repeat
+        end if
+      end try
+      delay 0.2
+    end repeat
+    if not ready then error "Review window unavailable for PID " & targetPID
     tell targetProcess
       set frontmost to true
-      repeat 30 times
-        if exists window 1 then exit repeat
-        delay 0.2
-      end repeat
       if exists window 1 then
         set position of window 1 to {originX, originY}
         set size of window 1 to {captureWidth, captureHeight}
@@ -306,7 +315,20 @@ on run argv
   set targetPID to (item 1 of argv) as integer
   set expectedText to item 2 of argv
   tell application "System Events"
-    set targetProcess to first application process whose unix id is targetPID
+    -- LaunchServices and direct Swift launches both return a PID before
+    -- System Events has registered the process and its first window.
+    set ready to false
+    repeat 50 times
+      try
+        set targetProcess to first application process whose unix id is targetPID
+        if exists window 1 of targetProcess then
+          set ready to true
+          exit repeat
+        end if
+      end try
+      delay 0.2
+    end repeat
+    if not ready then error "Review window unavailable for PID " & targetPID
     -- A full accessibility tree walk can take seconds. Use the existing
     -- rendered-text check promptly when the label is missing.
     repeat 3 times

@@ -1032,12 +1032,13 @@ class _DesktopShellState extends State<DesktopShell> {
                                     showNew: true))
                             : Builder(builder: (context) {
                                 final rows = navigationRows();
-                                return ListView.builder(
+                                return SidebarTooltips(
+                                    child: ListView.builder(
                                   padding: EdgeInsets.zero,
                                   itemCount: rows.length,
                                   itemBuilder: (context, index) =>
                                       rows[index](context),
-                                );
+                                ));
                               })),
                     Divider(
                         height: 1,

@@ -1,4 +1,5 @@
-import 'dart:ui' show PointerDeviceKind;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, PointerScrollEvent;
 import 'package:flutter/services.dart';
 import 'package:hanasand_desktop/documents/documents_pane.dart';
 import 'dart:async';
@@ -144,6 +145,32 @@ void main() {
     expect(taps, 2);
     await tester.tap(row);
     expect(taps, 3);
+  });
+
+  testWidgets(
+      'a stationary cursor does not carry stale tooltips across sidebar rows',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SidebarTooltips(
+                child: ListView.builder(
+                    itemExtent: 32,
+                    itemCount: 60,
+                    itemBuilder: (_, i) =>
+                        Tooltip(message: 'Help $i', child: Text('Row $i')))))));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(10, 80));
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(const Offset(10, 16));
+    await tester.pumpAndSettle();
+    expect(find.text('Help 0'), findsOneWidget);
+    await tester.sendEventToBinding(const PointerScrollEvent(
+        position: Offset(10, 16), scrollDelta: Offset(0, 128)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Help '), findsNothing);
+    await mouse.moveTo(const Offset(14, 18));
+    await tester.pumpAndSettle();
+    expect(find.text('Help 4'), findsOneWidget);
   });
 
   testWidgets('empty sidebar search clears back to the expanded navigation',

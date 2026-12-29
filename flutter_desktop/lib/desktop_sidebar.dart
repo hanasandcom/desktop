@@ -207,3 +207,34 @@ class _SidebarActionState extends State<SidebarAction> {
     );
   }
 }
+
+// A wheel moves rows under a stationary cursor. Restore mouse help only on
+// deliberate pointer movement, so a previous row's label cannot follow it.
+class SidebarTooltips extends StatefulWidget {
+  const SidebarTooltips({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<SidebarTooltips> createState() => _SidebarTooltipsState();
+}
+
+class _SidebarTooltipsState extends State<SidebarTooltips> {
+  bool visible = true;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerHover: (_) {
+          if (!visible) setState(() => visible = true);
+        },
+        child: NotificationListener<ScrollStartNotification>(
+          onNotification: (notification) {
+            if (visible && notification.depth == 0) {
+              Tooltip.dismissAllToolTips();
+              setState(() => visible = false);
+            }
+            return false;
+          },
+          child: TooltipVisibility(visible: visible, child: widget.child),
+        ),
+      );
+}
