@@ -336,9 +336,6 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
                                                 padding: EdgeInsets.zero,
                                                 visualDensity:
                                                     VisualDensity.standard,
-                                                tapTargetSize:
-                                                    MaterialTapTargetSize
-                                                        .shrinkWrap,
                                                 icon: DesktopIcon(
                                                     Icons.person_outline,
                                                     size: 16,
@@ -363,9 +360,6 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
                                                 padding: EdgeInsets.zero,
                                                 visualDensity:
                                                     VisualDensity.standard,
-                                                tapTargetSize:
-                                                    MaterialTapTargetSize
-                                                        .shrinkWrap,
                                                 icon: DesktopIcon(
                                                     Icons.lock_outline,
                                                     size: 16,
