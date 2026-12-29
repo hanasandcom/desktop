@@ -116,10 +116,8 @@ After''');
 
   testWidgets('reuses parsed chat markdown when a row returns during scroll',
       (tester) async {
-    final answer =
-        'scroll-cache-${DateTime.now().microsecondsSinceEpoch}\n' +
-            List.filled(40, '| item | **cached** |\n| --- | --- |')
-                .join('\n');
+    final answer = 'scroll-cache-${DateTime.now().microsecondsSinceEpoch}\n' +
+        List.filled(40, '| item | **cached** |\n| --- | --- |').join('\n');
     final start = ChatMarkdown.debugParseCount;
     await _show(tester, answer);
     expect(ChatMarkdown.debugParseCount, start + 1);

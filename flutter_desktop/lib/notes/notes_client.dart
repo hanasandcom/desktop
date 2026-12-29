@@ -9,10 +9,9 @@ class Note {
   final String id, title, content, updated;
 
   /// Sidebar text stays cheap even when a note contains a large document.
-  String get sidebarPreview =>
-      String.fromCharCodes(content.runes.take(256))
-          .replaceAll('\n', ' ')
-          .trim();
+  String get sidebarPreview => String.fromCharCodes(content.runes.take(256))
+      .replaceAll('\n', ' ')
+      .trim();
 
   static Note decode(Object? raw, String scope) {
     final org = scope.isEmpty || scope == 'personal' ? null : scope;

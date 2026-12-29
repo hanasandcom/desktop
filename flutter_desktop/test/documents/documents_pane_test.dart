@@ -56,7 +56,8 @@ void main() {
     final source = _Source();
     var renders = 0;
     final bytes = Uint8List.fromList([1, 2, 3]);
-    final page = DocumentPage('one.pdf', source, 0, thumbnailRenderer: () async {
+    final page =
+        DocumentPage('one.pdf', source, 0, thumbnailRenderer: () async {
       renders++;
       return bytes;
     });
@@ -95,10 +96,10 @@ void main() {
     final pages = List.generate(
         3,
         (index) => DocumentPage('page-$index.pdf', source, index,
-            thumbnailRenderer: () async {
-          renders[index]++;
-          return Uint8List(6 * 1024 * 1024);
-        }));
+                thumbnailRenderer: () async {
+              renders[index]++;
+              return Uint8List(6 * 1024 * 1024);
+            }));
     for (final page in pages) {
       await page.thumbnailBytes();
     }
