@@ -13,5 +13,6 @@ import WebKit
 struct QueuedPrompt: Identifiable {
     let id = UUID()
     var text: String
+    let scope: [String]
     let createdAt = Date()
 }

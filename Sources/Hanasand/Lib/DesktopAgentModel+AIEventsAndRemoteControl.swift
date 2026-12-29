@@ -415,8 +415,12 @@ extension DesktopAgentModel {
     }
 
     func updateAISummaryFromClients() {
-        let names = aiClients.map(\.name).filter { !$0.isEmpty }
-        aiSummary = names.isEmpty ? (aiSocketConnected ? "No connected models" : "Not connected") : names.joined(separator: ", ")
+        let readyClients = aiClients.readyForRuntime
+        let names = readyClients.map(\.name).filter { !$0.isEmpty }
+        aiSummary = names.isEmpty
+            ? (aiClients.isEmpty ? "Restarting…" : "Model unavailable")
+            : names.joined(separator: ", ")
+        if aiSocketConnected && !names.isEmpty { runNextQueuedPrompt() }
     }
 
     func openVPN() {

@@ -87,4 +87,18 @@ import XCTest
         model.reconcileChatReply(chat)
         XCTAssertFalse(model.isRunning)
     }
+
+    func testErroredClientsAreVisibleButNeverSelectedForRuntime() throws {
+        let model = DesktopAgentModel(visualFixture: ())
+        let data = Data(#"[{"name":"failed","model":{"status":"error"}},{"name":"warming","model":{"status":"preparing"}},{"name":"ready","model":{"status":"idle"}}]"#.utf8)
+        model.aiClients = try JSONDecoder().decode([AIConnectedClient].self, from: data).sortedForRuntime
+
+        XCTAssertEqual(model.aiClients.count, 3, "Keep unhealthy clients visible for diagnostics")
+        XCTAssertEqual(model.aiClients.readyForRuntime.map(\.name), ["ready"])
+
+        model.aiClients = try JSONDecoder().decode([AIConnectedClient].self, from: Data(#"[{"name":"failed","model":{"status":"error"}}]"#.utf8))
+        model.updateAISummaryFromClients()
+        XCTAssertTrue(model.aiClients.readyForRuntime.isEmpty)
+        XCTAssertEqual(model.aiSummary, "Model unavailable")
+    }
 }

@@ -180,11 +180,11 @@ extension DesktopAgentModel {
         let trimmed = rawPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
         let selectedImages = aiPromptImages
         guard !trimmed.isEmpty || !selectedImages.isEmpty else { return }
-        if !selectedImages.isEmpty, (isRunning || isAIRateLimited || !aiSocketConnected || aiSocketTask == nil) {
+        if !selectedImages.isEmpty, (isRunning || isAIRateLimited || !aiSocketConnected || aiSocketTask == nil || aiClients.readyForRuntime.isEmpty) {
             aiSummary = "Connect to a live model before sending images. Your selected images are still attached."
             return
         }
-        if isAIRateLimited {
+        if isAIRateLimited || !aiSocketConnected || aiSocketTask == nil || aiClients.readyForRuntime.isEmpty {
             schedulePrompt(trimmed)
             if rawPrompt == prompt {
                 prompt = ""
@@ -230,7 +230,7 @@ extension DesktopAgentModel {
         let userMessage = AIChatMessage(id: userMessageID, role: .user, content: messageText, attachments: userAttachments)
         aiMessages.append(userMessage)
         if !selectedImages.isEmpty { aiPromptImages.removeAll { selected in selectedImages.contains(where: { $0.id == selected.id }) } }
-        let bestClient = aiClients.sortedForRuntime.first
+        let bestClient = aiClients.readyForRuntime.first
 
         guard let bestClient else {
             if !selectedImages.isEmpty {

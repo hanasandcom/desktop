@@ -173,8 +173,10 @@ extension DesktopAgentModel {
                 )
             }
             aiClients = connected.sortedForRuntime
-            let names = aiClients.map(\.name).filter { !$0.isEmpty }
-            aiSummary = names.isEmpty ? "No connected models" : names.joined(separator: ", ")
+            let names = aiClients.readyForRuntime.map(\.name).filter { !$0.isEmpty }
+            aiSummary = names.isEmpty
+                ? (aiClients.isEmpty ? "No connected models" : "Model unavailable")
+                : names.joined(separator: ", ")
             append(meta: "Hanasand AI", body: aiSummary, kind: names.isEmpty ? .error : .command)
         } catch {
             aiSummary = error.localizedDescription

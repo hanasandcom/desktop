@@ -179,10 +179,21 @@ extension DesktopAgentModel {
         }
     }
 
+    private var promptScope: [String] {
+        [settings.userID, userIDForRequests, selectedOrganizationID, selectedAIWorkspaceConversationID ?? ""]
+    }
+
+    var currentPromptQueue: [QueuedPrompt] {
+        promptQueue.filter { $0.scope == promptScope }
+    }
+
     func schedulePrompt(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        promptQueue.append(QueuedPrompt(text: trimmed))
+        if selectedAIWorkspaceConversationID == nil {
+            selectedAIWorkspaceConversationID = UUID().uuidString.lowercased()
+        }
+        promptQueue.append(QueuedPrompt(text: trimmed, scope: promptScope))
         append(meta: "Queued", body: trimmed, kind: .note)
     }
 
@@ -207,8 +218,8 @@ extension DesktopAgentModel {
     }
 
     func runNextQueuedPrompt() {
-        guard !isRunning, !isAIRateLimited, let next = promptQueue.first else { return }
-        promptQueue.removeFirst()
+        guard aiSocketConnected, aiSocketTask != nil, !aiClients.readyForRuntime.isEmpty, aiPromptImages.isEmpty, pendingChatReply == nil, !isRunning, !isAIRateLimited, let next = currentPromptQueue.first else { return }
+        promptQueue.removeAll { $0.id == next.id }
         submitAIChatPrompt(next.text)
         if !isRunning {
             runNextQueuedPrompt()
@@ -216,6 +227,7 @@ extension DesktopAgentModel {
     }
 
     func forceQueuedPrompt(_ item: QueuedPrompt) {
+        guard item.scope == promptScope else { return }
         guard let index = promptQueue.firstIndex(where: { $0.id == item.id }) else { return }
         let next = promptQueue.remove(at: index)
         if isRunning {

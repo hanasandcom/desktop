@@ -307,6 +307,7 @@ extension DesktopAgentModel {
                 guard aiSocketTask === socket else { return }
                 socket.cancel(with: .goingAway, reason: nil)
                 aiSocketConnected = false
+                aiClients = []
                 aiSocketTask = nil
                 if !Task.isCancelled {
                     scheduleAISocketReconnect(reason: error.localizedDescription)
