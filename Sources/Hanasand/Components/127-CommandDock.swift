@@ -20,10 +20,10 @@ struct CommandDock: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !model.aiSocketConnected {
+            if (!model.aiSocketConnected || model.aiClients.isEmpty) {
                 HStack(spacing: 0) {
                     Spacer()
-                    Text("Offline")
+                    Text("Restarting… Messages will queue.")
                         .foregroundStyle(theme.textTertiary)
                 }
                 .font(.system(size: 13, weight: .semibold))
@@ -34,7 +34,7 @@ struct CommandDock: View {
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 22))
             }
 
-            if !model.promptQueue.isEmpty {
+            if !model.currentPromptQueue.isEmpty {
                 scheduledTray
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -61,13 +61,13 @@ struct CommandDock: View {
             .frame(maxWidth: 760)
             .background(theme.commandPanel)
             .clipShape(UnevenRoundedRectangle(
-                topLeadingRadius: !model.aiSocketConnected || !model.promptQueue.isEmpty ? 0 : 22,
+                topLeadingRadius: (!model.aiSocketConnected || model.aiClients.isEmpty) || !model.currentPromptQueue.isEmpty ? 0 : 22,
                 bottomLeadingRadius: 22,
                 bottomTrailingRadius: 22,
-                topTrailingRadius: !model.aiSocketConnected || !model.promptQueue.isEmpty ? 0 : 22,
+                topTrailingRadius: (!model.aiSocketConnected || model.aiClients.isEmpty) || !model.currentPromptQueue.isEmpty ? 0 : 22,
                 style: .continuous
             ))
-            .animation(.easeOut(duration: 0.16), value: model.promptQueue.count)
+            .animation(.easeOut(duration: 0.16), value: model.currentPromptQueue.count)
         }
         .frame(maxWidth: .infinity)
         .padding(.bottom, 20)
@@ -86,7 +86,7 @@ struct CommandDock: View {
             .help("Add images")
             .disabled(model.aiPromptImages.count >= 25 || model.isRunning)
 
-            if !model.promptQueue.isEmpty {
+            if !model.currentPromptQueue.isEmpty {
                 CommandDockQuickButton(
                     title: model.isRunning ? "Send next" : "Send now",
                     icon: model.isRunning ? "arrow.turn.down.right" : "paperplane",
@@ -139,17 +139,17 @@ struct CommandDock: View {
                 .frame(height: 1)
         }
         .clipShape(UnevenRoundedRectangle(
-            topLeadingRadius: !model.aiSocketConnected ? 0 : 22,
+            topLeadingRadius: (!model.aiSocketConnected || model.aiClients.isEmpty) ? 0 : 22,
             bottomLeadingRadius: 0,
             bottomTrailingRadius: 0,
-            topTrailingRadius: !model.aiSocketConnected ? 0 : 22,
+            topTrailingRadius: (!model.aiSocketConnected || model.aiClients.isEmpty) ? 0 : 22,
             style: .continuous
         ))
     }
 
     var scheduledStack: some View {
         VStack(spacing: 8) {
-            ForEach(model.promptQueue) { item in
+            ForEach(model.currentPromptQueue) { item in
                 ScheduledPromptRow(
                     item: item,
                     isEditing: editingQueuedPromptID == item.id,
