@@ -148,14 +148,24 @@ Future<ui.Image> _pixels(Uint8List bytes, int limit) async {
 }
 
 class ChatImages extends StatelessWidget {
-  const ChatImages(this.images, this.library, {super.key});
+  const ChatImages(this.images, this.library, {super.key, this.strip = false});
+  final bool strip;
   final List<ChatImage> images;
   final GalleryLibrary library;
   @override
-  Widget build(BuildContext context) =>
-      Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final image in images) _tile(context, image),
-      ]);
+  Widget build(BuildContext context) => strip
+      ? SizedBox(
+          height: 108,
+          child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              reverse: true,
+              itemCount: images.length > 25 ? 25 : images.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 7),
+              itemBuilder: (context, i) => _tile(context,
+                  images[(images.length > 25 ? 25 : images.length) - 1 - i])))
+      : Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final image in images) _tile(context, image),
+        ]);
 
   Widget _tile(BuildContext context, ChatImage image) {
     final photo = image.photo;
@@ -185,7 +195,7 @@ class ChatImages extends StatelessWidget {
           child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: SizedBox.square(
-                dimension: 112,
+                dimension: strip ? 108 : 112,
                 child: photo != null
                     ? GalleryImage(
                         key: ValueKey((library, photo.id)),

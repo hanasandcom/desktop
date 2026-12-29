@@ -184,7 +184,8 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                 final lines = store.transcriptLines(store.selected);
                 return lines.isEmpty
                     ? const _EmptyChat()
-                    : ListView.builder(
+                    : ListView.separated(
+                        separatorBuilder: (_, __) => const SizedBox(height: 26),
                         key: ValueKey(store.selected?.id),
                         reverse: true,
                         // Transcript rows can contain large Markdown replies.
@@ -192,14 +193,17 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                         // the user scrolls; retain a short lookahead for
                         // natural wheel and trackpad movement.
                         scrollCacheExtent: ScrollCacheExtent.pixels(120),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 10),
+                        padding: const EdgeInsets.fromLTRB(20, 52, 20, 20),
                         itemCount: lines.length,
                         itemBuilder: (context, i) {
                           final line = lines[lines.length - 1 - i];
-                          return ListenableBuilder(
-                              listenable: store.lineChanges(line.id),
-                              builder: (context, _) => _bubble(context, line));
+                          return Center(
+                              child: SizedBox(
+                                  width: 900,
+                                  child: ListenableBuilder(
+                                      listenable: store.lineChanges(line.id),
+                                      builder: (context, _) =>
+                                          _bubble(context, line))));
                         });
               })),
               if (selected?.writable == false)
@@ -220,22 +224,32 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
   Widget _bubble(BuildContext context, ChatLine line) {
     final colors = Theme.of(context).colorScheme;
     if (line.user) {
+      final theme = DesktopTheme.of(context);
       return Align(
           alignment: Alignment.centerRight,
-          child: Container(
-              constraints: const BoxConstraints(maxWidth: 560),
-              decoration: BoxDecoration(
-                  color: colors.surfaceContainer,
-                  borderRadius: BorderRadius.circular(14)),
-              margin: const EdgeInsets.symmetric(vertical: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
               child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
+                    if (line.content.trim().isNotEmpty)
+                      Container(
+                          decoration: ShapeDecoration(
+                              color: theme.cardRaised,
+                              shape: RoundedSuperellipseBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  side: BorderSide(color: theme.divider))),
+                          padding: const EdgeInsets.all(14),
+                          child: SelectableText(line.content,
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  height: 20 / 14,
+                                  letterSpacing: 0,
+                                  color: theme.text))),
                     if (line.images.isNotEmpty)
-                      ChatImages(line.images, store.library),
-                    if (line.content.isNotEmpty) SelectableText(line.content),
+                      ChatImages(line.images, store.library, strip: true),
                   ])));
     }
     final targets = line.targets;
@@ -244,8 +258,8 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
     final pages = widget.navigate == null || line.pending || line.failed
         ? <Destination>{}
         : line.destinations.intersection(widget.destinations);
-    return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+    return Align(
+        alignment: Alignment.centerLeft,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (!line.pending && line.images.isNotEmpty)
             ChatImages(line.images, store.library),

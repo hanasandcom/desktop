@@ -64,6 +64,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('codex-mouiy4'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.binding.setSurfaceSize(const Size(1512, 948));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpAndSettle();
+    final prompt = find.text('which vms do I have access to?');
+    final reply = find.byType(ChatTargets);
+    expect(tester.getTopLeft(reply).dx, closeTo((1512 - 900) / 2, 1));
+    expect(tester.getTopRight(prompt).dx, closeTo((1512 + 900) / 2 - 14, 1));
     ChatPane.endSession(session);
   });
 }
