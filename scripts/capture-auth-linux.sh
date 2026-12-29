@@ -234,6 +234,16 @@ for surface in sidebar-wheel sidebar-help-wheel history-wheel; do
     exit 1
   }
   printf 'NATIVE_WHEEL_SCROLL_PASS surface=%s platform=linux changed_pixels=%s\n' "${surface}" "${changed}"
+  wheel_window_point 150 420 5
+  sleep 1.5
+  capture "${surface}-warm"
+  warm_changed="$(compare -metric AE -crop "${sidebar_width}x${sidebar_height}+0+90" \
+    "${OUT}/${surface}.png" "${OUT}/${surface}-warm.png" null: 2>&1 || true)"
+  awk -v value="${warm_changed}" 'BEGIN { exit !((value + 0) > 500) }' || {
+    echo "Warm native wheel input did not move the sidebar (changed pixels: ${warm_changed})" >&2
+    exit 1
+  }
+  printf 'NATIVE_WARM_WHEEL_SCROLL_PASS surface=%s platform=linux changed_pixels=%s\n' "${surface}" "${warm_changed}"
   report_scroll_timings "${surface}"
   stop_app
 done
@@ -254,7 +264,46 @@ awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 500) }' || {
   exit 1
 }
 printf 'NATIVE_WHEEL_SCROLL_PASS surface=content platform=linux changed_pixels=%s\n' "${changed}"
+wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5
+sleep 1.5
+capture content-wheel-warm
+warm_changed="$(compare -metric AE -crop "${content_width}x${content_height}+${content_left}+90" \
+  "${OUT}/content-wheel.png" "${OUT}/content-wheel-warm.png" null: 2>&1 || true)"
+awk -v value="${warm_changed}" 'BEGIN { exit !((value + 0) > 500) }' || {
+  echo "Warm native wheel input did not move page content (changed pixels: ${warm_changed})" >&2
+  exit 1
+}
+printf 'NATIVE_WARM_WHEEL_SCROLL_PASS surface=content platform=linux changed_pixels=%s\n' "${warm_changed}"
 report_scroll_timings top-help
+stop_app
+
+start_app "--hanasand-review-route=gallery-wheel"
+sleep 0.7
+capture gallery-wheel-before
+wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5
+sleep 1.5
+capture gallery-wheel
+content_left=360
+content_width="$(( WIDTH - content_left ))"
+content_height="$(( HEIGHT > 180 ? HEIGHT - 180 : HEIGHT ))"
+changed="$(compare -metric AE -crop "${content_width}x${content_height}+${content_left}+90" \
+  "${OUT}/gallery-wheel-before.png" "${OUT}/gallery-wheel.png" null: 2>&1 || true)"
+awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 500) }' || {
+  echo "Gallery wheel input did not move the photo timeline (changed pixels: ${changed})" >&2
+  exit 1
+}
+printf 'NATIVE_WHEEL_SCROLL_PASS surface=gallery platform=linux changed_pixels=%s\n' "${changed}"
+wheel_window_point "$(( WIDTH * 2 / 3 ))" "$(( HEIGHT / 2 ))" 5
+sleep 1.5
+capture gallery-wheel-warm
+warm_changed="$(compare -metric AE -crop "${content_width}x${content_height}+${content_left}+90" \
+  "${OUT}/gallery-wheel.png" "${OUT}/gallery-wheel-warm.png" null: 2>&1 || true)"
+awk -v value="${warm_changed}" 'BEGIN { exit !((value + 0) > 500) }' || {
+  echo "Warm Gallery wheel input did not move the photo timeline (changed pixels: ${warm_changed})" >&2
+  exit 1
+}
+printf 'NATIVE_WARM_WHEEL_SCROLL_PASS surface=gallery platform=linux changed_pixels=%s\n' "${warm_changed}"
+report_scroll_timings gallery-wheel
 stop_app
 
 start_app "--hanasand-review-route=vm-inventory"

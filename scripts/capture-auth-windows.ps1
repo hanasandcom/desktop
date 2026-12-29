@@ -101,7 +101,7 @@ function Start-Hanasand([string[]]$Arguments = @(), [string]$ReviewRoute = '') {
       ArgumentList = $Arguments
       PassThru = $true
     }
-    if ($ReviewRoute -in @('sidebar-wheel', 'sidebar-help-wheel', 'history-wheel', 'top-help')) {
+    if ($ReviewRoute -in @('sidebar-wheel', 'sidebar-help-wheel', 'history-wheel', 'top-help', 'gallery-wheel')) {
       $stdout = Join-Path $OutputDirectory "$ReviewRoute-application.log"
       $stderr = Join-Path $OutputDirectory "$ReviewRoute-application-error.log"
       $timings = Join-Path $OutputDirectory "$ReviewRoute-scroll-timings.log"
@@ -336,6 +336,10 @@ try {
       Send-Wheel $process 150 420
       Save-Window $process $surface
       Test-RegionChanged (Join-Path $OutputDirectory "$surface-before.png") (Join-Path $OutputDirectory "$surface.png") $surface 0 90 ([Math]::Min(360, $Width)) ([Math]::Max(1, $Height - 180))
+      Send-Wheel $process 150 420
+      Save-Window $process "$surface-warm"
+      Test-RegionChanged (Join-Path $OutputDirectory "$surface.png") (Join-Path $OutputDirectory "$surface-warm.png") "$surface warm repeat" 0 90 ([Math]::Min(360, $Width)) ([Math]::Max(1, $Height - 180))
+      Write-Host "NATIVE_WARM_WHEEL_SCROLL_PASS surface=$surface platform=windows"
       Write-ScrollTimings $surface $surface
     } finally { Stop-Hanasand $process }
 
@@ -347,7 +351,26 @@ try {
     Send-Wheel $process ([int]($Width * 2 / 3)) ([int]($Height / 2))
     Save-Window $process 'content-wheel'
     Test-RegionChanged (Join-Path $OutputDirectory 'content-wheel-before.png') (Join-Path $OutputDirectory 'content-wheel.png') 'content-wheel' 360 90 ([Math]::Max(1, $Width - 360)) ([Math]::Max(1, $Height - 180))
+    Send-Wheel $process ([int]($Width * 2 / 3)) ([int]($Height / 2))
+    Save-Window $process 'content-wheel-warm'
+    Test-RegionChanged (Join-Path $OutputDirectory 'content-wheel.png') (Join-Path $OutputDirectory 'content-wheel-warm.png') 'content-wheel warm repeat' 360 90 ([Math]::Max(1, $Width - 360)) ([Math]::Max(1, $Height - 180))
+    Write-Host 'NATIVE_WARM_WHEEL_SCROLL_PASS surface=content platform=windows'
     Write-ScrollTimings 'top-help' 'content-wheel'
+  } finally { Stop-Hanasand $process }
+
+  $process = Start-Hanasand -Arguments @('--hanasand-review-route=gallery-wheel') -ReviewRoute 'gallery-wheel'
+  try {
+    Save-Window $process 'gallery-wheel-before'
+    $galleryX = [int]($Width * 2 / 3); $galleryY = [int]($Height / 2)
+    Send-Wheel $process $galleryX $galleryY
+    Save-Window $process 'gallery-wheel'
+    Test-RegionChanged (Join-Path $OutputDirectory 'gallery-wheel-before.png') (Join-Path $OutputDirectory 'gallery-wheel.png') 'gallery-wheel' 360 90 ([Math]::Max(1, $Width - 360)) ([Math]::Max(1, $Height - 180))
+    Write-Host 'NATIVE_WHEEL_SCROLL_PASS surface=gallery platform=windows'
+    Send-Wheel $process $galleryX $galleryY
+    Save-Window $process 'gallery-wheel-warm'
+    Test-RegionChanged (Join-Path $OutputDirectory 'gallery-wheel.png') (Join-Path $OutputDirectory 'gallery-wheel-warm.png') 'gallery-wheel warm repeat' 360 90 ([Math]::Max(1, $Width - 360)) ([Math]::Max(1, $Height - 180))
+    Write-Host 'NATIVE_WARM_WHEEL_SCROLL_PASS surface=gallery platform=windows'
+    Write-ScrollTimings 'gallery-wheel' 'gallery-wheel'
   } finally { Stop-Hanasand $process }
 
   Test-DistinctState (Join-Path $OutputDirectory 'vm-inventory.png') (Join-Path $OutputDirectory 'vm-inventory-scrolled.png') 'vm-inventory-scrolled-from-first-page'

@@ -979,6 +979,10 @@ capture_native_wheel_state() {
   if [[ "${owner}" == "Flutter macOS" ]]; then
     "${ACTIVATE_HELPER}" "${pid}" >/dev/null 2>&1
     wait_for_rendered_window "${pid}"
+    wait_for_visible_text "${pid}" "${expected}" || {
+      echo "${owner} did not open ${state}; expected rendered text: ${expected}" >&2
+      return 1
+    }
   else
     activate_and_size "${pid}"
     wait_for_visible_text "${pid}" "${expected}"
@@ -1002,6 +1006,7 @@ capture_native_wheel_state() {
   capture_checked "${owner}" "${pid}" "${after}" "${log}"
   local crop_x=0 crop_width="$((CAPTURE_WIDTH < 360 ? CAPTURE_WIDTH : 360))"
   if [[ "${state}" == "content-wheel" ||
+        "${state}" == "gallery-wheel" ||
         "${state}" == "vm-inventory-scrolled" ||
         "${state}" == "chat-vm-targets-scrolled" ]]; then
     crop_x=360
@@ -1055,6 +1060,8 @@ if [[ "${HANASAND_SCROLL_PERF_ONLY:-0}" == "1" ]]; then
     "Flutter macOS" "${OUT_DIR}/flutter-macos" sidebar-help-wheel sidebar-help-wheel Help
   capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" \
     "Flutter macOS" "${OUT_DIR}/flutter-macos" content-wheel top-help Help
+  capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" \
+    "Flutter macOS" "${OUT_DIR}/flutter-macos" gallery-wheel gallery-wheel Images
   exit 0
 fi
 if [[ "${HANASAND_SCROLL_ONLY:-0}" == "1" ]]; then
