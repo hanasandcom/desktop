@@ -280,7 +280,9 @@ void main() {
     await t.pump();
     expect(store.ready, isFalse);
     store.draft.text = 'Check model connectivity';
-    final sendButton = t.widget<IconButton>(find.byTooltip('Send'));
+    await t.pump();
+    final sendButton = t.widget<IconButton>(find.ancestor(
+        of: find.byTooltip('Send'), matching: find.byType(IconButton)));
     expect(sendButton.onPressed, isNotNull);
 
     await store.send();

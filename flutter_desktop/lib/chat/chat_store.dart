@@ -1185,8 +1185,8 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
         });
         if (_ended || pending != answer) return;
         final payload = raw is Map ? raw : const <Object?, Object?>{};
-        final response = publicAnswer(
-            text(payload['message'] ?? payload['suggestion'] ?? payload['error']));
+        final response = publicAnswer(text(
+            payload['message'] ?? payload['suggestion'] ?? payload['error']));
         answer
           ..content = response.isEmpty ? 'No response.' : response
           ..pending = false
