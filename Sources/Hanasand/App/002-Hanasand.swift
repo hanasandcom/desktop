@@ -58,6 +58,7 @@ struct Hanasand: App {
         }
         let reviewSections: [String: DesktopSection] = [
             "top-chat": .command,
+            "history-wheel": .command,
             "top-mail": .mail,
             "top-gallery": .images,
             "gallery-scrolled": .images,
@@ -82,6 +83,18 @@ struct Hanasand: App {
             fixture.appearancePreference = .obsidian
             fixture.settings.authToken = "visual-review-only"
             fixture.settings.userID = "visual-review"
+            if argument == "--hanasand-review-route=history-wheel" {
+                fixture.aiWorkspaceConversations = (0..<120).map { index in
+                    var chat = DesktopAIConversation(id: "history-\(index)", ownerId: "visual-review",
+                                                     title: "Conversation \(index + 1)")
+                    if index % 3 != 2 {
+                        chat.messages = [DesktopAIMessage(id: "message-\(index)", role: "assistant",
+                            content: "Preview for conversation \(index + 1)", pending: false,
+                            createdAt: "2026-11-29T18:00:00Z")]
+                    }
+                    return chat
+                }
+            }
             fixture.selectedSection = section
             return fixture
         }

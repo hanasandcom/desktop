@@ -1,10 +1,17 @@
 import SwiftUI
 
-struct ChatHistoryRow: View {
-    @EnvironmentObject private var model: DesktopAgentModel
+struct ChatHistoryRow: View, Equatable {
+    let model: DesktopAgentModel
     @Environment(\.desktopTheme) private var theme
     let chat: DesktopAIConversation
-    let open: () -> Void
+    let selected: Bool
+    let saving: Bool
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        guard lhs.model === rhs.model, lhs.selected == rhs.selected,
+              lhs.saving == rhs.saving else { return false }
+        return lhs.chat == rhs.chat
+    }
     @State private var hovered = false
     @State private var editing = false
     @State private var draft = ""
@@ -24,7 +31,7 @@ struct ChatHistoryRow: View {
                 Button { editing = false } label: { Image(systemName: "xmark") }
                     .accessibilityLabel("Cancel rename")
             } else {
-                Button(action: open) {
+                Button(action: { model.selectAIWorkspaceConversation(chat) }) {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 4) {
                             if chat.isSidebarPinned { Image(systemName: "pin.fill").font(.caption2) }
@@ -39,7 +46,7 @@ struct ChatHistoryRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                if model.savingChatIDs.contains(chat.id) {
+                if saving {
                     ProgressView().controlSize(.small)
                 } else if chat.canWrite {
                     Menu { actions } label: {
@@ -55,12 +62,12 @@ struct ChatHistoryRow: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 9).padding(.vertical, 8)
-        .background(hovered || model.selectedAIWorkspaceConversationID == chat.id ? theme.card : .clear,
+        .background(hovered || selected ? theme.card : .clear,
                     in: RoundedRectangle(cornerRadius: 8))
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .contextMenu {
-            if !editing && chat.canWrite && !model.savingChatIDs.contains(chat.id) { actions }
+            if !editing && chat.canWrite && !saving { actions }
         }
     }
 

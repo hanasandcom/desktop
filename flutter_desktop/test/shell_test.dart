@@ -96,6 +96,26 @@ void main() {
     }
   });
 
+  testWidgets(
+      'long chat history review scrolls independently and builds visible rows only',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1080, 752));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+        DesktopApp(preferences, visualReviewRoute: 'history-wheel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Conversation 1'), findsOneWidget);
+    expect(find.text('Preview for conversation 1'), findsOneWidget);
+    expect(find.text('Conversation 120'), findsNothing);
+    await tester.drag(find.text('Conversation 6'), const Offset(0, -450));
+    await tester.pumpAndSettle();
+    expect(find.text('Conversation 1'), findsNothing);
+    expect(find.text('New chat'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('every top-level review route renders in the shared shell',
       (tester) async {
     tester.view.devicePixelRatio = 1;

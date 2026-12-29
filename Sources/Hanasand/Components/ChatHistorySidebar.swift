@@ -2,6 +2,51 @@ import SwiftUI
 
 struct ChatHistorySidebar: View {
     @EnvironmentObject private var model: DesktopAgentModel
+    var body: some View {
+        ChatHistoryContent(model: model, state: ChatHistoryState(model)).equatable()
+    }
+}
+
+// Arrays and sets share their storage until a history update. Unrelated model
+// publications (including streaming progress) need not rebuild every menu.
+struct ChatHistoryState: Equatable, Sendable {
+    let conversations: [DesktopAIConversation]
+    let selectedID: String?
+    let saving: Set<String>
+    let editError: String
+    let loading: Bool
+    let loadError: String
+
+    @MainActor init(_ model: DesktopAgentModel) {
+        conversations = model.aiWorkspaceConversations
+        selectedID = model.selectedAIWorkspaceConversationID
+        saving = model.savingChatIDs
+        editError = model.chatEditError
+        loading = model.isLoadingAIWorkspaceConversations
+        loadError = model.aiWorkspaceConversationsError
+    }
+
+    func ordered(archived: Bool) -> [DesktopAIConversation] {
+        var pinned: [DesktopAIConversation] = []
+        var regular: [DesktopAIConversation] = []
+        for chat in conversations where (chat.archivedAt != nil) == archived {
+            if chat.isSidebarPinned { pinned.append(chat) }
+            else { regular.append(chat) }
+        }
+        pinned.append(contentsOf: regular)
+        return pinned
+    }
+}
+
+private struct ChatHistoryContent: View, Equatable {
+    let model: DesktopAgentModel
+    let state: ChatHistoryState
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        guard lhs.model === rhs.model else { return false }
+        return lhs.state == rhs.state
+    }
+
     @Environment(\.desktopTheme) private var theme
     @Environment(\.locale) private var locale
     @State private var showingArchivedChats = false
@@ -22,33 +67,34 @@ struct ChatHistorySidebar: View {
             .foregroundStyle(theme.text)
             .help("Start a new chat")
 
-            let chats = model.aiWorkspaceConversations.filter { ($0.archivedAt != nil) == showingArchivedChats }
-            if showingArchivedChats || model.aiWorkspaceConversations.contains(where: { $0.archivedAt != nil }) {
+            let chats = state.ordered(archived: showingArchivedChats)
+            if showingArchivedChats || state.conversations.contains(where: { $0.archivedAt != nil }) {
                 Picker("History", selection: $showingArchivedChats) {
                     Text("Chats").tag(false)
                     Text("Archived").tag(true)
                 }.pickerStyle(.segmented).labelsHidden()
             }
-            if !model.chatEditError.isEmpty {
-                Text(model.chatEditError).font(.caption).foregroundStyle(theme.danger)
+            if !state.editError.isEmpty {
+                Text(state.editError).font(.caption).foregroundStyle(theme.danger)
             }
             if chats.isEmpty {
-                if model.isLoadingAIWorkspaceConversations {
+                if state.loading {
                     ProgressView("Loading chats…")
                 } else {
-                    Text(model.aiWorkspaceConversationsError.isEmpty
+                    Text(state.loadError.isEmpty
                          ? locale.desktopText(showingArchivedChats ? "No archived chats." : "Your previous chats will appear here.")
-                         : model.aiWorkspaceConversationsError)
+                         : state.loadError)
                         .font(.system(size: 12)).foregroundStyle(theme.textTertiary)
                         .fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
                 }
             } else {
                 ScrollView {
                     LazyVStack(spacing: 4) {
-                        ForEach(chats.filter(\.isSidebarPinned) + chats.filter { !$0.isSidebarPinned }) { conversation in
-                            ChatHistoryRow(chat: conversation) {
-                                model.selectAIWorkspaceConversation(conversation)
-                            }
+                        ForEach(chats) { conversation in
+                            ChatHistoryRow(model: model, chat: conversation,
+                                           selected: state.selectedID == conversation.id,
+                                           saving: state.saving.contains(conversation.id))
+                                .equatable()
                         }
                     }
                 }

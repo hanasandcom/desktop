@@ -1121,6 +1121,40 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets(
+      'history rows reserve the Swift action area and use compact previews',
+      (t) async {
+    final session = _Session();
+    final store = ChatStore.of(session);
+    final thread = ChatThread('one', 'First conversation');
+    thread.lines['line'] = ChatLine('line', false, 'Last reply', '');
+    store.threads[thread.id] = thread;
+    store.threads['two'] = ChatThread('two', 'Next conversation');
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SizedBox(width: 220, child: ChatHistory(session: session)))));
+    await t.pumpAndSettle();
+    final first = find.text('First conversation');
+    final preview = find.text('Last reply');
+    expect(t.widget<Text>(preview).style!.fontSize, 11);
+    expect(t.getTopLeft(first).dx, 21);
+    expect(t.getTopLeft(preview).dy - t.getBottomLeft(first).dy, 3);
+    final actions = find.byTooltip('Chat actions').first;
+    expect(t.getSize(actions), const Size.square(24));
+    expect(t.getTopRight(first).dx,
+        lessThanOrEqualTo(t.getTopLeft(actions).dx - 5));
+    expect(
+        t.getTopLeft(find.text('Next conversation')).dy -
+            t.getTopLeft(first).dy,
+        56);
+    await t.tapAt(t.getCenter(first), buttons: kSecondaryMouseButton);
+    await t.pumpAndSettle();
+    expect(find.text('Rename'), findsOneWidget);
+    expect(find.text('Pin'), findsOneWidget);
+    expect(find.text('Archive'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('hovering chat history only rebuilds its action affordance',
       (t) async {
     final session = _Session();

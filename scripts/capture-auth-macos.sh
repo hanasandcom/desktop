@@ -490,7 +490,7 @@ launch_app() {
   if [[ "${app_bin}" == *.app/Contents/MacOS/* ]]; then
     local bundle="${app_bin%%.app/Contents/MacOS/*}.app" bundle_id="" app_pid=""
     local scroll_log_path=""
-    if [[ "${review_route}" == "sidebar-wheel" || "${review_route}" == "top-help" ]]; then
+    if [[ "${review_route}" == "sidebar-wheel" || "${review_route}" == "history-wheel" || "${review_route}" == "top-help" ]]; then
       scroll_log_path="${out}/${review_route}-scroll-timings.log"
       : >"${scroll_log_path}"
     fi
@@ -662,7 +662,7 @@ capture_native_wheel_state() {
     echo "Could not read live Mac window origin for wheel state ${state}" >&2
     return 1
   }
-  if [[ "${state}" == "sidebar-wheel" ]]; then
+  if [[ "${state}" == "sidebar-wheel" || "${state}" == "history-wheel" ]]; then
     x=150
     y=420
   else
@@ -751,6 +751,7 @@ done
 
 for item in \
   'sidebar-wheel|top-infra|Infrastructure' \
+  'history-wheel|history-wheel|Conversation 1' \
   'content-wheel|top-help|Help'; do
   state="${item%%|*}"
   route="${item#*|}"
@@ -801,7 +802,7 @@ cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": ${CAPTURE_WIDTH}, "height": ${CAPTURE_HEIGHT}},
-  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "gallery-scrolled", "gallery-recent", "gallery-images", "gallery-favorites", "gallery-videos", "gallery-trash", "gallery-no-matches", "top-infra", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-settings", "shared-album", "file-preview", "help", "service-status", "sidebar-wheel", "content-wheel", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
+  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "gallery-scrolled", "gallery-recent", "gallery-images", "gallery-favorites", "gallery-videos", "gallery-trash", "gallery-no-matches", "top-infra", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-settings", "shared-album", "file-preview", "help", "service-status", "sidebar-wheel", "history-wheel-before", "history-wheel", "content-wheel", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
   "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen."${SWIFT_SIDEBAR_NOT_APPLICABLE}}},
   "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "sidebar-wheel": "The Flutter visual fixture expands every sidebar category to force overflow before wheel input; Swift uses the real collapsed sidebar and is marked not applicable if its content fits.", "content-wheel": "Native wheel events over the long Help page; pixel changes are checked in page content.", "gallery-scrolled": "Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
   "images": [

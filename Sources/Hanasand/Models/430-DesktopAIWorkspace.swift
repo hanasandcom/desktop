@@ -1,6 +1,6 @@
 import Foundation
 
-enum DesktopAIJSONValue: Codable, Equatable {
+enum DesktopAIJSONValue: Sendable, Codable, Equatable {
     case string(String), number(Double), bool(Bool), object([String: DesktopAIJSONValue]), array([DesktopAIJSONValue]), null
 
     init(from decoder: Decoder) throws {
@@ -327,7 +327,7 @@ struct DesktopAIWorkspacePublicServices: Decodable {
     let portAlias: String
 }
 
-struct DesktopAIConversationCollaborator: Decodable, Equatable, Identifiable {
+struct DesktopAIConversationCollaborator: Sendable, Decodable, Equatable, Identifiable {
     let userId: String
     let name: String?
     let avatar: String?
@@ -341,7 +341,7 @@ struct DesktopAIConversationCollaborator: Decodable, Equatable, Identifiable {
     }
 }
 
-struct DesktopAIConversationCollaboration: Decodable, Equatable {
+struct DesktopAIConversationCollaboration: Sendable, Decodable, Equatable {
     let role: String
     let canInvite: Bool
     let seatLimit: Int
@@ -381,7 +381,7 @@ struct DesktopAIRemoveCollaboratorResponse: Decodable {
     let error: String?
 }
 
-struct DesktopAIConversation: Decodable, Equatable, Identifiable {
+struct DesktopAIConversation: Sendable, Decodable, Equatable, Identifiable {
     let id: String
     let ownerId: String
     var title: String
@@ -447,7 +447,7 @@ struct DesktopAIConversation: Decodable, Equatable, Identifiable {
     }
 }
 
-struct DesktopAIMessage: Decodable, Equatable, Identifiable {
+struct DesktopAIMessage: Sendable, Decodable, Equatable, Identifiable {
     let id: String
     var role: String
     var content: String

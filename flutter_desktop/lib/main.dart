@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show FrameTiming;
+import 'dart:ui' show FramePhase, FrameTiming;
 import 'capture/launch_capture.dart';
 import 'auth/native_oauth.dart';
 import 'gallery/linked_files.dart';
@@ -169,6 +169,7 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
   Timer? _idle;
   bool _recording = false;
   double? _viewportX;
+  int? _firstFrameUs;
   var _pointerSignals = 0;
   var _scrollNotifications = 0;
 
@@ -212,20 +213,32 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
   void _markScrollActivity([RenderObject? renderObject]) {
     if (!_recording) {
       _recording = true;
-      if (renderObject is RenderBox) {
-        _viewportX = renderObject.localToGlobal(Offset.zero).dx;
-      }
+      _viewportX = null;
+      _firstFrameUs = null;
+      // Release builds deliver timings in batches that can include startup.
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_recording) return;
+        _firstFrameUs = SchedulerBinding
+            .instance.currentSystemFrameTimeStamp.inMicroseconds;
+      });
       _buildUs.clear();
       _rasterUs.clear();
       _frameUs.clear();
+    }
+    if (_viewportX == null && renderObject is RenderBox) {
+      _viewportX = renderObject.localToGlobal(Offset.zero).dx;
     }
     _idle?.cancel();
     _idle = Timer(const Duration(milliseconds: 1200), _finish);
   }
 
   void _onTimings(List<FrameTiming> timings) {
-    if (!_recording) return;
+    final start = _firstFrameUs;
+    if (!_recording || start == null) return;
     for (final timing in timings) {
+      if (timing.timestampInMicroseconds(FramePhase.buildStart) < start) {
+        continue;
+      }
       _buildUs.add(timing.buildDuration.inMicroseconds);
       _rasterUs.add(timing.rasterDuration.inMicroseconds);
       _frameUs.add(timing.totalSpan.inMicroseconds);
@@ -241,20 +254,20 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
   void _finish() {
     if (!_recording) return;
     _recording = false;
-    final frameMax = _frameUs.isEmpty
-        ? 0
-        : _frameUs.reduce((a, b) => a > b ? a : b);
-    final summary =
-      'VISUAL_SCROLL_FRAME_TIMINGS frames=${_frameUs.length} '
-      'pointer_signals=$_pointerSignals '
-      'scroll_notifications=$_scrollNotifications '
-      'viewport_x=${_viewportX?.toStringAsFixed(0) ?? 'unknown'} '
-      'build_us_p50=${_percentile(_buildUs, .50)} '
-      'build_us_p95=${_percentile(_buildUs, .95)} '
-      'raster_us_p50=${_percentile(_rasterUs, .50)} '
-      'raster_us_p95=${_percentile(_rasterUs, .95)} '
-      'frame_us_p95=${_percentile(_frameUs, .95)} '
-      'frame_us_max=$frameMax';
+    final frameMax =
+        _frameUs.isEmpty ? 0 : _frameUs.reduce((a, b) => a > b ? a : b);
+    final summary = 'VISUAL_SCROLL_FRAME_TIMINGS frames=${_frameUs.length} '
+        'pointer_signals=$_pointerSignals '
+        'scroll_notifications=$_scrollNotifications '
+        'viewport_x=${_viewportX?.toStringAsFixed(0) ?? 'unknown'} '
+        'build_us_p50=${_percentile(_buildUs, .50)} '
+        'build_us_p95=${_percentile(_buildUs, .95)} '
+        'raster_us_p50=${_percentile(_rasterUs, .50)} '
+        'raster_us_p95=${_percentile(_rasterUs, .95)} '
+        'frame_us_p95=${_percentile(_frameUs, .95)} '
+        'frame_us_max=$frameMax';
+    _pointerSignals = 0;
+    _scrollNotifications = 0;
     print(summary);
     final logPath = widget.logPath;
     if (logPath != null && logPath.isNotEmpty) {
@@ -268,8 +281,7 @@ class _VisualReviewScrollProbeState extends State<_VisualReviewScrollProbe> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      Listener(
+  Widget build(BuildContext context) => Listener(
         onPointerSignal: (_) {
           _pointerSignals++;
           _markScrollActivity();
@@ -377,7 +389,8 @@ class _DesktopShellState extends State<DesktopShell> {
       if (browsingPublicPages) {
         session = null;
       } else {
-        final reviewSession = DesktopSession.visualReview();
+        final reviewSession = DesktopSession.visualReview(
+            history: widget.visualReviewRoute == 'history-wheel');
         session = switch (reviewPage) {
           Destination.logs => reviewSession.forOrganization(logsOrganization),
           Destination.team ||

@@ -218,23 +218,25 @@ printf 'GALLERY_AUTO_PAGINATION_CHANGED_PIXELS platform=linux pixels=%s\n' "${ch
 stop_app
 
 # Exercise actual wheel input rather than a route-provided initial offset.
-start_app "--hanasand-review-route=sidebar-wheel"
-sleep 0.7
-capture sidebar-wheel-before
-wheel_window_point 150 420 5
-sleep 1.5
-capture sidebar-wheel
-sidebar_width="$(( WIDTH < 360 ? WIDTH : 360 ))"
-sidebar_height="$(( HEIGHT > 180 ? HEIGHT - 180 : HEIGHT ))"
-changed="$(compare -metric AE -crop "${sidebar_width}x${sidebar_height}+0+90" \
-  "${OUT}/sidebar-wheel-before.png" "${OUT}/sidebar-wheel.png" null: 2>&1 || true)"
-awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 500) }' || {
-  echo "Native wheel input did not move the sidebar (changed pixels: ${changed})" >&2
-  exit 1
-}
-printf 'NATIVE_WHEEL_SCROLL_PASS surface=sidebar platform=linux changed_pixels=%s\n' "${changed}"
-report_scroll_timings sidebar-wheel
-stop_app
+for surface in sidebar-wheel history-wheel; do
+  start_app "--hanasand-review-route=${surface}"
+  sleep 0.7
+  capture "${surface}-before"
+  wheel_window_point 150 420 5
+  sleep 1.5
+  capture "${surface}"
+  sidebar_width="$(( WIDTH < 360 ? WIDTH : 360 ))"
+  sidebar_height="$(( HEIGHT > 180 ? HEIGHT - 180 : HEIGHT ))"
+  changed="$(compare -metric AE -crop "${sidebar_width}x${sidebar_height}+0+90" \
+    "${OUT}/${surface}-before.png" "${OUT}/${surface}.png" null: 2>&1 || true)"
+  awk -v value="${changed}" 'BEGIN { exit !((value + 0) > 500) }' || {
+    echo "Native wheel input did not move the sidebar (changed pixels: ${changed})" >&2
+    exit 1
+  }
+  printf 'NATIVE_WHEEL_SCROLL_PASS surface=%s platform=linux changed_pixels=%s\n' "${surface}" "${changed}"
+  report_scroll_timings "${surface}"
+  stop_app
+done
 
 start_app "--hanasand-review-route=top-help"
 sleep 0.7
@@ -300,5 +302,5 @@ printf 'SIGNED_IN_REVIEW_STATE_CHANGED_PIXELS state=chat-vm-targets-scrolled pix
 stop_app
 
 cat >"${OUT}/manifest.json" <<JSON
-{"capture_surface":"native application canvas","capture_size":{"width":${WIDTH},"height":${HEIGHT}},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code","top-chat","top-mail","top-shared-album","top-file-preview","top-gallery","gallery-scrolled","gallery-recent","gallery-images","gallery-favorites","gallery-videos","gallery-trash","gallery-no-matches","top-infra","top-workspace","top-updates","top-control","top-explore","top-team","top-org-settings","top-repositories","top-projects","top-support","top-notes","top-documents","top-cases","top-logs","top-articles","top-help","top-activity","top-api-reference","top-status","top-settings","shared-album","file-preview","help","service-status","sidebar-wheel","content-wheel","vm-inventory","vm-inventory-scrolled","chat-vm-targets","chat-vm-targets-scrolled"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.","shared-album":"Empty public album link entry; no token or private media supplied.","file-preview":"Empty public file link entry; no private file ID supplied.","help":"Actual Help page in the native application, launched with an isolated local visual-review fixture.","service-status":"Public read-only service status view; content may change between captures.","sidebar-wheel":"Native wheel test in the Flutter visual fixture with every sidebar category expanded so the list must overflow; pixel changes are checked only in the sidebar region.","content-wheel":"After native wheel events over the long Help page; pixel changes are checked only in page content.","gallery-scrolled":"Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.","vm-inventory":"Authenticated VM inventory opening view; deterministic local review fixture only.","vm-inventory-scrolled":"Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.","chat-vm-targets":"First five VM targets, with a visible scrollbar and power controls disabled in the local review fixture.","chat-vm-targets-scrolled":"The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."}}
+{"capture_surface":"native application canvas","capture_size":{"width":${WIDTH},"height":${HEIGHT}},"states":["sign-in","language-menu","sign-in-empty-error","sign-up","recovery-code","top-chat","top-mail","top-shared-album","top-file-preview","top-gallery","gallery-scrolled","gallery-recent","gallery-images","gallery-favorites","gallery-videos","gallery-trash","gallery-no-matches","top-infra","top-workspace","top-updates","top-control","top-explore","top-team","top-org-settings","top-repositories","top-projects","top-support","top-notes","top-documents","top-cases","top-logs","top-articles","top-help","top-activity","top-api-reference","top-status","top-settings","shared-album","file-preview","help","service-status","sidebar-wheel","history-wheel-before","history-wheel","content-wheel","vm-inventory","vm-inventory-scrolled","chat-vm-targets","chat-vm-targets-scrolled"],"state_notes":{"language-menu":"The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.","shared-album":"Empty public album link entry; no token or private media supplied.","file-preview":"Empty public file link entry; no private file ID supplied.","help":"Actual Help page in the native application, launched with an isolated local visual-review fixture.","service-status":"Public read-only service status view; content may change between captures.","sidebar-wheel":"Native wheel test in the Flutter visual fixture with every sidebar category expanded so the list must overflow; pixel changes are checked only in the sidebar region.","content-wheel":"After native wheel events over the long Help page; pixel changes are checked only in page content.","gallery-scrolled":"Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.","vm-inventory":"Authenticated VM inventory opening view; deterministic local review fixture only.","vm-inventory-scrolled":"Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.","chat-vm-targets":"First five VM targets, with a visible scrollbar and power controls disabled in the local review fixture.","chat-vm-targets-scrolled":"The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."}}
 JSON

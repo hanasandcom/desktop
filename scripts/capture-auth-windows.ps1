@@ -101,7 +101,7 @@ function Start-Hanasand([string[]]$Arguments = @(), [string]$ReviewRoute = '') {
       ArgumentList = $Arguments
       PassThru = $true
     }
-    if ($ReviewRoute -in @('sidebar-wheel', 'top-help')) {
+    if ($ReviewRoute -in @('sidebar-wheel', 'history-wheel', 'top-help')) {
       $stdout = Join-Path $OutputDirectory "$ReviewRoute-application.log"
       $stderr = Join-Path $OutputDirectory "$ReviewRoute-application-error.log"
       $timings = Join-Path $OutputDirectory "$ReviewRoute-scroll-timings.log"
@@ -329,14 +329,17 @@ try {
   } finally { Stop-Hanasand $process }
   Test-DistinctState (Join-Path $OutputDirectory 'top-gallery.png') (Join-Path $OutputDirectory 'gallery-scrolled.png') 'gallery-auto-pagination'
 
-  $process = Start-Hanasand -Arguments @('--hanasand-review-route=sidebar-wheel') -ReviewRoute 'sidebar-wheel'
-  try {
-    Save-Window $process 'sidebar-wheel-before'
-    Send-Wheel $process 150 420
-    Save-Window $process 'sidebar-wheel'
-    Test-RegionChanged (Join-Path $OutputDirectory 'sidebar-wheel-before.png') (Join-Path $OutputDirectory 'sidebar-wheel.png') 'sidebar-wheel' 0 90 ([Math]::Min(360, $Width)) ([Math]::Max(1, $Height - 180))
-    Write-ScrollTimings 'sidebar-wheel' 'sidebar-wheel'
-  } finally { Stop-Hanasand $process }
+  foreach ($surface in @('sidebar-wheel', 'history-wheel')) {
+    $process = Start-Hanasand -Arguments @("--hanasand-review-route=$surface") -ReviewRoute $surface
+    try {
+      Save-Window $process "$surface-before"
+      Send-Wheel $process 150 420
+      Save-Window $process $surface
+      Test-RegionChanged (Join-Path $OutputDirectory "$surface-before.png") (Join-Path $OutputDirectory "$surface.png") $surface 0 90 ([Math]::Min(360, $Width)) ([Math]::Max(1, $Height - 180))
+      Write-ScrollTimings $surface $surface
+    } finally { Stop-Hanasand $process }
+
+  }
 
   $process = Start-Hanasand -Arguments @('--hanasand-review-route=top-help') -ReviewRoute 'top-help'
   try {
@@ -353,5 +356,5 @@ try {
   Restore-CaptureDisplay $originalDisplay
 }
 
-@{capture_surface='native application window';logical_window_size=@{width=$Width;height=$Height};states=@('sign-in','language-menu','sign-in-empty-error','sign-up','recovery-code','top-chat','top-mail','top-shared-album','top-file-preview','top-gallery','gallery-scrolled','gallery-recent','gallery-images','gallery-favorites','gallery-videos','gallery-trash','gallery-no-matches','top-infra','top-workspace','top-updates','top-control','top-explore','top-team','top-org-settings','top-repositories','top-projects','top-support','top-notes','top-documents','top-cases','top-logs','top-articles','top-help','top-activity','top-api-reference','top-status','top-settings','shared-album','file-preview','help','service-status','sidebar-wheel','content-wheel','vm-inventory','vm-inventory-scrolled','chat-vm-targets','chat-vm-targets-scrolled');state_notes=@{ 'language-menu'='The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.'; 'shared-album'='Empty public album link entry; no token or private media supplied.'; 'file-preview'='Empty public file link entry; no private media supplied.'; 'help'='Actual Help page in the native application, launched with an isolated local visual-review fixture.'; 'service-status'='Public read-only service status view; content may change between captures.'; 'sidebar-wheel'='Native wheel test in the Flutter visual fixture with every sidebar category expanded so the list must overflow; pixel changes are checked only in the sidebar region.'; 'content-wheel'='After native wheel events over the long Help page; the capture is checked in page content.'; 'gallery-scrolled'='Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.'; 'vm-inventory'='Authenticated VM inventory opening view; deterministic local review fixture only.'; 'vm-inventory-scrolled'='Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.'; 'chat-vm-targets'='First five VM targets, with power controls disabled in the local review fixture.'; 'chat-vm-targets-scrolled'='The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted.' }} |
+@{capture_surface='native application window';logical_window_size=@{width=$Width;height=$Height};states=@('sign-in','language-menu','sign-in-empty-error','sign-up','recovery-code','top-chat','top-mail','top-shared-album','top-file-preview','top-gallery','gallery-scrolled','gallery-recent','gallery-images','gallery-favorites','gallery-videos','gallery-trash','gallery-no-matches','top-infra','top-workspace','top-updates','top-control','top-explore','top-team','top-org-settings','top-repositories','top-projects','top-support','top-notes','top-documents','top-cases','top-logs','top-articles','top-help','top-activity','top-api-reference','top-status','top-settings','shared-album','file-preview','help','service-status','sidebar-wheel','history-wheel-before','history-wheel','content-wheel','vm-inventory','vm-inventory-scrolled','chat-vm-targets','chat-vm-targets-scrolled');state_notes=@{ 'language-menu'='The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.'; 'shared-album'='Empty public album link entry; no token or private media supplied.'; 'file-preview'='Empty public file link entry; no private media supplied.'; 'help'='Actual Help page in the native application, launched with an isolated local visual-review fixture.'; 'service-status'='Public read-only service status view; content may change between captures.'; 'sidebar-wheel'='Native wheel test in the Flutter visual fixture with every sidebar category expanded so the list must overflow; pixel changes are checked only in the sidebar region.'; 'content-wheel'='After native wheel events over the long Help page; the capture is checked in page content.'; 'gallery-scrolled'='Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.'; 'vm-inventory'='Authenticated VM inventory opening view; deterministic local review fixture only.'; 'vm-inventory-scrolled'='Authenticated VM inventory after scrolling to later rows; deterministic local review fixture only.'; 'chat-vm-targets'='First five VM targets, with power controls disabled in the local review fixture.'; 'chat-vm-targets-scrolled'='The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted.' }} |
   ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $OutputDirectory 'manifest.json')

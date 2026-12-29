@@ -196,20 +196,20 @@ class DesktopSession {
   final String _token;
   final String organization;
   final bool _visualReview;
+  final bool _reviewHistory;
   DesktopSession._(this._device, this.userId, this._token, this.organization,
-      {bool visualReview = false})
-      : _visualReview = visualReview;
+      {bool visualReview = false, bool reviewHistory = false})
+      : _reviewHistory = reviewHistory,
+        _visualReview = visualReview;
 
   bool get isVisualReview => _visualReview;
 
   /// A network-free identity used only by capture builds enabled with the
   /// HANASAND_VISUAL_REVIEW dart define. All write methods fail closed.
-  static DesktopSession visualReview() => DesktopSession._(
-      DeviceIdentity(JsonWebKey.generate('ES256')),
-      'visual-review',
-      'visual-review-only',
-      'personal',
-      visualReview: true);
+  static DesktopSession visualReview({bool history = false}) =>
+      DesktopSession._(DeviceIdentity(JsonWebKey.generate('ES256')),
+          'visual-review', 'visual-review-only', 'personal',
+          visualReview: true, reviewHistory: history);
 
   DesktopSession forOrganization(String id) =>
       DesktopSession._(_device, userId, _token, id,
@@ -737,6 +737,30 @@ class DesktopSession {
             'can_rename': true,
           }
       ];
+    }
+    if (path == 'ai/workspace' && _reviewHistory) {
+      return {
+        'conversations': [
+          for (var i = 0; i < 120; i++)
+            {
+              'id': 'history-$i',
+              'title': 'Conversation ${i + 1}',
+              'ownerId': userId,
+              'updatedAt': DateTime.utc(2026, 11, 30)
+                  .subtract(Duration(minutes: i))
+                  .toIso8601String(),
+              'messages': [
+                if (i % 3 != 2)
+                  {
+                    'id': 'message-$i',
+                    'role': 'assistant',
+                    'content': 'Preview for conversation ${i + 1}',
+                    'createdAt': '2026-11-29T18:00:00Z'
+                  }
+              ]
+            }
+        ]
+      };
     }
     if (path == 'ai/workspace') {
       return {
