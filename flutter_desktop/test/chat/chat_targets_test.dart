@@ -123,7 +123,29 @@ void main() {
           host
         ]);
     expect(safeTargets(List.generate(120, (i) => {...vm, 'id': 'vm-$i'})),
-        hasLength(100));
+        hasLength(120));
+  });
+
+  test('keeps all 107 targets delivered by the inventory service', () {
+    final rows =
+        List.generate(107, (i) => {...vm, 'id': 'vm-$i', 'name': 'VM $i'});
+    final targets = safeTargets({'toolTargets': rows});
+    expect(targets, hasLength(107));
+    expect(targets.last['id'], 'vm-106');
+
+    final line = ChatLine.read({
+      'role': 'assistant',
+      'id': 'inventory-result',
+      'pending': true,
+    })!
+      ..tool({
+        'toolId': 'inventory.1',
+        'toolState': 'completed',
+        'toolTargets': rows,
+      });
+    line.pending = false;
+    expect(line.targets, hasLength(107));
+    expect(ChatLine.read(line.toJson())!.targets, hasLength(107));
   });
 
   testWidgets('five visible at first and lazy scrolling to later targets',

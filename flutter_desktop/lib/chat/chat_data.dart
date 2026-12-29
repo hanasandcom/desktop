@@ -88,7 +88,7 @@ class ChatLine {
         result[(target['type'], target['id'])] = target;
       }
     }
-    return result.values.take(100).toList();
+    return result.values.toList(growable: false);
   }
 
   void readArtifacts(Object? artifacts) {

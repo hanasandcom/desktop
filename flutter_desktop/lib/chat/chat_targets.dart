@@ -35,7 +35,9 @@ List<Map<String, dynamic>> safeTargets(Object? raw) {
   final rows = raw is Map ? raw['toolTargets'] ?? raw['targets'] : raw;
   if (rows is! List) return [];
   final targets = <(String, String), _Target>{};
-  for (final row in rows.take(100)) {
+  // Keep the complete server-provided inventory. ChatTargets virtualizes the
+  // rows, so retaining more results does not build more widgets at once.
+  for (final row in rows) {
     if (row is! Map) continue;
     final id = row['id'], type = row['type'], name = row['name'];
     if (type is! String ||
