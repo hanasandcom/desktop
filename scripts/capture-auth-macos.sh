@@ -533,11 +533,43 @@ activate_auth_button() {
       echo "Could not read the live Mac window origin for ${owner}" >&2
       return 1
     }
-    # Match the current viewport while clicking the center of Swift's primary button.
-    local click_x=$((CAPTURE_WIDTH / 2))
-    local click_y
-    click_y="$(auth_layout_y 402)"
-    "${CLICK_POINT_HELPER}" "$((origin_x + click_x))" "$((origin_y + click_y))"
+    # Resolve the real button's current accessibility bounds. The Swift auth
+    # card can grow when providers or validation copy change, so a fixed Y
+    # coordinate can hit the password field while appearing to succeed.
+    local button_center=""
+    button_center="$(osascript - "${pid}" "${name}" 2>/dev/null <<'OSA'
+on run argv
+  set targetPID to (item 1 of argv) as integer
+  set expectedName to item 2 of argv
+  tell application "System Events"
+    set targetProcess to first application process whose unix id is targetPID
+    set candidates to entire contents of window 1 of targetProcess
+    repeat with candidate in candidates
+      try
+        if (role of candidate) is "AXButton" and (name of candidate) is expectedName then
+          set buttonPosition to position of candidate
+          set buttonSize to size of candidate
+          return ((item 1 of buttonPosition + item 1 of buttonSize / 2) as text) & " " & ¬
+            ((item 2 of buttonPosition + item 2 of buttonSize / 2) as text)
+        end if
+      end try
+    end repeat
+  end tell
+  return ""
+end run
+OSA
+    )" || true
+    local click_x="" click_y=""
+    read -r click_x click_y <<<"${button_center}"
+    if [[ "${click_x:-}" =~ ^-?[0-9]+$ && "${click_y:-}" =~ ^-?[0-9]+$ ]]; then
+      echo "Clicking Swift primary button at live AX center ${click_x},${click_y}"
+      "${CLICK_POINT_HELPER}" "${click_x}" "${click_y}"
+    else
+      echo "Swift Sign in button had no AX frame; using the measured reference fallback" >&2
+      click_x=$((origin_x + CAPTURE_WIDTH / 2))
+      click_y=$((origin_y + $(auth_layout_y 402)))
+      "${CLICK_POINT_HELPER}" "${click_x}" "${click_y}"
+    fi
     wait_for_visible_text "${pid}" "Enter username and password."
     return 0
   fi

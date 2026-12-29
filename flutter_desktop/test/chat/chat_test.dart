@@ -183,6 +183,37 @@ Future<_Session> signIn(WidgetTester t, double width,
 }
 
 void main() {
+  test('chat history preserves more than 80 tool activities', () {
+    final activities = [
+      for (var index = 0; index < 120; index++)
+        {
+          'id': 'tool-$index',
+          'state': 'completed',
+          'label': 'Tool $index',
+          'targets': [
+            {
+              'id': 'vm-$index',
+              'name': 'VM $index',
+              'type': 'vm',
+              'state': 'running',
+              'canManage': true,
+            }
+          ],
+        },
+    ];
+    final line = ChatLine.read({
+      'id': 'assistant',
+      'role': 'assistant',
+      'content': 'Found the VMs.',
+      'createdAt': '2026-12-29T00:00:00Z',
+      'metadata': {'toolActivities': activities},
+    })!;
+
+    expect(line.activities, hasLength(120));
+    expect(line.targets, hasLength(120));
+    expect(line.toJson()['metadata']['toolActivities'], hasLength(120));
+  });
+
   testWidgets(
       'gateway updates do not replace a ready model with a preparing or failed client',
       (t) async {

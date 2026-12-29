@@ -142,7 +142,7 @@ class ChatLine {
             : '');
     if (meta is ChatJson && !user && !failed) {
       line.readArtifacts(meta['artifacts']);
-      for (final activity in rows(meta['toolActivities']).take(80)) {
+      for (final activity in rows(meta['toolActivities'])) {
         line._record(
             activity['id'],
             activity['state'],
@@ -178,8 +178,7 @@ class ChatLine {
       _ => 'running'
     };
     final safe = progressText(rawLabel);
-    if (id.isEmpty || (!activities.containsKey(id) && activities.length >= 80))
-      return;
+    if (id.isEmpty) return;
     activities[id] = {
       'id': id,
       if (reply is String && id.startsWith('agent-')) 'reply': reply,
