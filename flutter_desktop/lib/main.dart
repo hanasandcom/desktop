@@ -1211,6 +1211,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                                 previousDestination ??
                                                     Destination.explore)),
                                         Destination.gallery => GalleryPane(
+                                            preferences: widget.preferences,
                                             key: ValueKey(scope),
                                             session: s!,
                                             reviewScrollToOlder:

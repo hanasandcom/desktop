@@ -86,8 +86,12 @@ void main() {
       // Notes focuses its editor in the healthy empty state, which has a
       // native caret blink and intentionally never settles completely.
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byType(DesktopSidebar), findsOneWidget,
+      final sidebars =
+          tester.widgetList<DesktopSidebar>(find.byType(DesktopSidebar));
+      expect(sidebars.where((bar) => !bar.images), hasLength(1),
           reason: '${entry.key} must open inside the desktop shell');
+      expect(sidebars.where((bar) => bar.images),
+          hasLength(entry.key == 'top-gallery' ? 1 : 0));
       final fixtureLabel = switch (entry.key) {
         'top-mail' => 'Welcome to Hanasand',
         'top-workspace' => 'Personal',

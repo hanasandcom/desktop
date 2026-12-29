@@ -11,7 +11,19 @@ class DesktopSidebar extends StatefulWidget {
       required this.expanded,
       required this.child,
       this.initialWidth = 260,
-      required this.save});
+      required this.save})
+      : images = false;
+  const DesktopSidebar.images(
+      {super.key,
+      required this.child,
+      this.initialWidth = 220,
+      required this.save})
+      : images = true,
+        expanded = true;
+  final bool images;
+  static const imagesStorageKey = 'hanasand.desktop.imagesSidebarWidth';
+  double bounded(double value) =>
+      images ? value.clamp(170.0, 320.0) : value.clamp(210.0, 380.0);
   final bool expanded;
   final Widget child;
   final double initialWidth;
@@ -27,12 +39,23 @@ class _DesktopSidebarState extends State<DesktopSidebar>
   static const handle = 9.0;
   static final spring = SpringDescription.withDampingRatio(
       mass: 1, stiffness: math.pow(2 * math.pi / .24, 2).toDouble(), ratio: .9);
-  late double width = widget.initialWidth.clamp(210.0, 380.0);
+  late double width = widget.bounded(widget.initialWidth);
   double get target => widget.expanded ? width + handle : collapsed;
   late final motion = AnimationController.unbounded(vsync: this, value: target);
   bool hover = false;
   double? start;
   double saved = 0;
+  void _resize(double x) {
+    final origin = start;
+    if (origin == null) return;
+    final next = widget.bounded(saved + x - origin);
+    if (next == width) return;
+    setState(() {
+      width = next;
+      motion.value = target;
+    });
+  }
+
   @override
   void didUpdateWidget(DesktopSidebar old) {
     super.didUpdateWidget(old);
@@ -75,7 +98,7 @@ class _DesktopSidebarState extends State<DesktopSidebar>
                     maxWidth: target,
                     child: child))),
         child: ColoredBox(
-            color: theme.sidebar,
+            color: widget.images ? Colors.transparent : theme.sidebar,
             child: Row(children: [
               // Keep disclosure-row ink and hover repaints in the sidebar.
               // Otherwise InkWell paints on the shared page Scaffold.
@@ -100,15 +123,10 @@ class _DesktopSidebarState extends State<DesktopSidebar>
                               saved = width;
                               start = event.globalPosition.dx;
                             },
-                            onHorizontalDragUpdate: (event) {
-                              if (start == null) return;
-                              setState(() {
-                                width =
-                                    (saved + event.globalPosition.dx - start!)
-                                        .clamp(210.0, 380.0);
-                                motion.value = target;
-                              });
-                            },
+                            onHorizontalDragStart: (event) =>
+                                _resize(event.globalPosition.dx),
+                            onHorizontalDragUpdate: (event) =>
+                                _resize(event.globalPosition.dx),
                             onHorizontalDragCancel: () {
                               setState(() {
                                 start = null;

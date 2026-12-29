@@ -1,3 +1,5 @@
+import 'package:shared_preferences/shared_preferences.dart';
+import '../desktop_sidebar.dart';
 import '../destinations.dart';
 import 'video_preview.dart';
 import 'cdn_preview.dart';
@@ -22,21 +24,30 @@ part 'gallery_toolbar.dart';
 
 class GalleryPane extends StatelessWidget {
   const GalleryPane(
-      {super.key, required this.session, this.reviewScrollToOlder = false});
+      {super.key,
+      required this.session,
+      this.preferences,
+      this.reviewScrollToOlder = false});
   final DesktopSession session;
+  final SharedPreferences? preferences;
   final bool reviewScrollToOlder;
 
   @override
   Widget build(BuildContext context) => _LibraryView(
       key: ObjectKey(session),
       session: session,
+      preferences: preferences,
       reviewScrollToOlder: reviewScrollToOlder);
 }
 
 class _LibraryView extends StatefulWidget {
   const _LibraryView(
-      {super.key, required this.session, required this.reviewScrollToOlder});
+      {super.key,
+      required this.session,
+      required this.preferences,
+      required this.reviewScrollToOlder});
   final DesktopSession session;
+  final SharedPreferences? preferences;
   final bool reviewScrollToOlder;
 
   @override
@@ -286,10 +297,14 @@ class _LibraryViewState extends State<_LibraryView> {
           child: LayoutBuilder(builder: (_, bounds) {
             final wide = bounds.maxWidth >= 680;
             return Row(children: [
-              if (wide) ...[
-                SizedBox(width: 184, child: _sidebar()),
-                const VerticalDivider(width: 1)
-              ],
+              if (wide)
+                DesktopSidebar.images(
+                    initialWidth: widget.preferences
+                            ?.getDouble(DesktopSidebar.imagesStorageKey) ??
+                        220,
+                    save: (width) => widget.preferences
+                        ?.setDouble(DesktopSidebar.imagesStorageKey, width),
+                    child: _sidebar()),
               Expanded(
                   child: Column(children: [
                 if (_selecting)
