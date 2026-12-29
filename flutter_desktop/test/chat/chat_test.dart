@@ -270,6 +270,54 @@ void main() {
     await t.pump();
   });
 
+  testWidgets('model roster changes notify without throughput-only rebuilds',
+      (t) async {
+    final session = await signIn(t, 860);
+    final store = ChatStore.of(session);
+    final socket = session.sockets.single;
+    var notifications = 0;
+    void countNotification() => notifications++;
+    store.addListener(countNotification);
+
+    socket.emit({
+      'type': 'snapshot',
+      'availability': {'state': 'ready'},
+      'clients': [
+        {
+          'name': 'alpha',
+          'model': {'status': 'idle', 'tps': 8}
+        }
+      ]
+    });
+    await t.pump();
+    expect(notifications, 1);
+
+    socket.emit({
+      'type': 'update',
+      'availability': {'state': 'ready'},
+      'client': {
+        'name': 'alpha',
+        'model': {'status': 'idle', 'tps': 12}
+      }
+    });
+    await t.pump();
+    expect(notifications, 1);
+
+    socket.emit({
+      'type': 'snapshot',
+      'availability': {'state': 'ready'},
+      'clients': [
+        {
+          'name': 'beta',
+          'model': {'status': 'idle', 'tps': 8}
+        }
+      ]
+    });
+    await t.pump();
+    expect(notifications, 2);
+    store.removeListener(countNotification);
+  });
+
   testWidgets(
       'text chat uses the authenticated HTTP fallback without a live model',
       (t) async {

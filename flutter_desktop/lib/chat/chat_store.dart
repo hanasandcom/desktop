@@ -587,6 +587,7 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
       // single-client updates. Only a snapshot replaces the entire roster.
       final wasReady = ready;
       final previous = _availability;
+      final previousModel = _model;
       if (type == 'snapshot') _availableModels.clear();
       final clients =
           type == 'snapshot' ? rows(event['clients']) : rows([event['client']]);
@@ -624,8 +625,14 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
           _model = ranked.first.key;
         }
       }
-      // Throughput updates alone must not rebuild the conversation.
-      if (wasReady != ready || previous != _availability) notifyListeners();
+      // Throughput updates alone must not rebuild the conversation, but a
+      // changed selected client must reach the composer and connection UI even
+      // when both snapshots remain ready.
+      if (wasReady != ready ||
+          previous != _availability ||
+          previousModel != _model) {
+        notifyListeners();
+      }
       return;
     }
     if (!_authenticated) return;
