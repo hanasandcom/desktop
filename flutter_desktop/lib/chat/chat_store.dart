@@ -601,12 +601,20 @@ class ChatStore extends ChangeNotifier {
       _availability = availability is Map ? text(availability['state']) : '';
       _model = '';
       if (!modelStarting && !modelUnavailable) {
-        num best = -1;
-        for (final entry in _availableModels.entries) {
-          if (entry.value > best) {
-            best = entry.value;
-            _model = entry.key;
-          }
+        final ranked = _availableModels.entries.toList()
+          ..sort((left, right) {
+            final rateOrder = right.value.compareTo(left.value);
+            if (rateOrder != 0) return rateOrder;
+            // Swift's sortedForRuntime breaks equal-throughput ties by
+            // localized case-insensitive client name. Use a stable
+            // case-insensitive ordering here so snapshot/map insertion order
+            // cannot change which backend receives the prompt.
+            final nameOrder =
+                left.key.toLowerCase().compareTo(right.key.toLowerCase());
+            return nameOrder != 0 ? nameOrder : left.key.compareTo(right.key);
+          });
+        if (ranked.isNotEmpty) {
+          _model = ranked.first.key;
         }
       }
       // Throughput updates alone must not rebuild the conversation.

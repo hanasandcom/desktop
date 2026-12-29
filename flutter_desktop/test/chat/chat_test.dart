@@ -220,6 +220,36 @@ void main() {
     await t.pump();
   });
 
+  testWidgets('equal speed models use the same name tie-break as Swift',
+      (t) async {
+    final session = await signIn(t, 860);
+    final socket = session.sockets.single;
+    final store = ChatStore.of(session);
+    socket.emit({
+      'type': 'snapshot',
+      'availability': {'state': 'ready'},
+      // Deliberately reverse the expected order to prove this is not based on
+      // the gateway's map/list insertion order.
+      'clients': [
+        {
+          'name': 'zeta',
+          'model': {'status': 'idle', 'tps': 12}
+        },
+        {
+          'name': 'Alpha',
+          'model': {'status': 'idle', 'tps': 12}
+        },
+      ]
+    });
+    await t.pump();
+
+    store.draft.text = 'Use the selected model';
+    await store.send();
+    expect(socket.sent.last['clientName'], 'Alpha');
+    await store.stop();
+    await t.pump();
+  });
+
   testWidgets(
       'empty and restarting model snapshots disable sending and recover without reauthentication',
       (t) async {
