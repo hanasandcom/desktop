@@ -597,6 +597,14 @@ class DesktopSession {
   }
 
   Object? _visualReviewResponse(String path, Map<String, String> query) {
+    if (path == 'billing/subscription') {
+      return {
+        'subscription': null,
+        'entitlements': [],
+        'quotas': [],
+        'history': []
+      };
+    }
     if (path == 'user/$userId') {
       return {'id': userId, 'name': 'Visual Review'};
     }

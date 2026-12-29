@@ -261,6 +261,7 @@ void main() {
       expect(sidebars.where((bar) => bar.images),
           hasLength(entry.key == 'top-gallery' ? 1 : 0));
       final fixtureLabel = switch (entry.key) {
+        'top-subscription' => 'No subscription was reported for this account.',
         'top-mail' => 'Welcome to Hanasand',
         'top-help' => 'Frequently asked questions',
         'top-workspace' => 'Personal',

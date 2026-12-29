@@ -1231,6 +1231,11 @@ class _DesktopShellState extends State<DesktopShell> {
                                 child: !visited.contains(page)
                                     ? const SizedBox.shrink()
                                     : switch (page) {
+                                        Destination.subscription =>
+                                          UsageAnalytics(
+                                              key: ValueKey(scope),
+                                              session: s!,
+                                              subscription: true),
                                         Destination.orgSettings =>
                                           OrganizationSettings(
                                               key: ValueKey(scope),

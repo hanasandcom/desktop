@@ -25,7 +25,11 @@ const Map<String, List<Destination>> _groups = {
   'logs': [Destination.logs],
   'intelligence': [Destination.activity],
   'security': [],
-  'organization': [Destination.team, Destination.orgSettings],
+  'organization': [
+    Destination.team,
+    Destination.orgSettings,
+    Destination.subscription
+  ],
   // Settings is rendered by the persistent account footer in Swift's sidebar,
   // not as a member of the Account & API disclosure.
   'account': [Destination.apiReference],
@@ -68,7 +72,11 @@ const Map<String, List<Destination>> _exploreGroups = {
     Destination.articles,
     Destination.documents,
   ],
-  'organization': [Destination.team, Destination.orgSettings],
+  'organization': [
+    Destination.team,
+    Destination.orgSettings,
+    Destination.subscription
+  ],
   'account': [Destination.apiReference],
   'administration': [Destination.logs],
 };
@@ -86,6 +94,10 @@ String _exploreGroupName(BuildContext c, String group) => switch (group) {
     };
 
 String _exploreSubtitle(BuildContext c, Destination page) => switch (page) {
+      Destination.subscription => c.tr(
+          'Current account subscription and access',
+          'Abonnement og tilgang',
+          'Suscripción y acceso'),
       Destination.cases => c.tr('Review monitoring cases',
           'Se gjennom overvåkingssaker', 'Revisar casos de monitoreo'),
       Destination.activity => c.tr('Recent account activity',

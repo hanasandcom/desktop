@@ -64,6 +64,8 @@ enum Destination {
       'Casos de monitoreo',
       aliases: ['cases', 'cases/monitoring', 'monitoring'],
       requiresSession: true),
+  subscription(Icons.bar_chart, 'Subscription', 'Abonnement', 'Suscripción',
+      aliases: ['billing', 'allowances'], requiresSession: true),
   logs(Icons.receipt_long_outlined, 'Logs', 'Logger', 'Registros',
       aliases: ['logs/search', 'logs/errors', 'logs/realtime'],
       requiresSession: true),
@@ -107,6 +109,7 @@ enum Destination {
         Destination.orgSettings ||
         Destination.control ||
         Destination.explore ||
+        Destination.subscription ||
         Destination.logs ||
         Destination.cases ||
         Destination.support ||
@@ -171,6 +174,7 @@ enum Destination {
     'top-api-reference': apiReference,
     'top-status': status,
     'top-settings': settings,
+    'top-subscription': subscription,
     'shared-album': sharedAlbum,
     'file-preview': cdnFile,
     'help': help,

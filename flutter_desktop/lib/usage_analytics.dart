@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'activity_bars.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,8 +6,22 @@ import 'desktop_icon.dart';
 import 'destinations.dart';
 import 'session.dart';
 
+Uri? billingPortalUri(Object? response) {
+  if (response is! Map || response['url'] is! String) return null;
+  final value = response['url'] as String;
+  if (!value.startsWith('https://billing.stripe.com/')) return null;
+  final uri = Uri.tryParse(value);
+  return uri != null &&
+          uri.authority == 'billing.stripe.com' &&
+          uri.scheme == 'https'
+      ? uri
+      : null;
+}
+
 class UsageAnalytics extends StatefulWidget {
-  const UsageAnalytics({super.key, required this.session});
+  const UsageAnalytics(
+      {super.key, required this.session, this.subscription = false});
+  final bool subscription;
   final DesktopSession session;
   @override
   State<UsageAnalytics> createState() => _UsageAnalyticsState();
@@ -19,6 +34,35 @@ class _UsageAnalyticsState extends State<UsageAnalytics> {
   int period = 7;
   bool platform = false;
   String? metric;
+  bool opening = false;
+  Future<void> manageBilling() async {
+    if (opening) return;
+    final account = widget.session;
+    setState(() => opening = true);
+    try {
+      final uri =
+          billingPortalUri(await account.postJson('billing/portal', const {}));
+      if (!mounted ||
+          account != widget.session ||
+          !TickerMode.valuesOf(context).enabled) return;
+      if (uri == null ||
+          !await launchUrl(uri, mode: LaunchMode.externalApplication))
+        throw const FormatException();
+    } catch (error) {
+      if (!mounted ||
+          account != widget.session ||
+          !TickerMode.valuesOf(context).enabled) return;
+      final message = error is SessionFailure && error.status == 409
+          ? context.tr('Complete a purchase before opening billing management.',
+              'Fullfør et kjøp først.', 'Completa una compra primero.')
+          : context.tr('Could not open billing management.',
+              'Kan ikke åpne fakturering.', 'No se pudo abrir la facturación.');
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted && account == widget.session) setState(() => opening = false);
+    }
+  }
 
   Future<_Rows> load() async {
     final data = await widget.session.getJson('billing/subscription');
@@ -26,12 +70,14 @@ class _UsageAnalyticsState extends State<UsageAnalytics> {
       throw const FormatException('Invalid billing status');
     }
     return {
+      'plan': [if (data['subscription'] != null) data['subscription'] as Map],
       for (final key in [
         'runs',
         'messages',
         'history',
         'hourly',
         'quotas',
+        'entitlements',
         'memberUsage'
       ])
         key: List<Map>.from(data[key] ?? const [])
@@ -41,7 +87,10 @@ class _UsageAnalyticsState extends State<UsageAnalytics> {
   @override
   void didUpdateWidget(UsageAnalytics oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.session != widget.session) request = load();
+    if (oldWidget.session != widget.session) {
+      opening = false;
+      request = load();
+    }
   }
 
   void refresh() => setState(() {
@@ -51,8 +100,12 @@ class _UsageAnalyticsState extends State<UsageAnalytics> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-            title: Text(context.tr(
-                'Usage analytics', 'Bruksanalyse', 'Análisis de uso')),
+            automaticallyImplyLeading: !widget.subscription,
+            title: Text(widget.subscription
+                ? context.tr('Current account subscription and access',
+                    'Abonnement og tilgang', 'Suscripción y acceso')
+                : context.tr(
+                    'Usage analytics', 'Bruksanalyse', 'Análisis de uso')),
             actions: [
               IconButton(
                   onPressed: refresh,
@@ -158,6 +211,76 @@ class _UsageAnalyticsState extends State<UsageAnalytics> {
               const SizedBox(height: 8),
               ...children
             ])));
+    if (widget.subscription) {
+      final plan = data['plan']!.firstOrNull;
+      final access = data['entitlements']!;
+      final quotas = data['quotas']!;
+      String date(Object? raw) {
+        final time = DateTime.tryParse('$raw');
+        return time == null
+            ? '—'
+            : MaterialLocalizations.of(context)
+                .formatMediumDate(time.toLocal());
+      }
+
+      return ListView(padding: const EdgeInsets.all(16), children: [
+        panel(tr('Subscription', 'Abonnement', 'Suscripción'), [
+          if (plan == null)
+            Text(tr(
+                'No subscription was reported for this account.',
+                'Ingen abonnement funnet.',
+                'No se encontró ninguna suscripción.'))
+          else ...[
+            line(tr('Plan', 'Plan', 'Plan'), '${plan["planId"] ?? "—"}'),
+            line(tr('Status', 'Status', 'Estado'), '${plan["status"] ?? "—"}'),
+            line(
+                tr('Current period starts', 'Periodestart',
+                    'Inicio del período'),
+                date(plan['currentPeriodStart'])),
+            line(tr('Current period ends', 'Periodeslutt', 'Fin del período'),
+                date(plan['currentPeriodEnd'])),
+            if (plan['cancelAtPeriodEnd'] == true)
+              Text(tr(
+                  'Scheduled to end after the current period',
+                  'Avsluttes etter gjeldende periode',
+                  'Finaliza al terminar el período')),
+          ],
+          Wrap(children: [
+            TextButton.icon(
+                onPressed: opening ? null : manageBilling,
+                icon: const DesktopIcon(Icons.open_in_new, size: 15),
+                label: Text(tr('Manage billing', 'Administrer fakturering',
+                    'Gestionar facturación'))),
+            TextButton(
+                onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                        builder: (_) =>
+                            UsageAnalytics(session: widget.session))),
+                child: Text(
+                    tr('Usage analytics', 'Bruksanalyse', 'Análisis de uso'))),
+          ]),
+        ]),
+        panel(tr('Active access', 'Aktiv tilgang', 'Acceso activo'), [
+          if (access.isEmpty)
+            Text(tr('No active plan access was reported.',
+                'Ingen aktiv tilgang.', 'Sin acceso activo.')),
+          for (final item in access) ...[
+            Text('${item["planId"] ?? "—"}',
+                style: Theme.of(context).textTheme.labelLarge),
+            if (item['features'] case final List features)
+              Text(features.join(' · ')),
+          ],
+        ]),
+        panel(tr('Allowances', 'Kvoter', 'Cuotas'), [
+          if (quotas.isEmpty)
+            Text(tr('Allowances were not reported.', 'Ingen kvoter rapportert.',
+                'Sin cuotas disponibles.')),
+          for (final q in quotas)
+            line(_label('${q["key"]}'),
+                '${q["used"] ?? "—"} / ${q["limit"] ?? "—"}'),
+        ])
+      ]);
+    }
     return Center(
         child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 840),

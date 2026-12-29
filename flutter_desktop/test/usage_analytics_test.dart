@@ -24,7 +24,20 @@ class _Session extends Fake implements DesktopSession {
           'tools': 2
         };
     return {
-      'quotas': [],
+      'subscription': {
+        'planId': 'Workspace',
+        'status': 'active',
+        'cancelAtPeriodEnd': true
+      },
+      'entitlements': [
+        {
+          'planId': 'Workspace',
+          'features': ['Mail', 'Storage']
+        }
+      ],
+      'quotas': [
+        {'key': 'seats', 'used': 2, 'limit': 10}
+      ],
       'history': [],
       'runs': [run(0), run(5), run(18), run(40)]
     };
@@ -32,6 +45,37 @@ class _Session extends Fake implements DesktopSession {
 }
 
 void main() {
+  test('portal response must be an HTTPS Stripe billing URL', () {
+    for (final value in [
+      null,
+      7,
+      'http://billing.stripe.com/session',
+      'https://billing.stripe.com.evil.invalid/',
+      'https://other@billing.stripe.com/',
+      'https://billing.stripe.com:456/'
+    ]) {
+      expect(billingPortalUri({'url': value}), isNull);
+    }
+    expect(
+        billingPortalUri(
+            {'url': 'https://billing.stripe.com/p/session/example'})?.host,
+        'billing.stripe.com');
+  });
+  testWidgets('subscription shows plan, cancellation, access and allowances',
+      (t) async {
+    final account = _Session()..calls = 1;
+    await t.pumpWidget(MaterialApp(
+        home: UsageAnalytics(session: account, subscription: true)));
+    await t.pumpAndSettle();
+    expect(find.text('active'), findsOneWidget);
+    expect(
+        find.text('Scheduled to end after the current period'), findsOneWidget);
+    expect(find.text('Mail · Storage'), findsOneWidget);
+    expect(find.text('2 / 10'), findsOneWidget);
+    await t.tap(find.text('Usage analytics'));
+    await t.pumpAndSettle();
+    expect(find.text('By platform'), findsOneWidget);
+  });
   testWidgets(
       'Usage retries invalid data and groups UTC windows without refetching',
       (tester) async {
