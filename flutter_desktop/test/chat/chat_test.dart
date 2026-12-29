@@ -49,6 +49,10 @@ class _Session extends Fake implements DesktopSession {
   final sockets = <_Socket>[];
   final writes = <ChatJson>[];
   final aiRequests = <ChatJson>[];
+  ChatJson aiResponse = {
+    'status': 'completed',
+    'message': 'HTTP fallback answer'
+  };
   final reads = <String>[];
   final uploads = <String>[];
   bool failUpload = false;
@@ -111,7 +115,7 @@ class _Session extends Fake implements DesktopSession {
       {String? idempotencyKey}) async {
     if (path == 'tools/ai') {
       aiRequests.add(body);
-      return {'status': 'ok', 'message': 'HTTP fallback answer'};
+      return aiResponse;
     }
     if (path.startsWith('vm/')) {
       vmWrites.add(path);
@@ -292,6 +296,31 @@ void main() {
     expect(session.aiRequests.single['context'], isA<String>());
     expect(store.selected!.lines.values.last.content, 'HTTP fallback answer');
     expect(store.pending, isNull);
+  });
+
+  testWidgets('HTTP fallback keeps a disconnected model response as a failure',
+      (t) async {
+    final session = _Session()
+      ..aiResponse = {
+        'status': 'connecting',
+        'message': 'The model is connecting. Your request has not started.'
+      };
+    await _connect(t, session);
+    session.sockets.single.emit({
+      'type': 'snapshot',
+      'availability': {'state': 'unavailable'},
+      'clients': []
+    });
+    await t.pump();
+
+    final store = ChatStore.of(session);
+    store.draft.text = 'Check the model connection';
+    await store.send();
+
+    final response = store.selected!.lines.values.last;
+    expect(response.content,
+        'The model is connecting. Your request has not started.');
+    expect(response.failed, isTrue);
   });
 
   testWidgets('equal speed models use the same name tie-break as Swift',

@@ -1187,10 +1187,12 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
         final payload = raw is Map ? raw : const <Object?, Object?>{};
         final response = publicAnswer(text(
             payload['message'] ?? payload['suggestion'] ?? payload['error']));
+        final responseState = text(payload['status']);
         answer
           ..content = response.isEmpty ? 'No response.' : response
           ..pending = false
-          ..failed = false;
+          ..failed =
+              responseState == 'connecting' || responseState == 'retryable';
         pending = null;
         try {
           await session.putJson(_path(thread), answer.toJson());
