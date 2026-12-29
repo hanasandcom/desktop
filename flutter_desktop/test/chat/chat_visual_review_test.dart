@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hanasand_desktop/chat/chat_data.dart';
@@ -71,6 +73,28 @@ void main() {
     final reply = find.byType(ChatTargets);
     expect(tester.getTopLeft(reply).dx, closeTo((1512 - 900) / 2, 1));
     expect(tester.getTopRight(prompt).dx, closeTo((1512 + 900) / 2 - 14, 1));
+    String? clipboard;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData')
+        clipboard = call.arguments['text'];
+      return null;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(prompt));
+    await tester.pumpAndSettle();
+    final copy = find.text('Copy').hitTestable();
+    expect(copy, findsOneWidget);
+    await tester.tap(copy);
+    await tester.pump();
+    expect(clipboard, 'which vms do I have access to?');
+    expect(find.text('Copied'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Copied'), findsNothing);
+    await mouse.removePointer();
     ChatPane.endSession(session);
   });
 }

@@ -14,6 +14,7 @@ enum SymbolStyle {
   resultTarget('13s'),
   resultTargetControl('16m'),
   expand('14r'),
+  messageCopy('11m'),
   chatEmpty('22m'),
   mailEmpty('title2'),
   emptyState('16black'),
@@ -201,6 +202,7 @@ class DesktopIcon extends StatelessWidget {
   };
   static Set<String> get requests => {
         ...symbols.values,
+        '11m:doc.on.doc', '11m:checkmark',
         '22m:briefcase',
         '14r:sidebar.left',
         'title2:tray', '16black:tray',

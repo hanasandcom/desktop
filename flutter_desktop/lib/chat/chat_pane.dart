@@ -1,6 +1,8 @@
 import '../desktop_theme.dart';
 import '../desktop_icon.dart';
 import 'dart:async';
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, PlatformException;
 import 'dart:math' show max;
 
 import 'package:material_ui/material_ui.dart';
@@ -202,8 +204,17 @@ class _ChatPaneState extends State<ChatPane> with WidgetsBindingObserver {
                                   width: 900,
                                   child: ListenableBuilder(
                                       listenable: store.lineChanges(line.id),
-                                      builder: (context, _) =>
-                                          _bubble(context, line))));
+                                      builder: (context, _) {
+                                        final bubble = _bubble(context, line);
+                                        if (line.pending ||
+                                            line.content.trim().isEmpty)
+                                          return bubble;
+                                        return _CopyableMessage(
+                                            key: ValueKey(line.id),
+                                            text: line.content,
+                                            user: line.user,
+                                            child: bubble);
+                                      })));
                         });
               })),
               if (selected?.writable == false)
@@ -717,5 +728,105 @@ class _EmptyChat extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+// 227-AIMessageBubble.swift. Keep selection and Markdown outside hover rebuilds.
+class _CopyableMessage extends StatefulWidget {
+  const _CopyableMessage(
+      {super.key, required this.text, required this.user, required this.child});
+  final String text;
+  final bool user;
+  final Widget child;
+  @override
+  State<_CopyableMessage> createState() => _CopyableMessageState();
+}
+
+class _CopyableMessageState extends State<_CopyableMessage> {
+  bool hovered = false, focused = false, copied = false;
+  Timer? reset;
+  Future<void> copy() async {
+    final text = widget.text;
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+    } on PlatformException {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(context.copy(
+                'Could not copy message',
+                'Kunne ikke kopiere meldingen',
+                'No se pudo copiar el mensaje'))));
+      return;
+    }
+    if (!mounted || widget.text != text) return;
+    reset?.cancel();
+    setState(() => copied = true);
+    reset =
+        Timer(const Duration(seconds: 1), () => setState(() => copied = false));
+  }
+
+  @override
+  void dispose() {
+    reset?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DesktopTheme.of(context);
+    final visible =
+        hovered || focused || MediaQuery.accessibleNavigationOf(context);
+    final label = copied
+        ? context.copy('Copied', 'Kopiert', 'Copiado')
+        : context.copy('Copy', 'Kopier', 'Copiar');
+    return MouseRegion(
+        onHover: (_) {
+          if (!hovered) setState(() => hovered = true);
+        },
+        onExit: (_) {
+          if (hovered) setState(() => hovered = false);
+        },
+        child: Stack(children: [
+          widget.child,
+          Positioned(
+              top: widget.user ? 6 : 0,
+              right: widget.user ? 12 : 0,
+              child: IgnorePointer(
+                  ignoring: !visible,
+                  child: AnimatedOpacity(
+                      opacity: visible ? 1 : 0,
+                      curve: Curves.easeInOut,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 120),
+                      child: TextButton(
+                          onPressed: copy,
+                          onFocusChange: (value) =>
+                              setState(() => focused = value),
+                          style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 24),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 9),
+                              visualDensity: VisualDensity.standard,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: const StadiumBorder(),
+                              foregroundColor: theme.textTertiary,
+                              backgroundColor: theme.card
+                                  .withValues(alpha: theme.card.a * .62)),
+                          child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 4,
+                              children: [
+                                DesktopIcon(copied ? Icons.check : Icons.copy,
+                                    style: SymbolStyle.messageCopy,
+                                    size: 11,
+                                    color: theme.textTertiary),
+                                Text(label,
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                        letterSpacing: 0))
+                              ])))))
+        ]));
   }
 }
