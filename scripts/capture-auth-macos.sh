@@ -1105,6 +1105,21 @@ for item in \
     "--hanasand-review-route=${state}"
 done
 
+# Exercise real VM-list scrolling rather than a preselected row. The sixth row
+# can still be visible at the reference viewport, which made the old
+# programmatic "scrolled" fixture produce a false zero-difference failure.
+for owner in swift flutter-macos; do
+  app_bin="${SWIFT_BIN}"
+  app_out="${OUT_DIR}/swift"
+  if [[ "${owner}" == "flutter-macos" ]]; then
+    app_bin="${FLUTTER_APP}/Contents/MacOS/hanasand_desktop"
+    app_out="${OUT_DIR}/flutter-macos"
+  fi
+  capture_native_wheel_state "${app_bin}" \
+    "$( [[ "${owner}" == "swift" ]] && printf 'Swift Hanasand' || printf 'Flutter macOS' )" \
+    "${app_out}" vm-inventory-scrolled vm-inventory aaSylh
+done
+
 for app in swift flutter-macos; do
 changed="$(changed_pixels "${OUT_DIR}/${app}/top-gallery.png" \
   "${OUT_DIR}/${app}/gallery-scrolled.png" 0 0 "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" 2>/dev/null || true)"
