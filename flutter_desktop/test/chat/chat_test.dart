@@ -401,6 +401,38 @@ void main() {
     await t.pump();
   });
 
+  testWidgets('auto-select skips unavailable models regardless of case',
+      (t) async {
+    final session = await signIn(t, 860);
+    final socket = session.sockets.single;
+    final store = ChatStore.of(session);
+    socket.emit({
+      'type': 'snapshot',
+      'availability': {'state': 'ready'},
+      'clients': [
+        {
+          'name': 'unavailable-fast',
+          'model': {'status': 'UNAVAILABLE', 'tps': 999}
+        },
+        {
+          'name': 'preparing-fast',
+          'model': {'status': ' Preparing ', 'tps': 998}
+        },
+        {
+          'name': 'ready-slower',
+          'model': {'status': 'idle', 'tps': 12}
+        },
+      ]
+    });
+    await t.pump();
+
+    store.draft.text = 'Use the available model';
+    await store.send();
+    expect(socket.sent.last['clientName'], 'ready-slower');
+    await store.stop();
+    await t.pump();
+  });
+
   testWidgets(
       'empty and restarting model snapshots retain the HTTP fallback and recover without reauthentication',
       (t) async {

@@ -674,9 +674,13 @@ You are running inside the Hanasand Desktop app, not a standalone script. If the
         final name = text(client['name']).trim();
         if (name.isEmpty) continue;
         final model = client['model'];
-        final status = model is Map ? model['status'] : null;
-        // Same exclusions as the gateway's modelAvailability.ts.
-        if (status == 'preparing' || status == 'error') {
+        final status = model is Map
+            ? text(model['status']).trim().toLowerCase()
+            : '';
+        // Match AIConnectedClient.readyForRuntime in Swift. A client that is
+        // still starting, failed, or unavailable must never win auto-select
+        // just because its last reported throughput was high.
+        if (const {'preparing', 'error', 'unavailable'}.contains(status)) {
           _availableModels.remove(name);
           continue;
         }
