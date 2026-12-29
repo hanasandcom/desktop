@@ -329,7 +329,8 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
                                                     : () => state
                                                         .setSignupMode(true),
                                                 constraints:
-                                                    const BoxConstraints.tightFor(
+                                                    const BoxConstraints
+                                                        .tightFor(
                                                   width: 32,
                                                   height: 32,
                                                 ),
@@ -353,7 +354,8 @@ Widget _signInPage(BuildContext context, _PreferencesState state) {
                                                     ? null
                                                     : state.openRecovery,
                                                 constraints:
-                                                    const BoxConstraints.tightFor(
+                                                    const BoxConstraints
+                                                        .tightFor(
                                                   width: 32,
                                                   height: 32,
                                                 ),
