@@ -123,22 +123,31 @@ cleanup_capture_process() {
 }
 trap cleanup_capture_process EXIT INT TERM
 : >"${DISPLAY_STATUS}"
-"${DISPLAY_HELPER}" set "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" "${CAPTURE_ORIGIN_X}" "${CAPTURE_ORIGIN_Y}" >"${DISPLAY_STATUS}" &
-DISPLAY_PID=$!
-for attempt in $(seq 1 80); do
-  if grep -qx ready "${DISPLAY_STATUS}"; then break; fi
-  if ! kill -0 "${DISPLAY_PID}" 2>/dev/null; then break; fi
-  sleep 0.1
-done
-read -r ORIGINAL_PIXEL_WIDTH ORIGINAL_PIXEL_HEIGHT ORIGINAL_WIDTH ORIGINAL_HEIGHT ORIGINAL_REFRESH <"${DISPLAY_STATUS}"
-grep -qx ready "${DISPLAY_STATUS}" || { echo "Mac display setup failed" >&2; exit 1; }
+if [[ "${HANASAND_SKIP_DISPLAY_MODE:-0}" == "1" ]]; then
+  # The ordinary CI viewport fits on the hosted Mac display. Some GUI sessions
+  # expose windows to Accessibility but return nil from CGDisplayCopyDisplayMode;
+  # in that case don't fail a capture that needs no display mode change.
+  printf 'ready\n' >"${DISPLAY_STATUS}"
+else
+  "${DISPLAY_HELPER}" set "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" "${CAPTURE_ORIGIN_X}" "${CAPTURE_ORIGIN_Y}" >"${DISPLAY_STATUS}" &
+  DISPLAY_PID=$!
+  for attempt in $(seq 1 80); do
+    if grep -qx ready "${DISPLAY_STATUS}"; then break; fi
+    if ! kill -0 "${DISPLAY_PID}" 2>/dev/null; then break; fi
+    sleep 0.1
+  done
+  read -r ORIGINAL_PIXEL_WIDTH ORIGINAL_PIXEL_HEIGHT ORIGINAL_WIDTH ORIGINAL_HEIGHT ORIGINAL_REFRESH <"${DISPLAY_STATUS}"
+  grep -qx ready "${DISPLAY_STATUS}" || { echo "Mac display setup failed" >&2; exit 1; }
+fi
 
 cat >"${OUT_DIR}/find-window.swift" <<'SWIFT'
 import CoreGraphics
 import Foundation
 
-let pid = Int(CommandLine.arguments.dropFirst().first ?? "")
-let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+// During Space changes a review window can be absent from the on-screen
+// list. Only consider windows belonging to the explicitly requested app.
+guard let pid = Int(CommandLine.arguments.dropFirst().first ?? ""), pid > 0 else { exit(2) }
+let options: CGWindowListOption = [.optionAll, .excludeDesktopElements]
 let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
 let matches = windows.compactMap { window -> (Int, Int, Int, Int, Int, Int)? in
     guard let id = window[kCGWindowNumber as String] as? Int,
@@ -149,7 +158,7 @@ let matches = windows.compactMap { window -> (Int, Int, Int, Int, Int, Int)? in
           let width = bounds["Width"] as? Int,
           let height = bounds["Height"] as? Int,
           width > 300, height > 250 else { return nil }
-    if let pid, process != pid { return nil }
+    if process != pid { return nil }
     return (id, width * height, x, y, width, height)
 }.sorted { $0.1 > $1.1 }
 if let match = matches.first {
@@ -255,6 +264,87 @@ SWIFT
 swiftc -O -module-cache-path "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/hanasand-capture-clang-module-cache" \
   "${OUT_DIR}/read-screen-text.swift" -o "${OCR_HELPER}"
 
+cat >"${OUT_DIR}/count-changed-pixels.swift" <<'SWIFT'
+import CoreGraphics
+import Foundation
+import ImageIO
+
+guard CommandLine.arguments.count == 7,
+      let x = Int(CommandLine.arguments[3]),
+      let y = Int(CommandLine.arguments[4]),
+      let width = Int(CommandLine.arguments[5]),
+      let height = Int(CommandLine.arguments[6]),
+      width > 0, height > 0 else {
+    fputs("usage: count-changed-pixels <before> <after> <x> <y> <width> <height>\n", stderr)
+    exit(2)
+}
+
+func image(_ path: String) -> CGImage? {
+    guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil) else { return nil }
+    return CGImageSourceCreateImageAtIndex(source, 0, nil)
+}
+func rgba(_ image: CGImage) -> [UInt8]? {
+    let rowBytes = image.width * 4
+    var bytes = [UInt8](repeating: 0, count: rowBytes * image.height)
+    let colorSpace = CGColorSpaceCreateDeviceRGB()
+    let info = CGBitmapInfo.byteOrder32Big.union(CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue))
+    let ok = bytes.withUnsafeMutableBytes { raw -> Bool in
+        guard let context = CGContext(data: raw.baseAddress, width: image.width, height: image.height,
+                                      bitsPerComponent: 8, bytesPerRow: rowBytes,
+                                      space: colorSpace, bitmapInfo: info.rawValue) else { return false }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return true
+    }
+    return ok ? bytes : nil
+}
+
+guard let beforeImage = image(CommandLine.arguments[1]),
+      let afterImage = image(CommandLine.arguments[2]),
+      beforeImage.width == afterImage.width, beforeImage.height == afterImage.height,
+      x >= 0, y >= 0, x + width <= beforeImage.width, y + height <= beforeImage.height,
+      let before = rgba(beforeImage), let after = rgba(afterImage) else {
+    fputs("could not decode matching PNG dimensions\n", stderr)
+    exit(1)
+}
+let rowBytes = beforeImage.width * 4
+var changed = 0
+for row in y..<(y + height) {
+    for column in x..<(x + width) {
+        let i = row * rowBytes + column * 4
+        if (0..<4).contains(where: { abs(Int(before[i + $0]) - Int(after[i + $0])) > 16 }) {
+            changed += 1
+        }
+    }
+}
+print(changed)
+SWIFT
+DIFF_HELPER="${OUT_DIR}/count-changed-pixels"
+swiftc -O -module-cache-path "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/hanasand-capture-clang-module-cache" \
+  "${OUT_DIR}/count-changed-pixels.swift" -o "${DIFF_HELPER}"
+
+changed_pixels() {
+  "${DIFF_HELPER}" "$@"
+}
+
+cat >"${OUT_DIR}/activate-review-app.swift" <<'SWIFT'
+import AppKit
+import Foundation
+
+guard CommandLine.arguments.count == 2,
+      let pid = pid_t(CommandLine.arguments[1]),
+      let app = NSRunningApplication(processIdentifier: pid) else {
+    fputs("usage: activate-review-app <pid>\n", stderr)
+    exit(2)
+}
+if !app.activate() {
+    fputs("could not activate review application PID \\(pid)\n", stderr)
+    exit(1)
+}
+SWIFT
+ACTIVATE_HELPER="${OUT_DIR}/activate-review-app"
+swiftc -O -module-cache-path "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/hanasand-capture-clang-module-cache" \
+  "${OUT_DIR}/activate-review-app.swift" -o "${ACTIVATE_HELPER}"
+
 window_id() {
   "${WINDOW_ID_HELPER}" "${1:-}" 2>/dev/null | awk '{print $1}'
 }
@@ -268,9 +358,31 @@ window_bounds() {
   "${WINDOW_ID_HELPER}" "${1:-}" 2>/dev/null | awk '{print $4, $5}'
 }
 
+wait_for_rendered_window() {
+  local pid="$1" bounds="" width="" height="" last_bounds="no visible window"
+  for _ in $(seq 1 40); do
+    if kill -0 "${pid}" 2>/dev/null; then
+      bounds="$(window_bounds "${pid}" || true)"
+      [[ -n "${bounds}" ]] && last_bounds="${bounds}"
+      read -r width height <<<"${bounds}"
+      if [[ "${width:-}" == "${CAPTURE_WIDTH}" && "${height:-}" == "${CAPTURE_HEIGHT}" ]]; then
+        # Give the local review route one frame to finish building after the
+        # native window appears. These routes are selected by an explicit
+        # review-only launch argument and contain deterministic fixture data.
+        sleep 1
+        return 0
+      fi
+    fi
+    sleep 0.2
+  done
+  echo "Flutter review window reached ${last_bounds}; expected ${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" >&2
+  return 1
+}
+
 activate_and_size() {
   local pid="$1"
   local actual_bounds=""
+  "${ACTIVATE_HELPER}" "${pid}" >/dev/null 2>&1 || true
   actual_bounds="$(osascript - "$pid" "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" "${CAPTURE_ORIGIN_X}" "${CAPTURE_ORIGIN_Y}" <<'OSA'
 on run argv
   set targetPID to (item 1 of argv) as integer
@@ -304,8 +416,19 @@ on run argv
   end tell
 end run
 OSA
-  )"
-  echo "${actual_bounds:-no accessible window}" >&2
+  )" 2>/dev/null || true
+  if [[ -n "${actual_bounds}" ]]; then
+    echo "${actual_bounds}" >&2
+    return 0
+  fi
+
+  # Accessibility can be unavailable for an otherwise visible Flutter
+  # NSWindow (for example before the user grants Automation access). Keep the
+  # capture harness usable by reading the window's actual CoreGraphics bounds
+  # instead of aborting before the OCR fallback can inspect it.
+  local bounds=""
+  bounds="$("${WINDOW_ID_HELPER}" "${pid}" 2>/dev/null | awk '{print $2, $3, $4, $5}')"
+  echo "System Events could not resize the window; CoreGraphics reports ${bounds:-no visible window}" >&2
 }
 
 wait_for_visible_text() {
@@ -364,7 +487,7 @@ on run argv
   return "not found"
 end run
 OSA
-)"
+  )" 2>/dev/null || true
   [[ "${result}" == "matched" ]] && return 0
 
   # SwiftUI exposes these labels through Accessibility. Flutter on macOS can
@@ -502,11 +625,28 @@ capture_state() {
       rm -f "${path}" "${capture_error}"
       if screencapture -x -o -l"${id}" "${path}" 2>"${capture_error}" && [[ -s "${path}" ]]; then
         rm -f "${capture_error}"
-        local dimensions=""
+        local dimensions="" pixel_width="" pixel_height="" scale_x="" scale_y=""
         dimensions="$(sips -g pixelWidth -g pixelHeight "${path}" | awk '/pixelWidth/ {w=$2} /pixelHeight/ {h=$2} END {print w, h}')"
         if [[ "${dimensions}" != "${CAPTURE_WIDTH} ${CAPTURE_HEIGHT}" ]]; then
-          echo "${owner} capture size was ${dimensions:-unknown}; expected ${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" >&2
-          return 1
+          read -r pixel_width pixel_height <<<"${dimensions}"
+          if [[ "${pixel_width:-}" =~ ^[0-9]+$ && "${pixel_height:-}" =~ ^[0-9]+$ ]] &&
+             (( pixel_width % CAPTURE_WIDTH == 0 && pixel_height % CAPTURE_HEIGHT == 0 )); then
+            scale_x=$((pixel_width / CAPTURE_WIDTH))
+            scale_y=$((pixel_height / CAPTURE_HEIGHT))
+          fi
+          if [[ "${scale_x:-}" =~ ^[2-9][0-9]*$ && "${scale_x}" == "${scale_y}" ]]; then
+            local normalized="${path%.png}-logical.png"
+            if ! sips -s format png -z "${CAPTURE_HEIGHT}" "${CAPTURE_WIDTH}" "${path}" --out "${normalized}" >/dev/null 2>&1; then
+              echo "${owner} could not normalize its ${scale_x}x Retina capture to logical pixels" >&2
+              return 1
+            fi
+            mv "${normalized}" "${path}"
+            dimensions="$(sips -g pixelWidth -g pixelHeight "${path}" | awk '/pixelWidth/ {w=$2} /pixelHeight/ {h=$2} END {print w, h}')"
+          fi
+          [[ "${dimensions}" == "${CAPTURE_WIDTH} ${CAPTURE_HEIGHT}" ]] || {
+            echo "${owner} capture size was ${dimensions:-unknown}; expected ${CAPTURE_WIDTH}x${CAPTURE_HEIGHT} logical pixels" >&2
+            return 1
+          }
         fi
         return 0
       fi
@@ -547,7 +687,23 @@ launch_app() {
   if [[ "${app_bin}" == *.app/Contents/MacOS/* ]]; then
     local bundle="${app_bin%%.app/Contents/MacOS/*}.app" bundle_id="" app_pid=""
     local scroll_log_path=""
-    if [[ "${review_route}" == "sidebar-wheel" || "${review_route}" == "sidebar-help-wheel" || "${review_route}" == "history-wheel" || "${review_route}" == "top-help" ]]; then
+    if [[ -n "${review_route}" ]]; then
+      # LaunchServices can reuse a prior review-only instance despite `-n`.
+      # Stop only processes running this exact binary with an explicit review
+      # route, so a stale test window cannot silently keep its old viewport.
+      local stale_pid=""
+      while IFS= read -r stale_pid; do
+        [[ "${stale_pid}" =~ ^[0-9]+$ ]] || continue
+        echo "Closing stale Flutter review process ${stale_pid}" >&2
+        kill -TERM "${stale_pid}" >/dev/null 2>&1 || true
+        for _ in $(seq 1 20); do
+          kill -0 "${stale_pid}" >/dev/null 2>&1 || break
+          sleep 0.1
+        done
+      done < <(ps -axo pid=,command= | awk -v path="${app_bin}" \
+        'index($0, path) && index($0, "--hanasand-review-route=") { print $1 }')
+    fi
+    if [[ "${review_route}" == "sidebar-wheel" || "${review_route}" == "sidebar-help-wheel" || "${review_route}" == "history-wheel" || "${review_route}" == "top-help" || "${review_route}" == "gallery-wheel" ]]; then
       scroll_log_path="${out}/${review_route}-scroll-timings.log"
       : >"${scroll_log_path}"
     fi
@@ -571,9 +727,12 @@ launch_app() {
       return 1
     fi
     for _ in $(seq 1 40); do
-      app_pid="$(osascript -e "tell application \"System Events\" to get unix id of first application process whose bundle identifier is \"${bundle_id}\"" 2>/dev/null || true)"
+      # `open -na` can leave another instance of the same bundle running. The
+      # first System Events process for a bundle ID may be that stale window,
+      # so resolve the exact executable path we just launched first.
+      app_pid="$(ps -axo pid=,command= | awk -v path="${app_bin}" '$2 == path {pid=$1} END {print pid}')"
       if [[ ! "${app_pid}" =~ ^[0-9]+$ ]]; then
-        app_pid="$(ps -axo pid=,command= | awk -v path="${app_bin}" '$2 == path {print $1; exit}')"
+        app_pid="$(osascript -e "tell application \"System Events\" to get unix id of first application process whose bundle identifier is \"${bundle_id}\"" 2>/dev/null || true)"
       fi
       if [[ "${app_pid}" =~ ^[0-9]+$ ]] && kill -0 "${app_pid}" 2>/dev/null; then
         CAPTURE_PID="${app_pid}"
@@ -671,12 +830,67 @@ launch_auth_review_app() {
 
 capture_public_route() {
   local app_bin="$1" owner="$2" out="$3" state="$4" expected="$5"
-  local log="${3}/${4}-application.log"
+  local log="${3}/${4}-application.log" route="${4}" origin="" origin_x="" origin_y="" changed=""
+  if [[ "${state}" == "gallery-scrolled" ]]; then
+    route="gallery-wheel"
+    if [[ "${owner}" == "Swift Hanasand" ]]; then route="top-gallery"; fi
+  fi
   shift 5
   : >"${log}"
-  launch_app "${app_bin}" "${log}" "$@" || return 1
+  if [[ "${state}" == "gallery-scrolled" ]]; then
+    launch_app "${app_bin}" "${log}" "--hanasand-review-route=${route}" || return 1
+  else
+    launch_app "${app_bin}" "${log}" "$@" || return 1
+  fi
   local pid="${CAPTURE_PID}"
-  wait_for_visible_text "${pid}" "${expected}"
+  if [[ "${owner}" == "Flutter macOS" ]]; then
+    "${ACTIVATE_HELPER}" "${pid}" >/dev/null 2>&1
+    wait_for_rendered_window "${pid}"
+  else
+    activate_and_size "${pid}"
+    wait_for_visible_text "${pid}" "${expected}"
+  fi
+  if [[ "${state}" == "gallery-scrolled" ]]; then
+    if [[ "${owner}" == "Swift Hanasand" ]]; then
+      for attempt in $(seq 1 40); do
+        if grep -qx 'GALLERY_REVIEW_COUNT=60' "${log}"; then break; fi
+        sleep 0.25
+      done
+      grep -qx 'GALLERY_REVIEW_COUNT=60' "${log}" || {
+        echo "Swift Gallery did not load its initial 60 fixture items before wheel input" >&2
+        return 1
+      }
+    fi
+    origin="$(window_origin "${pid}")"
+    read -r origin_x origin_y <<<"${origin}"
+    [[ "${origin_x:-}" =~ ^-?[0-9]+$ && "${origin_y:-}" =~ ^-?[0-9]+$ ]] || {
+      echo "Could not read ${owner} Gallery window origin before wheel input" >&2
+      return 1
+    }
+    if [[ "${owner}" == "Swift Hanasand" ]]; then
+      # The fixture is deliberately 60 items tall. A short burst may move only
+      # a few rows on macOS, so keep sending real wheel input until the page
+      # boundary auto-loads page two or the bounded attempt budget expires.
+      for attempt in $(seq 1 8); do
+        # Gallery opens at the newest end, so a physical wheel-up gesture
+        # (positive CGEvent delta) is required to reach the older-page edge.
+        "${WHEEL_POINT_HELPER}" "$((origin_x + CAPTURE_WIDTH * 2 / 3))" \
+          "$((origin_y + CAPTURE_HEIGHT / 2))" 12 40
+        for _ in $(seq 1 10); do
+          if grep -qx 'GALLERY_REVIEW_COUNT=61' "${log}"; then break 2; fi
+          sleep 0.25
+        done
+      done
+      grep -qx 'GALLERY_REVIEW_COUNT=61' "${log}" || {
+        echo "Swift Gallery wheel input did not fetch page two" >&2
+        return 1
+      }
+    else
+      "${WHEEL_POINT_HELPER}" "$((origin_x + CAPTURE_WIDTH * 2 / 3))" \
+        "$((origin_y + CAPTURE_HEIGHT / 2))" 12 24
+    fi
+    sleep 1.5
+  fi
   if [[ "${state}" == "top-gallery" || "${state}" == gallery-* ]]; then
     if [[ "${owner}" == "Swift Hanasand" && "${state}" != "gallery-loading" ]]; then
       local count=60
@@ -696,6 +910,15 @@ capture_public_route() {
     sleep 1
   fi
   capture_checked "${owner}" "${pid}" "${out}/${state}.png" "${log}"
+  if [[ "${state}" == "gallery-scrolled" ]]; then
+    changed="$(changed_pixels "${out}/top-gallery.png" "${out}/${state}.png" \
+      360 90 "$((CAPTURE_WIDTH - 360))" "$((CAPTURE_HEIGHT - 180))" 2>/dev/null || true)"
+    [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+      echo "${owner} Gallery wheel state did not visibly move the timeline (changed pixels: ${changed})" >&2
+      return 1
+    }
+    printf 'GALLERY_NATIVE_WHEEL_PASS platform=%s changed_pixels=%s\n' "${owner}" "${changed}"
+  fi
   if cmp -s "${out}/sign-in.png" "${out}/${state}.png"; then
     echo "${owner} public review route did not visibly open: ${state}" >&2
     return 1
@@ -711,7 +934,13 @@ capture_native_wheel_state() {
   : >"${log}"
   launch_app "${app_bin}" "${log}" "--hanasand-review-route=${route}" || return 1
   pid="${CAPTURE_PID}"
-  wait_for_visible_text "${pid}" "${expected}"
+  if [[ "${owner}" == "Flutter macOS" ]]; then
+    "${ACTIVATE_HELPER}" "${pid}" >/dev/null 2>&1
+    wait_for_rendered_window "${pid}"
+  else
+    activate_and_size "${pid}"
+    wait_for_visible_text "${pid}" "${expected}"
+  fi
   capture_checked "${owner}" "${pid}" "${before}" "${log}"
   origin="$(window_origin "${pid}")"
   read -r origin_x origin_y <<<"${origin}"
@@ -734,8 +963,8 @@ capture_native_wheel_state() {
     crop_x=360
     crop_width="$((CAPTURE_WIDTH - crop_x))"
   fi
-  changed="$(compare -metric AE -crop "${crop_width}x$((CAPTURE_HEIGHT - 180))+${crop_x}+90" \
-    "${before}" "${after}" null: 2>&1 || true)"
+  changed="$(changed_pixels "${before}" "${after}" "${crop_x}" 90 \
+    "${crop_width}" "$((CAPTURE_HEIGHT - 180))" 2>/dev/null || true)"
   [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 500 )) || {
     echo "Native wheel input did not visibly move ${state} on ${owner} (changed pixels: ${changed})" >&2
     return 1
@@ -768,10 +997,49 @@ test -d "${FLUTTER_APP}"
 # so macOS LaunchServices can start the app under the hosted runner's policy.
 /usr/bin/codesign --force --deep --sign - "${FLUTTER_APP}"
 /usr/bin/codesign --verify --deep --strict "${FLUTTER_APP}"
+if [[ "${HANASAND_SCROLL_PERF_ONLY:-0}" == "1" ]]; then
+  capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" \
+    "Flutter macOS" "${OUT_DIR}/flutter-macos" sidebar-wheel sidebar-wheel Infrastructure
+  capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" \
+    "Flutter macOS" "${OUT_DIR}/flutter-macos" sidebar-help-wheel sidebar-help-wheel Help
+  capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" \
+    "Flutter macOS" "${OUT_DIR}/flutter-macos" content-wheel top-help Help
+  exit 0
+fi
+if [[ "${HANASAND_SCROLL_ONLY:-0}" == "1" ]]; then
+  capture_public_route "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" top-gallery Images \
+    "--hanasand-review-route=top-gallery"
+  capture_public_route "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" \
+    "${OUT_DIR}/flutter-macos" top-gallery Images "--hanasand-review-route=top-gallery"
+  capture_public_route "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" gallery-scrolled Images \
+    "--hanasand-review-route=top-gallery"
+  capture_public_route "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" \
+    "${OUT_DIR}/flutter-macos" gallery-scrolled Images "--hanasand-review-route=gallery-wheel"
+  for app in swift flutter-macos; do
+    changed="$(changed_pixels "${OUT_DIR}/${app}/top-gallery.png" \
+      "${OUT_DIR}/${app}/gallery-scrolled.png" 0 0 "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" 2>/dev/null || true)"
+    [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
+      echo "${app} Gallery wheel did not visibly move the timeline (changed pixels: ${changed})" >&2
+      exit 1
+    }
+    printf 'GALLERY_NATIVE_WHEEL_PASS platform=%s changed_pixels=%s\n' "${app}" "${changed}"
+  done
+  for owner in "Swift Hanasand" "Flutter macOS"; do
+    app_bin="${SWIFT_BIN}"
+    app_out="${OUT_DIR}/swift"
+    if [[ "${owner}" == "Flutter macOS" ]]; then
+      app_bin="${FLUTTER_APP}/Contents/MacOS/hanasand_desktop"
+      app_out="${OUT_DIR}/flutter-macos"
+    fi
+    capture_native_wheel_state "${app_bin}" "${owner}" "${app_out}" content-wheel top-help Help
+    capture_native_wheel_state "${app_bin}" "${owner}" sidebar-wheel sidebar-wheel Infrastructure
+  done
+  exit 0
+fi
 capture_three_states "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift"
 capture_three_states "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos"
 for item in \
-  'top-chat|Chat' 'top-mail|Mail' 'top-shared-album|Album' \
+  'top-chat|Chat' 'top-mail|Welcome to Hanasand' 'top-shared-album|Album' \
   'top-file-preview|File preview' 'top-gallery|Images' 'gallery-scrolled|Images' \
   'gallery-recent|Recent' 'gallery-images|Images' 'gallery-favorites|No favorites yet' 'gallery-videos|No videos yet' 'gallery-trash|Trash is empty' 'gallery-no-matches|No matching photos' 'gallery-loading|Loading files' \
   'top-infra|Infrastructure' 'sidebar-search-empty|No matching tools' 'sidebar-search-mail|Mail' 'top-workspace|Workspace' \
@@ -780,10 +1048,10 @@ for item in \
   'top-repositories|Repositories' 'top-projects|IDE' \
   'top-support|Support' 'top-notes|Notes' 'top-documents|Documents' \
   'top-cases|Monitoring cases' 'top-logs|Logs' 'top-articles|Articles' \
-  'top-help|Help' 'top-activity|Activity' \
+  'top-help|Frequently asked questions' 'top-activity|Activity' \
   'top-api-reference|API reference' 'top-status|Status' \
   'top-settings|Settings' \
-  'shared-album|Shared album' 'file-preview|File preview' 'help|Help' \
+  'shared-album|Shared album' 'file-preview|File preview' 'help|Frequently asked questions' \
   'service-status|Service status' 'vm-inventory|aaSylh' \
   'vm-inventory-scrolled|codex-mouiy4' \
   'chat-vm-targets|which vms do I have access to?' \
@@ -797,8 +1065,8 @@ for item in \
 done
 
 for app in swift flutter-macos; do
-changed="$(compare -metric AE "${OUT_DIR}/${app}/top-gallery.png" \
-  "${OUT_DIR}/${app}/gallery-scrolled.png" null: 2>&1 || true)"
+changed="$(changed_pixels "${OUT_DIR}/${app}/top-gallery.png" \
+  "${OUT_DIR}/${app}/gallery-scrolled.png" 0 0 "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" 2>/dev/null || true)"
 [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
   echo "${app} auto-paginated Gallery state did not visibly differ from its initial viewport (changed pixels: ${changed})" >&2
   exit 1
@@ -837,7 +1105,7 @@ capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flu
 for owner in swift flutter-macos; do
   before="${OUT_DIR}/${owner}/vm-inventory.png"
   after="${OUT_DIR}/${owner}/vm-inventory-scrolled.png"
-  changed="$(compare -metric AE "${before}" "${after}" null: 2>&1 || true)"
+  changed="$(changed_pixels "${before}" "${after}" 0 0 "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" 2>/dev/null || true)"
   [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
     echo "${owner} scrolled VM inventory state did not visibly differ from the first page (changed pixels: ${changed})" >&2
     exit 1
@@ -845,7 +1113,7 @@ for owner in swift flutter-macos; do
   printf '%s scrolled VM inventory changed pixels=%s\n' "${owner}" "${changed}"
   before="${OUT_DIR}/${owner}/chat-vm-targets.png"
   after="${OUT_DIR}/${owner}/chat-vm-targets-scrolled.png"
-  changed="$(compare -metric AE "${before}" "${after}" null: 2>&1 || true)"
+  changed="$(changed_pixels "${before}" "${after}" 0 0 "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" 2>/dev/null || true)"
   [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 1000 )) || {
     echo "${owner} scrolled VM target state did not visibly differ from the first page (changed pixels: ${changed})" >&2
     exit 1
