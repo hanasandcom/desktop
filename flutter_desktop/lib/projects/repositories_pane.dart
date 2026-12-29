@@ -17,6 +17,7 @@ class RepositoriesPane extends StatefulWidget {
 class _RepositoriesPaneState extends State<RepositoriesPane> {
   final filter = TextEditingController();
   List<Repository> projects = [];
+  List<RemoteFile> workspaceFiles = [];
   Repository? selection;
   Snapshot? tree;
   RemoteFile? file;
@@ -35,6 +36,7 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
     } else {
       version++;
       projects = [];
+      workspaceFiles = [];
       clear();
       busy = false;
     }
@@ -72,6 +74,7 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
       if (active()) {
         failed = true;
         projects = [];
+        workspaceFiles = [];
         clear();
       }
     } finally {
@@ -87,9 +90,13 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
 
         clear();
         projects = [];
-        final result = await api.list();
+        final projectRequest = api.list();
+        final fileRequest = api.listWorkspaceFiles();
+        final result = await projectRequest;
+        final sharedFiles = await fileRequest;
         api.check();
         projects = result;
+        workspaceFiles = sharedFiles;
         if (previous == null) {
           filter.text = query;
           return;
@@ -181,9 +188,20 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
     final roots = projects
         .where((p) => '${p.alias} ${p.owner}'.toLowerCase().contains(q))
         .toList();
+    final sharedFiles = selection == null
+        ? workspaceFiles
+            .where((f) =>
+                '${f.alias} ${f.id} ${f.owner}'.toLowerCase().contains(q))
+            .toList()
+        : const <RemoteFile>[];
     final entries =
         tree?.entries.where((e) => e.name.toLowerCase().contains(q)).toList();
-    final count = entries?.length ?? roots.length;
+    final rootRows = roots.isEmpty ? 1 : roots.length;
+    final fileRows = sharedFiles.isEmpty ? 1 : sharedFiles.length;
+    final count = entries?.length ??
+        (q.isNotEmpty && roots.isEmpty && sharedFiles.isEmpty
+            ? 0
+            : rootRows + fileRows + 2);
     return Column(children: [
       if (selection != null) searchField(),
       Expanded(
@@ -195,10 +213,98 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
                   itemCount: count,
                   itemBuilder: (_, i) {
                     if (entries == null) {
-                      final r = roots[i];
-                      // 302-RepositoryWorkspaceNativePanel.projectRowContent
+                      if (i == 0) {
+                        return Padding(
+                            padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+                            child: Text(
+                                tr('Repository list', 'Kodelagerliste',
+                                    'Lista de repositorios'),
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.textSecondary)));
+                      }
+                      if (roots.isEmpty && i == 1) {
+                        return Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Text(
+                                tr(
+                                    'No repositories yet',
+                                    'Ingen kodelagre ennå',
+                                    'Todavía no hay repositorios'),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: palette.textSecondary)));
+                      }
+                      if (roots.isNotEmpty && i <= roots.length) {
+                        final r = roots[i - 1];
+                        // 302-RepositoryWorkspaceNativePanel.projectRowContent
+                        return InkWell(
+                            onTap: () => select(r),
+                            child: Padding(
+                                padding: const EdgeInsets.all(10),
+                                child: Row(spacing: 10, children: [
+                                  Container(
+                                      width: 28,
+                                      height: 28,
+                                      decoration: ShapeDecoration(
+                                          color: palette.cardRaised,
+                                          shape:
+                                              const ContinuousRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.all(
+                                                          Radius.circular(8)))),
+                                      child: DesktopIcon(Icons.folder,
+                                          size: 13, color: palette.accent)),
+                                  Expanded(
+                                      child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          spacing: 4,
+                                          children: [
+                                        Text(r.alias,
+                                            style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: palette.text),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis),
+                                        Text(
+                                            '${r.owner}  ·  ${r.files} ${tr("items", "elementer", "elementos")}',
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w500,
+                                                color: palette.textSecondary),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis),
+                                      ])),
+                                  DesktopIcon(Icons.arrow_outward,
+                                      size: 13, color: palette.textSecondary),
+                                ])));
+                      }
+                      final filesHeaderIndex = rootRows + 1;
+                      if (i == filesHeaderIndex) {
+                        return Padding(
+                            padding: const EdgeInsets.fromLTRB(10, 18, 10, 4),
+                            child: Text(tr('Files', 'Filer', 'Archivos'),
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.textSecondary)));
+                      }
+                      if (sharedFiles.isEmpty) {
+                        return Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Text(
+                                tr('No files yet', 'Ingen filer ennå',
+                                    'Todavía no hay archivos'),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: palette.textSecondary)));
+                      }
+                      final f = sharedFiles[i - filesHeaderIndex - 1];
                       return InkWell(
-                          onTap: () => select(r),
+                          onTap: () => setState(() => file = f),
                           child: Padding(
                               padding: const EdgeInsets.all(10),
                               child: Row(spacing: 10, children: [
@@ -210,15 +316,17 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
                                         shape: const ContinuousRectangleBorder(
                                             borderRadius: BorderRadius.all(
                                                 Radius.circular(8)))),
-                                    child: DesktopIcon(Icons.folder,
-                                        size: 13, color: palette.accent)),
+                                    child: DesktopIcon(
+                                        Icons.insert_drive_file_outlined,
+                                        size: 13,
+                                        color: palette.accent)),
                                 Expanded(
                                     child: Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         spacing: 4,
                                         children: [
-                                      Text(r.alias,
+                                      Text(f.displayName,
                                           style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w600,
@@ -226,7 +334,7 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis),
                                       Text(
-                                          '${r.owner}  ·  ${r.files} ${tr("items", "elementer", "elementos")}',
+                                          '${f.owner}  ·  ${date(f.timestamp)}',
                                           style: TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w500,
@@ -294,7 +402,7 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
   Widget preview(RemoteFile f) => SelectionArea(
       key: ValueKey(f.id),
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        Text(f.alias, style: Theme.of(context).textTheme.titleMedium),
+        Text(f.displayName, style: Theme.of(context).textTheme.titleMedium),
         Text('${f.owner}  ·  ${date(f.timestamp)}',
             style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 16),
@@ -312,14 +420,16 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
         final narrow = box.maxWidth < 690;
         return Column(children: [
           Row(children: [
-            if (selection != null)
+            if (selection != null || file != null)
               IconButton(
                   tooltip: tr('Back', 'Tilbake', 'Volver'),
                   icon: const DesktopIcon(Icons.arrow_back, size: 16),
                   onPressed: busy
                       ? null
                       : () => setState(() {
-                            if (narrow &&
+                            if (selection == null) {
+                              file = null;
+                            } else if (narrow &&
                                 file != null &&
                                 tree!.entries.first.folder) {
                               file = null;

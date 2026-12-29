@@ -15,10 +15,13 @@ class RepoFixture extends Fake implements DesktopSession {
   String? scope = 'team';
   String alias = 'coast', receipt = 'coast', node = 'readme';
   int deletes = 0;
+  final requests = <String>[];
+  String shareOwner = 'ada';
   Completer<void>? gate;
   @override
   Future<Object?> getJson(String path,
       {Map<String, String> query = const {}}) async {
+    requests.add(path);
     final root = {
       'id': 'base',
       'alias': alias,
@@ -37,6 +40,19 @@ class RepoFixture extends Fake implements DesktopSession {
             'last_updated': '2026-12-21',
             'file_count': 2,
             'total_size': 18
+          }
+        ];
+      case 'share/user/ada':
+        return [
+          {
+            'id': 'workspace-note',
+            'alias': 'workspace-note.md',
+            'path': 'workspace-note.md',
+            'owner': shareOwner,
+            'organization_id': scope,
+            'timestamp': '2026-12-22',
+            'content': 'Workspace file contents',
+            'parent': ''
           }
         ];
       case 'project/coast':
@@ -124,6 +140,36 @@ void main() {
     await expectLater(
         api.remove(project, await api.open(project)), throwsFormatException);
     expect(session.deletes, 1);
+  });
+  testWidgets('repository workspace loads and previews scoped shared files',
+      (t) async {
+    final session = RepoFixture();
+    await t.pumpWidget(
+        MaterialApp(home: Scaffold(body: RepositoriesPane(session: session))));
+    await t.pumpAndSettle();
+    expect(
+        session.requests, containsAll(['projects/user/ada', 'share/user/ada']));
+    expect(find.text('workspace-note.md'), findsOneWidget);
+    await t.tap(find.text('workspace-note.md'));
+    await t.pumpAndSettle();
+    expect(find.text('Workspace file contents'), findsOneWidget);
+    expect(find.textContaining('22.12.26'), findsNWidgets(2));
+  });
+  test('workspace share listing rejects foreign owner and organization rows',
+      () async {
+    final session = RepoFixture();
+    final api = Repositories(session, () => true);
+    // The default team fixture is valid; changing the selected scope makes
+    // the exact same response fail before it can be displayed.
+    expect((await api.listWorkspaceFiles()).single.id, 'workspace-note');
+    session.organization = 'personal';
+    session.scope = null;
+    session.shareOwner = 'another-user';
+    await expectLater(api.listWorkspaceFiles(), throwsFormatException);
+    session.shareOwner = 'ada';
+    session.organization = 'team';
+    session.scope = 'another-team';
+    await expectLater(api.listWorkspaceFiles(), throwsFormatException);
   });
   for (final width in [320.0, 860.0, 1340.0]) {
     testWidgets('browse, cancel and confirm at $width', (t) async {

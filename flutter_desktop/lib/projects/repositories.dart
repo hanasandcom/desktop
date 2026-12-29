@@ -44,6 +44,7 @@ typedef Entry = ({
 typedef RemoteFile = ({
   String id,
   String alias,
+  String displayName,
   String owner,
   String text,
   String? parent,
@@ -78,9 +79,22 @@ class Repositories {
     final body = row['content'];
     if (body is! String || utf8.encode(body).length > 256 * 1024)
       throw const FormatException();
+    final rawAlias = row['alias'];
+    final rawPath = row['path'];
+    if ((rawAlias != null && (rawAlias is! String || rawAlias.length > 200)) ||
+        (rawPath != null && (rawPath is! String || rawPath.length > 2000))) {
+      throw const FormatException();
+    }
+    final alias = rawAlias is String ? rawAlias : '';
+    final path = rawPath is String ? rawPath : '';
     return (
       id: id,
-      alias: _segment(row['alias'] == '' ? id : row['alias'] ?? id),
+      alias: _segment(alias.isEmpty ? id : alias),
+      displayName: alias.isNotEmpty
+          ? alias
+          : path.isNotEmpty
+              ? path
+              : id,
       owner: owner,
       text: body,
       parent: row['parent'] == null || row['parent'] == ''
@@ -109,6 +123,19 @@ class Repositories {
         files: _count(row['file_count'], 100000),
         size: _count(row['total_size'], 1000000000000)
       );
+    }).toList();
+  }
+
+  Future<List<RemoteFile>> listWorkspaceFiles() async {
+    final data =
+        _list(await read('share/user/${_segment(session.userId)}'), 100);
+    final seen = <String>{};
+    return data.map((row) {
+      final value = file(row);
+      if (!seen.add(value.id) || value.parent != null) {
+        throw const FormatException();
+      }
+      return value;
     }).toList();
   }
 
