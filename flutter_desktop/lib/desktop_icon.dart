@@ -56,6 +56,7 @@ class DesktopIcon extends StatelessWidget {
     Icons.photo_library_outlined: 'photo.on.rectangle.angled',
     Icons.work_outline: 'briefcase',
     Icons.workspaces_outline: 'rectangle.3.group',
+    Icons.dashboard_outlined: 'square.grid.2x2',
     Icons.update: 'arrow.triangle.2.circlepath',
     Icons.code: 'curlybraces.square',
     Icons.description_outlined: 'doc.viewfinder',
