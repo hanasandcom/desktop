@@ -1,4 +1,3 @@
-import 'activity_bars.dart';
 import 'desktop_icon.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -581,11 +580,19 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
             ])
               _metricPill(context, style, metric.$2, '${current[metric.$1] ?? '—'}'),
           ]),
-          for (final key in const ['eps', 'pps', 'npps'])
-            if (history.isNotEmpty && history.every((row) => row[key] is num))
-              ActivityBars(
-                  [for (final row in history) '${row['sampled_at']}'],
-                  [for (final row in history) row[key] as num]),
+          for (final metric in const [
+            ('eps', 'Incoming logs / sec'),
+            ('pps', 'Checked events / sec'),
+            ('npps', 'Backlog / sec'),
+          ])
+            if (history.isNotEmpty &&
+                history.every((row) => row[metric.$1] is num)) ...[
+              const SizedBox(height: 8),
+              Text(metric.$2, style: style.secondary),
+              _LogRateChart(
+                  [for (final row in history) (row[metric.$1] as num).toDouble()],
+                  style.theme.accent),
+            ],
         ] else if (throughputError != null) ...[
           const SizedBox(height: 10),
           Text(throughputError!, style: style.secondary),
@@ -624,4 +631,69 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
             borderRadius: DesktopStyle.radius),
         child: Text('$title  $value', style: style.secondary));
   }
+}
+
+class _LogRateChart extends StatelessWidget {
+  const _LogRateChart(this.values, this.accent);
+  final List<double> values;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    if (values.isEmpty) {
+      return const SizedBox(
+          height: 120,
+          child: Center(child: Text('Collecting throughput samples…')));
+    }
+    return SizedBox(
+        height: 120,
+        width: double.infinity,
+        child: CustomPaint(painter: _LogRatePainter(values, accent)));
+  }
+}
+
+class _LogRatePainter extends CustomPainter {
+  const _LogRatePainter(this.values, this.accent);
+  final List<double> values;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty || size.width <= 0 || size.height <= 0) return;
+    final peak = values.fold<double>(1, (max, value) => value > max ? value : max);
+    final points = [
+      for (var i = 0; i < values.length; i++)
+        Offset(
+            values.length == 1 ? size.width / 2 : size.width * i / (values.length - 1),
+            size.height - size.height * values[i] / peak),
+    ];
+    final line = Path()..moveTo(points.first.dx, points.first.dy);
+    for (final point in points.skip(1)) {
+      line.lineTo(point.dx, point.dy);
+    }
+    final area = Path()
+      ..moveTo(points.first.dx, size.height)
+      ..lineTo(points.first.dx, points.first.dy);
+    for (final point in points.skip(1)) {
+      area.lineTo(point.dx, point.dy);
+    }
+    area
+      ..lineTo(points.last.dx, size.height)
+      ..close();
+    canvas.drawPath(
+        area,
+        Paint()
+          ..color = accent.withValues(alpha: .12)
+          ..style = PaintingStyle.fill);
+    canvas.drawPath(
+        line,
+        Paint()
+          ..color = accent
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2);
+  }
+
+  @override
+  bool shouldRepaint(covariant _LogRatePainter oldDelegate) =>
+      oldDelegate.values != values || oldDelegate.accent != accent;
 }
