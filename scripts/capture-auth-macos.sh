@@ -1028,9 +1028,9 @@ capture_native_wheel_state() {
   elif [[ "${state}" == "chat-vm-targets-scrolled" ]]; then
     # The chat result list is a centered, 520pt nested scroll view. At wide
     # captures the generic two-thirds point lands in the empty conversation
-    # background, so target the center of the result cards for native input.
+    # background, so target the card column and its lower viewport for input.
     x=$((CAPTURE_WIDTH / 2))
-    y=$((CAPTURE_HEIGHT / 2))
+    y=$((CAPTURE_HEIGHT * 2 / 3))
   else
     x=$((CAPTURE_WIDTH * 2 / 3))
     y=$((CAPTURE_HEIGHT / 2))
