@@ -567,7 +567,7 @@ void main() {
     await t.pumpAndSettle();
     await t.ensureVisible(find.text('Tools'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Tools').first);
+    await t.tap(find.byKey(const ValueKey('sidebar-group-tools')));
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Explore'));
     await t.pumpAndSettle();
