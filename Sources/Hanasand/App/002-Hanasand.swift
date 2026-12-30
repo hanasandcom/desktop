@@ -159,6 +159,7 @@ struct Hanasand: App {
             "top-api-reference": ("/api", "API reference"),
             "top-status": ("/status", "Service status"),
             "top-ai-metrics": ("/system/ai", "AI Metrics"),
+            "top-rate-limits": ("/system/rates", "Rate Limits"),
         ]
         if let argument = CommandLine.arguments.first(where: {
             $0.hasPrefix("--hanasand-review-route=")
