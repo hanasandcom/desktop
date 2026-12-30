@@ -173,6 +173,7 @@ enum Destination {
     'top-ai-metrics': aiMetrics,
     'top-rate-limits': rateLimits,
     'top-traffic': traffic,
+    'top-traffic-loaded': traffic,
     'sidebar-wheel': infra,
     'sidebar-help-wheel': help,
     'sidebar-search-empty': infra,
