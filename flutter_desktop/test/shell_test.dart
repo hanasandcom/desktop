@@ -361,7 +361,7 @@ void main() {
     });
   }
 
-  testWidgets('public destinations use the shared grouped signed-out sidebar',
+  testWidgets('public destinations use the signed-out Swift sidebar order',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1080, 752);
@@ -386,75 +386,35 @@ void main() {
     final sidebar = find.byType(DesktopSidebar);
     Finder sidebarText(String label) =>
         find.descendant(of: sidebar, matching: find.text(label));
-    expect(sidebarText('Updates'), findsOneWidget,
-        reason: 'Swift keeps primary destinations outside category groups');
-    final toolsGroup = find.byKey(const ValueKey('sidebar-group-tools'));
-    expect(toolsGroup, findsOneWidget);
-    expect(
-      tester.getTopLeft(sidebarText('IDE')).dy,
-      greaterThan(tester.getTopLeft(toolsGroup).dy),
-      reason: 'Swift places IDE inside the Tools disclosure group',
-    );
-    for (final group in ['Tools', 'Files', 'Servers']) {
-      expect(sidebarText(group), findsOneWidget,
-          reason: '$group should remain in the shared Swift sidebar');
-    }
-    expect(sidebarText('Shortcuts'), findsNothing,
-        reason: 'Swift does not add a synthetic Help shortcut to the sidebar');
-    expect(
-      tester.getSize(find.byKey(const ValueKey('sidebar-group-files'))).height,
-      25,
-      reason: 'Swift disclosure rows use a compact 25pt height',
-    );
-    expect(
-      tester.getTopLeft(find.byKey(const ValueKey('sidebar-group-files'))).dx,
-      26,
-      reason: 'Swift navigation has 16pt scroll inset plus 10pt row inset',
-    );
-    final fileGroup = find.byKey(const ValueKey('sidebar-group-files'));
-    expect(
-      tester
-          .getTopLeft(find.descendant(
-              of: fileGroup, matching: find.byType(DesktopIcon)))
-          .dx,
-      26,
-      reason: 'Swift disclosure chevrons lead the group label',
-    );
-    expect(
-      tester
-          .getTopLeft(
-              find.descendant(of: fileGroup, matching: find.text('Files')))
-          .dx,
-      48,
-      reason: 'Swift group labels follow the 14pt chevron and 8pt gap',
-    );
-    for (final page in [
+    final publicRows = [
       'Shared album',
       'File preview',
+      'Updates',
+      'IDE',
+      'Support Desk',
+      'Documents',
+      'Articles',
       'Help',
+      'Activity',
+      'API reference',
       'Service status',
-    ]) {
-      expect(sidebarText(page), findsNothing,
-          reason: '$page should stay inside its collapsed Swift group');
+    ];
+    var previousTop = double.negativeInfinity;
+    for (final label in publicRows) {
+      final row = sidebarText(label);
+      expect(row, findsOneWidget,
+          reason: '$label belongs in the signed-out Swift sidebar');
+      final top = tester.getTopLeft(row).dy;
+      expect(top, greaterThan(previousTop),
+          reason: 'public rows must follow Swift order');
+      previousTop = top;
+    }
+    for (final group in ['Tools', 'Files', 'Servers', 'Shortcuts']) {
+      expect(sidebarText(group), findsNothing,
+          reason: 'the public Swift sidebar is a flat destination list');
     }
     expect(find.text('Search tools and pages'), findsOneWidget);
-
-    // Swift exposes public album/file/help routes through their own entry
-    // points and incoming links, not as extra sidebar rows. Status is a
-    // genuine Servers action and remains in that group.
-    for (final page in ['Shared album', 'File preview', 'Help']) {
-      expect(sidebarText(page), findsNothing);
-    }
-    Future<void> openGroup(String group) async {
-      final label = find.descendant(of: sidebar, matching: find.text(group));
-      await tester.ensureVisible(label);
-      await tester.pumpAndSettle();
-      await tester.tap(label);
-      await tester.pumpAndSettle();
-    }
-
-    await openGroup('Servers');
-    await tester.tap(find.byTooltip('Service status'));
+    await tester.tap(sidebarText('Service status'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Service status'), findsOneWidget);
     expect(sidebarText('Service status'), findsOneWidget);
@@ -509,9 +469,11 @@ void main() {
           reason: '$route must enter the common public navigation shell');
       expect(find.text('Sign in'), findsNothing);
       final sidebar = find.byType(DesktopSidebar);
-      expect(find.descendant(of: sidebar, matching: find.text('Files')),
-          findsOneWidget,
-          reason: 'public routes must retain the Swift category headings');
+      for (final group in ['Tools', 'Files', 'Servers']) {
+        expect(find.descendant(of: sidebar, matching: find.text(group)),
+            findsNothing,
+            reason: 'public routes use the flat Swift navigation list');
+      }
       final publicRows = [
         'Shared album',
         'File preview',
