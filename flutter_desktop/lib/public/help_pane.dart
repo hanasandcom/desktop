@@ -249,7 +249,10 @@ class _HelpPaneState extends State<HelpPane> {
         Text(group.key, style: label(22)),
         const SizedBox(height: 12),
         for (final item in group.value) ...[
-          question(item),
+          // The FAQ answer column is part of one large Help card. Isolate each
+          // row so scrolling reuses its painted text instead of rerasterizing
+          // the full answer column on every wheel frame.
+          RepaintBoundary(child: question(item)),
           if (item != group.value.last)
             Divider(height: 17, thickness: 1, color: theme.divider),
         ],
