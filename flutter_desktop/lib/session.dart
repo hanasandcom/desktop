@@ -933,6 +933,30 @@ class DesktopSession {
     }
     if (path == 'logs/errors') return const {'errors': []};
     if (path == 'cases/monitoring') return const {'items': []};
+    if (path == 'findings/alerts') {
+      return {
+        'visibilityDecision': const {'allowed': true},
+        'total': 1,
+        'nextCursor': null,
+        'alerts': [
+          {
+            'id': 'review-finding-1',
+            'tenantId': 'visual-review',
+            'organizationId': null,
+            'company': 'Hanasand review fixture',
+            'actor': 'Example source actor',
+            'matchedTerm': const {'value': 'hanasand.example'},
+            'severity': 'medium',
+            'reviewState': 'needs_review',
+            'deliveryState': 'queued',
+            'observedMatchSummary': 'A synthetic source-backed review finding.',
+            'recommendedAction': 'Review the retained source metadata.',
+            'lastSeenAt': '2026-12-29T12:00:00Z',
+            'evidence': const [],
+          }
+        ]
+      };
+    }
     if (path == 'notes') return const [];
     if (path == 'albums') return const [];
     if (path == 'files/trash') return const [];

@@ -22,6 +22,7 @@ import 'windows_window_chrome.dart';
 import 'desktop_icon.dart';
 import 'logs.dart';
 import 'monitoring/cases.dart';
+import 'monitoring/findings.dart';
 import 'profile_ssh.dart';
 import 'inventory/vm_console.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1272,7 +1273,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                               key: ValueKey(scope),
                                               session: s!,
                                               openCases: () =>
-                                                  select(Destination.cases)),
+                                                  select(Destination.findings)),
                                         Destination.aiMetrics => AiMetricsPane(
                                             key: ValueKey(scope), session: s!),
                                         Destination.rateLimits => RateLimitsPane(
@@ -1393,6 +1394,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                             initialFeed: requestedFeed,
                                             session: s!),
                                         Destination.cases => MonitoringCases(
+                                            key: ValueKey(scope), session: s!),
+                                        Destination.findings => FindingsPane(
                                             key: ValueKey(scope), session: s!),
                                         Destination.infra =>
                                           (_visualReviewBuild &&

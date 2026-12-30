@@ -73,6 +73,9 @@ enum Destination {
       'Casos de monitoreo',
       aliases: ['cases', 'cases/monitoring', 'monitoring'],
       requiresSession: true),
+  findings(Icons.warning_amber_outlined, 'Findings', 'Funn', 'Hallazgos',
+      aliases: ['findings', 'alerts', 'monitoring findings'],
+      requiresSession: true),
   subscription(Icons.bar_chart, 'Subscription', 'Abonnement', 'Suscripción',
       aliases: ['billing', 'allowances'], requiresSession: true),
   logs(Icons.receipt_long_outlined, 'Logs', 'Logger', 'Registros',
@@ -125,6 +128,7 @@ enum Destination {
         Destination.logs ||
         Destination.overview ||
         Destination.cases ||
+        Destination.findings ||
         Destination.support ||
         Destination.sharedAlbum ||
         Destination.cdnFile ||
@@ -185,6 +189,8 @@ enum Destination {
     'top-notes': notes,
     'top-documents': documents,
     'top-cases': cases,
+    'top-findings': findings,
+    'findings': findings,
     'top-logs': logs,
     'top-articles': articles,
     'top-help': help,

@@ -290,7 +290,7 @@ class _DashboardOverviewPaneState extends State<DashboardOverviewPane>
               OutlinedButton.icon(
                   onPressed: widget.openCases,
                   icon: const DesktopIcon(Icons.radar, size: 16),
-                  label: const Text('Open monitoring cases')),
+                  label: const Text('Open findings')),
             ],
             const SizedBox(height: 10),
             if (loading && snapshot == null)

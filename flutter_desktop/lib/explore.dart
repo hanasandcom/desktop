@@ -19,7 +19,7 @@ const Map<String, List<Destination>> _groups = {
   'servers': [Destination.status, Destination.aiMetrics],
   'automation': [],
   'traffic': [Destination.traffic, Destination.rateLimits],
-  'monitoring': [Destination.overview, Destination.cases],
+  'monitoring': [Destination.overview, Destination.cases, Destination.findings],
   'logs': [Destination.logs],
   'intelligence': [Destination.activity],
   'security': [],
@@ -54,7 +54,7 @@ String _groupName(BuildContext c, String group) => switch (group) {
 // Mirrors NativeToolsCatalog's section order. Only destinations the current
 // session can open are shown; a category never grants access by itself.
 const Map<String, List<Destination>> _exploreGroups = {
-  'security': [Destination.overview, Destination.cases, Destination.activity],
+  'security': [Destination.overview, Destination.cases, Destination.findings, Destination.activity],
   'infrastructure': [
     Destination.infra,
     Destination.status,
@@ -104,6 +104,8 @@ String _exploreSubtitle(BuildContext c, Destination page) => switch (page) {
           'Suscripción y acceso'),
       Destination.cases => c.tr('Review monitoring cases',
           'Se gjennom overvåkingssaker', 'Revisar casos de monitoreo'),
+      Destination.findings => c.tr('Review source-backed findings',
+          'Se gjennom kildebaserte funn', 'Revisar hallazgos con fuentes'),
       Destination.activity => c.tr('Recent account activity',
           'Nylig kontoaktivitet', 'Actividad reciente de la cuenta'),
       Destination.infra => c.tr('Hosts and virtual machines',
