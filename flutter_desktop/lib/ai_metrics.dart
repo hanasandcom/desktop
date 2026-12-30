@@ -15,6 +15,9 @@ class AiMetricsPane extends StatefulWidget {
   static List<Map<String, dynamic>> parseClients(Object? value) =>
       _AiMetricsPaneState.parseClients(value);
 
+  static Map<String, dynamic>? decodeSocketEvent(Object? raw) =>
+      _AiMetricsPaneState.decodeSocketEvent(raw);
+
   static (
     double?,
     double?,
@@ -197,6 +200,30 @@ class _AiMetricsPaneState extends State<AiMetricsPane> {
     return value.toDouble();
   }
 
+  static Map<String, dynamic>? decodeSocketEvent(Object? raw) {
+    final String text;
+    if (raw is String) {
+      if (utf8.encode(raw).length > 2 * 1024 * 1024) return null;
+      text = raw;
+    } else if (raw is List<int>) {
+      if (raw.length > 2 * 1024 * 1024) return null;
+      try {
+        text = utf8.decode(raw);
+      } on FormatException {
+        return null;
+      }
+    } else {
+      return null;
+    }
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is! Map || decoded['type'] is! String) return null;
+      return Map<String, dynamic>.from(decoded);
+    } on FormatException {
+      return null;
+    }
+  }
+
   static int? _integer(Object? value) {
     final number = _number(value);
     return number == null || number > 9007199254740991 ? null : number.toInt();
@@ -239,15 +266,8 @@ class _AiMetricsPaneState extends State<AiMetricsPane> {
   }
 
   void _consume(dynamic raw) {
-    if (raw is! String || raw.length > 2 * 1024 * 1024) return;
-    Object? decoded;
-    try {
-      decoded = jsonDecode(raw);
-    } catch (_) {
-      return;
-    }
-    if (decoded is! Map || decoded['type'] is! String) return;
-    final event = decoded;
+    final event = decodeSocketEvent(raw);
+    if (event == null) return;
     final type = event['type'] as String;
     if (type == 'snapshot' && event['clients'] is List) {
       try {

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hanasand_desktop/ai_metrics.dart';
 import 'package:hanasand_desktop/destinations.dart';
@@ -38,6 +40,20 @@ void main() {
                 'connected': [null]
               }),
           throwsFormatException);
+    });
+
+    test('live model events accept Swift text and binary JSON frames', () {
+      const frame = '{"type":"snapshot","clients":[]}';
+      expect(AiMetricsPane.decodeSocketEvent(frame)?['type'], 'snapshot');
+      expect(
+          AiMetricsPane.decodeSocketEvent(utf8.encode(frame))?['type'],
+          'snapshot');
+      expect(AiMetricsPane.decodeSocketEvent([0xff]), isNull);
+      expect(AiMetricsPane.decodeSocketEvent('[]'), isNull);
+      expect(
+          AiMetricsPane.decodeSocketEvent(
+              List<String>.filled(2 * 1024 * 1024 + 1, 'x').join()),
+          isNull);
     });
 
     test('economics validates the queue and keeps active rows only', () {
