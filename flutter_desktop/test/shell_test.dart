@@ -6,7 +6,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:hanasand_desktop/desktop_sidebar.dart';
 import 'package:hanasand_desktop/desktop_theme.dart';
-import 'package:hanasand_desktop/desktop_icon.dart';
 import 'package:hanasand_desktop/windows_window_chrome.dart';
 import 'package:hanasand_desktop/session.dart';
 import 'package:hanasand_desktop/public/help_pane.dart';
