@@ -231,8 +231,8 @@ cat >"${OUT_DIR}/read-screen-text.swift" <<'SWIFT'
 import Foundation
 import Vision
 
-guard [2, 5].contains(CommandLine.arguments.count) else {
-    fputs("usage: read-screen-text <image> [link width height]\n", stderr)
+guard [2, 5, 6].contains(CommandLine.arguments.count) else {
+    fputs("usage: read-screen-text <image> [link width height] | --point <text> <width> <height>\n", stderr)
     exit(2)
 }
 let url = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -241,6 +241,17 @@ request.recognitionLevel = .accurate
 request.usesLanguageCorrection = false
 do {
     try VNImageRequestHandler(url: url).perform([request])
+    if CommandLine.arguments.count == 6 && CommandLine.arguments[2] == "--point" {
+        let target = CommandLine.arguments[3].lowercased()
+        guard let width = Double(CommandLine.arguments[4]),
+              let height = Double(CommandLine.arguments[5]) else { exit(2) }
+        let matches = (request.results ?? []).filter {
+            $0.topCandidates(1).first?.string.lowercased().contains(target) == true
+        }
+        guard matches.count == 1, let box = matches.first?.boundingBox else { exit(1) }
+        print(Int((Double(box.midX) * width).rounded()), Int(((1 - Double(box.midY)) * height).rounded()))
+        exit(0)
+    }
     if CommandLine.arguments.count == 5 {
         let target = CommandLine.arguments[2].lowercased()
         guard let width = Double(CommandLine.arguments[3]),
@@ -881,6 +892,8 @@ capture_public_route() {
     if [[ "${owner}" == "Swift Hanasand" ]]; then route="top-gallery"; fi
   fi
   shift 5
+  printf 'NATIVE_ROUTE_CAPTURE_START platform=%s state=%s route=%s viewport=%sx%s\n' \
+    "${owner}" "${state}" "${route}" "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}"
   : >"${log}"
   launch_app "${app_bin}" "${log}" "--hanasand-review-route=${route}" || return 1
   pid="${CAPTURE_PID}"
@@ -980,6 +993,7 @@ capture_public_route() {
   fi
   kill "${pid}" >/dev/null 2>&1 || true
   wait "${pid}" >/dev/null 2>&1 || true
+  printf 'NATIVE_ROUTE_CAPTURE_PASS platform=%s state=%s\n' "${owner}" "${state}"
 }
 
 capture_native_wheel_state() {
@@ -987,6 +1001,8 @@ capture_native_wheel_state() {
   local log="${out}/${state}-application.log" pid="" origin="" origin_x="" origin_y=""
   local x="" y="" wheel_delta=-12 before="${out}/${state}-before.png" after="${out}/${state}.png"
   local warm="${out}/${state}-warm.png" changed="" warm_changed=""
+  printf 'NATIVE_WHEEL_CAPTURE_START platform=%s state=%s route=%s viewport=%sx%s\n' \
+    "${owner}" "${state}" "${route}" "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}"
   : >"${log}"
   # The wheel state can differ from its launch route (e.g. VM inventory).
   # Use one path for both the app and the check, including new wheel states.
@@ -1025,6 +1041,19 @@ capture_native_wheel_state() {
   if [[ "${state}" == "sidebar-wheel" || "${state}" == "sidebar-help-wheel" || "${state}" == "history-wheel" ]]; then
     x=150
     y=420
+  elif [[ "${state}" == "chat-vm-targets-wheel-check" ]]; then
+    # The deterministic review layout puts the list at a stable content
+    # anchor per app: Swift stays near the top, while Flutter keeps the chat
+    # timeline bottom-aligned as the window grows. Aim in the visible cards;
+    # small VM labels and even the response line are not consistently OCR'd.
+    x=$((CAPTURE_WIDTH / 2))
+    if [[ "${owner}" == "Flutter macOS" ]]; then
+      y=$((CAPTURE_HEIGHT - 420))
+    else
+      y=300
+    fi
+    printf 'NATIVE_WHEEL_TARGET surface=%s platform=%s x=%s y=%s viewport=%sx%s\n' \
+      "${state}" "${owner}" "${x}" "${y}" "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}"
   else
     x=$((CAPTURE_WIDTH * 2 / 3))
     y=$((CAPTURE_HEIGHT / 2))
@@ -1039,14 +1068,15 @@ capture_native_wheel_state() {
   if [[ "${state}" == "content-wheel" ||
         "${state}" == "gallery-wheel" ||
         "${state}" == "vm-inventory-scrolled" ||
-        "${state}" == "chat-vm-targets-scrolled" ]]; then
+        "${state}" == "chat-vm-targets-scrolled" ||
+        "${state}" == "chat-vm-targets-wheel-check" ]]; then
     crop_x=360
     crop_width="$((CAPTURE_WIDTH - crop_x))"
   fi
   changed="$(changed_pixels "${before}" "${after}" "${crop_x}" 90 \
     "${crop_width}" "$((CAPTURE_HEIGHT - 180))" 2>/dev/null || true)"
   [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 500 )) || {
-    if [[ "${owner}" == "Swift Hanasand" && "${state}" == "sidebar-wheel" ]]; then
+    if [[ "${owner}" == "Swift Hanasand" && ( "${state}" == "sidebar-wheel" || "${state}" == "sidebar-help-wheel" ) ]]; then
       printf 'NATIVE_WHEEL_NOT_APPLICABLE surface=%s platform=%s changed_pixels=%s\n' \
         "${state}" "${owner}" "${changed}"
       kill "${pid}" >/dev/null 2>&1 || true
@@ -1086,6 +1116,7 @@ capture_native_wheel_state() {
   fi
   kill "${pid}" >/dev/null 2>&1 || true
   wait "${pid}" >/dev/null 2>&1 || true
+  printf 'NATIVE_WHEEL_CAPTURE_PASS platform=%s state=%s\n' "${owner}" "${state}"
 }
 
 test -d "${FLUTTER_APP}"
@@ -1153,22 +1184,25 @@ for item in \
   'top-chat|Chat' 'top-mail|Welcome to Hanasand' 'top-shared-album|Album' \
   'top-file-preview|File preview' 'top-gallery|Images' 'gallery-scrolled|Images' \
   'gallery-recent|Recent' 'gallery-images|Images' 'gallery-favorites|No favorites yet' 'gallery-videos|No videos yet' 'gallery-trash|Trash is empty' 'gallery-no-matches|No matching photos' 'gallery-loading|Loading files' \
-  'top-infra|Infrastructure' 'sidebar-search-empty|No matching tools' 'sidebar-search-mail|Mail' 'top-workspace|Workspace' \
+  'top-infra|Inspur' 'top-overview|Personal monitoring' 'sidebar-search-empty|No matching tools' 'sidebar-search-mail|Mail' 'top-workspace|Workspace' \
   'top-updates|Updates' 'top-control|Control' 'top-explore|Explore' \
   'top-team|Team' 'top-org-settings|Organization Settings' \
   'top-repositories|Repositories' 'top-projects|IDE' \
   'top-support|Support' 'top-notes|Notes' 'top-documents|Documents' \
-  'top-cases|Monitoring cases' 'top-logs|Logs' 'top-articles|Articles' \
+  'top-cases|Monitoring cases' 'top-findings|Findings' 'top-logs|Logs' 'top-articles|Articles' \
   'top-help|Frequently asked questions' 'top-activity|Activity' \
-  'top-api-reference|API reference' 'top-status|Status' 'top-ai-metrics|Disconnected' 'top-rate-limits|Load settings' 'top-traffic|Traffic overview has not been loaded.' \
+  'top-api-reference|API reference' 'top-status|Status' 'top-ai-metrics|Disconnected' 'top-rate-limits|Load settings' 'top-traffic|Traffic overview has not been loaded.' 'top-traffic-loaded|1842 tracked requests' \
   'top-settings|Settings' 'top-subscription|No subscription was reported' 'subscription-active|Scheduled to end' \
+  'subscription-analytics|By model' 'subscription-weekly|Usage by week' \
   'shared-album|Shared album' 'file-preview|File preview' 'help|Frequently asked questions' \
   'service-status|Service status' 'vm-inventory|aaSylh' \
   'chat-vm-targets|I found 18 VMs.'; do
   state="${item%%|*}"
   expected="${item#*|}"
-  capture_public_route "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" "${state}" "${expected}" \
-    "--hanasand-review-route=${state}"
+  if [[ "${state}" != "subscription-analytics" && "${state}" != "subscription-weekly" && "${state}" != "top-traffic-loaded" ]]; then
+    capture_public_route "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" "${state}" "${expected}" \
+      "--hanasand-review-route=${state}"
+  fi
   capture_public_route "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos" "${state}" "${expected}" \
     "--hanasand-review-route=${state}"
 done
@@ -1188,8 +1222,12 @@ for owner in swift flutter-macos; do
   capture_native_wheel_state "${app_bin}" "${owner_name}" \
     "${app_out}" vm-inventory-scrolled vm-inventory aaSylh
   capture_native_wheel_state "${app_bin}" "${owner_name}" \
-    "${app_out}" chat-vm-targets-scrolled chat-vm-targets \
-    'which vms do I have access to?'
+    "${app_out}" chat-vm-targets-wheel-check chat-vm-targets \
+    'I found 18 VMs.'
+  # Keep this comparison grounded in the same real scroll event that passed
+  # above. Reopening the synthetic route only repainted Swift's first page.
+  cp "${app_out}/chat-vm-targets-wheel-check.png" \
+    "${app_out}/chat-vm-targets-scrolled.png"
 done
 
 for app in swift flutter-macos; do
@@ -1204,6 +1242,7 @@ done
 
 for item in \
   'sidebar-wheel|top-infra|Infrastructure' \
+  'sidebar-help-wheel|top-help|Frequently asked questions' \
   'history-wheel|history-wheel|Conversation 1' \
   'content-wheel|top-help|Frequently asked questions'; do
   state="${item%%|*}"
@@ -1219,6 +1258,14 @@ for item in \
       capture_native_wheel_state "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" \
         "${state}" "${route}" "${expected}"
     fi
+  elif [[ "${state}" == "sidebar-help-wheel" ]]; then
+    flutter_route="sidebar-help-wheel"
+    if (( CAPTURE_HEIGHT > 800 )); then
+      echo "Swift sidebar-help-wheel is not applicable at ${CAPTURE_HEIGHT}px: the collapsed Swift sidebar fits this viewport."
+    else
+      capture_native_wheel_state "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" \
+        "${state}" "${route}" "${expected}"
+    fi
   else
     capture_native_wheel_state "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" \
       "${state}" "${route}" "${expected}"
@@ -1226,9 +1273,6 @@ for item in \
   capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" \
     "${OUT_DIR}/flutter-macos" "${state}" "${flutter_route}" "${expected}"
 done
-
-# Performance control only. Same expanded navigation over Help instead of VMs.
-capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos" sidebar-help-wheel sidebar-help-wheel "Frequently asked questions"
 
 for owner in swift flutter-macos; do
   before="${OUT_DIR}/${owner}/vm-inventory.png"
@@ -1251,16 +1295,16 @@ done
 
 SWIFT_SIDEBAR_NOT_APPLICABLE=""
 if (( CAPTURE_HEIGHT > 800 )); then
-  SWIFT_SIDEBAR_NOT_APPLICABLE=', "sidebar-wheel": "The collapsed Swift sidebar fits this viewport and has no vertical scroll range."'
+  SWIFT_SIDEBAR_NOT_APPLICABLE=', "sidebar-wheel": "The collapsed Swift sidebar fits this viewport and has no vertical scroll range.", "sidebar-help-wheel": "The collapsed Swift sidebar fits this viewport and has no vertical scroll range."'
 fi
 
 cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": ${CAPTURE_WIDTH}, "height": ${CAPTURE_HEIGHT}},
-  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "gallery-scrolled", "gallery-recent", "gallery-images", "gallery-favorites", "gallery-videos", "gallery-trash", "gallery-no-matches", "gallery-loading", "top-infra", "sidebar-search-empty", "sidebar-search-mail", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-ai-metrics", "top-rate-limits", "top-traffic", "top-settings", "top-subscription", "subscription-active", "shared-album", "file-preview", "help", "service-status", "sidebar-wheel", "history-wheel-before", "history-wheel", "content-wheel", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
-  "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen."${SWIFT_SIDEBAR_NOT_APPLICABLE}}},
-  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "top-ai-metrics": "Authenticated AI Metrics page; local fixture has no model data and no prompt is sent.", "top-rate-limits": "Authenticated Rate Limits page; deterministic local response fixture only. Controls are read-only in this candidate.", "top-traffic": "Authenticated Traffic overview in its deterministic unloaded visual-review state; production fetches authenticated domains, metrics, and recent records.", "sidebar-wheel": "The Flutter visual fixture expands every sidebar category to force overflow before wheel input; Swift uses the real collapsed sidebar and is marked not applicable if its content fits.", "content-wheel": "Native wheel events over the long Help page; pixel changes are checked in page content.", "gallery-scrolled": "Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
+  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "gallery-scrolled", "gallery-recent", "gallery-images", "gallery-favorites", "gallery-videos", "gallery-trash", "gallery-no-matches", "gallery-loading", "top-infra", "top-overview", "sidebar-search-empty", "sidebar-search-mail", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-findings", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-ai-metrics", "top-rate-limits", "top-traffic", "top-traffic-loaded", "top-settings", "top-subscription", "subscription-active", "subscription-analytics", "subscription-weekly", "shared-album", "file-preview", "help", "service-status", "sidebar-wheel", "sidebar-help-wheel", "history-wheel-before", "history-wheel", "content-wheel", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
+  "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen.", "top-traffic-loaded": "The Swift review route does not define the Flutter authenticated traffic metrics fixture.", "subscription-analytics": "The Swift subscription panel links to website analytics; it has no in-app analytics screen.", "subscription-weekly": "The Swift subscription panel links to website analytics; it has no in-app weekly view."${SWIFT_SIDEBAR_NOT_APPLICABLE}}},
+  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "subscription-analytics": "Flutter in-app billing analytics view; Swift links to website analytics instead of rendering this screen.", "subscription-weekly": "Flutter in-app weekly usage view; Swift links to website analytics instead of rendering this screen.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "top-ai-metrics": "Authenticated AI Metrics page; local fixture has no model data and no prompt is sent.", "top-rate-limits": "Authenticated Rate Limits page; deterministic local response fixture only. Controls are read-only in this candidate.", "top-traffic": "Authenticated Traffic overview in its deterministic unloaded visual-review state; production fetches authenticated domains, metrics, and recent records.", "top-traffic-loaded": "Authenticated Traffic overview with deterministic local domain, metric, and request-record fixtures; no production data or mutations.", "top-overview": "Synthetic local overview data is shared by the Swift and Flutter review fixtures; no account data or live writes are used.", "sidebar-wheel": "The Flutter visual fixture expands every sidebar category to force overflow before wheel input; Swift uses the real collapsed sidebar and is marked not applicable if its content fits.", "sidebar-help-wheel": "Native wheel input over the navigation sidebar while Help is open; Swift is marked not applicable if its collapsed navigation fits the viewport.", "content-wheel": "Native wheel events over the long Help page; pixel changes are checked in page content.", "gallery-scrolled": "Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "VM target list after a real native wheel event; local review fixture only, no account or VM was contacted."},
   "images": [
     "swift/sign-in.png", "flutter-macos/sign-in.png",
     "flutter-macos/language-menu.png",

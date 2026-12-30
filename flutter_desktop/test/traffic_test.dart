@@ -11,6 +11,8 @@ void main() {
         Destination.traffic);
     expect(Destination.traffic.requiresSession, isTrue);
     expect(Destination.visualReviewDestination('top-traffic'), Destination.traffic);
+    expect(Destination.visualReviewDestination('top-traffic-loaded'),
+        Destination.traffic);
   });
 
   test('traffic view reads the documented domains, metrics and records shapes',

@@ -3,6 +3,16 @@ import XCTest
 @testable import Hanasand
 
 final class DashboardMonitoringOverviewParityTests: XCTestCase {
+    func testVisualReviewFixtureMatchesTheDashboardMetricContract() {
+        let snapshot = DashboardMonitoringOverview.visualReviewFixture(tenantId: "review-user")
+        XCTAssertEqual(snapshot.tenantId, "review-user")
+        XCTAssertEqual(snapshot.watchlist.count, 2)
+        XCTAssertEqual(snapshot.openAlertCount, 1)
+        XCTAssertEqual(snapshot.recentMatchCount, 1)
+        XCTAssertEqual(snapshot.sourceHealthValue, "1/2")
+        XCTAssertEqual(snapshot.latestEvidence?.sourceName, "Synthetic public source")
+        XCTAssertTrue(snapshot.isReady)
+    }
     func testSnapshotMetricDetailsMatchWebsiteSemantics() throws {
         let recentDate = ISO8601DateFormatter().string(from: Date())
         let json = #"""

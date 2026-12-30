@@ -88,6 +88,10 @@ struct Hanasand: App {
             fixture.appearancePreference = .obsidian
             fixture.settings.authToken = "visual-review-only"
             fixture.settings.userID = "visual-review"
+            if argument == "--hanasand-review-route=top-infra" {
+                fixture.prepareVisualHostOverviewFixture()
+                fixture.prepareVisualVMInventoryFixture()
+            }
             if section == .mail {
                 // Mirror DesktopSession._visualReviewResponse. The normal Mail
                 // task intentionally never contacts the server in review mode.
@@ -135,6 +139,7 @@ struct Hanasand: App {
             return fixture
         }
         let reviewRoutes: [String: (path: String, title: String)] = [
+            "top-overview": ("/dashboard", "Overview"),
             "help": ("/faq", "Help"),
             "shared-album": ("/shared/album", "Shared album"),
             "file-preview": ("/cdn/files", "File preview"),
@@ -146,6 +151,7 @@ struct Hanasand: App {
             "top-explore": ("/tools", "Explore"),
             "top-team": ("/organizations/team", "Organization Team"),
             "top-org-settings": ("/organizations/settings", "Organization Settings"),
+            "top-findings": ("/findings", "Findings"),
             "top-repositories": ("/repositories", "Repositories"),
             "top-support": ("/support", "Support Desk"),
             "top-notes": ("/notes", "Notes"),

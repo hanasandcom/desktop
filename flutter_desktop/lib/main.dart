@@ -9,6 +9,7 @@ import 'public/support_pane.dart';
 import 'public/guest_support_pane.dart';
 import 'desktop_sidebar.dart';
 import 'usage_analytics.dart';
+import 'dashboard_overview.dart';
 import 'ai_metrics.dart';
 import 'rate_limits.dart';
 import 'traffic.dart';
@@ -21,6 +22,7 @@ import 'windows_window_chrome.dart';
 import 'desktop_icon.dart';
 import 'logs.dart';
 import 'monitoring/cases.dart';
+import 'monitoring/findings.dart';
 import 'profile_ssh.dart';
 import 'inventory/vm_console.dart';
 import 'package:material_ui/material_ui.dart';
@@ -400,7 +402,11 @@ class _DesktopShellState extends State<DesktopShell> {
       } else {
         final reviewSession = DesktopSession.visualReview(
             history: widget.visualReviewRoute == 'history-wheel',
-            subscription: widget.visualReviewRoute == 'subscription-active');
+            subscription: const {
+              'subscription-active',
+              'subscription-analytics',
+              'subscription-weekly',
+            }.contains(widget.visualReviewRoute));
         session = switch (reviewPage) {
           Destination.logs => reviewSession.forOrganization(logsOrganization),
           Destination.team ||
@@ -665,9 +671,37 @@ class _DesktopShellState extends State<DesktopShell> {
       WidgetBuilder row(Destination page) => (_) => destination(page);
       final items = Destination.matches(labels.keys, expanded ? filter : '')
         ..remove(Destination.settings);
-      // Public destinations stay in the same category groups before and after
-      // sign-in, matching SidebarCatalog. Search results remain flat so a
-      // matching route is immediately reachable.
+      if (session == null && browsingPublicPages && filter.trim().isEmpty) {
+        // The signed-out Swift shell exposes its public destinations directly
+        // in the sidebar. Keep this list flat and ordered like that shell;
+        // Explore remains the page opened by the sign-in card's browse action.
+        const publicSidebarOrder = [
+          Destination.sharedAlbum,
+          Destination.cdnFile,
+          Destination.updates,
+          Destination.projects,
+          Destination.support,
+          Destination.documents,
+          Destination.articles,
+          Destination.help,
+          Destination.activity,
+          Destination.apiReference,
+          Destination.status,
+        ];
+        return publicSidebarOrder
+            .where(items.contains)
+            .map(row)
+            .toList(growable: false);
+      }
+      // These routes are public but aren't ordinary authenticated sidebar
+      // rows. Keep their public-shell entries above and leave them reachable
+      // through Explore and incoming links for signed-in sessions.
+      items
+        ..remove(Destination.sharedAlbum)
+        ..remove(Destination.cdnFile)
+        ..remove(Destination.help);
+      // Remaining destinations follow SidebarCatalog before and after
+      // sign-in. Search results remain flat so a matching route is immediate.
       if (expanded && filter.trim().isNotEmpty) {
         if (items.isEmpty) {
           return [
@@ -1237,7 +1271,25 @@ class _DesktopShellState extends State<DesktopShell> {
                                           UsageAnalytics(
                                               key: ValueKey(scope),
                                               session: s!,
-                                              subscription: true),
+                                              subscription: const {
+                                                'top-subscription',
+                                                'subscription-active',
+                                              }.contains(
+                                                  widget.visualReviewRoute),
+                                              initialView: switch (
+                                                widget.visualReviewRoute) {
+                                                'subscription-analytics' =>
+                                                  'analytics',
+                                                'subscription-weekly' =>
+                                                  'weekly',
+                                                _ => 'overview',
+                                              }),
+                                        Destination.overview =>
+                                          DashboardOverviewPane(
+                                              key: ValueKey(scope),
+                                              session: s!,
+                                              openCases: () =>
+                                                  select(Destination.findings)),
                                         Destination.aiMetrics => AiMetricsPane(
                                             key: ValueKey(scope), session: s!),
                                         Destination.rateLimits => RateLimitsPane(
@@ -1358,6 +1410,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                             initialFeed: requestedFeed,
                                             session: s!),
                                         Destination.cases => MonitoringCases(
+                                            key: ValueKey(scope), session: s!),
+                                        Destination.findings => FindingsPane(
                                             key: ValueKey(scope), session: s!),
                                         Destination.infra =>
                                           (_visualReviewBuild &&

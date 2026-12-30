@@ -15,6 +15,7 @@ void main() {
         .split('var icon: String')
         .last;
     for (final entry in {
+      Destination.overview: 'dashboard',
       Destination.chat: 'command',
       Destination.control: 'control',
       Destination.workspace: 'browser',
@@ -33,6 +34,10 @@ void main() {
     }
     expect(DesktopIcon.requests.length, lessThanOrEqualTo(300));
     expect(DesktopIcon.symbols[Icons.speed], 'gauge.with.needle');
+    expect(DesktopIcon.symbols[Destination.overview.icon], 'square.grid.2x2');
+    expect(DesktopIcon.symbols[Icons.radar], 'dot.radiowaves.left.and.right');
+    expect(DesktopIcon.symbols[Icons.confirmation_number_outlined], 'ticket');
+    expect(DesktopIcon.symbols[Icons.verified_outlined], 'checkmark.shield');
     expect(DesktopIcon.symbols[Icons.pause_circle_outline], 'pause.circle');
     expect(DesktopIcon.symbols[Icons.shield_outlined], 'checkmark.shield');
     expect(DesktopIcon.symbols[Icons.route],

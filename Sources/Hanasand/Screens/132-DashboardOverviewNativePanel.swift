@@ -227,6 +227,16 @@ struct DashboardOverviewNativePanel: View {
 
     @MainActor
     private func loadMonitoringOverview() async {
+        if model.isVisualFixture {
+            monitoringOverview = DashboardMonitoringOverviewState(
+                snapshot: .visualReviewFixture(tenantId: model.settings.userID),
+                openCaseCount: 3,
+                isLoading: false,
+                errorMessage: nil,
+                casesErrorMessage: nil
+            )
+            return
+        }
         let requestID = UUID()
         monitoringRequestID = requestID
         monitoringOverview = DashboardMonitoringOverviewState(snapshot: monitoringOverview.snapshot, openCaseCount: monitoringOverview.openCaseCount,

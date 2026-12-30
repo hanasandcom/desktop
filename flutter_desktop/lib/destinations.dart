@@ -10,6 +10,8 @@ extension Copy on BuildContext {
 }
 
 enum Destination {
+  overview(Icons.dashboard_outlined, 'Overview', 'Oversikt', 'Resumen',
+      aliases: ['dashboard', 'dashboard/overview'], requiresSession: true),
   chat(Icons.chat_bubble_outline, 'Chat', 'Samtaler', 'Chat',
       aliases: ['ai', 'ki'], requiresSession: true),
   mail(Icons.mail_outline, 'Mail', 'E-post', 'Correo',
@@ -71,6 +73,9 @@ enum Destination {
       'Casos de monitoreo',
       aliases: ['cases', 'cases/monitoring', 'monitoring'],
       requiresSession: true),
+  findings(Icons.warning_amber_outlined, 'Findings', 'Funn', 'Hallazgos',
+      aliases: ['findings', 'alerts', 'monitoring findings'],
+      requiresSession: true),
   subscription(Icons.bar_chart, 'Subscription', 'Abonnement', 'Suscripción',
       aliases: ['billing', 'allowances'], requiresSession: true),
   logs(Icons.receipt_long_outlined, 'Logs', 'Logger', 'Registros',
@@ -121,7 +126,9 @@ enum Destination {
         Destination.traffic ||
         Destination.subscription ||
         Destination.logs ||
+        Destination.overview ||
         Destination.cases ||
+        Destination.findings ||
         Destination.support ||
         Destination.sharedAlbum ||
         Destination.cdnFile ||
@@ -145,6 +152,8 @@ enum Destination {
   /// Every actual desktop destination has a route, so captures cannot silently
   /// omit a screen when a destination is added to the app.
   static const visualReviewRoutes = <String, Destination>{
+    'top-overview': overview,
+    'dashboard-overview': overview,
     'top-chat': chat,
     'history-wheel': chat,
     'top-mail': mail,
@@ -164,6 +173,7 @@ enum Destination {
     'top-ai-metrics': aiMetrics,
     'top-rate-limits': rateLimits,
     'top-traffic': traffic,
+    'top-traffic-loaded': traffic,
     'sidebar-wheel': infra,
     'sidebar-help-wheel': help,
     'sidebar-search-empty': infra,
@@ -180,6 +190,8 @@ enum Destination {
     'top-notes': notes,
     'top-documents': documents,
     'top-cases': cases,
+    'top-findings': findings,
+    'findings': findings,
     'top-logs': logs,
     'top-articles': articles,
     'top-help': help,
@@ -189,6 +201,8 @@ enum Destination {
     'top-settings': settings,
     'top-subscription': subscription,
     'subscription-active': subscription,
+    'subscription-analytics': subscription,
+    'subscription-weekly': subscription,
     'shared-album': sharedAlbum,
     'file-preview': cdnFile,
     'help': help,

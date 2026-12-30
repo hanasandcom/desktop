@@ -49,6 +49,36 @@ class _Session extends Fake implements DesktopSession {
 }
 
 void main() {
+  testWidgets('analytics and weekly review states open their matching views',
+      (t) async {
+    await t.pumpWidget(MaterialApp(
+        home: UsageAnalytics(
+            key: const ValueKey('analytics'),
+            session: DesktopSession.visualReview(subscription: true),
+            initialView: 'analytics')));
+    await t.pumpAndSettle();
+    expect(
+        t.widget<ChoiceChip>(
+            find.byKey(const ValueKey('usage-view-analytics'))),
+        isA<ChoiceChip>().having((chip) => chip.selected, 'selected', true));
+    expect(find.text('Usage summary'), findsNothing);
+    expect(find.text('By model'), findsOneWidget);
+    expect(find.text('Visual review model'), findsWidgets);
+
+    await t.pumpWidget(MaterialApp(
+        home: UsageAnalytics(
+            key: const ValueKey('weekly'),
+            session: DesktopSession.visualReview(subscription: true),
+            initialView: 'weekly')));
+    await t.pumpAndSettle();
+    expect(
+        t.widget<ChoiceChip>(
+            find.byKey(const ValueKey('usage-view-weekly'))),
+        isA<ChoiceChip>().having((chip) => chip.selected, 'selected', true));
+    expect(find.text('Usage summary'), findsNothing);
+    expect(find.text('Usage by week'), findsOneWidget);
+  });
+
   testWidgets('subscription review switches between active and empty accounts',
       (t) async {
     Future<void> show(bool active) async {
@@ -90,17 +120,21 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('80% left'), findsOneWidget);
     expect(find.textContaining('Reading unavailable'), findsOneWidget);
+    await t.tap(find.text('Analytics'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Fixture conversation'));
     await t.pumpAndSettle();
     expect(find.text('Test model'), findsNWidgets(3));
-    await t.tap(find.byKey(const ValueKey('week-7-0')));
-    await t.pumpAndSettle();
-    expect(find.text('6'), findsOneWidget);
     await t.tap(find.text('24h'));
     await t.pumpAndSettle();
     expect(find.text('Usage by week'), findsNothing);
     await t.tap(find.text('30 days'));
     await t.pumpAndSettle();
+    await t.tap(find.text('Weekly'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('week-30-0')));
+    await t.pumpAndSettle();
+    expect(find.text('6'), findsOneWidget);
     expect(find.byKey(const ValueKey('week-30-2')), findsOneWidget);
     expect(find.byKey(const ValueKey('week-30-1')), findsNothing);
   });
@@ -134,6 +168,8 @@ void main() {
     await t.ensureVisible(find.text('Usage analytics'));
     await t.tap(find.text('Usage analytics'));
     await t.pumpAndSettle();
+    await t.tap(find.text('Analytics'));
+    await t.pumpAndSettle();
     expect(find.text('By platform'), findsOneWidget);
   });
   testWidgets(
@@ -143,9 +179,13 @@ void main() {
     await tester
         .pumpWidget(MaterialApp(home: UsageAnalytics(session: session)));
     await tester.pumpAndSettle();
+    expect(find.text('Usage & billing'), findsOneWidget);
     await tester.tap(find.textContaining('Retry'));
     await tester.pumpAndSettle();
     expect(find.text('28'), findsWidgets);
+    expect(find.text('Usage summary'), findsOneWidget);
+    await tester.tap(find.text('Analytics'));
+    await tester.pumpAndSettle();
     expect(find.text('Test model'), findsWidgets);
     for (final (label, value) in [
       ('By platform', 'Desktop'),
