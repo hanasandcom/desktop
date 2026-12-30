@@ -396,7 +396,8 @@ class _DesktopShellState extends State<DesktopShell> {
         session = null;
       } else {
         final reviewSession = DesktopSession.visualReview(
-            history: widget.visualReviewRoute == 'history-wheel');
+            history: widget.visualReviewRoute == 'history-wheel',
+            subscription: widget.visualReviewRoute == 'subscription-active');
         session = switch (reviewPage) {
           Destination.logs => reviewSession.forOrganization(logsOrganization),
           Destination.team ||

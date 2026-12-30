@@ -151,6 +151,7 @@ struct Hanasand: App {
             "top-notes": ("/notes", "Notes"),
             "top-cases": ("/cases", "Monitoring cases"),
             "top-subscription": ("/subscription", "Subscription"),
+            "subscription-active": ("/subscription", "Subscription"),
             "top-logs": ("/logs", "Logs"),
             "top-articles": ("/content/articles", "Articles"),
             "top-help": ("/faq", "Help"),

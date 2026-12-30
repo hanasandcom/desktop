@@ -197,19 +197,26 @@ class DesktopSession {
   final String organization;
   final bool _visualReview;
   final bool _reviewHistory;
+  final bool _reviewSubscription;
   DesktopSession._(this._device, this.userId, this._token, this.organization,
-      {bool visualReview = false, bool reviewHistory = false})
-      : _reviewHistory = reviewHistory,
+      {bool visualReview = false,
+      bool reviewHistory = false,
+      bool reviewSubscription = false})
+      : _reviewSubscription = reviewSubscription,
+        _reviewHistory = reviewHistory,
         _visualReview = visualReview;
 
   bool get isVisualReview => _visualReview;
 
   /// A network-free identity used only by capture builds enabled with the
   /// HANASAND_VISUAL_REVIEW dart define. All write methods fail closed.
-  static DesktopSession visualReview({bool history = false}) =>
+  static DesktopSession visualReview(
+          {bool history = false, bool subscription = false}) =>
       DesktopSession._(DeviceIdentity(JsonWebKey.generate('ES256')),
           'visual-review', 'visual-review-only', 'personal',
-          visualReview: true, reviewHistory: history);
+          visualReview: true,
+          reviewHistory: history,
+          reviewSubscription: subscription);
 
   DesktopSession forOrganization(String id) =>
       DesktopSession._(_device, userId, _token, id,
@@ -598,6 +605,26 @@ class DesktopSession {
 
   Object? _visualReviewResponse(String path, Map<String, String> query) {
     if (path == 'billing/subscription') {
+      if (_reviewSubscription)
+        return {
+          'subscription': {
+            'planId': 'workspace-package',
+            'status': 'active',
+            'currentPeriodStart': '2026-11-01T12:00:00Z',
+            'currentPeriodEnd': '2026-12-01T12:00:00Z',
+            'cancelAtPeriodEnd': true
+          },
+          'entitlements': [
+            {
+              'planId': 'workspace-package',
+              'features': ['mail', 'storage']
+            }
+          ],
+          'quotas': [
+            {'key': 'seats', 'limit': 10, 'used': 2, 'remaining': 8}
+          ],
+          'history': []
+        };
       return {
         'subscription': null,
         'entitlements': [],

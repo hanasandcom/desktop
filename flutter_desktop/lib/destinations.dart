@@ -175,6 +175,7 @@ enum Destination {
     'top-status': status,
     'top-settings': settings,
     'top-subscription': subscription,
+    'subscription-active': subscription,
     'shared-album': sharedAlbum,
     'file-preview': cdnFile,
     'help': help,

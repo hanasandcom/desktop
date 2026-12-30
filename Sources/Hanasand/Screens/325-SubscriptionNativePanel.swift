@@ -257,7 +257,15 @@ struct SubscriptionNativePanel: View {
 
     private func refresh(checkoutReturn: SubscriptionCheckoutReturn? = nil) async {
         if model.isVisualFixture {
-            data = try? JSONDecoder().decode(AccountSubscriptionEnvelope.self, from: Data(#"{"subscription":null,"entitlements":[],"quotas":[],"history":[]}"#.utf8))
+            let active = CommandLine.arguments.contains("--hanasand-review-route=subscription-active")
+            let fixture = active ? #"""
+            {
+              "subscription":{"planId":"workspace-package","status":"active","currentPeriodStart":"2026-11-01T12:00:00Z","currentPeriodEnd":"2026-12-01T12:00:00Z","cancelAtPeriodEnd":true},
+              "entitlements":[{"planId":"workspace-package","features":["mail","storage"]}],
+              "quotas":[{"key":"seats","limit":10,"used":2,"remaining":8}],"history":[]
+            }
+            """# : #"{"subscription":null,"entitlements":[],"quotas":[],"history":[]}"#
+            data = try? JSONDecoder().decode(AccountSubscriptionEnvelope.self, from: Data(fixture.utf8))
             return
         }
         let currentRequestID = UUID()
