@@ -10,6 +10,7 @@ import 'public/guest_support_pane.dart';
 import 'desktop_sidebar.dart';
 import 'usage_analytics.dart';
 import 'ai_metrics.dart';
+import 'rate_limits.dart';
 import 'organization_team.dart';
 import 'organization_settings.dart';
 import 'control.dart';
@@ -1239,6 +1240,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                               session: s!,
                                               subscription: true),
                                         Destination.aiMetrics => AiMetricsPane(
+                                            key: ValueKey(scope), session: s!),
+                                        Destination.rateLimits => RateLimitsPane(
                                             key: ValueKey(scope), session: s!),
                                         Destination.orgSettings =>
                                           OrganizationSettings(

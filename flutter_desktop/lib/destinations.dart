@@ -39,6 +39,8 @@ enum Destination {
   aiMetrics(Icons.monitor_heart_outlined, 'AI Metrics', 'KI-målinger',
       'Métricas de IA',
       aliases: ['system/ai', 'ai models'], requiresSession: true),
+  rateLimits(Icons.speed, 'Rate Limits', 'Frekvensgrenser', 'Límites de uso',
+      aliases: ['system/rates', 'rate limits'], requiresSession: true),
   workspace(Icons.workspaces_outline, 'Workspace', 'Arbeidsområde',
       'Espacio de trabajo',
       requiresSession: true),
@@ -113,6 +115,7 @@ enum Destination {
         Destination.control ||
         Destination.explore ||
         Destination.aiMetrics ||
+        Destination.rateLimits ||
         Destination.subscription ||
         Destination.logs ||
         Destination.cases ||
@@ -156,6 +159,7 @@ enum Destination {
     'gallery-loading': gallery,
     'top-infra': infra,
     'top-ai-metrics': aiMetrics,
+    'top-rate-limits': rateLimits,
     'sidebar-wheel': infra,
     'sidebar-help-wheel': help,
     'sidebar-search-empty': infra,

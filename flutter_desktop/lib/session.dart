@@ -663,6 +663,34 @@ class DesktopSession {
     if (path == 'ai/models') {
       return const {'connected': []};
     }
+    if (path == 'rate-limit/settings') {
+      return const {
+        'settings': {
+          'enabled': true,
+          'defaults': {
+            'anonymous': {'windowMs': 60000, 'maxRequests': 60},
+            'authenticated': {'windowMs': 60000, 'maxRequests': 600}
+          },
+          'overrides': [
+            {
+              'id': 'visual-review-override',
+              'enabled': true,
+              'method': 'GET',
+              'route': '/api/status',
+              'scope': 'authenticated',
+              'windowMs': 60000,
+              'maxRequests': 120
+            }
+          ],
+          'updatedAt': '2026-12-29T12:00:00Z',
+          'updatedBy': 'Visual Review'
+        },
+        'routes': [
+          {'method': 'GET', 'route': '/api/status'},
+          {'method': 'POST', 'route': '/api/session'}
+        ]
+      };
+    }
     if (path == 'docker') {
       return const {
         'data': {'containers': []}
