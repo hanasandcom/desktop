@@ -1042,15 +1042,15 @@ capture_native_wheel_state() {
     x=150
     y=420
   elif [[ "${state}" == "chat-vm-targets-scrolled" ]]; then
-    # Locate a visible VM row in the actual capture. SwiftUI can still be
-    # settling its deterministic initial scroll here, so try row six first and
-    # fall back to row one if the sixth row is clipped at the viewport edge.
-    point="$("${OCR_HELPER}" "${before}" --point codex-mouiy4 "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" 2>/dev/null ||
-      "${OCR_HELPER}" "${before}" --point aaSylh "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" 2>/dev/null)" || {
-      echo "Could not locate a visible VM row in the ${state} capture" >&2
+    # Anchor to the stable response line, then aim just below it inside the VM
+    # list. VM names can be clipped at either viewport height and Vision does
+    # not reliably recognize their small text in the Swift reference capture.
+    point="$("${OCR_HELPER}" "${before}" --point 'I found 18 VMs' "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" 2>/dev/null)" || {
+      echo "Could not locate the VM response line in the ${state} capture" >&2
       return 1
     }
     read -r x y <<<"${point}"
+    y=$((y + 48))
   else
     x=$((CAPTURE_WIDTH * 2 / 3))
     y=$((CAPTURE_HEIGHT / 2))
