@@ -187,7 +187,7 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
           scroll.offset > 0) return;
       if (!older) rows.clear();
       rows.addAll(page);
-      if (!errors) searchStats = response as Map;
+      if (!errors) searchStats = response;
       expanded.retainAll(rows.keys);
       cursor = next is String && next.isNotEmpty && (!older || next != cursor)
           ? next
