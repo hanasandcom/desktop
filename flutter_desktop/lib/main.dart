@@ -1271,8 +1271,11 @@ class _DesktopShellState extends State<DesktopShell> {
                                           UsageAnalytics(
                                               key: ValueKey(scope),
                                               session: s!,
-                                              subscription: widget.visualReviewRoute ==
-                                                  'subscription-active',
+                                              subscription: const {
+                                                'top-subscription',
+                                                'subscription-active',
+                                              }.contains(
+                                                  widget.visualReviewRoute),
                                               initialView: switch (
                                                 widget.visualReviewRoute) {
                                                 'subscription-analytics' =>
