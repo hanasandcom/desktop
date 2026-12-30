@@ -184,7 +184,7 @@ class _HostDetailsState extends State<HostDetails> {
     final labels = {
       _Tab.overview: tr('Overview', 'Oversikt', 'Resumen'),
       _Tab.details: tr('Details', 'Detaljer', 'Detalles'),
-      _Tab.metrics: tr('Metrics', 'Målinger', 'Métricas'),
+      _Tab.metrics: tr('Analytics', 'Analyse', 'Análisis'),
       if (widget.updates != null)
         _Tab.updates: tr('Updates', 'Oppdateringer', 'Actualizaciones'),
       _Tab.access: tr('Access', 'Tilgang', 'Acceso')

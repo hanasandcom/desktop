@@ -387,7 +387,7 @@ class _VmDetailsState extends State<VmDetails> {
   Widget build(BuildContext context) {
     final labels = {
       _Page.details: context.tr('Details', 'Detaljer', 'Detalles'),
-      _Page.history: context.tr('Metrics', 'Målinger', 'Métricas'),
+      _Page.history: context.tr('Analytics', 'Analyse', 'Análisis'),
       _Page.services: context.tr(
           'Public services', 'Offentlige tjenester', 'Servicios públicos'),
       if (widget.machine.canAccess)

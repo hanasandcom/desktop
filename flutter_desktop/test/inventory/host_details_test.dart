@@ -69,7 +69,7 @@ void main() {
       await tap(name);
       expect(find.text('Restart'), findsNothing);
       final anchor = t.getTopLeft(find.text('Overview'));
-      await tap('Metrics');
+      await tap('Analytics');
       expect(find.text(id == 'ovh' ? '24.0%' : '31.0%'), findsOneWidget);
       expect(find.text('10.01.26 13:30'), findsOneWidget);
       await tap('Updates');
@@ -80,7 +80,7 @@ void main() {
       await tap('Access');
       expect(find.text('SSH keys · 2'), findsOneWidget);
       mismatch = true;
-      for (final label in ['Metrics', 'Updates']) {
+      for (final label in ['Analytics', 'Updates']) {
         await tap(label);
         expect(find.text('Unavailable'), findsOneWidget);
       }

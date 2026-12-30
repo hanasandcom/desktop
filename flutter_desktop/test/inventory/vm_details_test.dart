@@ -95,7 +95,7 @@ void main() {
     mismatch = false;
     await tap('Could not load. Retry');
     expect(find.text('x86_64'), findsOneWidget);
-    await tap('Metrics');
+    await tap('Analytics');
     expect(find.textContaining('CPU 97%'), findsNothing);
     expect(find.textContaining('CPU 3.4%'), findsNWidgets(2));
     await tap('Public services');
