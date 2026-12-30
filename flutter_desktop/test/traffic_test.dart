@@ -54,7 +54,8 @@ void main() {
       (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: DesktopTheme.palettes['Obsidian']!.data,
-      home: TrafficPane(session: DesktopSession.visualReview()),
+      home: Scaffold(
+          body: TrafficPane(session: DesktopSession.visualReview())),
     ));
     await tester.pump();
     await tester.pumpAndSettle();
