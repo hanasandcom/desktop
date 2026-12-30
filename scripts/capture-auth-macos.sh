@@ -1052,7 +1052,7 @@ capture_native_wheel_state() {
   changed="$(changed_pixels "${before}" "${after}" "${crop_x}" 90 \
     "${crop_width}" "$((CAPTURE_HEIGHT - 180))" 2>/dev/null || true)"
   [[ "${changed}" =~ ^[0-9]+$ ]] && (( changed > 500 )) || {
-    if [[ "${owner}" == "Swift Hanasand" && "${state}" == "sidebar-wheel" ]]; then
+    if [[ "${owner}" == "Swift Hanasand" && ( "${state}" == "sidebar-wheel" || "${state}" == "sidebar-help-wheel" ) ]]; then
       printf 'NATIVE_WHEEL_NOT_APPLICABLE surface=%s platform=%s changed_pixels=%s\n' \
         "${state}" "${owner}" "${changed}"
       kill "${pid}" >/dev/null 2>&1 || true
@@ -1213,6 +1213,7 @@ done
 
 for item in \
   'sidebar-wheel|top-infra|Infrastructure' \
+  'sidebar-help-wheel|top-help|Frequently asked questions' \
   'history-wheel|history-wheel|Conversation 1' \
   'content-wheel|top-help|Frequently asked questions'; do
   state="${item%%|*}"
@@ -1228,6 +1229,14 @@ for item in \
       capture_native_wheel_state "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" \
         "${state}" "${route}" "${expected}"
     fi
+  elif [[ "${state}" == "sidebar-help-wheel" ]]; then
+    flutter_route="sidebar-help-wheel"
+    if (( CAPTURE_HEIGHT > 800 )); then
+      echo "Swift sidebar-help-wheel is not applicable at ${CAPTURE_HEIGHT}px: the collapsed Swift sidebar fits this viewport."
+    else
+      capture_native_wheel_state "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" \
+        "${state}" "${route}" "${expected}"
+    fi
   else
     capture_native_wheel_state "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" \
       "${state}" "${route}" "${expected}"
@@ -1235,9 +1244,6 @@ for item in \
   capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" \
     "${OUT_DIR}/flutter-macos" "${state}" "${flutter_route}" "${expected}"
 done
-
-# Performance control only. Same expanded navigation over Help instead of VMs.
-capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos" sidebar-help-wheel sidebar-help-wheel "Frequently asked questions"
 
 for owner in swift flutter-macos; do
   before="${OUT_DIR}/${owner}/vm-inventory.png"
@@ -1260,16 +1266,16 @@ done
 
 SWIFT_SIDEBAR_NOT_APPLICABLE=""
 if (( CAPTURE_HEIGHT > 800 )); then
-  SWIFT_SIDEBAR_NOT_APPLICABLE=', "sidebar-wheel": "The collapsed Swift sidebar fits this viewport and has no vertical scroll range."'
+  SWIFT_SIDEBAR_NOT_APPLICABLE=', "sidebar-wheel": "The collapsed Swift sidebar fits this viewport and has no vertical scroll range.", "sidebar-help-wheel": "The collapsed Swift sidebar fits this viewport and has no vertical scroll range."'
 fi
 
 cat >"${OUT_DIR}/manifest.json" <<JSON
 {
   "capture_surface": "native application window",
   "logical_window_size": {"width": ${CAPTURE_WIDTH}, "height": ${CAPTURE_HEIGHT}},
-  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "gallery-scrolled", "gallery-recent", "gallery-images", "gallery-favorites", "gallery-videos", "gallery-trash", "gallery-no-matches", "gallery-loading", "top-infra", "top-overview", "sidebar-search-empty", "sidebar-search-mail", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-findings", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-ai-metrics", "top-rate-limits", "top-traffic", "top-settings", "top-subscription", "subscription-active", "subscription-analytics", "subscription-weekly", "shared-album", "file-preview", "help", "service-status", "sidebar-wheel", "history-wheel-before", "history-wheel", "content-wheel", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
+  "states": ["sign-in", "language-menu", "sign-in-empty-error", "sign-up", "recovery-code", "top-chat", "top-mail", "top-shared-album", "top-file-preview", "top-gallery", "gallery-scrolled", "gallery-recent", "gallery-images", "gallery-favorites", "gallery-videos", "gallery-trash", "gallery-no-matches", "gallery-loading", "top-infra", "top-overview", "sidebar-search-empty", "sidebar-search-mail", "top-workspace", "top-updates", "top-control", "top-explore", "top-team", "top-org-settings", "top-repositories", "top-projects", "top-support", "top-notes", "top-documents", "top-cases", "top-findings", "top-logs", "top-articles", "top-help", "top-activity", "top-api-reference", "top-status", "top-ai-metrics", "top-rate-limits", "top-traffic", "top-settings", "top-subscription", "subscription-active", "subscription-analytics", "subscription-weekly", "shared-album", "file-preview", "help", "service-status", "sidebar-wheel", "sidebar-help-wheel", "history-wheel-before", "history-wheel", "content-wheel", "vm-inventory", "vm-inventory-scrolled", "chat-vm-targets", "chat-vm-targets-scrolled"],
   "not_applicable": {"swift": {"language-menu": "No language popup exists on the Swift signed-out screen.", "subscription-analytics": "The Swift subscription panel links to website analytics; it has no in-app analytics screen.", "subscription-weekly": "The Swift subscription panel links to website analytics; it has no in-app weekly view."${SWIFT_SIDEBAR_NOT_APPLICABLE}}},
-  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "subscription-analytics": "Flutter in-app billing analytics view; Swift links to website analytics instead of rendering this screen.", "subscription-weekly": "Flutter in-app weekly usage view; Swift links to website analytics instead of rendering this screen.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "top-ai-metrics": "Authenticated AI Metrics page; local fixture has no model data and no prompt is sent.", "top-rate-limits": "Authenticated Rate Limits page; deterministic local response fixture only. Controls are read-only in this candidate.", "top-traffic": "Authenticated Traffic overview in its deterministic unloaded visual-review state; production fetches authenticated domains, metrics, and recent records.", "top-overview": "Synthetic local overview data is shared by the Swift and Flutter review fixtures; no account data or live writes are used.", "sidebar-wheel": "The Flutter visual fixture expands every sidebar category to force overflow before wheel input; Swift uses the real collapsed sidebar and is marked not applicable if its content fits.", "content-wheel": "Native wheel events over the long Help page; pixel changes are checked in page content.", "gallery-scrolled": "Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
+  "state_notes": {"language-menu": "The Swift signed-out screen has no language popup; the Flutter popup is a user-requested signed-out control.", "subscription-analytics": "Flutter in-app billing analytics view; Swift links to website analytics instead of rendering this screen.", "subscription-weekly": "Flutter in-app weekly usage view; Swift links to website analytics instead of rendering this screen.", "shared-album": "Empty public album link entry; no token or private media supplied.", "file-preview": "Empty public file link entry; no private file ID supplied.", "help": "Actual native Help page with synthetic local review account; no service credentials or account data.", "service-status": "Public read-only service status view; content may change between captures.", "top-ai-metrics": "Authenticated AI Metrics page; local fixture has no model data and no prompt is sent.", "top-rate-limits": "Authenticated Rate Limits page; deterministic local response fixture only. Controls are read-only in this candidate.", "top-traffic": "Authenticated Traffic overview in its deterministic unloaded visual-review state; production fetches authenticated domains, metrics, and recent records.", "top-overview": "Synthetic local overview data is shared by the Swift and Flutter review fixtures; no account data or live writes are used.", "sidebar-wheel": "The Flutter visual fixture expands every sidebar category to force overflow before wheel input; Swift uses the real collapsed sidebar and is marked not applicable if its content fits.", "sidebar-help-wheel": "Native wheel input over the navigation sidebar while Help is open; Swift is marked not applicable if its collapsed navigation fits the viewport.", "content-wheel": "Native wheel events over the long Help page; pixel changes are checked in page content.", "gallery-scrolled": "Synthetic local photo fixture; scrolling to the older end requests page two automatically without a load-more control.", "vm-inventory": "Authenticated VM inventory opening view; deterministic local visual fixture only.", "vm-inventory-scrolled": "Authenticated VM inventory after scrolling to later rows; deterministic local visual fixture only.", "chat-vm-targets": "First five VM targets, with power controls disabled in the local review fixture.", "chat-vm-targets-scrolled": "The second page of the VM target list, positioned at target six by a deterministic local review fixture; no account or VM was contacted."},
   "images": [
     "swift/sign-in.png", "flutter-macos/sign-in.png",
     "flutter-macos/language-menu.png",
