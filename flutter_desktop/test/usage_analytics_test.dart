@@ -54,19 +54,25 @@ void main() {
     await t.pumpWidget(MaterialApp(
         home: UsageAnalytics(
             key: const ValueKey('analytics'),
-            session: _Session(),
+            session: _Session()..calls = 1,
             initialView: 'analytics')));
     await t.pumpAndSettle();
-    expect(find.text('By model'), findsOneWidget);
+    expect(
+        t.widget<ChoiceChip>(
+            find.byKey(const ValueKey('usage-view-analytics'))),
+        isA<ChoiceChip>().having((chip) => chip.selected, 'selected', true));
     expect(find.text('Usage summary'), findsNothing);
 
     await t.pumpWidget(MaterialApp(
         home: UsageAnalytics(
             key: const ValueKey('weekly'),
-            session: _Session(),
+            session: _Session()..calls = 1,
             initialView: 'weekly')));
     await t.pumpAndSettle();
-    expect(find.text('Usage by week'), findsOneWidget);
+    expect(
+        t.widget<ChoiceChip>(
+            find.byKey(const ValueKey('usage-view-weekly'))),
+        isA<ChoiceChip>().having((chip) => chip.selected, 'selected', true));
     expect(find.text('Usage summary'), findsNothing);
   });
 

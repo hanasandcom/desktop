@@ -328,6 +328,7 @@ class _UsageAnalyticsState extends State<UsageAnalytics> {
               Wrap(spacing: 8, children: [
                 for (final tab in ['overview', 'analytics', 'weekly'])
                   ChoiceChip(
+                      key: ValueKey('usage-view-$tab'),
                       label: Text(tr(
                           tab[0].toUpperCase() + tab.substring(1),
                           switch (tab) {
