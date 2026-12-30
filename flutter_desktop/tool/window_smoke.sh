@@ -1,12 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-openbox &
-manager=$!
-trap 'kill "$manager" 2>/dev/null || true' EXIT
-for attempt in {1..50}; do
-  if wmctrl -m >/dev/null 2>&1; then break; fi
-  sleep 0.1
-done
 wmctrl -m
 for width in 1280 860 1340; do
   build/linux/x64/release/bundle/hanasand_desktop &

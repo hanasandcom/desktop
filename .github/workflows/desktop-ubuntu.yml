@@ -48,8 +48,22 @@ jobs:
       - name: Test the X11 capture shortcut, overlay and window restoration
         timeout-minutes: 2
         run: |
-          export XDG_CONFIG_HOME="$(mktemp -d)" LIBGL_ALWAYS_SOFTWARE=1
-          xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- bash tool/window_smoke.sh
+          xvfb-run -a -s "-screen 0 1600x1000x24" bash -euo pipefail -c '
+            export XDG_CONFIG_HOME="$(mktemp -d)" LIBGL_ALWAYS_SOFTWARE=1
+            openbox --sm-disable >"$RUNNER_TEMP/openbox.log" 2>&1 &
+            manager=$!
+            trap '\''kill "$manager" 2>/dev/null || true'\'' EXIT
+            for attempt in {1..50}; do
+              if wmctrl -m >/dev/null 2>&1; then break; fi
+              if ! kill -0 "$manager" 2>/dev/null; then
+                cat "$RUNNER_TEMP/openbox.log"
+                exit 1
+              fi
+              sleep 0.1
+            done
+            wmctrl -m
+            dbus-run-session -- bash tool/window_smoke.sh
+          '
       - name: Run desktop tests with bundled PDFium
         run: |
           export PDFIUM_PATH="$PWD/build/linux/x64/release/bundle/lib/libpdfium.so"
