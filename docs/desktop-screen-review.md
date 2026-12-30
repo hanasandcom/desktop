@@ -4,7 +4,7 @@ Source baseline `079fba3` under `Sources/Hanasand`. This is a static checklist. 
 
 ## Review record
 
-The [first 57 routes](review-routes-a.md) and [remaining 56 routes](review-routes-b.md) cover the registry in source. The screenshot suite has a separate set of 124 route and context combinations at 1080 and 1512 points. A rendered fixture alone does not count as review approval or an authenticated interaction.
+The [first 57 routes](review-routes-a.md) and [remaining 56 routes](review-routes-b.md) list 113 source paths, including aliases. The current native screenshot matrix has 63 named states at 1080×752 and 1512×948 (126 PDF pages); it is still a partial subset of the route and interaction-state inventory. A rendered fixture alone does not count as review approval or an authenticated interaction.
 
 The following decisions are from the Hanasand App reviewer. Pass names refer to the local sample-data capture sets under `/tmp/desktop-review`. Original captures are kept separate from revisions. No screenshots containing customer data belong in the repository.
 
