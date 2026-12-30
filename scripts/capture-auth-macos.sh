@@ -1153,7 +1153,7 @@ for item in \
   'top-chat|Chat' 'top-mail|Welcome to Hanasand' 'top-shared-album|Album' \
   'top-file-preview|File preview' 'top-gallery|Images' 'gallery-scrolled|Images' \
   'gallery-recent|Recent' 'gallery-images|Images' 'gallery-favorites|No favorites yet' 'gallery-videos|No videos yet' 'gallery-trash|Trash is empty' 'gallery-no-matches|No matching photos' 'gallery-loading|Loading files' \
-  'top-infra|Infrastructure' 'sidebar-search-empty|No matching tools' 'sidebar-search-mail|Mail' 'top-workspace|Workspace' \
+  'top-infra|Inspur' 'sidebar-search-empty|No matching tools' 'sidebar-search-mail|Mail' 'top-workspace|Workspace' \
   'top-updates|Updates' 'top-control|Control' 'top-explore|Explore' \
   'top-team|Team' 'top-org-settings|Organization Settings' \
   'top-repositories|Repositories' 'top-projects|IDE' \

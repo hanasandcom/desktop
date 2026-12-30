@@ -88,6 +88,10 @@ struct Hanasand: App {
             fixture.appearancePreference = .obsidian
             fixture.settings.authToken = "visual-review-only"
             fixture.settings.userID = "visual-review"
+            if argument == "--hanasand-review-route=top-infra" {
+                fixture.prepareVisualHostOverviewFixture()
+                fixture.prepareVisualVMInventoryFixture()
+            }
             if section == .mail {
                 // Mirror DesktopSession._visualReviewResponse. The normal Mail
                 // task intentionally never contacts the server in review mode.

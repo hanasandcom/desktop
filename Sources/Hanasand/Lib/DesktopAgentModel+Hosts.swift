@@ -11,6 +11,30 @@ import UniformTypeIdentifiers
 import WebKit
 
 extension DesktopAgentModel {
+    func prepareVisualHostOverviewFixture() {
+        guard isVisualFixture else { return }
+        let response = """
+        {
+          "hosts": [
+            {"id":"inspur","name":"Inspur","address":"inspur.example.invalid","username":"visual-review","status":"online","hostname":"review-host-01","operatingSystem":"Ubuntu 24.04 LTS"},
+            {"id":"ovh","name":"OVH","address":"ovh.example.invalid","username":"visual-review","status":"offline","hostname":"review-host-02","operatingSystem":"Ubuntu 24.04 LTS"}
+          ],
+          "users": [
+            {"id":"visual-review-user","name":"Visual Review","username":"review","keyCount":2}
+          ]
+        }
+        """
+        guard let data = response.data(using: .utf8),
+              let overview = try? JSONDecoder().decode(HostOverviewEnvelope.self, from: data) else {
+            hostOverview = nil
+            hostOverviewStatus = "Visual host fixture could not be loaded."
+            return
+        }
+        hostOverview = overview
+        hostOverviewIdentity = infrastructureIdentity
+        hostOverviewStatus = "Loaded 2 hosts and 1 SSH access user."
+    }
+
     func prepareVisualVMInventoryFixture() {
         guard isVisualFixture else { return }
         settings.authToken = "visual-review-only"
@@ -111,6 +135,7 @@ extension DesktopAgentModel {
     }
 
     func loadHostOverview() async {
+        guard !isVisualFixture else { return }
         let cacheIdentity = infrastructureIdentity
         let cacheKey = "hostOverview.v1"
         if hostOverviewIdentity != cacheIdentity {
