@@ -402,9 +402,9 @@ class _ChatHistoryState extends State<ChatHistory> {
           return false;
         },
         child: ListView.separated(
-            // Keep the history lookahead small; composing and painting hidden
-            // rows is work the user cannot see while scrolling.
-            scrollCacheExtent: ScrollCacheExtent.pixels(96),
+            // Keep the standard desktop lookahead so rapid scrolling does
+            // not expose rows before their first build and layout.
+            scrollCacheExtent: ScrollCacheExtent.pixels(250),
             separatorBuilder: (_, __) => const SizedBox(height: 4),
             itemCount: items.length,
             itemBuilder: (context, index) {
