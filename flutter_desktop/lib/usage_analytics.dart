@@ -105,8 +105,8 @@ class _UsageAnalyticsState extends State<UsageAnalytics> {
             title: Text(widget.subscription
                 ? context.tr('Current account subscription and access',
                     'Abonnement og tilgang', 'Suscripción y acceso')
-                : context.tr(
-                    'Usage analytics', 'Bruksanalyse', 'Análisis de uso')),
+                : context.tr('Usage & billing', 'Bruk og fakturering',
+                    'Uso y facturación')),
             actions: [
               IconButton(
                   onPressed: refresh,
