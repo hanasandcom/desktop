@@ -1157,7 +1157,7 @@ for item in \
   'top-support|Support' 'top-notes|Notes' 'top-documents|Documents' \
   'top-cases|Monitoring cases' 'top-logs|Logs' 'top-articles|Articles' \
   'top-help|Frequently asked questions' 'top-activity|Activity' \
-  'top-api-reference|API reference' 'top-status|Status' 'top-ai-metrics|AI Metrics' 'top-rate-limits|Rate Limits' \
+  'top-api-reference|API reference' 'top-status|Status' 'top-ai-metrics|Disconnected' 'top-rate-limits|Load settings' \
   'top-settings|Settings' 'top-subscription|No subscription was reported' 'subscription-active|Scheduled to end' \
   'shared-album|Shared album' 'file-preview|File preview' 'help|Frequently asked questions' \
   'service-status|Service status' 'vm-inventory|aaSylh' \
