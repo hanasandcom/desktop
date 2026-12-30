@@ -94,7 +94,20 @@ class _VmInventoryState extends State<VmInventory> {
     if (mounted && changed == true) _refresh();
   }
 
+  InventoryLimits limits = const InventoryLimits();
   MachineFilter filter = MachineFilter.all;
+  Future<void> editLimits() async {
+    final request = widget.targetRequest;
+    final next = await showDialog<InventoryLimits>(
+        context: context, builder: (_) => _FilterDialog(limits));
+    if (!mounted || next == null || request != widget.targetRequest) return;
+    if (vmScroll.hasClients) vmScroll.jumpTo(0);
+    setState(() {
+      limits = next;
+      selected.clear();
+    });
+  }
+
   bool sending = false;
 
   final selected = <String>{};
@@ -226,6 +239,7 @@ class _VmInventoryState extends State<VmInventory> {
         widget.targetRequest > 0) {
       search.text = widget.targetID ?? '';
       filter = MachineFilter.all;
+      limits = const InventoryLimits();
       selected.clear();
       data = fetch();
     }
@@ -292,8 +306,9 @@ class _VmInventoryState extends State<VmInventory> {
         builder: (context, snapshot) {
           final busy = snapshot.connectionState != ConnectionState.done;
           final machines = snapshot.data ?? const <Machine>[];
-          final rows =
-              machines.where((m) => m.matches(search.text, filter)).toList();
+          final rows = machines
+              .where((m) => limits.accepts(m) && m.matches(search.text, filter))
+              .toList();
           final selectable = rows
               .where((m) => m.actions.any((a) => a != 'Rename' && available(a)))
               .toList();
@@ -373,6 +388,14 @@ class _VmInventoryState extends State<VmInventory> {
                   child: Wrap(
                     spacing: 6,
                     children: [
+                      IconButton(
+                          tooltip: context.tr('Filter inventory',
+                              'Filtrer maskiner', 'Filtrar inventario'),
+                          onPressed: sending ? null : editLimits,
+                          icon: Badge(
+                              isLabelVisible: limits.active,
+                              child: const DesktopIcon(Icons.filter_list,
+                                  size: 16))),
                       for (final entry in MachineFilter.values)
                         ChoiceChip(
                           label: Text(switch (entry) {
@@ -655,38 +678,34 @@ class _MachineRow extends StatelessWidget {
               ),
             ],
           ),
-          title: Row(
-            children: [
-              Flexible(
-                child: Text(
-                  m.name,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: palette.text,
-                    fontWeight: FontWeight.w600,
+          title: LayoutBuilder(builder: (context, box) {
+            final summary = Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    m.name,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: palette.text,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              if (m.cpu.isNotEmpty) ...[
-                const SizedBox(width: 7),
-                _ResourceBadge('${m.cpu} CPU'),
+                if (m.cpu.isNotEmpty) ...[
+                  const SizedBox(width: 7),
+                  _ResourceBadge('${m.cpu} CPU', Icons.memory),
+                ],
+                if (m.memory.isNotEmpty) ...[
+                  const SizedBox(width: 7),
+                  _ResourceBadge(m.memory, Icons.sd_storage,
+                      highlight: (memoryGiB(m.memory) ?? 0) >= 8),
+                ],
               ],
-              if (m.memory.isNotEmpty) ...[
-                const SizedBox(width: 7),
-                _ResourceBadge(m.memory),
-              ],
-            ],
-          ),
-          subtitle: Row(
-            children: [
-              Expanded(
-                child: _MachineMeta(
-                  machine: m,
-                  sample: sample,
-                  color: palette.textMuted,
-                ),
-              ),
+            );
+            final meta = _MachineMeta(
+                machine: m, sample: sample, color: palette.textMuted);
+            final controls = Row(mainAxisSize: MainAxisSize.min, children: [
               if (openConsole != null)
                 circleAction(
                   tooltip: context.tr(
@@ -699,6 +718,8 @@ class _MachineRow extends StatelessWidget {
                   onPressed:
                       m.state == MachineFilter.running ? openConsole : null,
                 ),
+              if (openConsole != null && powerAction != null)
+                const SizedBox(width: 6),
               if (powerAction != null)
                 circleAction(
                   tooltip: context.tr(
@@ -714,6 +735,9 @@ class _MachineRow extends StatelessWidget {
                       : palette.textMuted,
                   onPressed: act == null ? null : () => act!(powerAction),
                 ),
+              if (moreActions.isNotEmpty &&
+                  (openConsole != null || powerAction != null))
+                const SizedBox(width: 6),
               if (moreActions.isNotEmpty)
                 PopupMenuButton<String>(
                   enabled: act != null,
@@ -746,8 +770,29 @@ class _MachineRow extends StatelessWidget {
                       ),
                   ],
                 ),
-            ],
-          ),
+            ]);
+            final details = Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [summary, const SizedBox(height: 6), meta]);
+            return ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 58),
+                child: box.maxWidth >= 360
+                    ? Row(children: [
+                        Expanded(child: details),
+                        const SizedBox(width: 8),
+                        controls
+                      ])
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                            details,
+                            Align(
+                                alignment: Alignment.centerRight,
+                                child: controls)
+                          ]));
+          }),
           children: [
             if (read != null &&
                 RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$').hasMatch(m.id))
@@ -801,27 +846,34 @@ String _machineActionLabel(BuildContext context, String action) =>
     };
 
 class _ResourceBadge extends StatelessWidget {
-  const _ResourceBadge(this.label);
+  const _ResourceBadge(this.label, this.icon, {this.highlight = false});
+  final IconData icon;
+  final bool highlight;
   final String label;
 
   @override
   Widget build(BuildContext context) {
     final palette = DesktopTheme.of(context);
+    final tint = highlight ? palette.warning : palette.success;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: palette.success.withValues(alpha: .10),
-        border: Border.all(color: palette.success.withValues(alpha: .46)),
+        color: tint.withValues(alpha: .10),
+        border: Border.all(color: tint.withValues(alpha: .46)),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: palette.success,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        DesktopIcon(icon, size: 11, color: tint),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: tint,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+        )
+      ]),
     );
   }
 }
@@ -866,5 +918,120 @@ class _MachineMeta extends StatelessWidget {
         ],
       ],
     );
+  }
+}
+
+class _FilterDialog extends StatefulWidget {
+  const _FilterDialog(this.initial);
+  final InventoryLimits initial;
+  @override
+  State<_FilterDialog> createState() => _FilterDialogState();
+}
+
+class _FilterDialogState extends State<_FilterDialog> {
+  late String cpu = widget.initial.cpu,
+      memory = widget.initial.memory,
+      editor = widget.initial.editor;
+  late MachineLifecycle lifecycle = widget.initial.lifecycle;
+  final form = GlobalKey<FormState>();
+  @override
+  Widget build(BuildContext context) {
+    final tr = context.tr;
+    Widget field(String title, String initial, ValueChanged<String> save,
+            {bool numeric = true}) =>
+        Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: TextFormField(
+                initialValue: initial,
+                decoration: InputDecoration(
+                    labelText: title,
+                    hintText: numeric
+                        ? tr('Any', 'Alle', 'Cualquiera')
+                        : tr(
+                            'with, without, or exact ID',
+                            'with, without eller eksakt ID',
+                            'with, without o ID exacto')),
+                validator: (value) {
+                  if (!numeric || value == null || value.trim().isEmpty)
+                    return null;
+                  final n = double.tryParse(value.trim());
+                  return n != null && n.isFinite && n >= 0
+                      ? null
+                      : tr(
+                          'Enter a non-negative number',
+                          'Angi et positivt tall eller null',
+                          'Introduce un número no negativo');
+                },
+                onSaved: (value) => save(value?.trim() ?? '')));
+    return AlertDialog(
+        scrollable: true,
+        title: Text(
+            tr('Filter inventory', 'Filtrer maskiner', 'Filtrar inventario')),
+        content: SizedBox(
+            width: 380,
+            child: Form(
+                key: form,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  DropdownButton<MachineLifecycle>(
+                      value: lifecycle,
+                      isExpanded: true,
+                      items: [
+                        for (final type in MachineLifecycle.values)
+                          DropdownMenuItem(
+                              value: type,
+                              child: Text(switch (type) {
+                                MachineLifecycle.all => tr(
+                                    'All lifecycle states',
+                                    'Alle tilstander',
+                                    'Todos los estados'),
+                                MachineLifecycle.active =>
+                                  tr('Active', 'Aktive', 'Activas'),
+                                MachineLifecycle.scheduled => tr(
+                                    'Scheduled deletion',
+                                    'Planlagt sletting',
+                                    'Eliminación programada'),
+                              }))
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setState(() => lifecycle = v);
+                      }),
+                  field(
+                      tr('Minimum CPU cores', 'Minste antall CPU-kjerner',
+                          'Núcleos mínimos de CPU'),
+                      cpu,
+                      (v) => cpu = v),
+                  field(
+                      tr('Minimum memory (GiB)', 'Minste minne (GiB)',
+                          'Memoria mínima (GiB)'),
+                      memory,
+                      (v) => memory = v),
+                  field(
+                      tr('Editor access', 'Redigeringstilgang',
+                          'Acceso de editor'),
+                      editor,
+                      (v) => editor = v,
+                      numeric: false)
+                ]))),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, const InventoryLimits()),
+              child: Text(tr('Reset', 'Tilbakestill', 'Restablecer'))),
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(MaterialLocalizations.of(context).cancelButtonLabel)),
+          FilledButton(
+              onPressed: () {
+                if (!form.currentState!.validate()) return;
+                form.currentState!.save();
+                Navigator.pop(
+                    context,
+                    InventoryLimits(
+                        cpu: cpu,
+                        memory: memory,
+                        editor: editor,
+                        lifecycle: lifecycle));
+              },
+              child: Text(tr('Apply', 'Bruk', 'Aplicar')))
+        ]);
   }
 }

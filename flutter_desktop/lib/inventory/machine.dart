@@ -164,3 +164,53 @@ class Machine {
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 }
+
+// Matches nativeVMMemoryGiB in 443-NativeVMWorkspace.swift.
+final _memoryLimit =
+    RegExp(r'^([\d.]+)\s*(B|[KMGT]I?B)?$', caseSensitive: false);
+double? memoryGiB(String raw) {
+  final match = _memoryLimit.firstMatch(raw.trim());
+  if (match == null) return null;
+  final n = double.tryParse(match[1]!);
+  if (n == null || !n.isFinite) return null;
+  return switch (match[2]?.toUpperCase()) {
+    'B' => n / 1073741824,
+    'KB' || 'KIB' => n / 1048576,
+    'MB' || 'MIB' => n / 1024,
+    'TB' || 'TIB' => n * 1024,
+    _ => n,
+  };
+}
+
+enum MachineLifecycle { all, active, scheduled }
+
+class InventoryLimits {
+  const InventoryLimits(
+      {this.cpu = '',
+      this.memory = '',
+      this.editor = '',
+      this.lifecycle = MachineLifecycle.all});
+  final String cpu, memory, editor;
+  final MachineLifecycle lifecycle;
+  bool get active =>
+      cpu.isNotEmpty ||
+      memory.isNotEmpty ||
+      editor.isNotEmpty ||
+      lifecycle != MachineLifecycle.all;
+  bool accepts(Machine vm) {
+    if (!active) return true;
+    final scheduled = vm.status == 'Scheduled for deletion';
+    if (lifecycle != MachineLifecycle.all &&
+        scheduled != (lifecycle == MachineLifecycle.scheduled)) return false;
+    final cores = double.tryParse(cpu) ?? 0;
+    if (cores > 0 && (double.tryParse(vm.cpu) ?? 0) < cores) return false;
+    final gib = double.tryParse(memory) ?? 0;
+    if (gib > 0 && (memoryGiB(vm.memory) ?? 0) < gib) return false;
+    return switch (editor) {
+      '' => true,
+      'with' => vm.accessUsers.isNotEmpty,
+      'without' => vm.accessUsers.isEmpty,
+      _ => vm.accessUsers.contains(editor),
+    };
+  }
+}

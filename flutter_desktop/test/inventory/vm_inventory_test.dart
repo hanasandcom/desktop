@@ -17,6 +17,66 @@ void main() {
     {'name': 'beta', 'status': 'Stopped'},
     {'name': 'deleted', 'deleted_at': '2026-01-02'},
   ];
+  test('resource and editor filters match Swift units and exact editor IDs',
+      () {
+    expect(memoryGiB('8192 MiB'), 8);
+    expect(memoryGiB('1073741824B'), 1);
+    expect(memoryGiB('1.5TiB'), 1536);
+    expect(memoryGiB('42%'), isNull);
+    expect(memoryGiB('12KI'), isNull);
+    final vm = Machine.parse([
+      {
+        'name': 'node',
+        'access_users': ['sam'],
+        'limits_memory': '2GiB',
+        'limits_cpu': '4',
+        'delete_after': '2026-12-30'
+      }
+    ]).single;
+    expect(const InventoryLimits(editor: 'sa').accepts(vm), isFalse);
+    expect(
+        const InventoryLimits(
+                editor: 'sam',
+                memory: '2',
+                cpu: '4',
+                lifecycle: MachineLifecycle.scheduled)
+            .accepts(vm),
+        isTrue);
+    expect(
+        const InventoryLimits(lifecycle: MachineLifecycle.active).accepts(vm),
+        isFalse);
+    expect(const InventoryLimits(editor: 'without').accepts(vm), isFalse);
+    expect(const InventoryLimits(cpu: '5').accepts(vm), isFalse);
+  });
+  testWidgets(
+      'minimum memory applies and resets without another network request',
+      (t) async {
+    var calls = 0;
+    await t.pumpWidget(
+        MaterialApp(home: Scaffold(body: VmInventory(load: () async {
+      calls++;
+      return data;
+    }))));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Filter inventory'));
+    await t.pumpAndSettle();
+    final memory = find.byType(TextFormField).at(1);
+    await t.enterText(memory, '-8');
+    await t.tap(find.text('Apply'));
+    await t.pumpAndSettle();
+    expect(find.text('Enter a non-negative number'), findsOneWidget);
+    await t.enterText(memory, '8');
+    await t.tap(find.text('Apply'));
+    await t.pumpAndSettle();
+    expect(find.text('bakery'), findsOneWidget);
+    expect(find.text('beta'), findsNothing);
+    await t.tap(find.byTooltip('Filter inventory'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Reset'));
+    await t.pumpAndSettle();
+    expect(find.text('beta'), findsOneWidget);
+    expect(calls, 1);
+  });
   test('Filters and malformed data', () {
     final rows = Machine.parse(data);
     expect(rows.length, 2);
@@ -99,10 +159,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Node 00'), findsOneWidget);
     expect(find.text('Node 04'), findsOneWidget);
+    expect(
+        tester.getCenter(find.text('Node 04')).dy -
+            tester.getCenter(find.text('Node 00')).dy,
+        closeTo(360, 1));
     expect(find.text('Node 05'), findsNothing);
     expect(find.text('1 CPU'), findsNWidgets(5));
     expect(find.text('1GB'), findsNWidgets(5));
     expect(find.byTooltip('Start Node 00'), findsOneWidget);
+    expect(tester.getCenter(find.byTooltip('Start Node 00')).dy,
+        closeTo(tester.getCenter(find.byTooltip('Stopped').first).dy, 2));
     expect(
       tester.getCenter(find.byTooltip('Start Node 00')).dx,
       greaterThan(tester.getCenter(find.text('1GB').first).dx),
