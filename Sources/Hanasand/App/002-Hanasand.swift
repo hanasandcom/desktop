@@ -139,6 +139,7 @@ struct Hanasand: App {
             return fixture
         }
         let reviewRoutes: [String: (path: String, title: String)] = [
+            "top-overview": ("/dashboard", "Overview"),
             "help": ("/faq", "Help"),
             "shared-album": ("/shared/album", "Shared album"),
             "file-preview": ("/cdn/files", "File preview"),

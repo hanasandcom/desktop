@@ -10,6 +10,8 @@ extension Copy on BuildContext {
 }
 
 enum Destination {
+  overview(Icons.dashboard_outlined, 'Overview', 'Oversikt', 'Resumen',
+      aliases: ['dashboard', 'dashboard/overview'], requiresSession: true),
   chat(Icons.chat_bubble_outline, 'Chat', 'Samtaler', 'Chat',
       aliases: ['ai', 'ki'], requiresSession: true),
   mail(Icons.mail_outline, 'Mail', 'E-post', 'Correo',
@@ -121,6 +123,7 @@ enum Destination {
         Destination.traffic ||
         Destination.subscription ||
         Destination.logs ||
+        Destination.overview ||
         Destination.cases ||
         Destination.support ||
         Destination.sharedAlbum ||
@@ -145,6 +148,8 @@ enum Destination {
   /// Every actual desktop destination has a route, so captures cannot silently
   /// omit a screen when a destination is added to the app.
   static const visualReviewRoutes = <String, Destination>{
+    'top-overview': overview,
+    'dashboard-overview': overview,
     'top-chat': chat,
     'history-wheel': chat,
     'top-mail': mail,

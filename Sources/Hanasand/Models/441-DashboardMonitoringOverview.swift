@@ -47,6 +47,38 @@ struct DashboardMonitoringOverview: Decodable, Equatable {
     let sourceCoverage: [SourceCoverage]
     let readiness: Readiness
 
+    static func visualReviewFixture(tenantId: String) -> DashboardMonitoringOverview {
+        let now = Date()
+        let formatter = ISO8601DateFormatter()
+        return DashboardMonitoringOverview(
+            schemaVersion: "dwm.product.v1",
+            generatedAt: formatter.string(from: now),
+            tenantId: tenantId,
+            watchlist: [
+                WatchTerm(value: "example.invalid", kind: "domain"),
+                WatchTerm(value: "Visual Review Vendor", kind: "company")
+            ],
+            alerts: [
+                Alert(
+                    reviewState: "open",
+                    firstSeenAt: formatter.string(from: now.addingTimeInterval(-5 * 60 * 60)),
+                    evidence: [Evidence(
+                        sourceName: "Synthetic public source",
+                        observedAt: formatter.string(from: now.addingTimeInterval(-4 * 60 * 60)),
+                        firstSeenAt: nil,
+                        provenance: nil
+                    )]
+                ),
+                Alert(reviewState: "resolved", firstSeenAt: "2026-12-16T12:00:00Z", evidence: [])
+            ],
+            sourceCoverage: [
+                SourceCoverage(family: "public-index", label: "Public index", sourceCount: 2, activeCount: 2, health: "healthy", detail: "Synthetic local review data"),
+                SourceCoverage(family: "archive", label: "Archive", sourceCount: 1, activeCount: 0, health: "degraded", detail: "Synthetic local review data")
+            ],
+            readiness: Readiness(decision: "production_ready_with_live_sources", blockers: [])
+        )
+    }
+
     var openAlertCount: Int {
         alerts.filter { !["closed", "resolved", "false_positive", "suppressed"].contains($0.reviewState.lowercased()) }.count
     }

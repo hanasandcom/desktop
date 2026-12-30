@@ -765,6 +765,60 @@ class DesktopSession {
         ]
       };
     }
+    if (path == 'findings/product') {
+      final now = DateTime.now().toUtc();
+      return {
+        'schemaVersion': 'dwm.product.v1',
+        'generatedAt': now.toIso8601String(),
+        'tenantId': query['organizationId'] ?? userId,
+        'watchlist': const [
+          {'value': 'example.invalid', 'kind': 'domain'},
+          {'value': 'Visual Review Vendor', 'kind': 'company'},
+        ],
+        'alerts': [
+          {
+            'reviewState': 'open',
+            'firstSeenAt': now.subtract(const Duration(hours: 5)).toIso8601String(),
+            'evidence': [
+              {
+                'sourceName': 'Synthetic public source',
+                'observedAt': now.subtract(const Duration(hours: 4)).toIso8601String(),
+              }
+            ]
+          },
+          {
+            'reviewState': 'resolved',
+            'firstSeenAt': now.subtract(const Duration(days: 14)).toIso8601String(),
+            'evidence': const []
+          }
+        ],
+        'sourceCoverage': const [
+          {
+            'family': 'public-index',
+            'label': 'Public index',
+            'sourceCount': 2,
+            'activeCount': 2,
+            'health': 'healthy',
+            'detail': 'Synthetic local review data'
+          },
+          {
+            'family': 'archive',
+            'label': 'Archive',
+            'sourceCount': 1,
+            'activeCount': 0,
+            'health': 'degraded',
+            'detail': 'Synthetic local review data'
+          }
+        ],
+        'readiness': const {
+          'decision': 'production_ready_with_live_sources',
+          'blockers': []
+        }
+      };
+    }
+    if (path == 'cases' && query['summary'] == 'true') {
+      return const {'total': 3};
+    }
     if (path == 'docker') {
       return const {
         'data': {'containers': []}

@@ -9,6 +9,7 @@ import 'public/support_pane.dart';
 import 'public/guest_support_pane.dart';
 import 'desktop_sidebar.dart';
 import 'usage_analytics.dart';
+import 'dashboard_overview.dart';
 import 'ai_metrics.dart';
 import 'rate_limits.dart';
 import 'traffic.dart';
@@ -1266,6 +1267,12 @@ class _DesktopShellState extends State<DesktopShell> {
                                               key: ValueKey(scope),
                                               session: s!,
                                               subscription: true),
+                                        Destination.overview =>
+                                          DashboardOverviewPane(
+                                              key: ValueKey(scope),
+                                              session: s!,
+                                              openCases: () =>
+                                                  select(Destination.cases)),
                                         Destination.aiMetrics => AiMetricsPane(
                                             key: ValueKey(scope), session: s!),
                                         Destination.rateLimits => RateLimitsPane(
