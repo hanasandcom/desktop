@@ -160,7 +160,7 @@ void main() {
     await t.pumpWidget(view());
     await t.pumpAndSettle();
     expect(session.requests.length, 1);
-    final controller = t.widget<ListView>(find.byType(ListView)).controller!;
+    final controller = t.widget<Scrollbar>(find.byType(Scrollbar).first).controller!;
     controller.jumpTo(controller.position.maxScrollExtent);
     await t.pumpAndSettle();
     expect(session.requests.last['cursor'], 'next');
