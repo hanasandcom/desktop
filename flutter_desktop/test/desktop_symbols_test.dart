@@ -31,7 +31,12 @@ void main() {
         expect(DesktopIcon.requests, contains('$key:$symbol'));
       }
     }
-    expect(DesktopIcon.requests.length, lessThanOrEqualTo(280));
+    expect(DesktopIcon.requests.length, lessThanOrEqualTo(300));
+    expect(DesktopIcon.symbols[Icons.speed], 'gauge.with.needle');
+    expect(DesktopIcon.symbols[Icons.pause_circle_outline], 'pause.circle');
+    expect(DesktopIcon.symbols[Icons.shield_outlined], 'checkmark.shield');
+    expect(DesktopIcon.symbols[Icons.route],
+        'point.3.connected.trianglepath.dotted');
     expect(DesktopIcon.symbols[Icons.arrow_upward_rounded], 'arrow.up');
     expect(DesktopIcon.symbols[Icons.arrow_downward], 'arrow.down');
     expect(DesktopIcon.symbols[Icons.arrow_upward], 'paperplane.fill');
