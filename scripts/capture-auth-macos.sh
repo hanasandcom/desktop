@@ -1146,6 +1146,9 @@ if [[ "${HANASAND_FLUTTER_AUTH_SMOKE_ONLY:-0}" == "1" ]]; then
 fi
 capture_three_states "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift"
 capture_three_states "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos"
+# Vision occasionally recognizes the capital I in the VM prompt as digit 1.
+# Use the stable response text for this route check; the native wheel probe
+# below independently verifies that the VM target list actually scrolls.
 for item in \
   'top-chat|Chat' 'top-mail|Welcome to Hanasand' 'top-shared-album|Album' \
   'top-file-preview|File preview' 'top-gallery|Images' 'gallery-scrolled|Images' \
@@ -1161,7 +1164,7 @@ for item in \
   'top-settings|Settings' 'top-subscription|No subscription was reported' 'subscription-active|Scheduled to end' \
   'shared-album|Shared album' 'file-preview|File preview' 'help|Frequently asked questions' \
   'service-status|Service status' 'vm-inventory|aaSylh' \
-  'chat-vm-targets|which vms do I have access to?'; do
+  'chat-vm-targets|I found 18 VMs.'; do
   state="${item%%|*}"
   expected="${item#*|}"
   capture_public_route "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" "${state}" "${expected}" \
