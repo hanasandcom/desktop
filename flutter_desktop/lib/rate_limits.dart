@@ -17,7 +17,8 @@ class RateLimitsPane extends StatefulWidget {
   const RateLimitsPane({super.key, required this.session});
   final DesktopSession session;
 
-  static RateLimitOverview parse(Object? value) => _parse(value);
+  static RateLimitOverview parse(Object? value) =>
+      _RateLimitsPaneState._parse(value);
 
   @override
   State<RateLimitsPane> createState() => _RateLimitsPaneState();
