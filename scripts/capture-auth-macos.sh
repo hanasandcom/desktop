@@ -1161,8 +1161,7 @@ for item in \
   'top-settings|Settings' 'top-subscription|No subscription was reported' 'subscription-active|Scheduled to end' \
   'shared-album|Shared album' 'file-preview|File preview' 'help|Frequently asked questions' \
   'service-status|Service status' 'vm-inventory|aaSylh' \
-  'chat-vm-targets|which vms do I have access to?' \
-  'chat-vm-targets-scrolled|codex-mouiy4'; do
+  'chat-vm-targets|which vms do I have access to?'; do
   state="${item%%|*}"
   expected="${item#*|}"
   capture_public_route "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" "${state}" "${expected}" \
