@@ -90,17 +90,21 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('80% left'), findsOneWidget);
     expect(find.textContaining('Reading unavailable'), findsOneWidget);
+    await t.tap(find.text('Analytics'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Fixture conversation'));
     await t.pumpAndSettle();
     expect(find.text('Test model'), findsNWidgets(3));
-    await t.tap(find.byKey(const ValueKey('week-7-0')));
-    await t.pumpAndSettle();
-    expect(find.text('6'), findsOneWidget);
     await t.tap(find.text('24h'));
     await t.pumpAndSettle();
     expect(find.text('Usage by week'), findsNothing);
     await t.tap(find.text('30 days'));
     await t.pumpAndSettle();
+    await t.tap(find.text('Weekly'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('week-30-0')));
+    await t.pumpAndSettle();
+    expect(find.text('6'), findsOneWidget);
     expect(find.byKey(const ValueKey('week-30-2')), findsOneWidget);
     expect(find.byKey(const ValueKey('week-30-1')), findsNothing);
   });
@@ -134,6 +138,8 @@ void main() {
     await t.ensureVisible(find.text('Usage analytics'));
     await t.tap(find.text('Usage analytics'));
     await t.pumpAndSettle();
+    await t.tap(find.text('Analytics'));
+    await t.pumpAndSettle();
     expect(find.text('By platform'), findsOneWidget);
   });
   testWidgets(
@@ -146,6 +152,8 @@ void main() {
     await tester.tap(find.textContaining('Retry'));
     await tester.pumpAndSettle();
     expect(find.text('28'), findsWidgets);
+    await tester.tap(find.text('Analytics'));
+    await tester.pumpAndSettle();
     expect(find.text('Test model'), findsWidgets);
     for (final (label, value) in [
       ('By platform', 'Desktop'),

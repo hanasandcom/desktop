@@ -33,6 +33,7 @@ class _UsageAnalyticsState extends State<UsageAnalytics> {
   late Future<_Rows> request = load();
   int period = 7;
   bool platform = false;
+  String view = 'overview';
   String? metric;
   bool opening = false;
   Future<void> manageBilling() async {
@@ -312,6 +313,42 @@ class _UsageAnalyticsState extends State<UsageAnalytics> {
             constraints: const BoxConstraints(maxWidth: 840),
             child: ListView(padding: const EdgeInsets.all(16), children: [
               Wrap(spacing: 8, children: [
+                for (final tab in ['overview', 'analytics', 'weekly'])
+                  ChoiceChip(
+                      label: Text(tr(
+                          tab[0].toUpperCase() + tab.substring(1),
+                          switch (tab) {
+                            'overview' => 'Oversikt',
+                            'analytics' => 'Analyse',
+                            _ => 'Ukentlig'
+                          },
+                          switch (tab) {
+                            'overview' => 'Resumen',
+                            'analytics' => 'Analítica',
+                            _ => 'Semanal'
+                          })),
+                      selected: view == tab,
+                      onSelected: (_) => setState(() {
+                        view = tab;
+                        if (tab == 'weekly' && period == 24) period = 30;
+                      }))
+              ]),
+              if (view == 'overview') ...[
+                panel(tr('Usage summary', 'Brukssammendrag', 'Resumen de uso'), [
+                  for (final label in [tokens, tools, messages])
+                    line(label,
+                        '${(series[label] ?? const <int>[]).fold<int>(0, (sum, value) => sum + value)}')
+                ]),
+                if (data['quotas']!.isNotEmpty)
+                  panel(tr('Current quotas', 'Gjeldende kvoter', 'Cuotas actuales'),
+                      [for (final q in data['quotas']!) _Quota(q, now)]),
+                if (data['memberUsage']!.isNotEmpty)
+                  panel(tr('Member tokens', 'Tokener per medlem', 'Tokens por miembro'), [
+                    for (final m in data['memberUsage']!)
+                      line('${m["name"]}', '${m["tokens"]}')
+                  ]),
+              ] else if (view == 'analytics') ...[
+              Wrap(spacing: 8, children: [
                 for (final n in [24, 7, 30])
                   ChoiceChip(
                       label: Text(n == 24
@@ -369,7 +406,7 @@ class _UsageAnalyticsState extends State<UsageAnalytics> {
                                 line(breakdown.key, '${breakdown.value}')
                             ])
                     ]),
-              if (weeks.isNotEmpty)
+              ] else if (weeks.isNotEmpty)
                 panel(tr('Usage by week', 'Bruk per uke', 'Uso por semana'), [
                   for (final i in weeks.keys.toList()..sort())
                     ExpansionTile(
@@ -383,19 +420,11 @@ class _UsageAnalyticsState extends State<UsageAnalytics> {
                               '${weeks[i]!.runs}'),
                           line(tools, '${weeks[i]!.tools}')
                         ])
-                ]),
-              if (data['quotas']!.isNotEmpty)
-                panel(
-                    tr('Current quotas', 'Gjeldende kvoter', 'Cuotas actuales'),
-                    [for (final q in data['quotas']!) _Quota(q, now)]),
-              if (data['memberUsage']!.isNotEmpty)
-                panel(
-                    tr('Member tokens', 'Tokener per medlem',
-                        'Tokens por miembro'),
-                    [
-                      for (final m in data['memberUsage']!)
-                        line('${m["name"]}', '${m["tokens"]}')
-                    ]),
+                ])
+              else
+                Text(tr('No recorded activity for these weeks.',
+                    'Ingen aktivitet registrert for disse ukene.',
+                    'No hay actividad registrada en estas semanas.')),
             ])));
   }
 }
