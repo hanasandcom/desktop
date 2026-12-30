@@ -245,7 +245,10 @@ void main() {
     final routes = Destination.visualReviewRoutes.entries
         .where((entry) => entry.key.startsWith('top-'))
         .toList();
-    expect(routes.length, Destination.values.length);
+    expect(
+      routes.map((entry) => entry.value).toSet().length,
+      Destination.values.length,
+    );
 
     for (final entry in routes) {
       await tester.pumpWidget(DesktopApp(preferences,
