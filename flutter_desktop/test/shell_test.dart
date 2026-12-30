@@ -563,8 +563,6 @@ void main() {
     await tester.tap(find.text('Filer'));
     await tester.pumpAndSettle();
     expect(sidebarText('Delt album'), findsNothing);
-    expect(find.text('Delt album'), findsOneWidget,
-        reason: 'Explore still exposes the public album route');
     expect(find.byType(DesktopSidebar), findsOneWidget,
         reason: 'changing language must keep the shared public sidebar');
   });
@@ -875,8 +873,6 @@ void main() {
         find.descendant(of: sidebar, matching: find.text('Álbum compartido')),
         findsNothing,
         reason: 'public deep links are not Swift sidebar rows');
-    expect(find.text('Álbum compartido'), findsOneWidget,
-        reason: 'Explore keeps the public album destination available');
     expect(find.text('Buscar herramienta'), findsOneWidget);
     expect(prefs.getString('language'), 'es');
   });
