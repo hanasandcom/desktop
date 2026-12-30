@@ -1052,13 +1052,11 @@ class _DesktopShellState extends State<DesktopShell> {
                                 return SidebarTooltips(
                                     child: ListView.builder(
                                   padding: EdgeInsets.zero,
-                                  // Keep the offscreen build-ahead small. The
-                                  // sidebar is short, and eagerly laying out
-                                  // several rows ahead adds work during wheel
-                                  // and trackpad scrolling without helping
-                                  // navigation reach its next item.
+                                  // Use Flutter's standard desktop lookahead
+                                  // so fast wheel/trackpad movement has rows
+                                  // ready before they enter the sidebar.
                                   scrollCacheExtent:
-                                      ScrollCacheExtent.pixels(96),
+                                      ScrollCacheExtent.pixels(250),
                                   itemCount: rows.length,
                                   itemBuilder: (context, index) =>
                                       rows[index](context),
