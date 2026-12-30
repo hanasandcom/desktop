@@ -379,123 +379,130 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
       Expanded(
           child: Scrollbar(
               controller: scroll,
-              child: ListView.builder(
-                  controller: scroll,
-                  itemCount: entries.length + 1 + (entries.isEmpty ? 1 : 0),
-                  itemBuilder: (context, i) {
-                    if (i == 0) return _analyticsPanel(context, style);
-                    if (entries.isEmpty) {
-                      return SizedBox(
-                          height: 160,
-                          child: Center(
-                              child: Text(busy || failed
-                                  ? ''
-                                  : context.tr('No events', 'Ingen hendelser', 'Sin eventos'))));
-                    }
-                    final e = entries[i - 1];
-                      final row = e.value;
-                      final event = row['normalized'] is Map
-                          ? row['normalized'] as Map
-                          : row;
-                      final date = DateTime.tryParse((row['event_timestamp'] ??
-                                  row['created_at'] ??
-                                  '')
-                              .toString())
-                          ?.toLocal();
-                      final stamp =
-                          date == null ? '' : sampleTime(context, date);
-                      final message =
-                          (event['message'] ?? event['error_code'] ?? '—')
-                              .toString();
-                      final details = [
-                        event['service'],
-                        event['host'],
-                        event['severity'] ?? event['level'],
-                        event['status_code'],
-                      ].whereType<Object>().join(' · ');
-                      final open = expanded.contains(e.key);
-                      return Material(
-                          key: ValueKey(e.key),
-                          color: open
-                              ? style.colors.surfaceContainerLow
-                              : Colors.transparent,
-                          child: InkWell(
-                              hoverColor: style.theme.accentSoft,
-                              onTap: () => setState(() {
-                                    if (open) {
-                                      expanded.remove(e.key);
-                                    } else {
-                                      expanded.add(e.key);
-                                    }
-                                  }),
-                              child: Container(
-                                  margin: const EdgeInsets.symmetric(
-                                      horizontal: 18),
-                                  decoration: BoxDecoration(
-                                      border: Border(
-                                          bottom: BorderSide(
-                                              color: style.rule, width: .5))),
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 11),
-                                  child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Padding(
-                                            padding: const EdgeInsets.only(
-                                                top: 1, right: 7),
-                                            child: DesktopIcon(
-                                                open
-                                                    ? Icons
-                                                        .keyboard_arrow_down_rounded
-                                                    : Icons
-                                                        .keyboard_arrow_right_rounded,
-                                                size: 16,
-                                                color: style.muted)),
-                                        Expanded(
-                                            child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                              if (open)
-                                                SelectableText(message,
-                                                    style: DesktopStyle.label)
-                                              else
-                                                Text(message,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: DesktopStyle.label),
-                                              if (details.isNotEmpty) ...[
-                                                const SizedBox(height: 3),
-                                                Text(details,
-                                                    style: style.secondary,
-                                                    maxLines: open ? null : 1,
-                                                    overflow: open
-                                                        ? null
-                                                        : TextOverflow.ellipsis)
-                                              ],
-                                              if (open) ...[
-                                                const SizedBox(height: 6),
-                                                SelectableText(
-                                                    [
-                                                      'ID ${row["id"]}',
-                                                      event['error_code'],
-                                                      event['request_id']
-                                                    ]
-                                                        .whereType<Object>()
-                                                        .join(' · '),
-                                                    style: style.secondary)
-                                              ]
-                                            ])),
-                                        const SizedBox(width: 12),
-                                        Text(stamp,
-                                            style: style.secondary.copyWith(
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures()
-                                                ]))
-                                      ]))));
-                  })))
+              child: entries.isEmpty
+                  ? SingleChildScrollView(
+                      controller: scroll,
+                      child: Column(children: [
+                        _analyticsPanel(context, style),
+                        SizedBox(
+                            height: 160,
+                            child: Center(
+                                child: Text(
+                                    busy || failed
+                                        ? ''
+                                        : context.tr('No events',
+                                            'Ingen hendelser', 'Sin eventos')))),
+                      ]),
+                    )
+                  : ListView.builder(
+                      controller: scroll,
+                      itemCount: entries.length + 1,
+                      itemBuilder: (context, i) {
+                        if (i == 0) return _analyticsPanel(context, style);
+                        final e = entries[i - 1];
+                        final row = e.value;
+                        final event = row['normalized'] is Map
+                            ? row['normalized'] as Map
+                            : row;
+                        final date = DateTime.tryParse((row['event_timestamp'] ??
+                                    row['created_at'] ??
+                                    '')
+                                .toString())
+                            ?.toLocal();
+                        final stamp =
+                            date == null ? '' : sampleTime(context, date);
+                        final message =
+                            (event['message'] ?? event['error_code'] ?? '—')
+                                .toString();
+                        final details = [
+                          event['service'],
+                          event['host'],
+                          event['severity'] ?? event['level'],
+                          event['status_code'],
+                        ].whereType<Object>().join(' · ');
+                        final open = expanded.contains(e.key);
+                        return Material(
+                            key: ValueKey(e.key),
+                            color: open
+                                ? style.colors.surfaceContainerLow
+                                : Colors.transparent,
+                            child: InkWell(
+                                hoverColor: style.theme.accentSoft,
+                                onTap: () => setState(() {
+                                      if (open) {
+                                        expanded.remove(e.key);
+                                      } else {
+                                        expanded.add(e.key);
+                                      }
+                                    }),
+                                child: Container(
+                                    margin: const EdgeInsets.symmetric(
+                                        horizontal: 18),
+                                    decoration: BoxDecoration(
+                                        border: Border(
+                                            bottom: BorderSide(
+                                                color: style.rule, width: .5))),
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 11),
+                                    child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Padding(
+                                              padding: const EdgeInsets.only(
+                                                  top: 1, right: 7),
+                                              child: DesktopIcon(
+                                                  open
+                                                      ? Icons
+                                                          .keyboard_arrow_down_rounded
+                                                      : Icons
+                                                          .keyboard_arrow_right_rounded,
+                                                  size: 16,
+                                                  color: style.muted)),
+                                          Expanded(
+                                              child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                if (open)
+                                                  SelectableText(message,
+                                                      style: DesktopStyle.label)
+                                                else
+                                                  Text(message,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: DesktopStyle.label),
+                                                if (details.isNotEmpty) ...[
+                                                  const SizedBox(height: 3),
+                                                  Text(details,
+                                                      style: style.secondary,
+                                                      maxLines: open ? null : 1,
+                                                      overflow: open
+                                                          ? null
+                                                          : TextOverflow.ellipsis)
+                                                ],
+                                                if (open) ...[
+                                                  const SizedBox(height: 6),
+                                                  SelectableText(
+                                                      [
+                                                        'ID ${row["id"]}',
+                                                        event['error_code'],
+                                                        event['request_id']
+                                                      ]
+                                                          .whereType<Object>()
+                                                          .join(' · '),
+                                                      style: style.secondary)
+                                                ]
+                                              ])),
+                                          const SizedBox(width: 12),
+                                          Text(stamp,
+                                              style: style.secondary.copyWith(
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures()
+                                                  ]))
+                                        ]))));
+                      })))
     ]);
   }
 

@@ -82,7 +82,14 @@ class _Session extends Fake implements DesktopSession {
       },
       'history': [
         for (int i = 0; i < 12; i++)
-          {'sampled_at': 'sample-$i', 'pps': i, 'eps': 5, 'npps': 0.2, 'remaining': 0}
+          {
+            'sampled_at': 'sample-$i',
+            'pps': i,
+            'eps': 5,
+            'historical_eps': 2,
+            'npps': 0.2,
+            'remaining': 0
+          }
       ]
     };
   }
