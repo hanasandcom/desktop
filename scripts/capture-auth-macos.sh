@@ -1161,7 +1161,6 @@ for item in \
   'top-settings|Settings' 'top-subscription|No subscription was reported' 'subscription-active|Scheduled to end' \
   'shared-album|Shared album' 'file-preview|File preview' 'help|Frequently asked questions' \
   'service-status|Service status' 'vm-inventory|aaSylh' \
-  'vm-inventory-scrolled|codex-mouiy4' \
   'chat-vm-targets|which vms do I have access to?' \
   'chat-vm-targets-scrolled|codex-mouiy4'; do
   state="${item%%|*}"
