@@ -58,7 +58,14 @@ class _Session extends Fake implements DesktopSession {
           }
       ],
       if (query['cursor'] == null && query['hours'] == '24')
-        'next_cursor': 'next'
+        'next_cursor': 'next',
+      'counts': const [
+        {'severity': 'low', 'count': 18},
+        {'severity': 'medium', 'count': 7},
+        {'severity': 'high', 'count': 2},
+        {'severity': 'critical', 'count': 0}
+      ],
+      'processing': const {'updated_at': '2026-12-29T12:00:00Z'}
     };
   }
 
