@@ -20,8 +20,12 @@ Uri? billingPortalUri(Object? response) {
 
 class UsageAnalytics extends StatefulWidget {
   const UsageAnalytics(
-      {super.key, required this.session, this.subscription = false});
+      {super.key,
+      required this.session,
+      this.subscription = false,
+      this.initialView = 'overview'});
   final bool subscription;
+  final String initialView;
   final DesktopSession session;
   @override
   State<UsageAnalytics> createState() => _UsageAnalyticsState();
@@ -36,6 +40,15 @@ class _UsageAnalyticsState extends State<UsageAnalytics> {
   String view = 'overview';
   String? metric;
   bool opening = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (const {'overview', 'analytics', 'weekly'}.contains(widget.initialView)) {
+      view = widget.initialView;
+    }
+  }
+
   Future<void> manageBilling() async {
     if (opening) return;
     final account = widget.session;

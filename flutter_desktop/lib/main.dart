@@ -402,7 +402,11 @@ class _DesktopShellState extends State<DesktopShell> {
       } else {
         final reviewSession = DesktopSession.visualReview(
             history: widget.visualReviewRoute == 'history-wheel',
-            subscription: widget.visualReviewRoute == 'subscription-active');
+            subscription: const {
+              'subscription-active',
+              'subscription-analytics',
+              'subscription-weekly',
+            }.contains(widget.visualReviewRoute));
         session = switch (reviewPage) {
           Destination.logs => reviewSession.forOrganization(logsOrganization),
           Destination.team ||
@@ -1267,7 +1271,15 @@ class _DesktopShellState extends State<DesktopShell> {
                                           UsageAnalytics(
                                               key: ValueKey(scope),
                                               session: s!,
-                                              subscription: true),
+                                              subscription: true,
+                                              initialView: switch (
+                                                widget.visualReviewRoute) {
+                                                'subscription-analytics' =>
+                                                  'analytics',
+                                                'subscription-weekly' =>
+                                                  'weekly',
+                                                _ => 'overview',
+                                              }),
                                         Destination.overview =>
                                           DashboardOverviewPane(
                                               key: ValueKey(scope),

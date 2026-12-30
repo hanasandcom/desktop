@@ -200,6 +200,8 @@ enum Destination {
     'top-settings': settings,
     'top-subscription': subscription,
     'subscription-active': subscription,
+    'subscription-analytics': subscription,
+    'subscription-weekly': subscription,
     'shared-album': sharedAlbum,
     'file-preview': cdnFile,
     'help': help,

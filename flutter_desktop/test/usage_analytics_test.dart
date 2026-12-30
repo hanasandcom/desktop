@@ -49,6 +49,27 @@ class _Session extends Fake implements DesktopSession {
 }
 
 void main() {
+  testWidgets('analytics and weekly review states open their matching views',
+      (t) async {
+    await t.pumpWidget(MaterialApp(
+        home: UsageAnalytics(
+            key: const ValueKey('analytics'),
+            session: _Session(),
+            initialView: 'analytics')));
+    await t.pumpAndSettle();
+    expect(find.text('By model'), findsOneWidget);
+    expect(find.text('Usage summary'), findsNothing);
+
+    await t.pumpWidget(MaterialApp(
+        home: UsageAnalytics(
+            key: const ValueKey('weekly'),
+            session: _Session(),
+            initialView: 'weekly')));
+    await t.pumpAndSettle();
+    expect(find.text('Usage by week'), findsOneWidget);
+    expect(find.text('Usage summary'), findsNothing);
+  });
+
   testWidgets('subscription review switches between active and empty accounts',
       (t) async {
     Future<void> show(bool active) async {
