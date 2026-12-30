@@ -128,6 +128,7 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
     feed = next;
     if (scroll.hasClients) scroll.jumpTo(0);
     load();
+    refreshAnalytics();
   }
 
   Future<void> load({bool older = false, bool background = false}) async {
