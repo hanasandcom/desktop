@@ -1189,7 +1189,7 @@ for owner in swift flutter-macos; do
     "${app_out}" vm-inventory-scrolled vm-inventory aaSylh
   capture_native_wheel_state "${app_bin}" "${owner_name}" \
     "${app_out}" chat-vm-targets-scrolled chat-vm-targets \
-    'which vms do I have access to?'
+    'I found 18 VMs.'
 done
 
 for app in swift flutter-macos; do
