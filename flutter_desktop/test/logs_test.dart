@@ -102,6 +102,14 @@ void main() {
       home: Scaffold(
           body:
               TickerMode(enabled: visible, child: LogPane(session: session))));
+
+  Future<void> scrollToBottom(WidgetTester tester) async {
+    final controller =
+        tester.widget<Scrollbar>(find.byType(Scrollbar).first).controller!;
+    controller.jumpTo(controller.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('log analytics is inline and refreshes while the page is open',
       (t) async {
     await t.pumpWidget(view());
@@ -150,6 +158,7 @@ void main() {
       (t) async {
     await t.pumpWidget(view());
     await t.pumpAndSettle();
+    await scrollToBottom(t);
     expect(session.requests.last['cursor'], 'next');
     await t.pumpAndSettle();
     expect(find.text('Started'), findsOneWidget);
@@ -167,7 +176,8 @@ void main() {
     await t.pumpWidget(view());
     await t.pumpAndSettle();
     expect(session.requests.length, 1);
-    final controller = t.widget<Scrollbar>(find.byType(Scrollbar).first).controller!;
+    final controller =
+        t.widget<Scrollbar>(find.byType(Scrollbar).first).controller!;
     controller.jumpTo(controller.position.maxScrollExtent);
     await t.pumpAndSettle();
     expect(session.requests.last['cursor'], 'next');
@@ -185,6 +195,7 @@ void main() {
     await t.pumpWidget(MaterialApp(
         home: Scaffold(body: LogPane(session: session, initialFeed: feed))));
     await t.pumpAndSettle();
+    await scrollToBottom(t);
     expect(find.text('Missing file'), findsOneWidget);
     expect(LogFeed.fromPath('/logs/realtime'), LogFeed.realtime);
     expect(LogFeed.fromPath('analyze logs'), isNull);
@@ -202,6 +213,7 @@ void main() {
     expect(session.requests.last['q'], 'slow');
     session.slow.complete({'rows': []});
     await t.pumpAndSettle();
+    await scrollToBottom(t);
     expect(find.text('Missing file'), findsOneWidget);
   });
   testWidgets('live reads pause when hidden and resume on return', (t) async {
@@ -214,13 +226,13 @@ void main() {
     expect(session.requests.last.containsKey('realtime'), isFalse);
     expect(session.requests.last['hours'], '1');
     await t.pump(const Duration(seconds: 11));
-    expect(session.requests.length, 4);
+    expect(session.requests.length, 3);
     await t.pumpWidget(view(visible: false));
     await t.pump(const Duration(seconds: 22));
-    expect(session.requests.length, 4);
+    expect(session.requests.length, 3);
     await t.pumpWidget(view());
     await t.pumpAndSettle();
-    expect(session.requests.length, 5);
+    expect(session.requests.length, 4);
     await t.pumpWidget(const SizedBox());
   });
 }
