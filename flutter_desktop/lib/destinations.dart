@@ -41,6 +41,8 @@ enum Destination {
       aliases: ['system/ai', 'ai models'], requiresSession: true),
   rateLimits(Icons.speed, 'Rate Limits', 'Frekvensgrenser', 'Límites de uso',
       aliases: ['system/rates', 'rate limits'], requiresSession: true),
+  traffic(Icons.route, 'Traffic', 'Trafikk', 'Tráfico',
+      aliases: ['traffic overview'], requiresSession: true),
   workspace(Icons.workspaces_outline, 'Workspace', 'Arbeidsområde',
       'Espacio de trabajo',
       requiresSession: true),
@@ -116,6 +118,7 @@ enum Destination {
         Destination.explore ||
         Destination.aiMetrics ||
         Destination.rateLimits ||
+        Destination.traffic ||
         Destination.subscription ||
         Destination.logs ||
         Destination.cases ||
@@ -160,6 +163,7 @@ enum Destination {
     'top-infra': infra,
     'top-ai-metrics': aiMetrics,
     'top-rate-limits': rateLimits,
+    'top-traffic': traffic,
     'sidebar-wheel': infra,
     'sidebar-help-wheel': help,
     'sidebar-search-empty': infra,

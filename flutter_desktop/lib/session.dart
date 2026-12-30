@@ -691,6 +691,69 @@ class DesktopSession {
         ]
       };
     }
+    if (path == 'traffic/domains') {
+      return const {'domains': ['app.hanasand.com', 'api.hanasand.com']};
+    }
+    if (path == 'traffic/metrics') {
+      final now = DateTime.now().toUtc();
+      return {
+        'sampled_at': now.toIso8601String(),
+        'total_requests': 1842,
+        'avg_request_time': 84.6,
+        'error_rate': 0.012,
+        'top_methods': const [
+          {'key': 'GET', 'count': 1501},
+          {'key': 'POST', 'count': 341}
+        ],
+        'top_status_codes': const [
+          {'key': '200', 'count': 1660},
+          {'key': '404', 'count': 160},
+          {'key': '500', 'count': 22}
+        ],
+        'top_domains': const [
+          {'key': 'app.hanasand.com', 'count': 1212},
+          {'key': 'api.hanasand.com', 'count': 630}
+        ],
+        'top_os': const [
+          {'key': 'macOS', 'count': 904},
+          {'key': 'Linux', 'count': 620}
+        ],
+        'top_browsers': const [
+          {'key': 'Safari', 'count': 870},
+          {'key': 'Chrome', 'count': 711}
+        ],
+        'requests_over_time': const [],
+        'top_error_paths': const [
+          {'key': '/api/session/refresh', 'count': 22}
+        ],
+        'top_slow_paths': const [
+          {'key': '/api/photos', 'avg_time': 642.4}
+        ],
+        'top_paths': const [
+          {'key': '/api/status', 'count': 512},
+          {'key': '/api/photos', 'count': 408}
+        ]
+      };
+    }
+    if (path == 'traffic/records') {
+      return {
+        'total': 1,
+        'result': [
+          {
+            'id': '1842',
+            'user_agent': 'Hanasand Desktop visual review',
+            'domain': 'api.hanasand.com',
+            'path': '/api/status',
+            'method': 'GET',
+            'referer': '',
+            'request_time': 42.3,
+            'status': 200,
+            'timestamp': DateTime.now().toUtc().toIso8601String(),
+            'country_iso': 'NO'
+          }
+        ]
+      };
+    }
     if (path == 'docker') {
       return const {
         'data': {'containers': []}

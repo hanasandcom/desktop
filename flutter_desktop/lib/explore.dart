@@ -20,7 +20,7 @@ const Map<String, List<Destination>> _groups = {
   ],
   'servers': [Destination.status, Destination.aiMetrics],
   'automation': [],
-  'traffic': [],
+  'traffic': [Destination.traffic, Destination.rateLimits],
   'monitoring': [Destination.cases],
   'logs': [Destination.logs],
   'intelligence': [Destination.activity],
@@ -64,6 +64,7 @@ const Map<String, List<Destination>> _exploreGroups = {
     Destination.aiMetrics,
     Destination.updates,
   ],
+  'traffic': [Destination.traffic, Destination.rateLimits],
   'workspace': [
     Destination.support,
     Destination.notes,
@@ -87,6 +88,7 @@ String _exploreGroupName(BuildContext c, String group) => switch (group) {
           'Seguridad e inteligencia'),
       'infrastructure' =>
         c.tr('Infrastructure', 'Infrastruktur', 'Infraestructura'),
+      'traffic' => c.tr('Traffic', 'Trafikk', 'Tráfico'),
       'workspace' => c.tr('Workspace & content', 'Arbeidsområde og innhold',
           'Espacio de trabajo y contenido'),
       'organization' => c.tr('Organization', 'Organisasjon', 'Organización'),

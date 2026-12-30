@@ -11,6 +11,7 @@ import 'desktop_sidebar.dart';
 import 'usage_analytics.dart';
 import 'ai_metrics.dart';
 import 'rate_limits.dart';
+import 'traffic.dart';
 import 'organization_team.dart';
 import 'organization_settings.dart';
 import 'control.dart';
@@ -1243,6 +1244,12 @@ class _DesktopShellState extends State<DesktopShell> {
                                             key: ValueKey(scope), session: s!),
                                         Destination.rateLimits => RateLimitsPane(
                                             key: ValueKey(scope), session: s!),
+                                        Destination.traffic => TrafficPane(
+                                            key: ValueKey(scope),
+                                            session: s!,
+                                            deferInitialLoad:
+                                                widget.visualReviewRoute ==
+                                                    'top-traffic'),
                                         Destination.orgSettings =>
                                           OrganizationSettings(
                                               key: ValueKey(scope),
