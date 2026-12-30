@@ -512,14 +512,24 @@ void main() {
       expect(find.descendant(of: sidebar, matching: find.text('Files')),
           findsOneWidget,
           reason: 'public routes must retain the Swift category headings');
-      for (final label in ['Shared album', 'File preview', 'Help']) {
+      final publicRows = [
+        'Shared album',
+        'File preview',
+        'Updates',
+        'IDE',
+        'Support Desk',
+        'Documents',
+        'Articles',
+        'Help',
+        'Activity',
+        'API reference',
+        'Service status',
+      ];
+      for (final label in publicRows) {
         expect(find.descendant(of: sidebar, matching: find.text(label)),
-            findsNothing,
-            reason: '$label is not a SidebarCatalog row in Swift');
+            findsOneWidget,
+            reason: '$label belongs in the signed-out Swift sidebar');
       }
-      expect(find.descendant(of: sidebar, matching: find.text('Service status')),
-          findsNothing,
-          reason: 'Servers starts collapsed on deep-linked public routes');
       if (route == 'help') expect(find.byType(HelpPane), findsOneWidget);
     }
   });
@@ -554,15 +564,12 @@ void main() {
     }
     await tester.tap(find.text('Norsk'));
     await tester.pumpAndSettle();
-    expect(find.text('Filer'), findsOneWidget);
+    expect(find.text('Filer'), findsNothing,
+        reason: 'public destinations use Swift’s flat signed-out sidebar');
     final sidebar = find.byType(DesktopSidebar);
     Finder sidebarText(String label) =>
         find.descendant(of: sidebar, matching: find.text(label));
-    expect(sidebarText('Delt album'), findsNothing,
-        reason: 'public routes are not Swift sidebar rows');
-    await tester.tap(find.text('Filer'));
-    await tester.pumpAndSettle();
-    expect(sidebarText('Delt album'), findsNothing);
+    expect(sidebarText('Delt album'), findsOneWidget);
     expect(find.byType(DesktopSidebar), findsOneWidget,
         reason: 'changing language must keep the shared public sidebar');
   });
@@ -583,7 +590,7 @@ void main() {
     );
   });
 
-  testWidgets('narrow signed-out sidebar omits public routes from More',
+  testWidgets('narrow signed-out sidebar keeps public destinations reachable',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(680, 752);
@@ -596,19 +603,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Updates'), findsOneWidget);
-    expect(find.byTooltip('More'), findsOneWidget);
-    expect(find.byTooltip('Shared album'), findsNothing);
-    expect(find.byTooltip('File preview'), findsNothing);
-    expect(find.byTooltip('Help'), findsNothing);
-    expect(find.byTooltip('Service status'), findsNothing);
+    expect(find.byTooltip('More'), findsNothing);
+    expect(find.byTooltip('Shared album'), findsOneWidget);
+    expect(find.byTooltip('File preview'), findsOneWidget);
+    expect(find.byTooltip('Help'), findsOneWidget);
+    expect(find.byTooltip('Service status'), findsOneWidget);
     expect(find.byType(DesktopSidebar), findsOneWidget);
-    await tester.tap(find.byTooltip('More'));
-    await tester.pumpAndSettle();
-    expect(find.text('Files'), findsOneWidget);
     final sidebar = find.byType(DesktopSidebar);
     expect(
         find.descendant(of: sidebar, matching: find.text('Shared album')),
-        findsNothing);
+        findsNothing,
+        reason: 'compact mode uses icon-only public navigation rows');
     expect(find.descendant(of: sidebar, matching: find.text('File preview')),
         findsNothing);
   });
@@ -864,15 +869,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Ver herramientas públicas'));
     await tester.pumpAndSettle();
-    expect(find.text('Archivos'), findsOneWidget);
-    expect(find.text('Servidores'), findsOneWidget);
-    await tester.tap(find.text('Archivos'));
-    await tester.pumpAndSettle();
+    expect(find.text('Archivos'), findsNothing);
+    expect(find.text('Servidores'), findsNothing);
     final sidebar = find.byType(DesktopSidebar);
     expect(
         find.descendant(of: sidebar, matching: find.text('Álbum compartido')),
-        findsNothing,
-        reason: 'public deep links are not Swift sidebar rows');
+        findsOneWidget,
+        reason: 'public destinations stay visible after changing language');
+    expect(
+        find.descendant(of: sidebar, matching: find.text('Vista de archivo')),
+        findsOneWidget);
+    expect(
+        find.descendant(of: sidebar, matching: find.text('Ayuda')),
+        findsOneWidget);
     expect(find.text('Buscar herramienta'), findsOneWidget);
     expect(prefs.getString('language'), 'es');
   });

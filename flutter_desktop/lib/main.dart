@@ -665,9 +665,31 @@ class _DesktopShellState extends State<DesktopShell> {
       WidgetBuilder row(Destination page) => (_) => destination(page);
       final items = Destination.matches(labels.keys, expanded ? filter : '')
         ..remove(Destination.settings);
-      // These are public/deep-link destinations, not SidebarCatalog entries
-      // in the Swift app. They remain reachable through Explore and incoming
-      // links, but must not create extra rows or a synthetic Shortcuts group.
+      if (session == null && browsingPublicPages && filter.trim().isEmpty) {
+        // The signed-out Swift shell exposes its public destinations directly
+        // in the sidebar. Keep this list flat and ordered like that shell;
+        // Explore remains the page opened by the sign-in card's browse action.
+        const publicSidebarOrder = [
+          Destination.sharedAlbum,
+          Destination.cdnFile,
+          Destination.updates,
+          Destination.projects,
+          Destination.support,
+          Destination.documents,
+          Destination.articles,
+          Destination.help,
+          Destination.activity,
+          Destination.apiReference,
+          Destination.status,
+        ];
+        return publicSidebarOrder
+            .where(items.contains)
+            .map(row)
+            .toList(growable: false);
+      }
+      // These routes are public but aren't ordinary authenticated sidebar
+      // rows. Keep their public-shell entries above and leave them reachable
+      // through Explore and incoming links for signed-in sessions.
       items
         ..remove(Destination.sharedAlbum)
         ..remove(Destination.cdnFile)
