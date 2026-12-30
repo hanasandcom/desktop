@@ -29,6 +29,7 @@ class _RateLimitsPaneState extends State<RateLimitsPane> {
   String error = '';
   bool loading = false;
   bool active = false;
+  bool requested = false;
   int request = 0;
 
   @override
@@ -37,22 +38,28 @@ class _RateLimitsPaneState extends State<RateLimitsPane> {
     final next = TickerMode.valuesOf(context).enabled;
     if (next == active) return;
     active = next;
-    if (active) refresh();
+    if (!active) {
+      request++;
+      loading = false;
+    }
   }
 
   @override
   void didUpdateWidget(covariant RateLimitsPane oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.session != widget.session) {
+      final shouldReload = requested;
       request++;
       loading = false;
       overview = null;
-      if (active) refresh();
+      requested = false;
+      if (active && shouldReload) refresh();
     }
   }
 
   Future<void> refresh() async {
     if (!active || loading) return;
+    requested = true;
     final ticket = ++request;
     setState(() {
       loading = true;
@@ -101,17 +108,24 @@ class _RateLimitsPaneState extends State<RateLimitsPane> {
                   const SizedBox.square(
                       dimension: 16,
                       child: CircularProgressIndicator(strokeWidth: 2)),
-                IconButton(
-                    tooltip: 'Refresh',
-                    onPressed: loading ? null : refresh,
-                    icon: const DesktopIcon(Icons.refresh, size: 18)),
+                if (data == null && !loading)
+                  TextButton.icon(
+                    onPressed: refresh,
+                    icon: const DesktopIcon(Icons.speed, size: 16),
+                    label: Text(error.isEmpty ? 'Load settings' : 'Retry'),
+                  )
+                else if (data != null)
+                  IconButton(
+                      tooltip: 'Refresh',
+                      onPressed: loading ? null : refresh,
+                      icon: const DesktopIcon(Icons.refresh, size: 18)),
               ]),
               if (error.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 _notice(error, theme),
               ],
               if (data == null && !loading && error.isEmpty)
-                _notice('Rate limits not loaded. Refresh to load settings.', theme),
+                _notice('Rate limits not loaded.', theme),
               if (data != null) ...[
                 const SizedBox(height: 16),
                 Wrap(spacing: 10, runSpacing: 10, children: [

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hanasand_desktop/destinations.dart';
+import 'package:hanasand_desktop/desktop_theme.dart';
 import 'package:hanasand_desktop/rate_limits.dart';
 import 'package:hanasand_desktop/session.dart';
 
@@ -33,5 +34,23 @@ void main() {
               'routes': []
             }),
         throwsFormatException);
+  });
+
+  testWidgets('matches Swift load-settings first and reads after activation',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: DesktopTheme.palettes['Obsidian']!.data,
+      home: RateLimitsPane(session: DesktopSession.visualReview()),
+    ));
+    await tester.pump();
+    expect(find.text('Rate limits not loaded.'), findsOneWidget);
+    expect(find.text('Load settings'), findsOneWidget);
+    expect(find.text('Routes'), findsNothing);
+
+    await tester.tap(find.text('Load settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Routes'), findsOneWidget);
+    expect(find.text('Overrides'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
   });
 }
