@@ -30,11 +30,12 @@ class _FindingsPaneState extends State<FindingsPane> {
   bool loading = false;
   int generation = 0;
 
-  String? get organization =>
-      widget.session.organization.isEmpty ||
-              widget.session.organization == 'personal'
-          ? null
-          : widget.session.organization;
+  String? get organization {
+    final value = widget.session.organization.trim();
+    return value.isEmpty || value == 'personal' || value == widget.session.userId
+        ? null
+        : value;
+  }
   String get tenant => organization ?? widget.session.userId;
 
   @override
