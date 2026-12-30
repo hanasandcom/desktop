@@ -97,8 +97,8 @@ struct DesktopAIWorkspaceClient {
     }
 
     func startDeployment(conversationID: String, vmName: String, port: Int, healthPath: String,
-                         accessPolicy: String, environment: String) async throws -> DesktopAIStartDeploymentResult {
-        let body: [String: DesktopAIJSONValue] = [
+                         accessPolicy: String, environment: String, repositoryID: String? = nil) async throws -> DesktopAIStartDeploymentResult {
+        var body: [String: DesktopAIJSONValue] = [
             "conversationId": .string(conversationID),
             "vmName": .string(vmName),
             "port": .string(String(port)),
@@ -106,8 +106,9 @@ struct DesktopAIWorkspaceClient {
             "accessPolicy": .string(accessPolicy),
             "environment": .string(environment),
         ]
+        if let repositoryID { body["expectedRepositoryId"] = .string(repositoryID) }
         let (data, statusCode) = try await performRequest(
-            url: baseURL.appendingAPIPath("ai/deployments"), method: "POST", body: body
+            url: baseURL.appendingAPIPath("ai/deployments"), method: "POST", body: body, timeout: 900
         )
         let response = try decode(DesktopAIStartDeploymentResponse.self, from: data)
         if !(200..<300).contains(statusCode), response.deployment == nil, response.error == nil {
@@ -116,8 +117,31 @@ struct DesktopAIWorkspaceClient {
         return DesktopAIStartDeploymentResult(response: response, statusCode: statusCode)
     }
 
-    func markRollbackTarget(releaseID: String) async throws -> DesktopAIRollbackResponse {
-        try await request("ai/releases/\(segment(releaseID))/rollback", method: "POST", body: nil)
+    func applicationReleases() async throws -> ApplicationReleases {
+        try await request("ai/release-controls", method: "GET", body: nil)
+    }
+
+    func applicationHealth(_ release: ApplicationRelease) async throws -> ApplicationHealth {
+        guard release.isCurrent else { throw ClientError.invalidIdentifier }
+        let url = baseURL.appendingAPIPath("service-console/\(release.deployment_id)/verify")
+        let (data, status) = try await performRequest(url: url, method: "POST", body: [:], timeout: 180)
+        guard status == 200 else { throw ClientError.httpStatus(status) }
+        return try decode(ApplicationHealth.self, from: data)
+    }
+
+    func rollback(current: ApplicationRelease, target: ApplicationRelease, confirmation: String) async throws -> String {
+        guard current.accepts(target), confirmation == current.confirmation else { throw ClientError.invalidIdentifier }
+        let fresh = try await applicationReleases()
+        guard fresh.releases.contains(current), fresh.releases.contains(target) else { throw ClientError.httpStatus(409) }
+        let url = baseURL.appendingAPIPath("ai/releases/\(target.id)/rollback")
+        let (data, status) = try await performRequest(url: url, method: "POST", body: [
+            "current": .string(current.id), "revision": .string(target.revision), "confirm": .string(confirmation)
+        ], timeout: 900)
+        guard status == 200 else { throw ClientError.httpStatus(status) }
+        struct Result: Decodable { let ok: Bool; let deploymentId: String? }
+        let result = try decode(Result.self, from: data)
+        guard result.ok, let id = result.deploymentId, ApplicationRelease.validID(id) else { throw ClientError.invalidResponse }
+        return id
     }
 
     func loadReleaseSupportBundle(releaseID: String) async throws -> DesktopAIReleaseSupportBundleResponse {
@@ -606,9 +630,9 @@ struct DesktopAIWorkspaceClient {
         return try decode(T.self, from: data)
     }
 
-    private func performRequest(url: URL, method: String, body: [String: DesktopAIJSONValue]?) async throws -> (Data, Int) {
+    private func performRequest(url: URL, method: String, body: [String: DesktopAIJSONValue]?, timeout: TimeInterval = 20) async throws -> (Data, Int) {
         guard url.scheme?.lowercased() == "https", url.host == baseURL.host, url.user == nil, url.password == nil else { throw ClientError.invalidBaseURL }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         request.httpMethod = method; request.httpShouldHandleCookies = false
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
@@ -672,7 +696,6 @@ final class DesktopAIWorkspaceViewModel: ObservableObject {
     @Published private(set) var releases: [DesktopAIRelease] = []
     @Published private(set) var isRefreshingDeployment = false
     @Published private(set) var isStartingDeployment = false
-    @Published private(set) var rollbackPendingID: String?
     @Published private(set) var deploymentNotice: String?
     @Published private(set) var supportBundleText: String?
     @Published private(set) var pendingToolAction: DesktopAIPendingToolAction?
@@ -943,7 +966,8 @@ final class DesktopAIWorkspaceViewModel: ObservableObject {
                 port: port,
                 healthPath: healthPath,
                 accessPolicy: accessPolicy,
-                environment: environment
+                environment: environment,
+                repositoryID: repositoryID
             )
             if let quota = result.response.quota { deployQuota = quota }
             if let deployment = result.response.deployment {
@@ -959,27 +983,6 @@ final class DesktopAIWorkspaceViewModel: ObservableObject {
         } catch {
             deploymentNotice = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
-    }
-
-    func markRollbackTarget(_ release: DesktopAIRelease) async {
-        guard rollbackPendingID == nil, let client, release.ownerId == ownerID,
-              release.status != "current", release.status != "rollback_target" else { return }
-        rollbackPendingID = release.id
-        defer { rollbackPendingID = nil }
-        do {
-            let result = try await client.markRollbackTarget(releaseID: release.id)
-            guard let updated = result.release else {
-                deploymentNotice = result.error ?? "Could not mark the rollback target."
-                return
-            }
-            releases = releases.map { item in
-                guard item.conversationId == updated.conversationId else { return item }
-                if item.id == updated.id { return updated }
-                if item.status == "current" { var rolledBack = item; rolledBack.status = "rolled_back"; rolledBack.updatedAt = updated.updatedAt; return rolledBack }
-                return item
-            }
-            deploymentNotice = "Previous release marked as the rollback target. The final restore still needs a manual runtime step."
-        } catch { deploymentNotice = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
     }
 
     func loadSupportBundle(for release: DesktopAIRelease) async {

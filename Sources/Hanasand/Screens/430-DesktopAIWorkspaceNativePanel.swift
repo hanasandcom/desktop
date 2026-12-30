@@ -23,8 +23,7 @@ struct DesktopAIWorkspaceNativePanel: View {
     @State private var deploymentAccessPolicy = "owner_only"
     @State private var deploymentEnvironment = "staging"
     @State private var showingDeploymentConfirmation = false
-    @State private var rollbackRelease: DesktopAIRelease?
-    @State private var showingRollbackConfirmation = false
+    @State private var showingApplications = false
     @State private var showingSupportBundle = false
     @State private var inviteUserID = ""
     @State private var inviteRole = "reviewer"
@@ -75,7 +74,7 @@ struct DesktopAIWorkspaceNativePanel: View {
         } message: {
             Text("This removes the saved conversation and its message history from your Hanasand AI workspace.")
         }
-        .confirmationDialog("Start remote launch check?", isPresented: $showingDeploymentConfirmation, titleVisibility: .visible) {
+        .confirmationDialog("Deploy to the selected VM?", isPresented: $showingDeploymentConfirmation, titleVisibility: .visible) {
             Button("Start \(deploymentEnvironment.capitalized) launch check") {
                 Task {
                     await workspace.startDeployment(vmName: deploymentVMName, port: deploymentPort,
@@ -85,16 +84,12 @@ struct DesktopAIWorkspaceNativePanel: View {
             }
             Button("Cancel", role: .cancel) { }
         } message: {
-            Text("This sends the attached repository to the selected VM and starts a remote launch health check on port \(deploymentPort).")
+            Text("This deploys the latest remote branch to \(deploymentVMName) in \(deploymentEnvironment). It can replace a running application. Health check port \(deploymentPort).")
         }
-        .confirmationDialog("Mark this release as the rollback target?", isPresented: $showingRollbackConfirmation, titleVisibility: .visible) {
-            Button("Mark rollback target", role: .destructive) {
-                if let rollbackRelease { Task { await workspace.markRollbackTarget(rollbackRelease) } }
-                rollbackRelease = nil
+        .sheet(isPresented: $showingApplications, onDismiss: { Task { await workspace.refreshDeploymentData() } }) {
+            if let chat = workspace.selectedConversation, chat.ownerId == workspace.currentOwnerID, chat.canWrite {
+                ApplicationManager(owner: chat.ownerId, conversation: chat.id).id(chat.id)
             }
-            Button("Cancel", role: .cancel) { rollbackRelease = nil }
-        } message: {
-            Text("This updates release history only. Restoring the running service still requires a manual runtime step.")
         }
         .confirmationDialog("AI requests permission", isPresented: Binding(
             get: { workspace.pendingToolAction != nil },
@@ -401,6 +396,10 @@ struct DesktopAIWorkspaceNativePanel: View {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
+                        if conversation.ownerId == workspace.currentOwnerID && conversation.canWrite {
+                            Button("Manage applications") { showingApplications = true }
+                                .disabled(workspace.isStartingDeployment)
+                        }
                         if let quota = workspace.deployQuota {
                             Text("Launch checks: \(quota.used)/\(quota.limit) · previews: \(quota.activeRunning)/\(quota.maxRunning)")
                                 .font(.system(size: 10, weight: .medium)).foregroundStyle(theme.textSecondary)
@@ -494,10 +493,6 @@ struct DesktopAIWorkspaceNativePanel: View {
                                         await workspace.loadSupportBundle(for: release)
                                         if workspace.supportBundleText != nil { showingSupportBundle = true }
                                     }
-                                }.disabled(workspace.rollbackPendingID != nil)
-                                if release.ownerId == workspace.currentOwnerID && release.status != "current" && release.status != "rollback_target" {
-                                    Button("Rollback target") { rollbackRelease = release; showingRollbackConfirmation = true }
-                                        .disabled(workspace.rollbackPendingID != nil)
                                 }
                             }
                             .padding(8).background(theme.card, in: RoundedRectangle(cornerRadius: 6))

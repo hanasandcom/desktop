@@ -174,11 +174,6 @@ struct DesktopAIStartDeploymentResult: Equatable {
     let statusCode: Int
 }
 
-struct DesktopAIRollbackResponse: Decodable, Equatable {
-    let release: DesktopAIRelease?
-    let error: String?
-}
-
 struct DesktopAIReleaseSupportBundleResponse: Decodable, Equatable {
     let bundle: DesktopAIJSONValue?
     let error: String?

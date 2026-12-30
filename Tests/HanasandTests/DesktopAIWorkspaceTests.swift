@@ -167,7 +167,7 @@ final class DesktopAIWorkspaceTests: XCTestCase {
         let client = try DesktopAIWorkspaceClient(settings: settings(), send: { request in try await transport.send(request) })
 
         let started = try await client.startDeployment(conversationID: "chat-1", vmName: "build-vm", port: 3000,
-            healthPath: "/ready", accessPolicy: "collaborators", environment: "staging")
+            healthPath: "/ready", accessPolicy: "collaborators", environment: "staging", repositoryID: "repo-1")
         XCTAssertEqual(started.response.deployment?.status, "running")
         XCTAssertEqual(started.statusCode, 202)
         let quotaFailure = try await client.startDeployment(conversationID: "chat-1", vmName: "build-vm", port: 3000,
@@ -183,26 +183,22 @@ final class DesktopAIWorkspaceTests: XCTestCase {
         let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         XCTAssertEqual(payload["conversationId"] as? String, "chat-1")
         XCTAssertEqual(payload["vmName"] as? String, "build-vm")
+        XCTAssertEqual(payload["expectedRepositoryId"] as? String, "repo-1")
         XCTAssertEqual(payload["port"] as? String, "3000")
         XCTAssertEqual(payload["healthPath"] as? String, "/ready")
         XCTAssertEqual(payload["accessPolicy"] as? String, "collaborators")
         XCTAssertEqual(payload["environment"] as? String, "staging")
     }
 
-    func testRollbackAndSupportBundleUseWebsiteReleaseEndpoints() async throws {
-        let rollback = Data(#"{"release":{"id":"release-1","ownerId":"user-1","conversationId":"chat-1","vmName":"build-vm","stackType":"nextjs_docker","accessPolicy":"owner_only","status":"rollback_target","createdAt":"2026-10-24T09:00:00Z","updatedAt":"2026-10-24T10:00:00Z"}}"#.utf8)
+    func testSupportBundleUsesWebsiteReleaseEndpoint() async throws {
         let bundle = Data(#"{"bundle":{"id":"bundle-1","generatedAt":"2026-10-24T10:00:00Z","requestIds":[],"exports":{"zipLabel":"ZIP"}}}"#.utf8)
-        let transport = DesktopAIWorkspaceTransport([(rollback, 200), (bundle, 200)])
+        let transport = DesktopAIWorkspaceTransport([(bundle, 200)])
         let client = try DesktopAIWorkspaceClient(settings: settings(), send: { request in try await transport.send(request) })
-        let updated = try await client.markRollbackTarget(releaseID: "release-1")
         let supportBundle = try await client.loadReleaseSupportBundle(releaseID: "release-1")
-        XCTAssertEqual(updated.release?.status, "rollback_target")
         XCTAssertNotNil(supportBundle.bundle)
         let requests = await transport.requests()
-        XCTAssertEqual(requests[0].httpMethod, "POST")
-        XCTAssertEqual(requests[0].url?.path, "/api/ai/releases/release-1/rollback")
-        XCTAssertEqual(requests[1].httpMethod, "GET")
-        XCTAssertEqual(requests[1].url?.path, "/api/ai/releases/release-1/support-bundle")
+        XCTAssertEqual(requests[0].httpMethod, "GET")
+        XCTAssertEqual(requests[0].url?.path, "/api/ai/releases/release-1/support-bundle")
     }
 
     func testToolTagParserSeparatesPresentationFromApprovedActions() throws {
