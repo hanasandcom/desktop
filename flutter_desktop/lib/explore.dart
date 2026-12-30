@@ -13,8 +13,6 @@ const Map<String, List<Destination>> _groups = {
   ],
   'files': [
     Destination.documents,
-    Destination.sharedAlbum,
-    Destination.cdnFile,
     Destination.notes,
     Destination.articles
   ],
@@ -34,7 +32,6 @@ const Map<String, List<Destination>> _groups = {
   // not as a member of the Account & API disclosure.
   'account': [Destination.apiReference],
   'administration': [],
-  'shortcuts': [Destination.help],
 };
 
 String _groupName(BuildContext c, String group) => switch (group) {

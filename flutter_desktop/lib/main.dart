@@ -665,9 +665,15 @@ class _DesktopShellState extends State<DesktopShell> {
       WidgetBuilder row(Destination page) => (_) => destination(page);
       final items = Destination.matches(labels.keys, expanded ? filter : '')
         ..remove(Destination.settings);
-      // Public destinations stay in the same category groups before and after
-      // sign-in, matching SidebarCatalog. Search results remain flat so a
-      // matching route is immediately reachable.
+      // These are public/deep-link destinations, not SidebarCatalog entries
+      // in the Swift app. They remain reachable through Explore and incoming
+      // links, but must not create extra rows or a synthetic Shortcuts group.
+      items
+        ..remove(Destination.sharedAlbum)
+        ..remove(Destination.cdnFile)
+        ..remove(Destination.help);
+      // Remaining destinations follow SidebarCatalog before and after
+      // sign-in. Search results remain flat so a matching route is immediate.
       if (expanded && filter.trim().isNotEmpty) {
         if (items.isEmpty) {
           return [

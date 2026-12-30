@@ -395,10 +395,12 @@ void main() {
       greaterThan(tester.getTopLeft(toolsGroup).dy),
       reason: 'Swift places IDE inside the Tools disclosure group',
     );
-    for (final group in ['Tools', 'Files', 'Servers', 'Shortcuts']) {
+    for (final group in ['Tools', 'Files', 'Servers']) {
       expect(sidebarText(group), findsOneWidget,
           reason: '$group should remain in the shared Swift sidebar');
     }
+    expect(sidebarText('Shortcuts'), findsNothing,
+        reason: 'Swift does not add a synthetic Help shortcut to the sidebar');
     expect(
       tester.getSize(find.byKey(const ValueKey('sidebar-group-files'))).height,
       25,
@@ -437,8 +439,12 @@ void main() {
     }
     expect(find.text('Search tools and pages'), findsOneWidget);
 
-    // A selected route opens its category, and public navigation keeps the
-    // shared sidebar and page header mounted while switching destinations.
+    // Swift exposes public album/file/help routes through their own entry
+    // points and incoming links, not as extra sidebar rows. Status is a
+    // genuine Servers action and remains in that group.
+    for (final page in ['Shared album', 'File preview', 'Help']) {
+      expect(sidebarText(page), findsNothing);
+    }
     Future<void> openGroup(String group) async {
       final label = find.descendant(of: sidebar, matching: find.text(group));
       await tester.ensureVisible(label);
@@ -447,36 +453,6 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await openGroup('Files');
-    for (final page in ['Shared album', 'File preview']) {
-      await tester.tap(find.byTooltip(page));
-      await tester.pumpAndSettle();
-      if (page == 'Shared album') {
-        expect(find.text('Album'), findsOneWidget,
-            reason: 'the shell owns the single page heading');
-        expect(find.byTooltip('Back'), findsOneWidget);
-      }
-      expect(find.text('Search tools and pages'), findsOneWidget,
-          reason: '$page should retain the shared sidebar');
-      expect(
-          tester
-              .getSize(find.byKey(const ValueKey('desktop-page-header')))
-              .height,
-          48,
-          reason: '$page should retain the shared native top bar');
-      expect(find.byTooltip(page), findsOneWidget,
-          reason: '$page should remain reachable in the shared sidebar');
-      expect(sidebarText(page), findsOneWidget);
-      final icon = find.descendant(
-          of: find.byTooltip(page), matching: find.byType(DesktopIcon));
-      expect(tester.getTopLeft(icon).dx, 26,
-          reason: 'expanded Swift sidebar rows align to the shared 26pt inset');
-    }
-    await openGroup('Shortcuts');
-    await tester.tap(find.byTooltip('Help'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Help'), findsOneWidget);
-    expect(sidebarText('Help'), findsOneWidget);
     await openGroup('Servers');
     await tester.tap(find.byTooltip('Service status'));
     await tester.pumpAndSettle();
@@ -536,21 +512,14 @@ void main() {
       expect(find.descendant(of: sidebar, matching: find.text('Files')),
           findsOneWidget,
           reason: 'public routes must retain the Swift category headings');
-      final visiblePages = switch (route) {
-        'shared-album' || 'file-preview' => ['Shared album', 'File preview'],
-        _ => ['Help'],
-      };
-      for (final label in visiblePages) {
-        expect(find.descendant(of: sidebar, matching: find.text(label)),
-            findsOneWidget,
-            reason: '$label must stay available from $route');
-      }
-      for (final label in ['Help', 'Service status']) {
-        if (visiblePages.contains(label)) continue;
+      for (final label in ['Shared album', 'File preview', 'Help']) {
         expect(find.descendant(of: sidebar, matching: find.text(label)),
             findsNothing,
-            reason: '$label belongs to a collapsed category from $route');
+            reason: '$label is not a SidebarCatalog row in Swift');
       }
+      expect(find.descendant(of: sidebar, matching: find.text('Service status')),
+          findsNothing,
+          reason: 'Servers starts collapsed on deep-linked public routes');
       if (route == 'help') expect(find.byType(HelpPane), findsOneWidget);
     }
   });
@@ -633,10 +602,8 @@ void main() {
     await tester.tap(find.byTooltip('More'));
     await tester.pumpAndSettle();
     expect(find.text('Files'), findsOneWidget);
-    await tester.tap(find.text('Files'));
-    await tester.pumpAndSettle();
-    expect(find.text('Shared album'), findsWidgets);
-    expect(find.text('File preview'), findsWidgets);
+    expect(find.text('Shared album'), findsNothing);
+    expect(find.text('File preview'), findsNothing);
   });
 
   testWidgets('Sign-in card stays in the visible signed-out layout',
