@@ -161,6 +161,7 @@ void main() {
     await scrollToBottom(t);
     expect(session.requests.last['cursor'], 'next');
     await t.pumpAndSettle();
+    await scrollToBottom(t);
     expect(find.text('Started'), findsOneWidget);
     expect(find.text('Older'), findsOneWidget);
     expect(find.text('Older events'), findsNothing);
@@ -188,6 +189,7 @@ void main() {
     expect(controller.offset, offset);
     controller.jumpTo(controller.position.maxScrollExtent);
     await t.pumpAndSettle();
+    await scrollToBottom(t);
     expect(find.text('Older'), findsOneWidget);
   });
   testWidgets('exact nested error route opens the error feed', (t) async {
