@@ -317,34 +317,37 @@ class _FindingsPaneState extends State<FindingsPane> {
     final severity = _safeText(row['severity']);
     final summary = _summary(row, title);
     final evidence = row['evidence'] as List;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
         color: style.surface,
-        border: Border.all(color: style.divider),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: ExpansionTile(
-        key: ValueKey(id),
-        initiallyExpanded: expanded,
-        onExpansionChanged: (value) => setState(() => selected = value ? id : ''),
-        leading: DesktopIcon(Icons.warning_amber_outlined, size: 18,
-            color: _needsReview(row) ? Theme.of(context).colorScheme.error : style.textSecondary),
-        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text('${severity.isEmpty ? 'Severity not recorded' : severity} · ${state.isEmpty ? 'Review state not recorded' : state}'),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        children: [
-          Align(alignment: Alignment.centerLeft, child: Text('Matched $term', style: TextStyle(color: style.textSecondary))),
-          const SizedBox(height: 6),
-          Align(alignment: Alignment.centerLeft,
-              child: Text(summary, style: TextStyle(color: style.textSecondary))),
-          if (_safeText(row['actor']).isNotEmpty)
-            Align(alignment: Alignment.centerLeft, child: Text('Actor: ${_safeText(row['actor'])}', style: TextStyle(color: style.textSecondary))),
-          Align(alignment: Alignment.centerLeft,
-              child: Text('${evidence.length} retained evidence records · ${_safeText(row['lastSeenAt'] ?? row['firstSeenAt'])}', style: TextStyle(color: style.textSecondary))),
-          if (_safeText(row['recommendedAction']).isNotEmpty)
-            Align(alignment: Alignment.centerLeft, child: Text(_safeText(row['recommendedAction'], limit: 2000), style: TextStyle(color: style.textSecondary))),
-        ],
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: style.divider),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+          key: ValueKey(id),
+          initiallyExpanded: expanded,
+          onExpansionChanged: (value) => setState(() => selected = value ? id : ''),
+          leading: DesktopIcon(Icons.warning_amber_outlined, size: 18,
+              color: _needsReview(row) ? Theme.of(context).colorScheme.error : style.textSecondary),
+          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text('${severity.isEmpty ? 'Severity not recorded' : severity} · ${state.isEmpty ? 'Review state not recorded' : state}'),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          children: [
+            Align(alignment: Alignment.centerLeft, child: Text('Matched $term', style: TextStyle(color: style.textSecondary))),
+            const SizedBox(height: 6),
+            Align(alignment: Alignment.centerLeft,
+                child: Text(summary, style: TextStyle(color: style.textSecondary))),
+            if (_safeText(row['actor']).isNotEmpty)
+              Align(alignment: Alignment.centerLeft, child: Text('Actor: ${_safeText(row['actor'])}', style: TextStyle(color: style.textSecondary))),
+            Align(alignment: Alignment.centerLeft,
+                child: Text('${evidence.length} retained evidence records · ${_safeText(row['lastSeenAt'] ?? row['firstSeenAt'])}', style: TextStyle(color: style.textSecondary))),
+            if (_safeText(row['recommendedAction']).isNotEmpty)
+              Align(alignment: Alignment.centerLeft, child: Text(_safeText(row['recommendedAction'], limit: 2000), style: TextStyle(color: style.textSecondary))),
+          ],
+        ),
       ),
     );
   }
