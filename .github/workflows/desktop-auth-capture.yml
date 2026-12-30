@@ -86,8 +86,8 @@ jobs:
           retention-days: 30
       - name: Capture native desktop review states
         run: |
-          bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/1080x752" 1080 752
-          bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/1512x948" 1512 948
+          bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/1080x752/macos" 1080 752
+          bash scripts/capture-auth-macos.sh "$RUNNER_TEMP/auth-captures/1512x948/macos" 1512 948
       - uses: actions/upload-artifact@v4
         if: always()
         with:
