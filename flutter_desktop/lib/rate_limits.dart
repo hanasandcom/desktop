@@ -94,10 +94,13 @@ class _RateLimitsPaneState extends State<RateLimitsPane> {
   Widget build(BuildContext context) {
     final theme = DesktopTheme.of(context);
     final data = overview;
+    final defaults = data?.defaults.entries.toList() ??
+        <MapEntry<String, Map<String, dynamic>>>[];
+    defaults.sort((a, b) => a.key.compareTo(b.key));
     return CustomScrollView(
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
           sliver: SliverList(
             delegate: SliverChildListDelegate([
               Row(children: [
@@ -134,35 +137,6 @@ class _RateLimitsPaneState extends State<RateLimitsPane> {
                   _metric(theme, 'Overrides', '${data.overrides.length}'),
                 ]),
                 const SizedBox(height: 16),
-                _section(theme, 'Defaults', [
-                  for (final entry in data.defaults.entries.toList()
-                    ..sort((a, b) => a.key.compareTo(b.key)))
-                    _row(theme, entry.key, _limitSummary(entry.value),
-                        data.enabled ? Icons.key : Icons.pause_circle_outline),
-                  if (data.defaults.isEmpty)
-                    _quiet('No default policies were returned.', theme),
-                ]),
-                const SizedBox(height: 12),
-                _section(theme, 'Overrides', [
-                  for (final row in data.overrides)
-                    _row(
-                        theme,
-                        '${row['method']} ${row['route']}',
-                        '${row['scope']} · ${row['maxRequests']} / ${row['windowMs']} ms · ${row['enabled'] == true ? 'Enabled' : 'Paused'}',
-                        row['enabled'] == true
-                            ? Icons.shield_outlined
-                            : Icons.pause_circle_outline),
-                  if (data.overrides.isEmpty)
-                    _quiet('No route overrides were returned.', theme),
-                ]),
-                const SizedBox(height: 12),
-                _section(theme, 'Routes', [
-                  for (final row in data.routes)
-                    _row(theme, '${row['method']} ${row['route']}', '',
-                        Icons.route),
-                  if (data.routes.isEmpty)
-                    _quiet('No routes were returned.', theme),
-                ]),
                 if (data.updatedAt != null || data.updatedBy != null) ...[
                   const SizedBox(height: 10),
                   Text([
@@ -175,6 +149,106 @@ class _RateLimitsPaneState extends State<RateLimitsPane> {
             ]),
           ),
         ),
+        if (data != null) ...[
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+            sliver: SliverToBoxAdapter(
+                child: _sectionHeader(theme, 'Defaults')),
+          ),
+          if (defaults.isEmpty)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              sliver: SliverToBoxAdapter(
+                  child: _sectionEmpty(theme, 'No default policies were returned.')),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final entry = defaults[index];
+                    return _sectionRow(
+                      theme,
+                      entry.key,
+                      _limitSummary(entry.value),
+                      data.enabled ? Icons.key : Icons.pause_circle_outline,
+                      last: index == defaults.length - 1,
+                    );
+                  },
+                  childCount: defaults.length,
+                  addAutomaticKeepAlives: false,
+                ),
+              ),
+            ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+            sliver: SliverToBoxAdapter(
+                child: _sectionHeader(theme, 'Overrides')),
+          ),
+          if (data.overrides.isEmpty)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              sliver: SliverToBoxAdapter(
+                  child: _sectionEmpty(theme, 'No route overrides were returned.')),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final row = data.overrides[index];
+                    return _sectionRow(
+                      theme,
+                      '${row['method']} ${row['route']}',
+                      '${row['scope']} · ${row['maxRequests']} / ${row['windowMs']} ms · ${row['enabled'] == true ? 'Enabled' : 'Paused'}',
+                      row['enabled'] == true
+                          ? Icons.shield_outlined
+                          : Icons.pause_circle_outline,
+                      last: index == data.overrides.length - 1,
+                    );
+                  },
+                  childCount: data.overrides.length,
+                  addAutomaticKeepAlives: false,
+                ),
+              ),
+            ),
+        ],
+        if (data != null) ...[
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+            sliver: SliverToBoxAdapter(child: _sectionHeader(theme, 'Routes')),
+          ),
+          if (data.routes.isEmpty)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              sliver: SliverToBoxAdapter(
+                  child: _sectionEmpty(theme, 'No routes were returned.')),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final row = data.routes[index];
+                    return _sectionRow(
+                      theme,
+                      '${row['method']} ${row['route']}',
+                      '',
+                      Icons.route,
+                      last: index == data.routes.length - 1,
+                    );
+                  },
+                  childCount: data.routes.length,
+                  addAutomaticKeepAlives: false,
+                  addRepaintBoundaries: true,
+                ),
+              ),
+            ),
+          const SliverToBoxAdapter(child: SizedBox(height: 24)),
+        ],
       ],
     );
   }
@@ -254,6 +328,47 @@ class _RateLimitsPaneState extends State<RateLimitsPane> {
           const SizedBox(height: 8),
           ...children,
         ]),
+      );
+
+  Widget _sectionHeader(DesktopTheme theme, String title) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+        decoration: BoxDecoration(
+          color: theme.card,
+          border: Border.all(color: theme.divider),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+        ),
+        child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+      );
+
+  Widget _sectionEmpty(DesktopTheme theme, String text) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+        decoration: BoxDecoration(
+          color: theme.card,
+          border: Border.all(color: theme.divider),
+          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(14)),
+        ),
+        child: _quiet(text, theme),
+      );
+
+  Widget _sectionRow(DesktopTheme theme, String title, String subtitle,
+          IconData icon, {required bool last}) =>
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: theme.card,
+          border: Border(
+            left: BorderSide(color: theme.divider),
+            right: BorderSide(color: theme.divider),
+            bottom: BorderSide(color: theme.divider),
+          ),
+          borderRadius: last
+              ? const BorderRadius.vertical(bottom: Radius.circular(14))
+              : null,
+        ),
+        child: _row(theme, title, subtitle, icon),
       );
 
   Widget _row(DesktopTheme theme, String title, String subtitle, IconData icon) =>
