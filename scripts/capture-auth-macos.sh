@@ -231,8 +231,8 @@ cat >"${OUT_DIR}/read-screen-text.swift" <<'SWIFT'
 import Foundation
 import Vision
 
-guard [2, 5].contains(CommandLine.arguments.count) else {
-    fputs("usage: read-screen-text <image> [link width height]\n", stderr)
+guard [2, 5, 6].contains(CommandLine.arguments.count) else {
+    fputs("usage: read-screen-text <image> [link width height | --find text width height]\n", stderr)
     exit(2)
 }
 let url = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -241,6 +241,21 @@ request.recognitionLevel = .accurate
 request.usesLanguageCorrection = false
 do {
     try VNImageRequestHandler(url: url).perform([request])
+    if CommandLine.arguments.count == 6, CommandLine.arguments[2] == "--find" {
+        let needle = CommandLine.arguments[3].lowercased()
+        guard let width = Double(CommandLine.arguments[4]),
+              let height = Double(CommandLine.arguments[5]), !needle.isEmpty else { exit(2) }
+        let matches = (request.results ?? []).compactMap { observation -> (Double, Int, Int)? in
+            guard let text = observation.topCandidates(1).first?.string.lowercased(),
+                  text.contains(needle) else { return nil }
+            let box = observation.boundingBox
+            return (Double(box.midY), Int((Double(box.midX) * width).rounded()),
+                    Int(((1 - Double(box.midY)) * height).rounded()))
+        }.sorted { $0.0 > $1.0 }
+        guard let match = matches.first else { exit(1) }
+        print(match.1, match.2)
+        exit(0)
+    }
     if CommandLine.arguments.count == 5 {
         let target = CommandLine.arguments[2].lowercased()
         guard let width = Double(CommandLine.arguments[3]),
@@ -1026,11 +1041,18 @@ capture_native_wheel_state() {
     x=150
     y=420
   elif [[ "${state}" == "chat-vm-targets-scrolled" ]]; then
-    # The chat result list is a centered, 520pt nested scroll view. At wide
-    # captures the generic two-thirds point lands in the empty conversation
-    # background, so target the card column and its lower viewport for input.
-    x=$((CAPTURE_WIDTH / 2))
-    y=$((CAPTURE_HEIGHT * 2 / 3))
+    # Find an actual rendered VM row. Its position shifts with window height
+    # and the surrounding chat transcript, so a fixed viewport fraction can
+    # land on empty conversation background and silently test nothing.
+    local row_point=""
+    row_point="$("${OCR_HELPER}" "${before}" --find stopped "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" 2>/dev/null || true)"
+    read -r x y <<<"${row_point}"
+    [[ "${x:-}" =~ ^[0-9]+$ && "${y:-}" =~ ^[0-9]+$ ]] || {
+      echo "Could not locate a rendered VM row for ${owner} at ${state}" >&2
+      return 1
+    }
+    printf 'NATIVE_WHEEL_ROW_TARGET state=%s platform=%s point=%s,%s\n' \
+      "${state}" "${owner}" "${x}" "${y}"
   else
     x=$((CAPTURE_WIDTH * 2 / 3))
     y=$((CAPTURE_HEIGHT / 2))
