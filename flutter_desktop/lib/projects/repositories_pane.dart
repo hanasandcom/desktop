@@ -25,6 +25,36 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
   int version = 0;
   String tr(String a, String b, String c) => context.tr(a, b, c);
   bool visible = false;
+  int? lineCount;
+  void toggleStats() {
+    final total = lineCount == null
+        ? workspaceFiles.fold<int>(
+            0, (sum, f) => sum + workspaceLineCount(f.text))
+        : null;
+    setState(() => lineCount = total);
+  }
+
+  Widget stats() {
+    final locked = workspaceFiles.where((f) => f.locked).length;
+    // share/user returns at most 100 roots ordered by updated_at descending.
+    final latest = workspaceFiles.first;
+    final count = workspaceFiles.length;
+    return Padding(
+        padding: const EdgeInsets.all(10),
+        child: Wrap(spacing: 16, runSpacing: 6, children: [
+          Text(
+              "${tr('Loaded files', 'Innlastede filer', 'Archivos cargados')}  $count"),
+          Text("${tr('Locked', 'Låst', 'Bloqueados')}  $locked"),
+          Text(
+              "${tr('Unlocked', 'Ulåst', 'Desbloqueados')}  ${count - locked}"),
+          Text("${tr('Lines', 'Linjer', 'Líneas')}  $lineCount"),
+          Text(
+              "${tr('Latest file', 'Nyeste fil', 'Último archivo')}  ${latest.displayName} · ${date(latest.timestamp)}",
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+        ]));
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -96,6 +126,7 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
         final sharedFiles = await fileRequest;
         api.check();
         projects = result;
+        lineCount = null;
         workspaceFiles = sharedFiles;
         if (previous == null) {
           filter.text = query;
@@ -418,6 +449,11 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
         final narrow = box.maxWidth < 690;
+        final canShowStats = !busy &&
+            !failed &&
+            selection == null &&
+            file == null &&
+            workspaceFiles.isNotEmpty;
         return Column(children: [
           Row(children: [
             if (selection != null || file != null)
@@ -445,6 +481,14 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleMedium)),
+            if (canShowStats)
+              IconButton(
+                tooltip:
+                    tr('File analytics', 'Filanalyse', 'Análisis de archivos'),
+                icon: const DesktopIcon(Icons.bar_chart, size: 16),
+                isSelected: lineCount != null,
+                onPressed: toggleStats,
+              ),
             IconButton(
                 tooltip: tr('Refresh', 'Oppdater', 'Actualizar'),
                 onPressed: busy ? null : () => refresh(preserve: true),
@@ -469,6 +513,8 @@ class _RepositoriesPaneState extends State<RepositoriesPane> {
                                         Theme.of(context).colorScheme.error)))
                       ])
           ]),
+          if (canShowStats && lineCount != null)
+            DefaultTextStyle.merge(style: DesktopStyle.label, child: stats()),
           if (busy)
             const LinearProgressIndicator()
           else

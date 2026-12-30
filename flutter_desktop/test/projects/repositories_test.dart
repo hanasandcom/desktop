@@ -52,6 +52,7 @@ class RepoFixture extends Fake implements DesktopSession {
             'organization_id': scope,
             'timestamp': '2026-12-22',
             'content': 'Workspace file contents',
+            'locked': true,
             'parent': ''
           }
         ];
@@ -140,6 +141,31 @@ void main() {
     await expectLater(
         api.remove(project, await api.open(project)), throwsFormatException);
     expect(session.deletes, 1);
+  });
+  test('file analytics matches website line endings', () {
+    expect(workspaceLineCount(''), 0);
+    expect(workspaceLineCount('one\r\ntwo\rthree\n'), 3);
+    expect(workspaceLineCount('one\n\nthree'), 3);
+  });
+  testWidgets(
+      'file analytics uses existing workspace data and closes on refresh',
+      (t) async {
+    final session = RepoFixture();
+    await t.pumpWidget(
+        MaterialApp(home: Scaffold(body: RepositoriesPane(session: session))));
+    await t.pumpAndSettle();
+    final requests = session.requests.length;
+    await t.tap(find.byTooltip('File analytics'));
+    await t.pumpAndSettle();
+    expect(find.text('Locked  1'), findsOneWidget);
+    expect(find.text('Unlocked  0'), findsOneWidget);
+    expect(find.text('Lines  1'), findsOneWidget);
+    expect(
+        find.textContaining('Latest file  workspace-note.md'), findsOneWidget);
+    expect(session.requests.length, requests);
+    await t.tap(find.byTooltip('Refresh'));
+    await t.pumpAndSettle();
+    expect(find.text('Locked  1'), findsNothing);
   });
   testWidgets('repository workspace loads and previews scoped shared files',
       (t) async {

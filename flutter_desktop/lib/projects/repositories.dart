@@ -47,6 +47,7 @@ typedef RemoteFile = ({
   String displayName,
   String owner,
   String text,
+  bool locked,
   String? parent,
   String timestamp
 });
@@ -97,6 +98,7 @@ class Repositories {
               : id,
       owner: owner,
       text: body,
+      locked: row["locked"] == true,
       parent: row['parent'] == null || row['parent'] == ''
           ? null
           : _segment(row['parent']),
@@ -206,4 +208,10 @@ class Repositories {
     if (result is! Map || result['deleted'] != repo.alias)
       throw const FormatException();
   }
+}
+
+int workspaceLineCount(String text) {
+  if (text.isEmpty) return 0;
+  final breaks = RegExp(r'\r\n?|\n').allMatches(text).length;
+  return breaks + (text.endsWith('\r') || text.endsWith('\n') ? 0 : 1);
 }
