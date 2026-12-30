@@ -231,8 +231,8 @@ cat >"${OUT_DIR}/read-screen-text.swift" <<'SWIFT'
 import Foundation
 import Vision
 
-guard [2, 5].contains(CommandLine.arguments.count) else {
-    fputs("usage: read-screen-text <image> [link width height]\n", stderr)
+guard [2, 5, 6].contains(CommandLine.arguments.count) else {
+    fputs("usage: read-screen-text <image> [link width height] | --point <text> <width> <height>\n", stderr)
     exit(2)
 }
 let url = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -241,6 +241,17 @@ request.recognitionLevel = .accurate
 request.usesLanguageCorrection = false
 do {
     try VNImageRequestHandler(url: url).perform([request])
+    if CommandLine.arguments.count == 6 && CommandLine.arguments[2] == "--point" {
+        let target = CommandLine.arguments[3].lowercased()
+        guard let width = Double(CommandLine.arguments[4]),
+              let height = Double(CommandLine.arguments[5]) else { exit(2) }
+        let matches = (request.results ?? []).filter {
+            $0.topCandidates(1).first?.string.lowercased().contains(target) == true
+        }
+        guard matches.count == 1, let box = matches.first?.boundingBox else { exit(1) }
+        print(Int((Double(box.midX) * width).rounded()), Int(((1 - Double(box.midY)) * height).rounded()))
+        exit(0)
+    }
     if CommandLine.arguments.count == 5 {
         let target = CommandLine.arguments[2].lowercased()
         guard let width = Double(CommandLine.arguments[3]),
@@ -1031,11 +1042,14 @@ capture_native_wheel_state() {
     x=150
     y=420
   elif [[ "${state}" == "chat-vm-targets-scrolled" ]]; then
-    # VM target cards occupy the centered result column across both capture
-    # sizes. Keep the point in the middle of their visible row stack; using a
-    # height fraction below this point lands in the chat composer at 948pt.
-    x=$((CAPTURE_WIDTH / 2))
-    y=$((CAPTURE_HEIGHT / 2))
+    # Locate the first VM row in the actual capture. A fixed center point can
+    # land just outside the list at the wide viewport and report only tiny
+    # text raster changes instead of proving that the target list scrolled.
+    point="$("${OCR_HELPER}" "${before}" --point aaSylh "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" 2>/dev/null)" || {
+      echo "Could not locate the first VM row in the ${state} capture" >&2
+      return 1
+    }
+    read -r x y <<<"${point}"
   else
     x=$((CAPTURE_WIDTH * 2 / 3))
     y=$((CAPTURE_HEIGHT / 2))
