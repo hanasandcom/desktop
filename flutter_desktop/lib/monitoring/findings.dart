@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../desktop_icon.dart';
 import '../desktop_theme.dart';
-import '../destinations.dart';
 import '../session.dart';
 
 typedef _Finding = Map<String, dynamic>;
@@ -25,6 +24,7 @@ class _FindingsPaneState extends State<FindingsPane> {
   final records = <_Finding>[];
   String? cursor;
   String? error;
+  int? serverTotal;
   String selected = '';
   bool needsReview = false;
   bool loading = false;
@@ -85,6 +85,11 @@ class _FindingsPaneState extends State<FindingsPane> {
             '[webhook redacted]')
         .replaceAll(RegExp(r'\b[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{20,}\b'),
             '[token redacted]')
+        .replaceAllMapped(
+            RegExp(
+                r'''\b(token|secret|webhookUrl|authorization|apiKey)["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^\s,}\]]+)''',
+                caseSensitive: false),
+            (match) => '${match[1]}: [redacted]')
         .replaceAll(RegExp(r'[\x00-\x1f\x7f]'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
@@ -101,6 +106,7 @@ class _FindingsPaneState extends State<FindingsPane> {
         cursor = null;
         seen.clear();
         seenCursors.clear();
+        serverTotal = null;
         records.clear();
         selected = '';
       });
@@ -179,6 +185,7 @@ class _FindingsPaneState extends State<FindingsPane> {
         for (final row in parsed) {
           if (seen.add(row['id'] as String)) records.add(row);
         }
+        serverTotal = response['total'] as int;
         cursor = next as String?;
       });
     } catch (_) {
@@ -253,7 +260,7 @@ class _FindingsPaneState extends State<FindingsPane> {
         if (records.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text('${rows.length} matches in ${records.length} loaded findings · $active need review',
+            child: Text('${rows.length} matches in ${records.length} loaded findings · ${serverTotal ?? 0} server records · $active need review',
                 style: TextStyle(color: style.textSecondary)),
           ),
         if (error != null) ...[
@@ -308,6 +315,7 @@ class _FindingsPaneState extends State<FindingsPane> {
     final expanded = selected == id;
     final state = _safeText(row['reviewState']).replaceAll('_', ' ');
     final severity = _safeText(row['severity']);
+    final summary = _summary(row, title);
     final evidence = row['evidence'] as List;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -329,7 +337,7 @@ class _FindingsPaneState extends State<FindingsPane> {
           Align(alignment: Alignment.centerLeft, child: Text('Matched $term', style: TextStyle(color: style.textSecondary))),
           const SizedBox(height: 6),
           Align(alignment: Alignment.centerLeft,
-              child: Text(_safeText(row['observedMatchSummary'], limit: 1200), style: TextStyle(color: style.textSecondary))),
+              child: Text(summary, style: TextStyle(color: style.textSecondary))),
           if (_safeText(row['actor']).isNotEmpty)
             Align(alignment: Alignment.centerLeft, child: Text('Actor: ${_safeText(row['actor'])}', style: TextStyle(color: style.textSecondary))),
           Align(alignment: Alignment.centerLeft,
@@ -339,5 +347,18 @@ class _FindingsPaneState extends State<FindingsPane> {
         ],
       ),
     );
+  }
+
+  String _summary(_Finding row, String title) {
+    final raw = _safeText(row['observedMatchSummary'], limit: 1200);
+    final structured = raw.contains('{') ||
+        raw.contains('[') ||
+        RegExp(r'''["'][A-Za-z0-9_ -]+["']\s*:''').hasMatch(raw);
+    final workflow = RegExp(
+            r'\b(reviewed|corroborated|parser|candidate|queue|worker|governance|evidence boundary)\b')
+        .hasMatch(raw);
+    if (raw.isNotEmpty && !structured && !workflow) return raw;
+    final family = _safeText(row['sourceFamily']).replaceAll('_', ' ');
+    return '$title was mentioned in ${family.isEmpty ? 'threat' : family} intelligence. Investigate the retained evidence for its source and timing.';
   }
 }

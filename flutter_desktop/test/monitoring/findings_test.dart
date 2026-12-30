@@ -6,15 +6,13 @@ import 'package:hanasand_desktop/monitoring/findings.dart';
 import 'package:hanasand_desktop/session.dart';
 
 class _FindingSession extends Fake implements DesktopSession {
-  _FindingSession({this.user = 'review-user', this.org = 'personal', this.alerts});
-  final String user;
-  final String org;
+  _FindingSession({this.alerts});
   final List<Map<String, dynamic>>? alerts;
   (String, Map<String, String>)? request;
   @override
-  String get userId => user;
+  String get userId => 'review-user';
   @override
-  String get organization => org;
+  String get organization => 'personal';
   @override
   Future<Object?> getJson(String path,
       {Map<String, String> query = const {}}) async {
@@ -64,7 +62,7 @@ void main() {
     expect(session.request?.$1, 'findings/alerts');
     expect(session.request?.$2, {'tenantId': 'review-user', 'limit': '50'});
     expect(find.text('Example Corp'), findsOneWidget);
-    expect(find.textContaining('1 matches in 1 loaded findings'), findsOneWidget);
+    expect(find.textContaining('1 matches in 1 loaded findings · 1 server records'), findsOneWidget);
     await tester.tap(find.text('Example Corp'));
     await tester.pumpAndSettle();
     expect(find.text('Matched example.invalid'), findsOneWidget);
