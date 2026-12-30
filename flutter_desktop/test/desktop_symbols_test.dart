@@ -48,6 +48,7 @@ void main() {
       expect(DesktopIcon.requests, contains('16m:$symbol'));
     }
     expect(DesktopIcon.symbols[Icons.key_outlined], 'key.horizontal');
+    expect(DesktopIcon.symbols[Icons.key], 'key.horizontal');
     expect(DesktopIcon.symbols[Icons.public], 'globe');
     final files = Directory('lib')
         .listSync(recursive: true)

@@ -147,6 +147,7 @@ class DesktopIcon extends StatelessWidget {
     Icons.help_outline: 'questionmark.circle',
     Icons.history: 'clock.arrow.circlepath',
     Icons.key_outlined: 'key.horizontal',
+    Icons.key: 'key.horizontal',
     Icons.image_outlined: 'photo',
     Icons.insert_drive_file_outlined: 'doc',
     Icons.link: 'link',
