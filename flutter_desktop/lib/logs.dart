@@ -186,7 +186,7 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
           scroll.offset > 0) return;
       if (!older) rows.clear();
       rows.addAll(page);
-      if (!errors && response is Map) searchStats = response;
+      if (!errors) searchStats = response as Map;
       expanded.retainAll(rows.keys);
       cursor = next is String && next.isNotEmpty && (!older || next != cursor)
           ? next
@@ -544,8 +544,11 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
           for (final severity in const ['low', 'medium', 'high', 'critical'])
             _metricPill(context, style, severity,
                 (showingTotalCounts
-                        ? severityCounts?[severity]
-                        : countRows.firstWhere((row) => row['severity'] == severity,
+                        ? (severityCounts == null
+                            ? null
+                            : severityCounts[severity])
+                        : countRows.firstWhere(
+                            (row) => row['severity'] == severity,
                             orElse: () => const {'count': '—'})['count'])
                     ?.toString() ?? '—'),
         ]),
