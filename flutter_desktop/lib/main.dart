@@ -569,6 +569,7 @@ class _DesktopShellState extends State<DesktopShell> {
           body: Preferences(widget.palette, widget.change, null, authenticate,
               signInPage: true,
               reviewLanguageMenu: widget.visualReviewRoute == 'language-menu',
+              visualReviewRoute: widget.visualReviewRoute,
               onBrowse: () {
             setState(() {
               browsingPublicPages = true;
@@ -1414,10 +1415,12 @@ class Preferences extends StatefulWidget {
       {super.key,
       this.signInPage = false,
       this.reviewLanguageMenu = false,
+      this.visualReviewRoute,
       this.onBrowse,
       this.onSignIn});
   final bool signInPage;
   final bool reviewLanguageMenu;
+  final String? visualReviewRoute;
   final VoidCallback? onBrowse, onSignIn;
   final String palette;
   final void Function(String, String) change;
@@ -1453,6 +1456,12 @@ class _PreferencesState extends State<Preferences> {
   void initState() {
     super.initState();
     if (!widget.signInPage) return;
+    if (widget.visualReviewRoute == 'sign-up') showSignup = true;
+    if (widget.visualReviewRoute == 'recovery-code') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(openRecovery());
+      });
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (widget.reviewLanguageMenu) {

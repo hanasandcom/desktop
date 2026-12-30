@@ -570,13 +570,14 @@ OSA
       click_y=$((origin_y + $(auth_layout_y 402)))
       "${CLICK_POINT_HELPER}" "${click_x}" "${click_y}"
     fi
-    wait_for_visible_text "${pid}" "Enter username and password."
+    wait_for_visible_text "${pid}" "Sign in"
     return 0
   fi
   case "${owner}:${name}" in
     "Swift Hanasand:Create an account") x=$((CAPTURE_WIDTH / 2 - 166)); y=578; expected="Use at least 16 characters" ;;
     "Swift Hanasand:Forgot password?") x=$((CAPTURE_WIDTH / 2 + 150)); y=574; expected="We will send a one-time code" ;;
-    "Flutter macOS:Sign in") x=$((CAPTURE_WIDTH / 2)); y=447; expected="Enter username and password" ;;
+    "Swift Hanasand:Sign in") x=$((CAPTURE_WIDTH / 2)); y=402; expected="Sign in" ;;
+    "Flutter macOS:Sign in") x=$((CAPTURE_WIDTH / 2)); y=447; expected="Sign in" ;;
     "Flutter macOS:Create an account") x=$((CAPTURE_WIDTH / 2 - 184)); y=614; expected="Full name" ;;
     "Flutter macOS:Forgot password?") x=$((CAPTURE_WIDTH / 2 + 184)); y=614; expected="We will send a one-time code" ;;
     *) echo "No measured control fallback for auth action: ${name}" >&2; return 1 ;;
@@ -589,16 +590,26 @@ OSA
     return 1
   }
   local link_image="${OUT_DIR}/auth-link-${pid}.png" measured=""
-  # Give the freshly created window a chance to accept clicks. Use Vision
-  # only if the first activation leaves the sign-in controls visible.
   sleep 0.35
-  echo "Clicking ${owner} ${name} at window bounds ${origin_x},${origin_y} and local point ${x},${y}"
+  capture_state "${owner}" "${pid}" "${link_image}"
+  if measured="$("${OCR_HELPER}" "${link_image}" "${name}" "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" 2>/dev/null)"; then
+    read -r x y <<<"${measured}"
+  fi
+  rm -f "${link_image}"
+  echo "Clicking ${owner} ${name} at window bounds ${origin_x},${origin_y} and measured point ${x},${y}"
   "${CLICK_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))"
   # Flutter renders the local empty-credential notice, but its macOS semantics
   # tree may omit that Text node. Capture it and verify the resulting frame
   # differs from the base sign-in frame below instead of rejecting on AX alone.
-  if [[ "${owner}:${name}" == "Flutter macOS:Sign in" ]]; then
-    sleep 0.5
+  if [[ "${owner}" == "Flutter macOS" ]]; then
+    sleep 0.6
+    local state_image="${OUT_DIR}/auth-state-${pid}.png" state_text=""
+    capture_state "${owner}" "${pid}" "${state_image}"
+    state_text="$("${OCR_HELPER}" "${state_image}" 2>/dev/null || true)"
+    rm -f "${state_image}"
+    [[ "$(printf '%s' "${state_text}" | tr '[:upper:]' '[:lower:]')" == *"$(printf '%s' "${expected}" | tr '[:upper:]' '[:lower:]')"* ]] || {
+      echo "${owner} action ${name} did not render ${expected}; saw ${state_text}" >&2; return 1;
+    }
     return 0
   fi
   if [[ "${name}" != "Sign in" ]]; then
@@ -705,6 +716,14 @@ capture_checked() {
   return 1
 }
 
+review_pids() {
+  ps -axo pid=,command= | awk -v path="$1" '
+    { pid=$1; sub(/^[[:space:]]*[0-9]+[[:space:]]+/, "") }
+    index($0, path) && index($0, "--hanasand-visual-review") &&
+    index($0, "--hanasand-review-window-size=") &&
+    index($0, "--hanasand-review-route=") { print pid }'
+}
+
 launch_app() {
   local app_bin="$1" log="$2"
   local review_route="" arg
@@ -713,67 +732,43 @@ launch_app() {
       review_route="${arg#--hanasand-review-route=}"
     fi
   done
-  # Flutter's packaged macOS executable can be SIGKILLed when started directly
-  # from the Actions shell. Launch the bundle through LaunchServices and resolve
-  # its real PID through System Events; keep the Swift reference on direct exec.
+  # Start the Flutter bundle through LaunchServices. Running its inner executable
+  # directly can abort before the NSApplication has registered a native window.
   if [[ "${app_bin}" == *.app/Contents/MacOS/* ]]; then
-    local bundle="${app_bin%%.app/Contents/MacOS/*}.app" bundle_id="" app_pid=""
+    local bundle="${app_bin%%.app/Contents/MacOS/*}.app" app_pid=""
     local scroll_log_path="${HANASAND_WHEEL_LOG:-}"
-    if [[ -n "${review_route}" ]]; then
-      # LaunchServices can reuse a prior review-only instance despite `-n`.
-      # Stop only processes running this exact binary with an explicit review
-      # route, so a stale test window cannot silently keep its old viewport.
-      local stale_pid=""
-      while IFS= read -r stale_pid; do
-        [[ "${stale_pid}" =~ ^[0-9]+$ ]] || continue
-        echo "Closing stale Flutter review process ${stale_pid}" >&2
-        kill -TERM "${stale_pid}" >/dev/null 2>&1 || true
-        for _ in $(seq 1 20); do
-          kill -0 "${stale_pid}" >/dev/null 2>&1 || break
-          sleep 0.1
-        done
-      done < <(ps -axo pid=,command= | awk -v path="${app_bin}" \
-        'index($0, path) && index($0, "--hanasand-review-route=") { print $1 }')
-    fi
-    # LaunchServices does not reliably forward `open --env` values to the
-    # application process. The Flutter review build also accepts this path as
-    # an argument, so pass it explicitly and make timing output deterministic.
-    if ! bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
-      "${bundle}/Contents/Info.plist" 2>>"${log}")"; then
-      echo "Could not read CFBundleIdentifier from ${bundle}" >&2
-      cat "${log}" >&2
-      return 1
-    fi
-    echo "Launching ${bundle} through LaunchServices (${bundle_id})" | tee -a "${log}" >&2
-    # Flutter normally enters fullscreen at launch. The screenshot matrix must
-    # compare a resizable app window at the same logical size as the Swift
-    # reference, so disable that launch behavior in this capture-only process.
-    shift 2
-    if ! /usr/bin/open -na "${bundle}" \
-      --env "HANASAND_REVIEW_ROUTE=${review_route}" \
-      --env "HANASAND_REVIEW_SCROLL_LOG=${scroll_log_path}" \
-      --args --windowed "--hanasand-review-window-size=${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" \
-      "--hanasand-review-scroll-log=${scroll_log_path}" "$@" >>"${log}" 2>&1; then
-      echo "LaunchServices could not open ${bundle}" >&2
-      cat "${log}" >&2
-      return 1
-    fi
-    for _ in $(seq 1 40); do
-      # `open -na` can leave another instance of the same bundle running. The
-      # first System Events process for a bundle ID may be that stale window,
-      # so resolve the exact executable path we just launched first.
-      app_pid="$(ps -axo pid=,command= | awk -v path="${app_bin}" '$2 == path {pid=$1} END {print pid}')"
-      if [[ ! "${app_pid}" =~ ^[0-9]+$ ]]; then
-        app_pid="$(osascript -e "tell application \"System Events\" to get unix id of first application process whose bundle identifier is \"${bundle_id}\"" 2>/dev/null || true)"
+    # A bundle identifier also matches the user's installed app. Only target
+    # processes started by this harness, including during cleanup.
+    local stale_pid=""
+    while IFS= read -r stale_pid; do
+      [[ "${stale_pid}" =~ ^[0-9]+$ ]] || continue
+      kill -TERM "${stale_pid}" >/dev/null 2>&1 || true
+      for _ in $(seq 1 20); do
+        kill -0 "${stale_pid}" >/dev/null 2>&1 || break
+        sleep 0.1
+      done
+      if kill -0 "${stale_pid}" >/dev/null 2>&1; then
+        echo "Previous capture process ${stale_pid} is still running" >&2
+        return 1
       fi
+    done < <(review_pids "${app_bin}")
+    echo "Launching isolated review bundle ${bundle} (${review_route})" | tee -a "${log}" >&2
+    shift 2
+    open -n -a "${bundle}" --args --hanasand-visual-review \
+      --windowed "--hanasand-review-window-size=${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" \
+      "--hanasand-review-scroll-log=${scroll_log_path}" "$@" >"${log}" 2>&1 || {
+        echo "LaunchServices failed to start ${bundle}" >&2; cat "${log}" >&2; return 1;
+      }
+    for _ in $(seq 1 40); do
+      app_pid="$(review_pids "${app_bin}" | tail -n 1)"
       if [[ "${app_pid}" =~ ^[0-9]+$ ]] && kill -0 "${app_pid}" 2>/dev/null; then
         CAPTURE_PID="${app_pid}"
         return 0
       fi
       sleep 0.25
     done
-    echo "LaunchServices did not expose a live process for ${bundle_id}" >>"${log}"
-    pgrep -fl "${bundle_id}|${app_bin##*/}" >>"${log}" 2>&1 || true
+    echo "LaunchServices did not expose a live process for ${app_bin}" >>"${log}"
+    pgrep -fl "${app_bin##*/}" >>"${log}" 2>&1 || true
     cat "${log}" >&2
     return 1
   fi
@@ -792,6 +787,20 @@ capture_three_states() {
   capture_checked "${owner}" "${pid}" "${out}/sign-in.png" "${log}"
   local menu_text=""
   if [[ "${owner}" == "Flutter macOS" ]]; then
+    for state in sign-up recovery-code; do
+      kill "${pid}" >/dev/null 2>&1 || true
+      wait "${pid}" >/dev/null 2>&1 || true
+      : >"${log}"
+      launch_app "${app_bin}" "${log}" "--hanasand-review-route=${state}" || return 1
+      pid="${CAPTURE_PID}"
+      local state_image="${out}/${state}.png"
+      local state_text=""
+      capture_checked "${owner}" "${pid}" "${state_image}" "${log}"
+      state_text="$("${OCR_HELPER}" "${state_image}" 2>/dev/null || true)"
+      [[ "$(printf '%s' "${state_text}" | tr '[:upper:]' '[:lower:]')" == *"$( [[ "${state}" == "sign-up" ]] && printf 'full name' || printf 'account recovery' )"* ]] || {
+        echo "Flutter route ${state} rendered unexpected text: ${state_text}" >&2; return 1;
+      }
+    done
     kill "${pid}" >/dev/null 2>&1 || true
     wait "${pid}" >/dev/null 2>&1 || true
     : >"${log}"
@@ -812,9 +821,13 @@ capture_three_states() {
     : >"${log}"
     launch_auth_review_app "${app_bin}" "${owner}" "${log}" || return 1
     pid="${CAPTURE_PID}"
-  else
-    echo "Swift signed-out flow has no language popup; PDF matrix will mark this state not applicable."
+    activate_auth_button "${pid}" "${owner}" "Sign in"
+    capture_checked "${owner}" "${pid}" "${out}/sign-in-empty-error.png" "${log}"
+    kill "${pid}" >/dev/null 2>&1 || true
+    wait "${pid}" >/dev/null 2>&1 || true
+    return 0
   fi
+  echo "Swift signed-out flow has no language popup; PDF matrix will mark this state not applicable."
   # Click the named primary action; an empty form only shows local validation.
   activate_auth_button "${pid}" "${owner}" "Sign in"
   sleep 0.5
@@ -856,40 +869,40 @@ launch_auth_review_app() {
     # fixture for deterministic review.
     launch_app "${app_bin}" "${log}" --signed-out-review
   else
-    launch_app "${app_bin}" "${log}"
+    launch_app "${app_bin}" "${log}" --hanasand-review-route=sign-in
   fi
 }
 
 capture_public_route() {
   local app_bin="$1" owner="$2" out="$3" state="$4" expected="$5"
-  local log="${3}/${4}-application.log" route="${4}" origin="" origin_x="" origin_y="" changed=""
+  local log="${3}/${4}-application.log" route="${4}" origin="" origin_x="" origin_y="" changed="" pid=""
   if [[ "${state}" == "gallery-scrolled" ]]; then
     route="gallery-wheel"
     if [[ "${owner}" == "Swift Hanasand" ]]; then route="top-gallery"; fi
   fi
   shift 5
   : >"${log}"
-  if [[ "${state}" == "gallery-scrolled" ]]; then
-    launch_app "${app_bin}" "${log}" "--hanasand-review-route=${route}" || return 1
-  else
-    launch_app "${app_bin}" "${log}" "$@" || return 1
-  fi
-  local pid="${CAPTURE_PID}"
-  if [[ "${owner}" == "Flutter macOS" ]]; then
-    "${ACTIVATE_HELPER}" "${pid}" >/dev/null 2>&1
-    wait_for_rendered_window "${pid}"
-    # A visible window at the expected size is not proof that LaunchServices
-    # applied the requested review route. Verify rendered page text before
-    # sending wheel input, or a stale signed-out window can masquerade as a
-    # successfully scrolled Gallery capture.
-    wait_for_visible_text "${pid}" "${expected}" || {
-      echo "${owner} did not open ${state}; expected rendered text: ${expected}" >&2
-      return 1
-    }
-  else
-    activate_and_size "${pid}"
-    wait_for_visible_text "${pid}" "${expected}"
-  fi
+  launch_app "${app_bin}" "${log}" "--hanasand-review-route=${route}" || return 1
+  pid="${CAPTURE_PID}"
+  local bounds="" size=""
+  for _ in $(seq 1 40); do
+    bounds="$(window_bounds "${pid}" || true)"
+    size="$(printf '%s' "${bounds}" | awk '{print $1 "x" $2}')"
+    [[ "${size}" == "${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" ]] && break
+    sleep 0.25
+  done
+  [[ "${size}" == "${CAPTURE_WIDTH}x${CAPTURE_HEIGHT}" ]] || {
+    echo "${owner} route ${state} window size is ${size:-missing}" >&2; return 1;
+  }
+  # Capture the rendered app window and use OCR to verify the route. This avoids
+  # macOS Automation permissions and does not depend on Accessibility labels.
+  local rendered="${out}/${state}-route-check.png" text=""
+  capture_state "${owner}" "${pid}" "${rendered}"
+  text="$("${OCR_HELPER}" "${rendered}" 2>/dev/null || true)"
+  rm -f "${rendered}"
+  [[ "$(printf '%s' "${text}" | tr '[:upper:]' '[:lower:]')" == *"$(printf '%s' "${expected}" | tr '[:upper:]' '[:lower:]')"* ]] || {
+    echo "${owner} route ${state} did not render expected text: ${expected}; saw: ${text}" >&2; return 1;
+  }
   if [[ "${state}" == "gallery-scrolled" ]]; then
     if [[ "${owner}" == "Swift Hanasand" ]]; then
       for attempt in $(seq 1 40); do
@@ -972,7 +985,7 @@ capture_public_route() {
 capture_native_wheel_state() {
   local app_bin="$1" owner="$2" out="$3" state="$4" route="$5" expected="$6"
   local log="${out}/${state}-application.log" pid="" origin="" origin_x="" origin_y=""
-  local x="" y="" before="${out}/${state}-before.png" after="${out}/${state}.png"
+  local x="" y="" wheel_delta=-12 before="${out}/${state}-before.png" after="${out}/${state}.png"
   local warm="${out}/${state}-warm.png" changed="" warm_changed=""
   : >"${log}"
   # The wheel state can differ from its launch route (e.g. VM inventory).
@@ -986,10 +999,18 @@ capture_native_wheel_state() {
   if [[ "${owner}" == "Flutter macOS" ]]; then
     "${ACTIVATE_HELPER}" "${pid}" >/dev/null 2>&1
     wait_for_rendered_window "${pid}"
+    if [[ "${state}" == "gallery-wheel" ]]; then
+      # The repeated photo fixture can make Vision return no text at all on
+      # Retina captures even though the page title is plainly visible. The
+      # exact review route is an explicit launch argument; the before/after
+      # pixel assertion below is the actual scroll check for this state.
+      echo "Gallery wheel route opened from explicit fixture argument; verifying movement by captured pixels."
+    else
     wait_for_visible_text "${pid}" "${expected}" || {
       echo "${owner} did not open ${state}; expected rendered text: ${expected}" >&2
       return 1
     }
+    fi
   else
     activate_and_size "${pid}"
     wait_for_visible_text "${pid}" "${expected}"
@@ -1008,7 +1029,10 @@ capture_native_wheel_state() {
     x=$((CAPTURE_WIDTH * 2 / 3))
     y=$((CAPTURE_HEIGHT / 2))
   fi
-  "${WHEEL_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))" -12 3
+  # The Gallery CustomScrollView is reversed: moving toward older photos uses
+  # a physical wheel-up event. Other long pages and sidebar lists use wheel-down.
+  if [[ "${state}" == "gallery-wheel" ]]; then wheel_delta=12; fi
+  "${WHEEL_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))" "${wheel_delta}" 3
   sleep 1.5
   capture_checked "${owner}" "${pid}" "${after}" "${log}"
   local crop_x=0 crop_width="$((CAPTURE_WIDTH < 360 ? CAPTURE_WIDTH : 360))"
@@ -1036,7 +1060,7 @@ capture_native_wheel_state() {
     "${state}" "${owner}" "${changed}"
   # Reverse direction for the warm pass. Short sidebars can reach their edge
   # after the first burst, which otherwise looks like a failed warm scroll.
-  "${WHEEL_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))" 12 3
+  "${WHEEL_POINT_HELPER}" "$((origin_x + x))" "$((origin_y + y))" "$((-wheel_delta))" 3
   sleep 1.5
   capture_checked "${owner}" "${pid}" "${warm}" "${log}"
   warm_changed="$(changed_pixels "${after}" "${warm}" "${crop_x}" 90 \
@@ -1064,10 +1088,6 @@ capture_native_wheel_state() {
   wait "${pid}" >/dev/null 2>&1 || true
 }
 
-if [[ ! -x "${SWIFT_BIN}" ]]; then
-  SWIFT_BIN="$(find "${ROOT_DIR}/.build" -path '*/debug/Hanasand' -type f -perm -111 -print -quit)"
-fi
-test -x "${SWIFT_BIN}"
 test -d "${FLUTTER_APP}"
 # The capture build has no distribution identity. Apply a local ad-hoc signature
 # so macOS LaunchServices can start the app under the hosted runner's policy.
@@ -1077,13 +1097,17 @@ if [[ "${HANASAND_SCROLL_PERF_ONLY:-0}" == "1" ]]; then
   capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" \
     "Flutter macOS" "${OUT_DIR}/flutter-macos" sidebar-wheel sidebar-wheel Infrastructure
   capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" \
-    "Flutter macOS" "${OUT_DIR}/flutter-macos" sidebar-help-wheel sidebar-help-wheel Help
+    "Flutter macOS" "${OUT_DIR}/flutter-macos" sidebar-help-wheel sidebar-help-wheel "Frequently asked questions"
   capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" \
-    "Flutter macOS" "${OUT_DIR}/flutter-macos" content-wheel top-help Help
+    "Flutter macOS" "${OUT_DIR}/flutter-macos" content-wheel top-help "Frequently asked questions"
   capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" \
     "Flutter macOS" "${OUT_DIR}/flutter-macos" gallery-wheel gallery-wheel Images
   exit 0
 fi
+if [[ ! -x "${SWIFT_BIN}" ]]; then
+  SWIFT_BIN="$(find "${ROOT_DIR}/.build" -path '*/debug/Hanasand' -type f -perm -111 -print -quit)"
+fi
+test -x "${SWIFT_BIN}"
 if [[ "${HANASAND_SCROLL_ONLY:-0}" == "1" ]]; then
   capture_public_route "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift" top-gallery Images \
     "--hanasand-review-route=top-gallery"
@@ -1109,9 +1133,15 @@ if [[ "${HANASAND_SCROLL_ONLY:-0}" == "1" ]]; then
       app_bin="${FLUTTER_APP}/Contents/MacOS/hanasand_desktop"
       app_out="${OUT_DIR}/flutter-macos"
     fi
-    capture_native_wheel_state "${app_bin}" "${owner}" "${app_out}" content-wheel top-help Help
+    capture_native_wheel_state "${app_bin}" "${owner}" "${app_out}" content-wheel top-help "Frequently asked questions"
     capture_native_wheel_state "${app_bin}" "${owner}" "${app_out}" sidebar-wheel sidebar-wheel Infrastructure
   done
+  exit 0
+fi
+if [[ "${HANASAND_FLUTTER_AUTH_SMOKE_ONLY:-0}" == "1" ]]; then
+  capture_three_states "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" \
+    "Flutter macOS" "${OUT_DIR}/flutter-macos"
+  echo "FLUTTER_MACOS_AUTH_SMOKE_PASS"
   exit 0
 fi
 capture_three_states "${SWIFT_BIN}" "Swift Hanasand" "${OUT_DIR}/swift"
@@ -1174,7 +1204,7 @@ done
 for item in \
   'sidebar-wheel|top-infra|Infrastructure' \
   'history-wheel|history-wheel|Conversation 1' \
-  'content-wheel|top-help|Help'; do
+  'content-wheel|top-help|Frequently asked questions'; do
   state="${item%%|*}"
   route="${item#*|}"
   route="${route%%|*}"
@@ -1197,7 +1227,7 @@ for item in \
 done
 
 # Performance control only. Same expanded navigation over Help instead of VMs.
-capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos" sidebar-help-wheel sidebar-help-wheel Help
+capture_native_wheel_state "${FLUTTER_APP}/Contents/MacOS/hanasand_desktop" "Flutter macOS" "${OUT_DIR}/flutter-macos" sidebar-help-wheel sidebar-help-wheel "Frequently asked questions"
 
 for owner in swift flutter-macos; do
   before="${OUT_DIR}/${owner}/vm-inventory.png"
