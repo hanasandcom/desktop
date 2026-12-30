@@ -54,7 +54,7 @@ void main() {
     await t.pumpWidget(MaterialApp(
         home: UsageAnalytics(
             key: const ValueKey('analytics'),
-            session: _Session()..calls = 1,
+            session: DesktopSession.visualReview(subscription: true),
             initialView: 'analytics')));
     await t.pumpAndSettle();
     expect(
@@ -62,11 +62,13 @@ void main() {
             find.byKey(const ValueKey('usage-view-analytics'))),
         isA<ChoiceChip>().having((chip) => chip.selected, 'selected', true));
     expect(find.text('Usage summary'), findsNothing);
+    expect(find.text('By model'), findsOneWidget);
+    expect(find.text('Visual review model'), findsWidgets);
 
     await t.pumpWidget(MaterialApp(
         home: UsageAnalytics(
             key: const ValueKey('weekly'),
-            session: _Session()..calls = 1,
+            session: DesktopSession.visualReview(subscription: true),
             initialView: 'weekly')));
     await t.pumpAndSettle();
     expect(
@@ -74,6 +76,7 @@ void main() {
             find.byKey(const ValueKey('usage-view-weekly'))),
         isA<ChoiceChip>().having((chip) => chip.selected, 'selected', true));
     expect(find.text('Usage summary'), findsNothing);
+    expect(find.text('Usage by week'), findsOneWidget);
   });
 
   testWidgets('subscription review switches between active and empty accounts',

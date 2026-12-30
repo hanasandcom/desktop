@@ -641,7 +641,12 @@ class DesktopSession {
 
   Object? _visualReviewResponse(String path, Map<String, String> query) {
     if (path == 'billing/subscription') {
-      if (_reviewSubscription)
+      if (_reviewSubscription) {
+        final now = DateTime.now().toUtc();
+        String day(int daysAgo) => now
+            .subtract(Duration(days: daysAgo))
+            .toIso8601String()
+            .substring(0, 10);
         return {
           'subscription': {
             'planId': 'workspace-package',
@@ -659,8 +664,57 @@ class DesktopSession {
           'quotas': [
             {'key': 'seats', 'limit': 10, 'used': 2, 'remaining': 8}
           ],
-          'history': []
+          'history': [
+            {
+              'key': 'review-event',
+              'day': day(0),
+              'model': 'Visual review model',
+              'platform': 'Desktop',
+              'amount': 3
+            },
+            {
+              'key': 'review-event',
+              'day': day(4),
+              'model': 'Visual review model',
+              'platform': 'Desktop',
+              'amount': 2
+            }
+          ],
+          'runs': [
+            {
+              'day': day(0),
+              'hour': now.toIso8601String(),
+              'model': 'Visual review model',
+              'platform': 'Desktop',
+              'input': 1200,
+              'output': 800,
+              'tools': 2,
+              'runs': 2,
+              'chat': 'visual-review-chat',
+              'title': 'Visual review conversation'
+            },
+            {
+              'day': day(4),
+              'model': 'Visual review model',
+              'platform': 'Desktop',
+              'input': 600,
+              'output': 400,
+              'tools': 1,
+              'runs': 1,
+              'chat': 'visual-review-chat',
+              'title': 'Visual review conversation'
+            }
+          ],
+          'messages': [
+            {
+              'day': day(0),
+              'model': 'Visual review model',
+              'platform': 'Desktop',
+              'messages': 2
+            }
+          ]
         };
+      }
       return {
         'subscription': null,
         'entitlements': [],
