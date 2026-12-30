@@ -150,10 +150,10 @@ void main() {
         .pumpWidget(MaterialApp(home: UsageAnalytics(session: session)));
     await tester.pumpAndSettle();
     expect(find.text('Usage & billing'), findsOneWidget);
-    expect(find.text('Usage summary'), findsOneWidget);
     await tester.tap(find.textContaining('Retry'));
     await tester.pumpAndSettle();
     expect(find.text('28'), findsWidgets);
+    expect(find.text('Usage summary'), findsOneWidget);
     await tester.tap(find.text('Analytics'));
     await tester.pumpAndSettle();
     expect(find.text('Test model'), findsWidgets);
