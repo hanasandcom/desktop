@@ -1042,15 +1042,18 @@ capture_native_wheel_state() {
     x=150
     y=420
   elif [[ "${state}" == "chat-vm-targets-scrolled" ]]; then
-    # Anchor to the stable response line, then aim just below it inside the VM
-    # list. VM names can be clipped at either viewport height and Vision does
-    # not reliably recognize their small text in the Swift reference capture.
-    point="$("${OCR_HELPER}" "${before}" --point 'I found 18 VMs' "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}" 2>/dev/null)" || {
-      echo "Could not locate the VM response line in the ${state} capture" >&2
-      return 1
-    }
-    read -r x y <<<"${point}"
-    y=$((y + 48))
+    # The deterministic review layout puts the list at a stable content
+    # anchor per app: Swift stays near the top, while Flutter keeps the chat
+    # timeline bottom-aligned as the window grows. Aim in the visible cards;
+    # small VM labels and even the response line are not consistently OCR'd.
+    x=$((CAPTURE_WIDTH / 2))
+    if [[ "${owner}" == "Flutter macOS" ]]; then
+      y=$((CAPTURE_HEIGHT - 420))
+    else
+      y=300
+    fi
+    printf 'NATIVE_WHEEL_TARGET surface=%s platform=%s x=%s y=%s viewport=%sx%s\n' \
+      "${state}" "${owner}" "${x}" "${y}" "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}"
   else
     x=$((CAPTURE_WIDTH * 2 / 3))
     y=$((CAPTURE_HEIGHT / 2))
