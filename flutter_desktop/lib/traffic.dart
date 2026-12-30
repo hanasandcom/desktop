@@ -98,27 +98,48 @@ class _TrafficPaneState extends State<TrafficPane> {
       error = '';
     });
     try {
+      Future<Object?> capture(Future<Object?> request) async {
+        try {
+          return await request;
+        } catch (error) {
+          return _TrafficRequestFailure(error);
+        }
+      }
+
       final results = await Future.wait<Object?>([
-        widget.session.getJson('traffic/domains'),
-        widget.session.getJson('traffic/metrics', query: {
+        capture(widget.session.getJson('traffic/domains')),
+        capture(widget.session.getJson('traffic/metrics', query: {
           if (selectedDomain.isNotEmpty) 'domain': selectedDomain
-        }),
-        widget.session.getJson('traffic/records', query: {
+        })),
+        capture(widget.session.getJson('traffic/records', query: {
           'page': '1',
           'limit': '12',
           if (selectedDomain.isNotEmpty) 'domain': selectedDomain
-        }),
+        })),
       ]);
-      final nextDomains = _parseDomains(results[0]);
-      final nextMetrics = _parseSnapshot(results[1]);
-      final nextLatest = _parseLatestRecord(results[2]);
       if (!mounted || ticket != generation || !active) return;
       setState(() {
-        domains = nextDomains;
-        metrics = nextMetrics;
-        latest = nextLatest;
-        status = 'Loaded traffic statistics and latest request.';
-        lastUpdated = DateTime.now();
+        final failures = <String>[];
+        try {
+          domains = _parseDomains(_unwrap(results[0]));
+        } catch (_) {
+          failures.add('Domains could not be loaded.');
+        }
+        try {
+          metrics = _parseSnapshot(_unwrap(results[1]));
+        } catch (_) {
+          failures.add('Statistics could not be loaded.');
+        }
+        try {
+          latest = _parseLatestRecord(_unwrap(results[2]));
+        } catch (_) {
+          failures.add('Latest request could not be loaded.');
+        }
+        error = failures.isEmpty ? '' : failures.join(' ');
+        status = failures.isEmpty
+            ? 'Loaded traffic statistics and latest request.'
+            : 'Could not refresh traffic: ${failures.join(' ')}';
+        if (failures.isEmpty) lastUpdated = DateTime.now();
         loading = false;
       });
     } catch (e) {
@@ -327,6 +348,16 @@ class _TrafficPaneState extends State<TrafficPane> {
           ...children,
         ]),
       );
+}
+
+class _TrafficRequestFailure {
+  const _TrafficRequestFailure(this.error);
+  final Object error;
+}
+
+Object? _unwrap(Object? value) {
+  if (value is _TrafficRequestFailure) throw value.error;
+  return value;
 }
 
 List<String> _parseDomains(Object? value) {
