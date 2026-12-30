@@ -185,7 +185,12 @@ class _FindingsPaneState extends State<FindingsPane> {
         setState(() => error = 'Findings could not be loaded. Check access and retry.');
       }
     } finally {
-      if (mounted && ticket == generation) setState(() => loading = false);
+      if (mounted && ticket == generation) {
+        setState(() => loading = false);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && records.isNotEmpty) _nearEnd();
+        });
+      }
     }
   }
 
@@ -272,14 +277,21 @@ class _FindingsPaneState extends State<FindingsPane> {
             itemBuilder: (context, index) => _findingCard(context, rows[index], style),
           ),
         ),
-        if (loading && records.isNotEmpty || !loading && cursor == null && records.isNotEmpty)
+        if (loading && records.isNotEmpty ||
+            !loading && (cursor == null && records.isNotEmpty || cursor != null && records.isEmpty))
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Center(
                 child: loading
                     ? const CircularProgressIndicator()
-                    : Text('All available findings loaded', style: TextStyle(color: style.textSecondary)),
+                    : cursor == null
+                        ? Text('All available findings loaded', style: TextStyle(color: style.textSecondary))
+                        : TextButton.icon(
+                            onPressed: () => load(),
+                            icon: const DesktopIcon(Icons.expand_more, size: 17),
+                            label: const Text('Continue to next page'),
+                          ),
               ),
             ),
           ),
