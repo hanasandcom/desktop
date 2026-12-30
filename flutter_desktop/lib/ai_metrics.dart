@@ -37,6 +37,7 @@ class _AiMetricsPaneState extends State<AiMetricsPane> {
   List<Map<String, dynamic>> containers = const [];
   String containerNotice = '';
   String liveState = 'Disconnected';
+  String liveError = '';
   String error = '';
   DateTime? lastRead;
   double? windowDays, p50, p95;
@@ -213,7 +214,10 @@ class _AiMetricsPaneState extends State<AiMetricsPane> {
   Future<void> connect() async {
     if (!active || socket != null || widget.session.isVisualReview) return;
     final request = generation;
-    setState(() => liveState = 'Connecting…');
+    setState(() {
+      liveState = 'Connecting…';
+      liveError = '';
+    });
     try {
       final value = await widget.session.openChatSocket();
       if (!mounted || !active || request != generation) {
@@ -224,7 +228,13 @@ class _AiMetricsPaneState extends State<AiMetricsPane> {
       socketSubscription = value.listen(_consume,
           onError: (_) => _lost(), onDone: _lost, cancelOnError: true);
     } catch (_) {
-      if (mounted && active) setState(() => liveState = 'Disconnected');
+      if (mounted && active) {
+        setState(() {
+          liveState = 'Disconnected';
+          liveError =
+              'Live AI telemetry could not connect. Check your sign-in and network, then retry.';
+        });
+      }
     }
   }
 
@@ -247,6 +257,7 @@ class _AiMetricsPaneState extends State<AiMetricsPane> {
             clients = next;
             participants = _integer(event['participants']);
             liveState = 'Connected';
+            liveError = '';
           });
       } catch (_) {}
     } else if (type == 'update' && event['client'] is Map) {
@@ -262,6 +273,7 @@ class _AiMetricsPaneState extends State<AiMetricsPane> {
             ].take(_maxRows).toList(growable: false);
             participants = _integer(event['participants']);
             liveState = 'Connected';
+            liveError = '';
           });
       } catch (_) {}
     } else if (type == 'join' || type == 'update') {
@@ -334,6 +346,10 @@ class _AiMetricsPaneState extends State<AiMetricsPane> {
               if (error.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 _notice(error, theme),
+              ],
+              if (liveError.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _notice(liveError, theme),
               ],
               if (!live && clients.isNotEmpty) ...[
                 const SizedBox(height: 8),
