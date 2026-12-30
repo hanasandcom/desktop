@@ -363,7 +363,8 @@ class _DashboardOverviewPaneState extends State<DashboardOverviewPane>
                     border: Border.all(color: theme.divider),
                     borderRadius: BorderRadius.circular(9)),
                 child: Row(children: [
-                  Icon(snapshot!.isReady ? Icons.check_circle : Icons.warning,
+                  DesktopIcon(
+                      snapshot!.isReady ? Icons.check_circle : Icons.warning,
                       size: 16,
                       color: snapshot!.isReady ? theme.success : theme.warning),
                   const SizedBox(width: 8),
