@@ -881,6 +881,8 @@ capture_public_route() {
     if [[ "${owner}" == "Swift Hanasand" ]]; then route="top-gallery"; fi
   fi
   shift 5
+  printf 'NATIVE_ROUTE_CAPTURE_START platform=%s state=%s route=%s viewport=%sx%s\n' \
+    "${owner}" "${state}" "${route}" "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}"
   : >"${log}"
   launch_app "${app_bin}" "${log}" "--hanasand-review-route=${route}" || return 1
   pid="${CAPTURE_PID}"
@@ -980,6 +982,7 @@ capture_public_route() {
   fi
   kill "${pid}" >/dev/null 2>&1 || true
   wait "${pid}" >/dev/null 2>&1 || true
+  printf 'NATIVE_ROUTE_CAPTURE_PASS platform=%s state=%s\n' "${owner}" "${state}"
 }
 
 capture_native_wheel_state() {
@@ -987,6 +990,8 @@ capture_native_wheel_state() {
   local log="${out}/${state}-application.log" pid="" origin="" origin_x="" origin_y=""
   local x="" y="" wheel_delta=-12 before="${out}/${state}-before.png" after="${out}/${state}.png"
   local warm="${out}/${state}-warm.png" changed="" warm_changed=""
+  printf 'NATIVE_WHEEL_CAPTURE_START platform=%s state=%s route=%s viewport=%sx%s\n' \
+    "${owner}" "${state}" "${route}" "${CAPTURE_WIDTH}" "${CAPTURE_HEIGHT}"
   : >"${log}"
   # The wheel state can differ from its launch route (e.g. VM inventory).
   # Use one path for both the app and the check, including new wheel states.
@@ -1092,6 +1097,7 @@ capture_native_wheel_state() {
   fi
   kill "${pid}" >/dev/null 2>&1 || true
   wait "${pid}" >/dev/null 2>&1 || true
+  printf 'NATIVE_WHEEL_CAPTURE_PASS platform=%s state=%s\n' "${owner}" "${state}"
 }
 
 test -d "${FLUTTER_APP}"
