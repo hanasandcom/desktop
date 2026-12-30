@@ -603,6 +603,17 @@ class DesktopSession {
     return _request(path, query, null);
   }
 
+  /// Public, aggregate log throughput only. This fixed endpoint does not use
+  /// the signed-in session or send device proof headers.
+  Future<Object?> getPublicLogsMetrics() async {
+    if (_visualReview) return _visualReviewResponse('logs/metrics/public', const {});
+    return _send(
+        Uri.https('api.hanasand.com', '/api/logs/metrics/public'),
+        const {'Accept': 'application/json', 'Cache-Control': 'no-store'},
+        null,
+        method: 'GET');
+  }
+
   /// The AI economics endpoint is served by the website backend rather than
   /// api.hanasand.com. Keep this authenticated cross-host request allowlisted
   /// so session proof is never sent to a caller-selected host.
@@ -808,7 +819,64 @@ class DesktopSession {
     if (path == 'support/tickets' || path == 'support/my-tickets') {
       return const {'isSupport': false, 'tickets': []};
     }
-    if (path == 'logs/search') return const {'rows': [], 'next_cursor': null};
+    if (path == 'logs/search') {
+      return const {
+        'rows': [],
+        'next_cursor': null,
+        'counts': [
+          {'severity': 'low', 'count': 18},
+          {'severity': 'medium', 'count': 7},
+          {'severity': 'high', 'count': 2},
+          {'severity': 'critical', 'count': 0}
+        ],
+        'processing': {
+          'updated_at': '2026-12-29T12:00:00Z',
+          'skipped_events': 0
+        }
+      };
+    }
+    if (path == 'logs/services/summary') {
+      return const {
+        'last_24h': {
+          'services': [
+            {'service': 'api', 'count': 12},
+            {'service': 'identity', 'count': 7}
+          ],
+          'severities': {'low': 18, 'medium': 7, 'high': 2, 'critical': 0}
+        },
+        'total': {
+          'services': [
+            {'service': 'api', 'count': 82},
+            {'service': 'identity', 'count': 41}
+          ],
+          'severities': {'low': 110, 'medium': 32, 'high': 8, 'critical': 1}
+        }
+      };
+    }
+    if (path == 'logs/metrics/public') {
+      return {
+        'generated_at': '2026-12-29T12:00:00Z',
+        'current': const {
+          'pps': 8.2,
+          'eps': 2.4,
+          'historical_eps': 1.1,
+          'npps': 0.3,
+          'remaining': 0
+        },
+        'history': [
+          for (var i = 0; i < 12; i++)
+            {
+              'sampled_at': DateTime.utc(2026, 12, 29, 11, i * 5)
+                  .toIso8601String(),
+              'pps': 6 + i / 2,
+              'eps': 1 + i / 10,
+              'historical_eps': .8,
+              'npps': .2,
+              'remaining': 0
+            }
+        ]
+      };
+    }
     if (path == 'logs/errors') return const {'errors': []};
     if (path == 'cases/monitoring') return const {'items': []};
     if (path == 'notes') return const [];

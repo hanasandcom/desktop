@@ -54,8 +54,11 @@ void main() {
       query: const {'variant': 'thumbnail'},
     );
     expect(reviewThumbnail, isNotEmpty);
-    expect(await session.getJson('logs/search'),
-        {'rows': [], 'next_cursor': null});
+    final logs = await session.getJson('logs/search') as Map;
+    expect(logs['rows'], isEmpty);
+    expect(logs['next_cursor'], isNull);
+    expect(logs['counts'], hasLength(4));
+    expect(await session.getPublicLogsMetrics(), containsPair('current', isA<Map>()));
     expect(await session.getJson('cases/monitoring'), {'items': []});
     expect(await session.memberships(), isEmpty);
     final org = session.forOrganization('visual-review-org');

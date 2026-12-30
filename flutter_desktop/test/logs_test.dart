@@ -8,6 +8,7 @@ class _Session extends Fake implements DesktopSession {
   @override
   String organization = logsOrganization;
   final requests = <Map<String, String>>[];
+  int metricsReads = 0;
   bool denied = false;
   bool many = false;
   Map<String, dynamic>? page;
@@ -15,9 +16,21 @@ class _Session extends Fake implements DesktopSession {
   @override
   Future<Object?> getJson(String path,
       {Map<String, String> query = const {}}) async {
+    if (denied) throw const SessionFailure(403);
+    if (path == 'logs/services/summary') {
+      return const {
+        'last_24h': {
+          'services': [{'service': 'api', 'count': 12}],
+          'severities': {'low': 18, 'medium': 7, 'high': 2, 'critical': 0}
+        },
+        'total': {
+          'services': [{'service': 'api', 'count': 82}],
+          'severities': {'low': 110, 'medium': 32, 'high': 8, 'critical': 1}
+        }
+      };
+    }
     requests.add(query);
     if (page != null) return page;
-    if (denied) throw const SessionFailure(403);
     if (query['search'] == 'slow') return slow.future;
     if (path == 'logs/errors')
       return {
@@ -48,6 +61,24 @@ class _Session extends Fake implements DesktopSession {
         'next_cursor': 'next'
     };
   }
+
+  @override
+  Future<Object?> getPublicLogsMetrics() async {
+    metricsReads++;
+    return {
+      'current': {
+        'pps': 245,
+        'eps': 13,
+        'historical_eps': 2,
+        'npps': 0.8,
+        'remaining': 54
+      },
+      'history': [
+        for (int i = 0; i < 12; i++)
+          {'sampled_at': 'sample-$i', 'pps': i, 'eps': 5, 'npps': 0.2, 'remaining': 0}
+      ]
+    };
+  }
 }
 
 void main() {
@@ -57,33 +88,26 @@ void main() {
       home: Scaffold(
           body:
               TickerMode(enabled: visible, child: LogPane(session: session))));
-  testWidgets('log analytics refreshes while open and stops on dismissal',
+  testWidgets('log analytics is inline and refreshes while the page is open',
       (t) async {
     await t.pumpWidget(view());
     await t.pumpAndSettle();
-    session.page = {
-      'current': {
-        'pps': 245,
-        'eps': 13,
-        'historical_eps': 2,
-        'npps': 0.8,
-        'remaining': 54
-      },
-      'history': [
-        for (int i = 0; i < 288; i++)
-          {'sampled_at': 'sample-$i', 'pps': i, 'eps': 5, 'npps': 0.2}
-      ]
-    };
-    await t.tap(find.byTooltip('Log analytics'));
-    await t.pumpAndSettle();
-    expect(find.text('245'), findsOneWidget);
-    final before = session.requests.length;
-    await t.pump(const Duration(seconds: 6));
-    expect(session.requests.length, before + 1);
-    await t.tap(find.byType(CloseButton));
-    await t.pumpAndSettle();
-    await t.pump(const Duration(seconds: 6));
-    expect(session.requests.length, before + 1);
+    expect(find.text('Log analytics'), findsOneWidget);
+    expect(find.text('Events checked / sec  245'), findsOneWidget);
+    expect(find.text('Most active services · 24 hours'), findsOneWidget);
+    expect(find.text('low  18'), findsOneWidget);
+    await t.tap(find.text('Total'));
+    await t.pump();
+    expect(find.text('Most active services · total'), findsOneWidget);
+    expect(find.text('low  110'), findsOneWidget);
+    expect(find.byTooltip('Log analytics'), findsNothing);
+    expect(session.requests.first['stats'], '1');
+    final before = session.metricsReads;
+    await t.pump(const Duration(seconds: 11));
+    expect(session.metricsReads, before + 1);
+    await t.pumpWidget(view(visible: false));
+    await t.pump(const Duration(seconds: 21));
+    expect(session.metricsReads, before + 1);
   });
   testWidgets('invalid log pages offer retry instead of reporting no events',
       (t) async {

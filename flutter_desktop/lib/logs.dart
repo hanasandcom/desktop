@@ -41,10 +41,15 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
   final rows = <String, Map>{};
   int generation = 0;
   Timer? timer;
+  Timer? analyticsTimer;
   final expanded = <String>{};
   String term = '';
   String? cursor;
   bool busy = false, failed = false, visible = false;
+  bool analyticsBusy = false;
+  bool showingTotalCounts = false;
+  Map? searchStats, serviceSummary, throughputMetrics;
+  String? summaryError, throughputError;
   bool foreground = true;
   bool get active =>
       visible && foreground && widget.session.organization == logsOrganization;
@@ -76,9 +81,16 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
 
   void resume() {
     timer?.cancel();
+    analyticsTimer?.cancel();
     generation++;
     busy = false;
-    if (active) load(background: true);
+    if (active) {
+      load(background: true);
+      refreshAnalytics();
+      analyticsTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+        if (active) refreshAnalytics();
+      });
+    }
   }
 
   void more() {
@@ -98,6 +110,7 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     generation++;
     timer?.cancel();
+    analyticsTimer?.cancel();
     scroll.dispose();
     search.dispose();
     super.dispose();
@@ -110,6 +123,7 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
     cursor = null;
     rows.clear();
     expanded.clear();
+    searchStats = null;
     term = search.text.trim();
     feed = next;
     if (scroll.hasClients) scroll.jumpTo(0);
@@ -136,6 +150,7 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
           'paginate': '1',
           'hql': 'Logs | take 100',
           'hours': live ? '1' : '24',
+          if (!errors) 'stats': '1',
           // realtime=1 on the server is a high/critical severity filter.
           if (older && cursor != null) 'cursor': cursor!,
         }
@@ -171,6 +186,7 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
           scroll.offset > 0) return;
       if (!older) rows.clear();
       rows.addAll(page);
+      if (!errors && response is Map) searchStats = response;
       expanded.retainAll(rows.keys);
       cursor = next is String && next.isNotEmpty && (!older || next != cursor)
           ? next
@@ -199,6 +215,79 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
         }
       }
     }
+  }
+
+  Future<void> refreshAnalytics() async {
+    if (!active || analyticsBusy) return;
+    analyticsBusy = true;
+    try {
+      Future<(Map?, String?)> loadSummary() async {
+        try {
+          final value = _validatedSummary(
+              await widget.session.getJson('logs/services/summary'));
+          return (value, null);
+        } catch (_) {
+          return (null, 'Most active service counts are temporarily unavailable.');
+        }
+      }
+
+      Future<(Map?, String?)> loadMetrics() async {
+        try {
+          final value = _validatedMetrics(
+              await widget.session.getPublicLogsMetrics());
+          return (value, null);
+        } catch (_) {
+          return (null, 'Throughput metrics are temporarily unavailable.');
+        }
+      }
+
+      final results = await Future.wait<(Map?, String?)>([
+        loadSummary(),
+        loadMetrics(),
+      ]);
+      if (mounted && active) {
+        setState(() {
+          if (results[0].$1 != null) serviceSummary = results[0].$1;
+          summaryError = results[0].$2;
+          if (results[1].$1 != null) throughputMetrics = results[1].$1;
+          throughputError = results[1].$2;
+        });
+      }
+    } finally {
+      analyticsBusy = false;
+    }
+  }
+
+  Map _validatedSummary(Object? value) {
+    if (value is! Map) throw const FormatException();
+    for (final scopeName in const ['last_24h', 'total']) {
+      final scope = value[scopeName];
+      if (scope is! Map || scope['services'] is! List || scope['severities'] is! Map) {
+        throw const FormatException();
+      }
+      final services = scope['services'] as List;
+      final severities = scope['severities'] as Map;
+      if (services.length > 10 || services.any((row) => row is! Map || row['service'] is! String || row['count'] is! int || row['count'] < 0) ||
+          severities.values.any((count) => count is! int || count < 0)) {
+        throw const FormatException();
+      }
+    }
+    return value;
+  }
+
+  Map _validatedMetrics(Object? value) {
+    if (value is! Map || value['current'] is! Map || value['history'] is! List) {
+      throw const FormatException();
+    }
+    final current = value['current'] as Map;
+    final history = value['history'] as List;
+    const rates = ['pps', 'eps', 'historical_eps', 'npps'];
+    if (history.length > 300 || current['remaining'] is! int || current['remaining'] < 0 ||
+        rates.any((key) => current[key] is! num || !(current[key] as num).isFinite || current[key] < 0) ||
+        history.any((row) => row is! Map || row['sampled_at'] is! String || row['remaining'] is! int || rates.any((key) => row[key] is! num || !(row[key] as num).isFinite || row[key] < 0))) {
+      throw const FormatException();
+    }
+    return value;
   }
 
   @override
@@ -266,18 +355,14 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
                                 'Søk i logger', 'Buscar registros')))),
                     const SizedBox(width: 8),
                     IconButton(
-                        tooltip: context.tr('Log analytics', 'Logganalyse',
-                            'Análisis de registros'),
-                        onPressed: () => showDialog<void>(
-                            context: context,
-                            builder: (_) => _LogMetrics(widget.session)),
-                        style: style.button,
-                        icon: DesktopIcon(Icons.bar_chart,
-                            size: 17, color: style.muted)),
-                    IconButton(
                         tooltip: MaterialLocalizations.of(context)
                             .refreshIndicatorSemanticLabel,
-                        onPressed: busy ? null : () => load(),
+                        onPressed: busy
+                            ? null
+                            : () {
+                                load();
+                                refreshAnalytics();
+                              },
                         style: style.button,
                         icon: DesktopIcon(Icons.refresh_rounded,
                             size: 17, color: style.muted))
@@ -291,22 +376,23 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
                 'Could not load logs · Retry',
                 'Kunne ikke laste logger · Prøv igjen',
                 'No se pudieron cargar los registros · Reintentar'))),
-      if (entries.isEmpty)
-        Expanded(
-            child: Center(
-                child: Text(busy || failed
-                    ? ''
-                    : context.tr(
-                        'No events', 'Ingen hendelser', 'Sin eventos'))))
-      else
-        Expanded(
-            child: Scrollbar(
-                controller: scroll,
-                child: ListView.builder(
-                    controller: scroll,
-                    itemCount: entries.length,
-                    itemBuilder: (context, i) {
-                      final e = entries[i];
+      Expanded(
+          child: Scrollbar(
+              controller: scroll,
+              child: ListView.builder(
+                  controller: scroll,
+                  itemCount: entries.length + 1 + (entries.isEmpty ? 1 : 0),
+                  itemBuilder: (context, i) {
+                    if (i == 0) return _analyticsPanel(context, style);
+                    if (entries.isEmpty) {
+                      return SizedBox(
+                          height: 160,
+                          child: Center(
+                              child: Text(busy || failed
+                                  ? ''
+                                  : context.tr('No events', 'Ingen hendelser', 'Sin eventos'))));
+                    }
+                    final e = entries[i - 1];
                       final row = e.value;
                       final event = row['normalized'] is Map
                           ? row['normalized'] as Map
@@ -409,105 +495,129 @@ class _LogPaneState extends State<LogPane> with WidgetsBindingObserver {
                                                   FontFeature.tabularFigures()
                                                 ]))
                                       ]))));
-                    })))
+                  })))
     ]);
   }
-}
 
-class _LogMetrics extends StatefulWidget {
-  const _LogMetrics(this.session);
-  final DesktopSession session;
-  @override
-  State<_LogMetrics> createState() => _LogMetricsState();
-}
-
-class _LogMetricsState extends State<_LogMetrics> {
-  Timer? timer;
-  Map? metrics;
-  bool failed = false;
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  @override
-  void dispose() {
-    timer?.cancel();
-    super.dispose();
-  }
-
-  Future<void> load() async {
-    try {
-      final result = await widget.session.getJson('logs/metrics');
-      if (!mounted) return;
-      if (result is! Map ||
-          result['current'] is! Map ||
-          result['history'] is! List) throw const FormatException();
-      setState(() {
-        metrics = result;
-        failed = false;
-      });
-      timer = Timer(const Duration(seconds: 5), load);
-    } catch (_) {
-      if (mounted)
-        setState(() {
-          failed = true;
-          metrics = null;
-        });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final current = metrics?['current'] as Map?;
-    final points =
-        (metrics?['history'] as List? ?? []).whereType<Map>().toList();
-    final fields = {
-      'pps': 'PPS',
-      'eps': 'EPS',
-      'historical_eps': 'Historical EPS',
-      'npps': 'NPPS',
-      'remaining': context.tr('Remaining', 'Gjenstår', 'Pendientes')
-    };
-    return AlertDialog(
-        scrollable: true,
-        title: Row(children: [
-          Expanded(
-              child: Text(context.tr(
-                  'Log analytics', 'Logganalyse', 'Análisis de registros'))),
-          const CloseButton()
+  Widget _analyticsPanel(BuildContext context, DesktopStyle style) {
+    final page = searchStats;
+    final countRows = page?['counts'] is List
+        ? (page!['counts'] as List).whereType<Map>().toList()
+        : const <Map>[];
+    final processing = page?['processing'] is Map ? page!['processing'] as Map : null;
+    final summary = serviceSummary;
+    final scopeName = 'last_24h';
+    final scope = summary?[scopeName] is Map ? summary![scopeName] as Map : null;
+    final services = scope?['services'] is List
+        ? (scope!['services'] as List).whereType<Map>().toList()
+        : const <Map>[];
+    final selectedScope = summary?[showingTotalCounts ? 'total' : 'last_24h'] is Map
+        ? summary![showingTotalCounts ? 'total' : 'last_24h'] as Map
+        : null;
+    final selectedServices = selectedScope?['services'] is List
+        ? (selectedScope!['services'] as List).whereType<Map>().toList()
+        : services;
+    final severityCounts = selectedScope?['severities'] is Map
+        ? selectedScope!['severities'] as Map
+        : null;
+    final current = throughputMetrics?['current'] is Map
+        ? throughputMetrics!['current'] as Map
+        : null;
+    final history = throughputMetrics?['history'] is List
+        ? (throughputMetrics!['history'] as List).whereType<Map>().toList()
+        : const <Map>[];
+    final panel = desktopGroup(context, 'Log analytics', Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          const Expanded(child: Text('Severity counts')),
+          TextButton(
+              onPressed: () => setState(() => showingTotalCounts = false),
+              child: Text('24 hours', style: style.secondary.copyWith(
+                  color: showingTotalCounts ? style.muted : style.theme.accent))),
+          TextButton(
+              onPressed: () => setState(() => showingTotalCounts = true),
+              child: Text('Total', style: style.secondary.copyWith(
+                  color: showingTotalCounts ? style.theme.accent : style.muted))),
         ]),
-        content: SizedBox(
-            width: 480,
-            child: failed
-                ? TextButton(
-                    onPressed: () {
-                      setState(() => failed = false);
-                      load();
-                    },
-                    child: Text(context.tr(
-                        'Metrics unavailable. Retry',
-                        'Utilgjengelig. Prøv igjen',
-                        'No disponible. Reintentar')))
-                : current == null
-                    ? const Center(child: CircularProgressIndicator())
-                    : Column(mainAxisSize: MainAxisSize.min, children: [
-                        for (final field in fields.entries) ...[
-                          Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Row(children: [
-                                Expanded(child: Text(field.value)),
-                                Text('${current[field.key] ?? "—"}')
-                              ])),
-                          if (points.isNotEmpty &&
-                              const ['eps', 'pps', 'npps']
-                                  .contains(field.key) &&
-                              points.every((p) => p[field.key] is num))
-                            ActivityBars(
-                                [for (final p in points) '${p["sampled_at"]}'],
-                                [for (final p in points) p[field.key] as num]),
-                        ]
-                      ])));
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final severity in const ['low', 'medium', 'high', 'critical'])
+            _metricPill(context, style, severity,
+                (showingTotalCounts
+                        ? severityCounts?[severity]
+                        : countRows.firstWhere((row) => row['severity'] == severity,
+                            orElse: () => const {'count': '—'})['count'])
+                    ?.toString() ?? '—'),
+        ]),
+        if (processing != null &&
+            processing['catchup'] is Map &&
+            (processing['catchup'] as Map)['remaining'] is int &&
+            (processing['catchup'] as Map)['remaining'] > 1000) ...[
+          const SizedBox(height: 10),
+          Text('Log processing lag · ${(processing['catchup'] as Map)['remaining']} logs remain', style: style.secondary),
+        ] else if (processing == null && page != null) ...[
+          const SizedBox(height: 10),
+          Text('Log processor status unavailable', style: style.secondary),
+        ] else if (processing?['last_error'] is String &&
+            (processing!['last_error'] as String).isNotEmpty &&
+            !(processing['last_error'] as String)
+                .endsWith('Waiting for active log writes; will retry.')) ...[
+          const SizedBox(height: 10),
+          Text('Log processor delayed · ${processing['last_error']}',
+              style: style.secondary),
+        ],
+        if (current != null) ...[
+          const SizedBox(height: 12),
+          Wrap(spacing: 16, runSpacing: 8, children: [
+            for (final metric in const [
+              ('pps', 'Events checked / sec'),
+              ('eps', 'Incoming / sec'),
+              ('historical_eps', 'Backlog / sec'),
+              ('remaining', 'Logs remaining'),
+            ])
+              _metricPill(context, style, metric.$2, '${current[metric.$1] ?? '—'}'),
+          ]),
+          for (final key in const ['eps', 'pps', 'npps'])
+            if (history.isNotEmpty && history.every((row) => row[key] is num))
+              ActivityBars(
+                  [for (final row in history) '${row['sampled_at']}'],
+                  [for (final row in history) row[key] as num]),
+        ] else if (throughputError != null) ...[
+          const SizedBox(height: 10),
+          Text(throughputError!, style: style.secondary),
+        ],
+        if (selectedServices.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text('Most active services · ${showingTotalCounts ? 'total' : '24 hours'}', style: style.secondary),
+          for (final service in selectedServices.take(10))
+            Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(children: [
+                  Expanded(child: Text('${service['service']}', style: style.secondary)),
+                  Text('${service['count']}', style: style.secondary.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                ])),
+        ] else if (summaryError != null) ...[
+          const SizedBox(height: 8),
+          Text(summaryError!, style: style.secondary),
+        ],
+        if (analyticsBusy && page == null) ...[
+          const SizedBox(height: 8),
+          const LinearProgressIndicator(minHeight: 2),
+        ],
+      ],
+    ));
+    return Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 12), child: panel);
+  }
+
+  Widget _metricPill(
+      BuildContext context, DesktopStyle style, String title, String value) {
+    return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        decoration: BoxDecoration(
+            color: style.colors.surfaceContainerLow,
+            border: Border.all(color: style.rule),
+            borderRadius: DesktopStyle.radius),
+        child: Text('$title  $value', style: style.secondary));
   }
 }
