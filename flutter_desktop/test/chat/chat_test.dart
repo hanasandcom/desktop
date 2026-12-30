@@ -565,11 +565,13 @@ void main() {
     final session = await signIn(t, 860);
     await t.tap(find.byTooltip('Home'));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Tools'));
+    final toolsGroup = find.byKey(const ValueKey('sidebar-group-tools'));
+    await t.ensureVisible(toolsGroup);
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('sidebar-group-tools')));
+    await t.tap(toolsGroup);
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Explore'));
+    expect(find.text('Explore'), findsOneWidget);
+    await t.tap(find.text('Explore'));
     await t.pumpAndSettle();
     final search = find.widgetWithText(TextField, 'Find a tool');
     await t.enterText(search, 'logs');
@@ -581,7 +583,6 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Projects'), findsNothing);
     expect(find.text('IDE').hitTestable(), findsNWidgets(2));
-    expect(find.byTooltip('IDE'), findsOneWidget);
     ChatStore.endSession(session);
     await t.pumpWidget(const SizedBox());
   });

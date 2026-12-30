@@ -18,7 +18,7 @@ const Map<String, List<Destination>> _groups = {
     Destination.notes,
     Destination.articles
   ],
-  'servers': [Destination.status],
+  'servers': [Destination.status, Destination.aiMetrics],
   'automation': [],
   'traffic': [],
   'monitoring': [Destination.cases],
@@ -61,6 +61,7 @@ const Map<String, List<Destination>> _exploreGroups = {
   'infrastructure': [
     Destination.infra,
     Destination.status,
+    Destination.aiMetrics,
     Destination.updates,
   ],
   'workspace': [

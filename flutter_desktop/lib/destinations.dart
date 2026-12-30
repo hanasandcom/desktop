@@ -36,6 +36,9 @@ enum Destination {
         'dashboard/vms'
       ],
       requiresSession: true),
+  aiMetrics(Icons.monitor_heart_outlined, 'AI Metrics', 'KI-målinger',
+      'Métricas de IA',
+      aliases: ['system/ai', 'ai models'], requiresSession: true),
   workspace(Icons.workspaces_outline, 'Workspace', 'Arbeidsområde',
       'Espacio de trabajo',
       requiresSession: true),
@@ -109,6 +112,7 @@ enum Destination {
         Destination.orgSettings ||
         Destination.control ||
         Destination.explore ||
+        Destination.aiMetrics ||
         Destination.subscription ||
         Destination.logs ||
         Destination.cases ||
@@ -151,6 +155,7 @@ enum Destination {
     'gallery-no-matches': gallery,
     'gallery-loading': gallery,
     'top-infra': infra,
+    'top-ai-metrics': aiMetrics,
     'sidebar-wheel': infra,
     'sidebar-help-wheel': help,
     'sidebar-search-empty': infra,

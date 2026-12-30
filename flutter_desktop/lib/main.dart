@@ -9,6 +9,7 @@ import 'public/support_pane.dart';
 import 'public/guest_support_pane.dart';
 import 'desktop_sidebar.dart';
 import 'usage_analytics.dart';
+import 'ai_metrics.dart';
 import 'organization_team.dart';
 import 'organization_settings.dart';
 import 'control.dart';
@@ -569,8 +570,7 @@ class _DesktopShellState extends State<DesktopShell> {
           body: Preferences(widget.palette, widget.change, null, authenticate,
               signInPage: true,
               reviewLanguageMenu: widget.visualReviewRoute == 'language-menu',
-              visualReviewRoute: widget.visualReviewRoute,
-              onBrowse: () {
+              visualReviewRoute: widget.visualReviewRoute, onBrowse: () {
             setState(() {
               browsingPublicPages = true;
             });
@@ -1238,6 +1238,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                               key: ValueKey(scope),
                                               session: s!,
                                               subscription: true),
+                                        Destination.aiMetrics => AiMetricsPane(
+                                            key: ValueKey(scope), session: s!),
                                         Destination.orgSettings =>
                                           OrganizationSettings(
                                               key: ValueKey(scope),

@@ -603,6 +603,31 @@ class DesktopSession {
     return _request(path, query, null);
   }
 
+  /// The AI economics endpoint is served by the website backend rather than
+  /// api.hanasand.com. Keep this authenticated cross-host request allowlisted
+  /// so session proof is never sent to a caller-selected host.
+  Future<Object?> getWebsiteAiEconomics() async {
+    if (_visualReview) {
+      return const {
+        'windowDays': 30,
+        'reliability': {'promptTiming': {}, 'queueDepth': []}
+      };
+    }
+    final uri = Uri.https(
+        'hanasand.com', '/api/backend/ai/economics', const {'days': '30'});
+    return _send(
+        uri,
+        {
+          ..._device.headers(uri, 'GET', _token),
+          'id': userId,
+          if (organization.isNotEmpty && organization != 'personal')
+            'x-organization-id': organization,
+          'Cache-Control': 'no-store',
+        },
+        null,
+        method: 'GET');
+  }
+
   Object? _visualReviewResponse(String path, Map<String, String> query) {
     if (path == 'billing/subscription') {
       if (_reviewSubscription)
@@ -634,6 +659,14 @@ class DesktopSession {
     }
     if (path == 'user/$userId') {
       return {'id': userId, 'name': 'Visual Review'};
+    }
+    if (path == 'ai/models') {
+      return const {'connected': []};
+    }
+    if (path == 'docker') {
+      return const {
+        'data': {'containers': []}
+      };
     }
     if (path == 'mail/overview' || path == 'mail/search') {
       final mailbox = query['mailboxId'] ?? 'inbox';
