@@ -35,6 +35,12 @@ The **Albums** section manages private-by-default CDN photo albums, including al
 
 Share workspaces support collaborative file editing, GitHub import and synchronization, staged commits and push, and text search and replace across workspace files. Their browser terminal connects to the Website service and currently supports only `pwd`, `ls`, `clear`, and `help`; it is not a general-purpose shell or PTY.
 
+### Manage a deployed application
+
+In the macOS AI workspace, open a repository conversation you own, expand **Deployments & releases**, and choose **Manage applications**. Refresh the release list or check the live container's Docker health. The links open service investigations and release approvals on Hanasand.
+
+To roll back, select a previous image for the same repository, branch, VM, service, environment and configuration. Type the displayed confirmation and review the two revisions before restoring. The service can briefly stop. Database and disk changes remain. If the result is uncertain, refresh the inventory and check the running revision before retrying.
+
 ### Embedded Swift bridge routes
 
 The bridge exposes these HTTPS routes:
