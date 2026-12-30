@@ -151,6 +151,7 @@ struct Hanasand: App {
             "top-explore": ("/tools", "Explore"),
             "top-team": ("/organizations/team", "Organization Team"),
             "top-org-settings": ("/organizations/settings", "Organization Settings"),
+            "top-findings": ("/findings", "Findings"),
             "top-repositories": ("/repositories", "Repositories"),
             "top-support": ("/support", "Support Desk"),
             "top-notes": ("/notes", "Notes"),
