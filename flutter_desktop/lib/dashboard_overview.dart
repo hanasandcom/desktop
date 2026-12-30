@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'desktop_icon.dart';
 import 'desktop_style.dart';
 import 'desktop_theme.dart';
-import 'destinations.dart';
 import 'session.dart';
 
 class DashboardOverviewPane extends StatefulWidget {
